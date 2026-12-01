@@ -1,0 +1,22 @@
+const assert=require('node:assert/strict')
+const fs=require('node:fs')
+const ts=require('typescript')
+require.extensions['.ts']=(mod,filename)=>mod._compile(ts.transpileModule(fs.readFileSync(filename,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText,filename)
+const {alertaPrazo,dataValida,dataBrasilia}=require('../lib/contabilidade/prazos.ts')
+const {fontesOficiais,horarioMonitoramento}=require('../lib/contabilidade/monitoramento.ts')
+const {podeAcessarRotaCatalogada}=require('../lib/permissoesRota.ts')
+assert.equal(dataBrasilia(new Date('2026-12-01T02:59:00Z')),'2026-11-30')
+assert.equal(dataBrasilia(new Date('2026-12-01T03:00:00Z')),'2026-12-01')
+assert.equal(dataValida('2026-02-29'),false)
+assert.equal(dataValida('2028-02-29'),true)
+const hoje='2026-12-01'
+for(const [v,rotulo] of [['2026-11-30','Vencido'],['2026-12-01','Vence hoje'],['2026-12-02','Alerta de 1 dia'],['2026-12-08','Alerta de 7 dias'],['2026-12-16','Alerta de 15 dias'],['2026-12-31','Alerta de 30 dias'],['2027-01-01','Programado']])assert.equal(alertaPrazo({vencimento:v,situacao:'Aplicável'},hoje).rotulo,rotulo)
+assert.equal(alertaPrazo({vencimento:hoje,situacao:'A confirmar'},hoje).rotulo,'A confirmar')
+assert.equal(alertaPrazo({vencimento:hoje,situacao:'Cumprido'},hoje).rotulo,'Cumprido')
+assert.equal(new Set(fontesOficiais.map(f=>f.id)).size,fontesOficiais.length)
+assert.equal(require('../vercel.json').crons.find(c=>c.path==='/api/consultoria/monitoramento').schedule,horarioMonitoramento.cronUtc)
+for(const rota of ['/consultoria/alertas','/consultoria/validacao','/consultoria/prazos']){
+ assert.equal(podeAcessarRotaCatalogada(rota,'funcionario',{consultoria:'edicao'},{acoes:{},modulos:{}},[]),false)
+ assert.equal(podeAcessarRotaCatalogada(rota,'master',{},{acoes:{},modulos:{}},[]),true)
+}
+console.log('PASS: datas de Brasília, prazos, limiares, situação, fontes, cron e bloqueio inicial das rotas.')

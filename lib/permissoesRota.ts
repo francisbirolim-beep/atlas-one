@@ -18,6 +18,13 @@ export function podeAcessarRotaCatalogada(
  config:Pick<AcessoUsuarioConfig,'acoes'|'modulos'>, catalogo:Setor[],
 ):boolean|null {
  if(role==='master')return true
+ if(pathname==='/consultoria/documentos'||pathname.startsWith('/consultoria/documentos/'))return false
+ if(pathname==='/consultoria/implantacao'||pathname.startsWith('/consultoria/implantacao/'))return false
+ if(pathname==='/consultoria/prazos'||pathname.startsWith('/consultoria/prazos/'))return false
+ if(pathname==='/consultoria/alertas'||pathname.startsWith('/consultoria/alertas/'))return false
+ if(pathname==='/consultoria/validacao'||pathname.startsWith('/consultoria/validacao/'))return false
+ if(pathname==='/consultoria/central')return podeExecutarAcao(role,setores,config,'consultoria','consultoria.acompanhamentos','consulta')
+ if(pathname==='/contabilidade'||pathname.startsWith('/contabilidade/')||pathname==='/consultoria/especialistas'||pathname.startsWith('/consultoria/especialistas/'))return false
  // RH só abre com ação nominalmente liberada.
  const rotaRH=Object.keys(ROTAS_RH).find(prefixo=>pathname===prefixo || pathname.startsWith(prefixo+'/'))
  if(rotaRH){
