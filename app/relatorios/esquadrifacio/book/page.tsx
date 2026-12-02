@@ -1,6 +1,7 @@
 'use client'
 import {autorizarExportacaoRelatorio} from '@/components/relatorios/RelatoriosAcesso'
 import {useEffect,useMemo,useState} from 'react'
+import CadernoComplementos from '@/components/consultoria/CadernoComplementos'
 import Link from 'next/link'
 import {ArrowLeft,BookOpen,Printer,RefreshCw} from 'lucide-react'
 import {tokenAtual} from '@/lib/auth'
@@ -40,8 +41,10 @@ export default function BookPeriodoEsquadrifacio(){
  const [status,setStatus]=useState<'inicial'|'consultando'|'pronto'|'erro'>('inicial')
  const [erro,setErro]=useState('')
  const [avisoFinanceiro,setAvisoFinanceiro]=useState('')
+ const [consultoria,setConsultoria]=useState(false),[revisao,setRevisao]=useState(0),[complementosProntos,setComplementosProntos]=useState(false)
  useEffect(()=>{
   const params=new URLSearchParams(window.location.search)
+  setConsultoria(params.get('consultoria')==='1')
   const hoje=new Date()
   const mes=String(hoje.getMonth()+1).padStart(2,'0'),ano=hoje.getFullYear()
   const escolha={inicio:params.get('inicio')||ano+'-'+mes+'-01',fim:params.get('fim')||ano+'-'+mes+'-'+String(hoje.getDate()).padStart(2,'0')}
@@ -79,7 +82,7 @@ export default function BookPeriodoEsquadrifacio(){
   }
   void consultar()
   return ()=>controller.abort()
- },[consulta?.inicio,consulta?.fim])
+ },[consulta?.inicio,consulta?.fim,revisao])
  const visoes=useMemo(()=>dados?relatoriosEsquadrifacio.map(relatorio=>({relatorio,...montarVisaoLivro(relatorio,dados,financeiro)})):[],[dados,financeiro])
  const disponiveis=visoes.filter(v=>v.estado==='disponivel').length
  const pendentes=visoes.filter(v=>v.estado==='pendente').length
@@ -87,13 +90,14 @@ export default function BookPeriodoEsquadrifacio(){
  const apto=status==='pronto'&&dados!==null
  function aplicar(){
   if(!validarPeriodoBook(rascunho.inicio,rascunho.fim)){setErro('Informe um período válido de até 12 meses.');return}
+  if(consultoria){setComplementosProntos(false);setRevisao(r=>r+1)}
   setConsulta({...rascunho})
   const url=new URL(window.location.href)
   url.searchParams.set('inicio',rascunho.inicio);url.searchParams.set('fim',rascunho.fim)
   window.history.replaceState(null,'',url.pathname+url.search)
  }
  async function imprimir(){
-  if(!apto)return
+  if(!apto||(consultoria&&!complementosProntos))return
   try{await autorizarExportacaoRelatorio('esquadrifacio')}catch(e){setErro(e instanceof Error?e.message:'Impressão não autorizada.');return}
   // O navegador oferece Impressora ou Salvar como PDF. Sem escrever no financeiro/banco.
   window.print()
@@ -124,7 +128,7 @@ export default function BookPeriodoEsquadrifacio(){
    <label className="text-xs font-bold">Início<input type="date" value={rascunho.inicio} onChange={e=>setRascunho(p=>({...p,inicio:e.target.value}))} className="ml-2 rounded-lg border p-2"/></label>
    <label className="text-xs font-bold">Fim<input type="date" value={rascunho.fim} onChange={e=>setRascunho(p=>({...p,fim:e.target.value}))} className="ml-2 rounded-lg border p-2"/></label>
    <button type="button" onClick={aplicar} disabled={status==='consultando'} className="inline-flex items-center gap-1 rounded-lg border px-3 py-2 text-sm font-semibold disabled:opacity-40"><RefreshCw size={15}/> Gerar período</button>
-   <button type="button" onClick={imprimir} disabled={!apto||rascunho.inicio!==consulta?.inicio||rascunho.fim!==consulta?.fim} className="inline-flex items-center gap-1 rounded-lg bg-blue-700 px-4 py-2 text-sm font-bold text-white disabled:opacity-40"><Printer size={16}/> Imprimir / Salvar PDF</button>
+   <button type="button" onClick={imprimir} disabled={!apto||(consultoria&&!complementosProntos)||rascunho.inicio!==consulta?.inicio||rascunho.fim!==consulta?.fim} className="inline-flex items-center gap-1 rounded-lg bg-blue-700 px-4 py-2 text-sm font-bold text-white disabled:opacity-40"><Printer size={16}/> Imprimir / Salvar PDF</button>
   </div></div>
   <main className="mx-auto max-w-5xl px-3 py-6">
    <div className="book-ajuda mb-4 rounded-lg border border-blue-200 bg-blue-50 p-3 text-sm text-blue-950"><b>Book Gerencial Esquadrifácio:</b> selecione o período, clique em Gerar período e, após carregar os relatórios, escolha <b>Imprimir / Salvar PDF</b>. No Chrome, selecione “Salvar como PDF” para guardar o livro completo. O documento não altera lançamentos financeiros.</div>
@@ -136,7 +140,7 @@ export default function BookPeriodoEsquadrifacio(){
      <div className="space-y-6"><img src="/branding/esquadrifacio-logo-r-transparente-escuro.webp" alt="Logotipo Esquadrifácio®" width={1280} height={236} loading="eager" className="block h-auto w-full max-w-[475px] object-contain"/><div className="h-[3px] w-32 rounded-full bg-emerald-300"/></div>
      <div><BookOpen className="mb-8 text-blue-300" size={58}/>
       <p className="text-lg uppercase tracking-[.17em] text-blue-200">Gestão e resultados</p>
-      <h1 className="mt-4 text-5xl font-bold leading-tight">BOOK GERENCIAL</h1>
+      <h1 className="mt-4 text-5xl font-bold leading-tight">{consultoria?'CADERNO DE CONSULTORIA':'BOOK GERENCIAL'}</h1>
       <p className="mt-4 text-2xl font-semibold">{tituloMes(consulta.inicio,consulta.fim)}</p>
       <p className="mt-5 max-w-xl text-base text-slate-200">Fechamento do período · Vendas · Clientes · Produtos · Cidades · Compras · Resultados · DRE · Fluxo de caixa</p>
      </div>
@@ -146,6 +150,7 @@ export default function BookPeriodoEsquadrifacio(){
      <p className="mt-3 text-sm text-slate-700">Relatórios do período {dataBR(consulta.inicio)} a {dataBR(consulta.fim)}, consultados dos cadastros disponíveis no Atlas One. Indicadores de natureza diferente não devem ser confundidos com lucro ou receita fiscal.</p>
      <div className="mt-5 grid grid-cols-3 gap-3 text-center">{[['Visões',visoes.length],['Com dados',disponiveis],['Integrações pendentes',pendentes+indisponiveis]].map(([l,n])=><div key={String(l)} className="rounded-lg border bg-slate-50 p-3"><p className="text-[11px] text-slate-600">{l}</p><b className="text-2xl">{n}</b></div>)}</div>
      <div className="mt-7 space-y-4">{gruposRelatorios.map(g=><div key={g}><h3 className="mb-2 border-b border-blue-200 pb-1 font-bold text-blue-900">{g}</h3>{visoes.filter(v=>v.relatorio.grupo===g).map(v=><div key={v.relatorio.id} className="flex justify-between gap-3 py-1 text-xs"><span>{String(v.relatorio.pagina-1).padStart(2,'0')}. {v.relatorio.nome}</span><span className="shrink-0 text-slate-600">{v.estado==='disponivel'?'Consulta disponível':'Pendente'}</span></div>)}</div>)}</div>
+     {consultoria&&<p className="mt-3 text-sm font-bold">Anexo: complementos fiscais, contábeis e de RH da Consultoria.</p>}
      <p className="mt-7 text-xs text-slate-600">O Book reúne todas as visões cadastradas. Dados não apurados são marcados, nunca substituídos por valores inventados. O arquivo original histórico foi preservado separadamente.</p>
     </section>
     {visoes.map((v,i)=><section key={v.relatorio.id} className="book-pagina">
@@ -177,6 +182,7 @@ export default function BookPeriodoEsquadrifacio(){
       </div>}
      <footer className="book-rodape mt-8 border-t pt-2 text-[10px] text-slate-500">Esquadrifácio® · Atlas One · Relatório {i+1} de {visoes.length} · {v.estado==='disponivel'?'Consulta aos dados do Atlas':'Dados a conferir'}</footer>
     </section>)}
+    {consultoria&&<CadernoComplementos inicio={consulta.inicio} fim={consulta.fim} revisao={revisao} onPronto={setComplementosProntos}/>}
     <section className="book-pagina"><header className="mb-5 border-b-2 border-blue-700 pb-4"><img src="/branding/esquadrifacio-logo-r-transparente-claro.webp" alt="Logotipo Esquadrifácio®" width={1280} height={236} loading="eager" className="mb-4 h-auto w-full max-w-[188px]"/><h2 className="mt-3 text-2xl font-bold">Notas metodológicas e pendências</h2></header>
      <p className="text-sm">Este relatório gerencial foi emitido a partir dos registros disponíveis no Atlas One para o período selecionado. A geração é somente de leitura e não equivale a demonstrações contábeis homologadas.</p>
      <div className="mt-5 space-y-2 text-xs">{dados!.notas.map((nota,i)=><p key={i} className="rounded bg-slate-50 p-2">{nota}</p>)}</div>

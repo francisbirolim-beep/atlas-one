@@ -81,6 +81,8 @@ export const GUIAS: Guia[] = [
   { href: '/processos?area=instalacao', label: 'Instalação', icon: Wrench, grupo: 'Processos', masterOnly: true },
   { href: '/processos?area=orcamentos', label: 'Orçamentos', icon: FileText, grupo: 'Processos', masterOnly: true },
 
+  { href: '/consultoria/central', label: 'Central de Consultoria', icon: BookOpen, grupo: 'Consultoria' },
+
   { href: '/assistencias', label: 'Assistências', icon: Wrench, grupo: 'Assistência' },
 
   { href: '/cadastros', label: 'Cadastros 360', icon: PackageSearch, grupo: 'Cadastros' },
@@ -96,6 +98,7 @@ export const GRUPOS_ORDEM_GUIAS = [
   'Financeiro',
   'RH',
   'Processos',
+  'Consultoria',
   'Assistência',
   'Cadastros',
 ]
