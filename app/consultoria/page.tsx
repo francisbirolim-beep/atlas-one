@@ -144,6 +144,8 @@ export default function ConsultoriaPage() {
           <span className="inline-flex items-center gap-1 font-semibold"><FileCheck2 size={15}/> Nenhum lançamento do Financeiro é alterado</span>
         </div>
 
+        {master&&<Link href="/relatorios/esquadrifacio/book?consultoria=1" className="flex items-center gap-2 rounded-xl border border-blue-200 bg-white p-4 font-semibold text-blue-700"><BookOpen size={20}/> Gerar caderno atualizado com dados do Atlas / Salvar PDF</Link>}
+
         {pendente && <div role="status" className="rounded-xl border bg-white p-6 text-sm text-slate-600">Carregando documentos protegidos...</div>}
         {erro && <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">{erro}</div>}
 
