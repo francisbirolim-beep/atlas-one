@@ -1,6 +1,7 @@
 import { supabase } from './supabase'
 import { tokenAtual } from './auth'
 import { ehWVetroVendidoValidado } from './medicaoVendaElegivel'
+import { usoContramarcoAutomatico } from './contramarcoRegrasCorte'
 import { descricaoItemMedicao, identificarItensMedicao } from './medicaoDescricao'
 import {
     MedicaoColuna, MedicaoFinal, MedicaoItem, TipologiaCampoExtra, TipoValorCampoExtra,
@@ -336,7 +337,11 @@ export async function criarMedicaoDoOrcamento(
                     foto_larguras_url: it.foto_larguras_url || null,
                     foto_alturas_url: it.foto_alturas_url || null,
                     referencia_vista: it.referencia_vista || null,
-                    contramarco: it.contramarco || null,
+                    contramarco: tipoMedicao === 'contramarco'
+                      ? usoContramarcoAutomatico({ ...it, descricao: descricaoItemMedicao(it) })
+                      : it.contramarco || null,
+                    ...(tipoMedicao === 'contramarco' && usoContramarcoAutomatico({ ...it, descricao: descricaoItemMedicao(it) }) === 'nao'
+                      ? { medido: true, status_medicao: 'concluida' } : {}),
                     cadeirinha: (it as any).cadeirinha || null,
                     descricao: descricaoItemMedicao(it),
                     observacoes_medicao: it.observacao_producao || null,
