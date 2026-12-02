@@ -221,6 +221,8 @@ export default function Sidebar() {
   const entradaNfCombina = podeLancarNF && (!termo || correspondePesquisaAtlas(termo, 'Entrada de Nota Fiscal', 'Compras', '/compras/entrada'))
   const relatoriosCombina = !termo || correspondePesquisaAtlas(termo, 'Relatórios', 'Geral', '/relatorios')
   const consultoriaCombina = usuario?.role === 'master' && (!termo || correspondePesquisaAtlas(termo, 'Esquadrifácio', 'Relatórios gerenciais', '/relatorios/esquadrifacio'))
+  const contabilCombina = usuario?.role === 'master' && (!termo || correspondePesquisaAtlas(termo, 'Contabilidade', 'Fechamento contábil', '/contabilidade'))
+  const especialistasCombina = usuario?.role === 'master' && (!termo || correspondePesquisaAtlas(termo, 'Consultoria especializada', 'Tributária RH Jurídica', '/consultoria/especialistas'))
   const iaCombina = !termo || correspondePesquisaAtlas(termo, 'IA Atlas', 'Inteligência Artificial', '/atlas-ia')
   const supervisaoIaCombina = usuario?.role === 'master' && (!termo || correspondePesquisaAtlas(termo, 'Supervisão da IA', 'Inteligência Artificial', '/atlas-ia/supervisao'))
   // O Kanban tem um acesso próprio, mas cada item preserva a permissão da rota original.
@@ -248,7 +250,7 @@ export default function Sidebar() {
   }, [gruposVisiveis, balcaoCombina, entradaNfCombina])
 
   const mostrarAdmin = usuario?.role === 'master' && (adminAberto || !!termo)
-  const semResultados = !inicioCombina && !balcaoCombina && !entradaNfCombina && !relatoriosCombina && !consultoriaCombina && !iaCombina && !supervisaoIaCombina
+  const semResultados = !inicioCombina && !balcaoCombina && !entradaNfCombina && !relatoriosCombina && !consultoriaCombina && !contabilCombina && !especialistasCombina && !iaCombina && !supervisaoIaCombina
     && gruposVisiveis.length === 0 && !kanbanCombina
     && atalhosVisiveis.length === 0
     && (!usuario || usuario.role !== 'master' || adminVisiveis.length === 0)
@@ -339,6 +341,9 @@ export default function Sidebar() {
               </div>}
             </section>
           )}
+
+          {contabilCombina && <Link href="/contabilidade" className="flex items-center gap-2 rounded-lg px-3 py-2 text-[13px] font-semibold text-slate-600 hover:bg-slate-100"><BarChart3 size={16}/> Contabilidade</Link>}
+          {especialistasCombina && <Link href="/consultoria/especialistas" className="flex items-center gap-2 rounded-lg px-3 py-2 text-[13px] font-semibold text-slate-600 hover:bg-slate-100"><BookOpen size={16}/> Consultoria especializada</Link>}
 
           {(iaCombina || supervisaoIaCombina) && (
             <section>
