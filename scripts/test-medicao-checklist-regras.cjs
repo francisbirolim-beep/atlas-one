@@ -8,7 +8,8 @@ function load(path, requireFn = () => ({})) {
   return context.exports
 }
 const regras = load('lib/medicaoChecklistRegras.ts')
-const v2 = load('lib/medicaoChecklistV2.ts', name => name.includes('medicaoChecklistRegras') ? regras : {})
+const comprovacao = load('lib/medicaoComprovacao.ts')
+const v2 = load('lib/medicaoChecklistV2.ts', name => name.includes('medicaoChecklistRegras') ? regras : name.includes('medicaoComprovacao') ? comprovacao : {})
 const item = {id:'a',tipo_esquadria:'l_suprema_janela_de_correr_02_folhas',quantidade:1,campos_extras:{}}
 let campos = regras.camposAplicaveis([],item)
 assert.ok(campos.some(c => c.chave === 'peitoril_mm' && c.obrigatorio))
