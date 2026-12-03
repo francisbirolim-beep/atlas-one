@@ -68,7 +68,8 @@ export async function GET(req:NextRequest){
    pagar?supabaseAdmin.from('compras_nfs').select('id,numero,fornecedor_id,fornecedor_nome,data_emissao').eq('empresa_id',u.empresa_id).order('created_at',{ascending:false}).limit(250):Promise.resolve({data:[],error:null})
   ])
   const all=[forn,cli,plano,obras,compras];if(all.some(v=>v.error))return erro('Falha ao consultar cadastros do Financeiro.',500)
-  return NextResponse.json({ok:true,fornecedores:forn.data||[],clientes:cli.data||[],planoContas:plano.data||[],obras:obras.data||[],compras:compras.data||[],grupos:TITULOS_GRUPOS,modelosPlano:PLANO_CONTAS_PADRAO})
+  const rh=pagar?await supabaseAdmin.from('rh_pessoas').select('id,nome').eq('empresa_id',u.empresa_id).eq('ativo',true).in('tipo',['funcionario','prestador','terceiro']).order('nome').limit(2000):{data:[],error:null}
+  return NextResponse.json({ok:true,colaboradores:rh.data||[],erroColaboradores:rh.error?'Cadastro RH indisponível.':null,fornecedores:forn.data||[],clientes:cli.data||[],planoContas:plano.data||[],obras:obras.data||[],compras:compras.data||[],grupos:TITULOS_GRUPOS,modelosPlano:PLANO_CONTAS_PADRAO})
  }catch(e){console.error('cadastros financeiro',e);return erro('Não foi possível carregar os cadastros.',500)}
 }
 
@@ -189,12 +190,16 @@ export async function POST(req:NextRequest){
   if(tipo==='pagar'){
    const categoriaId=str(b.categoriaId,60)
    if(!uuid.test(categoriaId))return erro('Escolha uma categoria do plano de contas/DRE.')
+   const vinculo=str(b.tipoBeneficiario,30)||'fornecedor'
+   if(!['fornecedor','colaborador'].includes(vinculo))return erro('Tipo de beneficiário inválido.')
+   const colaborador=vinculo==='colaborador'
+   if(colaborador&&b.compraId)return erro('Colaborador não pode ser vinculado a compra.')
    const [forn,cat]=await Promise.all([
-    supabaseAdmin.from('fornecedores').select('id,nome').eq('empresa_id',u.empresa_id).eq('id',identificador).eq('ativo',true).maybeSingle(),
+    colaborador?supabaseAdmin.from('rh_pessoas').select('id,nome').eq('empresa_id',u.empresa_id).eq('id',identificador).eq('ativo',true).in('tipo',['funcionario','prestador','terceiro']).maybeSingle():supabaseAdmin.from('fornecedores').select('id,nome').eq('empresa_id',u.empresa_id).eq('id',identificador).eq('ativo',true).maybeSingle(),
     supabaseAdmin.from('financeiro_plano_contas').select('id,grupo').eq('empresa_id',u.empresa_id).eq('id',categoriaId).eq('ativo',true).maybeSingle()
    ])
    if(forn.error||cat.error)throw forn.error||cat.error
-   if(!forn.data||!cat.data)return erro('Fornecedor ou categoria não pertence à empresa.',404)
+   if(!forn.data||!cat.data)return erro('Beneficiário ou categoria não pertence à empresa.',404)
    const notaId=str(b.compraId,60)
    let compraDescricao=''
    if(notaId){
@@ -210,11 +215,11 @@ export async function POST(req:NextRequest){
     // por parcela. A referência fica documentada sem duplicar vínculo fiscal automático.
    }
    if(documento){
-     const possiveis=await supabaseAdmin.from('financeiro_contas_pagar').select('id,vencimento,valor').eq('empresa_id',u.empresa_id).eq('fornecedor_id',identificador).eq('documento',documento).neq('status','cancelado').limit(100)
+     const possiveis=await supabaseAdmin.from('financeiro_contas_pagar').select('id,vencimento,valor').eq('empresa_id',u.empresa_id).eq(colaborador?'rh_pessoa_id':'fornecedor_id',identificador).eq('documento',documento).neq('status','cancelado').limit(100)
      if(possiveis.error)throw possiveis.error
-     if((possiveis.data||[]).some(c=>parcelas.vencimentos!.includes(c.vencimento)))return erro('Já existe título deste fornecedor com o mesmo documento e vencimento. Confira antes de lançar novamente.',409)
+     if((possiveis.data||[]).some(c=>parcelas.vencimentos!.includes(c.vencimento)))return erro('Já existe título deste beneficiário com o mesmo documento e vencimento. Confira antes de lançar novamente.',409)
    }
-   const registros=parcelas.parcelas!.map((valor,i)=>({id:ids[i],empresa_id:u.empresa_id,fornecedor_id:forn.data!.id,fornecedor_nome:forn.data!.nome,documento:documento||null,parcela:`${i+1}/${parcelas.quantidade}`,descricao:descricao||null,data_emissao:str(b.dataEmissao,10),vencimento:parcelas.vencimentos![i],valor,status:'aberto',forma_pagamento_prevista:forma||null,origem:'lancamento_manual',observacoes:[obs,compraDescricao].filter(Boolean).join(' | ')||null,criado_por_id:u.id,criado_por_nome:u.nome}))
+   const registros=parcelas.parcelas!.map((valor,i)=>({id:ids[i],empresa_id:u.empresa_id,fornecedor_id:colaborador?null:forn.data!.id,...(colaborador?{rh_pessoa_id:forn.data!.id}:{}),fornecedor_nome:forn.data!.nome,documento:documento||null,parcela:`${i+1}/${parcelas.quantidade}`,descricao:descricao||null,data_emissao:str(b.dataEmissao,10),vencimento:parcelas.vencimentos![i],valor,status:'aberto',forma_pagamento_prevista:forma||null,origem:'lancamento_manual',observacoes:[obs,compraDescricao].filter(Boolean).join(' | ')||null,criado_por_id:u.id,criado_por_nome:u.nome}))
    const {data:novos,error}=await supabaseAdmin.from('financeiro_contas_pagar').upsert(registros,{onConflict:'id',ignoreDuplicates:true}).select('id')
    if(error)throw error
    const classificados=ids.map(id=>({empresa_id:u.empresa_id,conta_pagar_id:id,plano_conta_id:categoriaId,classificado_por_id:u.id,classificado_por_nome:u.nome}))
