@@ -11,6 +11,7 @@ async function buscarTodasLinhas(tabela: string): Promise<any[]> {
           const { data, error } = await supabaseAdmin
             .from(tabela)
             .select('*')
+            .order('id', { ascending: true })
             .range(from, from + tamanhoPagina - 1)
           if (error) throw new Error(`Erro ao ler ${tabela}: ${error.message}`)
           if (!data || data.length === 0) break
