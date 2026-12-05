@@ -90,3 +90,15 @@ export function enderecoCompletoObra(obra: {
   const local = partes.join(', ')
   return local && cep && !local.includes(cep) ? `${local} · CEP ${cep}` : local
 }
+
+// Apenas a localização da própria obra, nunca o endereço residencial do cliente.
+export function dadosLocalizacaoObra(obra: Parameters<typeof enderecoCompletoObra>[0] & {observacoes?:string|null}) {
+  const coordenadas=localizacaoRegistradaNaObra(obra.observacoes)
+  const endereco=enderecoCompletoObra(obra)
+  const rua=decomporEnderecoObra(obra.endereco,obra.numero_endereco,obra.cep).rua
+  // Não transformar campos genéricos de cadastros antigos em uma rota para outro local.
+  const chaveRua=rua.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim()
+  const ruaIdentificada=!!chaveRua&&!/^(?:rua|avenida|av|estrada|rodovia|sitio|fazenda|rancho|zona rural|sem endereco|endereco a confirmar|nao informado|a confirmar|s n|sn)(?: (?:s n|sn|sem numero|a confirmar))?$/.test(chaveRua)
+  const destino=coordenadas || (ruaIdentificada && (obra.cidade?.trim()||/^\d{5}-?\d{3}$/.test(obra.cep?.trim()||'')) ? endereco+', Brasil' : '')
+  return {coordenadas,endereco,url:destino?'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(destino):null,rota:destino?'https://www.google.com/maps/dir/?api=1&destination='+encodeURIComponent(destino):null}
+}

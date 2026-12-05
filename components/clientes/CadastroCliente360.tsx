@@ -1,4 +1,5 @@
 'use client'
+import LocalizacaoObra from '@/components/clientes/LocalizacaoObra'
 
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
@@ -267,6 +268,7 @@ export default function CadastroCliente360({ cliente, obras, onAtualizado, podeE
               </Link>
             </div>
           </div>
+          <LocalizacaoObra obra={obra}/>
         </article>)}
         {mensagemObra&&<p role="status" className="flex items-center gap-2 text-sm text-emerald-700"><CheckCircle2 size={15}/>{mensagemObra}</p>}
         {obraAberta&&<form onSubmit={salvarObra} className="rounded-xl border border-blue-200 bg-blue-50/40 p-4">

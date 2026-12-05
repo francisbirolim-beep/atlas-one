@@ -1,4 +1,5 @@
 'use client'
+import LocalizacaoObra from '@/components/clientes/LocalizacaoObra'
 
 import { useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
@@ -461,6 +462,7 @@ export default function Cliente360Dashboard({ clienteId }: Props) {
             const receberObra = contasObra.reduce((s, c) => s + saldoConta(c), 0)
             const orcadoObra = orcamentos.filter(x => x.obra_id === o.id).reduce((s, x) => s + Number(x.valor_estimado || 0), 0) + balcaoOrcamentos.filter(x => x.obra_id === o.id).reduce((s, x) => s + Number(x.valor_estimado || 0), 0)
             return <div key={o.id} className="rounded-2xl border border-slate-200 p-4 hover:border-brand-navy/40"><div className="flex items-start justify-between gap-3"><div><p className="text-lg font-bold text-slate-800">{o.nome}</p><p className="mt-1 text-xs text-slate-500">Obra #{o.numero}{o.bairro ? ` · ${o.bairro}` : ''}{o.cidade ? ` · ${o.cidade}` : ''}</p></div><span className={`rounded-full px-2 py-1 text-xs font-semibold ${statusObra[o.status]?.cls || 'bg-slate-100 text-slate-600'}`}>{statusObra[o.status]?.label || statusLabel(o.status)}</span></div>
+              <LocalizacaoObra obra={o}/>
               <div className="mt-4 grid grid-cols-3 gap-2 text-center"><div className="rounded-lg bg-slate-50 p-2"><p className="text-[11px] text-slate-400">Orçado</p><p className="text-xs font-bold">{moeda(orcadoObra)}</p></div><div className="rounded-lg bg-slate-50 p-2"><p className="text-[11px] text-slate-400">A receber</p><p className="text-xs font-bold text-brand-teal">{moeda(receberObra)}</p></div><div className="rounded-lg bg-slate-50 p-2"><p className="text-[11px] text-slate-400">Previsão</p><p className="text-xs font-bold">{dataBR(o.previsao_entrega)}</p></div></div>
               <div className="mt-4 flex flex-wrap gap-2"><Link href={`/orcamento-rapido?cliente=${cliente.id}&obra=${o.id}`} className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-brand-navy">Novo orçamento</Link><Link href={`/assistencia?cliente=${cliente.id}&obra=${o.id}`} className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-600">Assistência</Link><button onClick={() => { setRecebimentoForm(f => ({ ...f, obraId: o.id })); setModalRecebimento(true) }} className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-600">Recebimento</button></div>
             </div>

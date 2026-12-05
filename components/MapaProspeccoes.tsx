@@ -1,6 +1,8 @@
 'use client'
 
 import { useEffect, useMemo, useRef, useState } from 'react'
+import regiaoComercial from '@/lib/dados/regiao-comercial-200km.json'
+import {linkGoogleTerritorio} from '@/lib/territorioComercial'
 import type { Prospeccao } from '@/lib/prospeccao'
 import type { RegistroMapaGeral } from '@/lib/mapaGeral'
 import { STATUS_PROSPECCAO } from '@/lib/prospeccao'
@@ -155,12 +157,13 @@ function gerarPopupBairro(grupo: GrupoBairro) {
 }
 
 export default function MapaProspeccoes({
-  registros, orcamentos = [], carregandoOrcamentos = false, avisoOrcamentos = '',
+  registros, orcamentos = [], carregandoOrcamentos = false, avisoOrcamentos = '', municipioInicial,
 }: {
   registros: Prospeccao[]
   orcamentos?: RegistroMapaGeral[]
   carregandoOrcamentos?: boolean
   avisoOrcamentos?: string
+  municipioInicial?: {uf:string;id:string}
 }) {
   const elemento = useRef<HTMLDivElement>(null)
   const mapaRef = useRef<import('leaflet').Map | null>(null)
@@ -168,6 +171,43 @@ export default function MapaProspeccoes({
   const [erroMapa, setErroMapa] = useState('')
   const [emTelaCheia, setEmTelaCheia] = useState(false)
   const [mostrarOrcamentos, setMostrarOrcamentos] = useState(true)
+  const [ufMunicipio,setUfMunicipio]=useState(municipioInicial?.uf||'SP')
+  const municipioPendente=useRef(municipioInicial)
+  const [municipios,setMunicipios]=useState<{id:string;nome:string}[]>([])
+  const [municipio,setMunicipio]=useState('')
+  function selecionarMunicipioRegional(id:string){
+    const m=regiaoComercial.municipios.find(m=>m.id===id)
+    if(!m)return
+    if(m.id===municipio)return
+    setLimiteMunicipal(null)
+    if(m.uf===ufMunicipio){setMunicipio(m.id);return}
+    municipioPendente.current={uf:m.uf,id:m.id}
+    setUfMunicipio(m.uf)
+  }
+  const [limiteMunicipal,setLimiteMunicipal]=useState<import('geojson').FeatureCollection|null>(null)
+  const [avisoMunicipio,setAvisoMunicipio]=useState('')
+  const [consultandoMunicipio,setConsultandoMunicipio]=useState(false)
+  useEffect(()=>{
+    const abort=new AbortController()
+    setMunicipios([]);setMunicipio('');setLimiteMunicipal(null);setAvisoMunicipio('')
+    fetch('/api/geocodificacao/municipios?uf='+ufMunicipio,{signal:abort.signal})
+      .then(async r=>{if(!r.ok)throw Error();return r.json()})
+      .then((d:{id:string;nome:string}[])=>{if(!abort.signal.aborted){setMunicipios(d);const inicial=municipioPendente.current;if(inicial?.uf===ufMunicipio){municipioPendente.current=undefined;if(d.some(m=>m.id===inicial.id))setMunicipio(inicial.id);else setAvisoMunicipio('Município não encontrado no estado informado.')}}})
+      .catch(()=>{if(!abort.signal.aborted)setAvisoMunicipio('Lista do IBGE indisponível. O mapa de obras permanece disponível.')})
+    return ()=>abort.abort()
+  },[ufMunicipio])
+  useEffect(()=>{
+    if(!municipio){setConsultandoMunicipio(false);return}
+    const abort=new AbortController()
+    setConsultandoMunicipio(true);setAvisoMunicipio('')
+    fetch('/api/geocodificacao/municipios?id='+municipio,{signal:abort.signal})
+      .then(async r=>{if(!r.ok)throw Error();return r.json()})
+      .then(d=>{if(!abort.signal.aborted)setLimiteMunicipal(d)})
+      .catch(()=>{if(!abort.signal.aborted)setAvisoMunicipio('Contorno indisponível. Os pinos existentes foram preservados.')})
+      .finally(()=>{if(!abort.signal.aborted)setConsultandoMunicipio(false)})
+    return ()=>abort.abort()
+  },[municipio])
+
 
   const pontos = useMemo(() => pontosValidos(registros), [registros])
   const pontosVisiveis = useMemo(() => pontos.filter(p => !filtroSituacao || p.classificacao === filtroSituacao), [pontos, filtroSituacao])
@@ -196,7 +236,7 @@ export default function MapaProspeccoes({
     let resize: ResizeObserver | undefined
 
     async function iniciar() {
-      if (!elemento.current || todosPontos.length === 0) return
+      if (!elemento.current || (todosPontos.length === 0 && !limiteMunicipal)) return
       try {
         const L = await import('leaflet')
         if (!ativo || !elemento.current) return
@@ -299,7 +339,14 @@ export default function MapaProspeccoes({
         }
         map.on('zoomend', desenhar)
         const limites = L.latLngBounds(todosPontos.map(p => [p.latitude, p.longitude] as [number, number]))
-        if (todosPontos.length === 1) map.setView(limites.getCenter(), 13)
+        if(limiteMunicipal){
+          const contorno=L.geoJSON(limiteMunicipal,{interactive:false,style:{color:'#2563eb',weight:2,fillOpacity:0.04}}).addTo(map)
+          const limitesMunicipio=contorno.getBounds()
+          if(limitesMunicipio.isValid())map.fitBounds(limitesMunicipio,{padding:[24,24],maxZoom:15})
+          else if(limites.isValid())map.fitBounds(limites,{maxZoom:13})
+          else map.setView([-14,-52],4)
+        }
+        else if (todosPontos.length === 1) map.setView(limites.getCenter(), 13)
         else map.fitBounds(limites, { padding: [55, 55], maxZoom: 13 })
         desenhar()
         requestAnimationFrame(() => { if (ativo) map.invalidateSize() })
@@ -320,7 +367,7 @@ export default function MapaProspeccoes({
       if (mapaRef.current === mapa) mapaRef.current = null
       if (mapa) mapa.remove()
     }
-  }, [pontosVisiveis, pontosOrcamentos, todosPontos, gruposBairro])
+  }, [pontosVisiveis, pontosOrcamentos, todosPontos, gruposBairro, limiteMunicipal])
 
   useEffect(() => {
     function sincronizarTelaCheia() {
@@ -435,13 +482,23 @@ export default function MapaProspeccoes({
         </button>
         <button type="button" onClick={verTudo} disabled={!todosPontos.length}
           className="rounded-lg border px-3 py-2 text-xs font-bold text-slate-700 disabled:opacity-50">Ver todos os bairros</button>
-        <button type="button" onClick={() => void alternarTelaCheia()} disabled={!todosPontos.length}
+        <button type="button" onClick={() => void alternarTelaCheia()} disabled={!todosPontos.length&&!limiteMunicipal}
           className="rounded-lg border px-3 py-2 text-xs font-bold text-slate-700 disabled:opacity-50">{emTelaCheia ? 'Sair da tela cheia' : 'Tela cheia'}</button>
-        <button type="button" onClick={abrirGoogleMaps} disabled={!todosPontos.length}
+        <button type="button" onClick={abrirGoogleMaps} disabled={!todosPontos.length&&!limiteMunicipal}
           className="rounded-lg border px-3 py-2 text-xs font-bold text-blue-700 disabled:opacity-50">Google Maps / Satélite ↗</button>
       </div>
 
-      {todosPontos.length > 0 ? (
+      <div className="flex flex-wrap items-center gap-2 rounded-xl border p-3 text-xs">
+        <strong>Mapa municipal — IBGE</strong>
+        {municipio&&municipios.some(m=>m.id===municipio)&&<a href={linkGoogleTerritorio(municipios.find(m=>m.id===municipio)!.nome,ufMunicipio)} target="_blank" rel="noopener noreferrer" className="rounded border border-blue-300 px-3 py-2 font-semibold text-blue-700">Abrir município no Google Maps</a>}
+        <label className="flex min-w-0 max-w-full flex-col gap-1"><span>Região comercial · até 200 km de José Bonifácio ({regiaoComercial.municipios.length} municípios)</span><select aria-label="Município da região comercial" value={regiaoComercial.municipios.some(m=>m.id===municipio)?municipio:''} onChange={e=>selecionarMunicipioRegional(e.target.value)} className="max-w-full rounded border p-2"><option value="">Selecionar cidade próxima…</option>{regiaoComercial.municipios.map(m=><option key={m.id} value={m.id}>{m.nome} / {m.uf} — {m.km.toLocaleString('pt-BR')} km</option>)}</select><span className="text-slate-500">Distância em linha reta entre sedes municipais; mapa sob demanda.</span></label>
+        <select aria-label="Estado do município" value={ufMunicipio} onChange={e=>{municipioPendente.current=undefined;setUfMunicipio(e.target.value)}} className="rounded border p-2">{'AC AL AP AM BA CE DF ES GO MA MT MS MG PA PB PR PE PI RJ RN RS RO RR SC SE SP TO'.split(' ').map(uf=><option key={uf}>{uf}</option>)}</select>
+        <select aria-label="Município do IBGE" value={municipio} onChange={e=>{setLimiteMunicipal(null);setMunicipio(e.target.value)}} className="min-w-0 max-w-full rounded border p-2"><option value="">Escolher município…</option>{municipios.map(m=><option key={m.id} value={m.id}>{m.nome}</option>)}</select>
+        {consultandoMunicipio&&<span role="status">Consultando contorno…</span>}
+        {avisoMunicipio&&<span role="alert">{avisoMunicipio}</span>}
+        <span className="text-slate-500">Contorno municipal oficial; os pinos e filtros comerciais não são alterados.</span>
+      </div>
+      {todosPontos.length > 0 || limiteMunicipal ? (
         <div ref={elemento} className="relative isolate h-[540px] w-full overflow-hidden rounded-xl border bg-slate-100 md:h-[620px]"
           aria-label="Mapa interativo com ruas e pinos de prospecções e orçamentos com GPS"
           style={{ zIndex: 0 }} />
