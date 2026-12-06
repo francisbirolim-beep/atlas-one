@@ -1,3 +1,4 @@
+
 create table if not exists public.prospeccao_permissoes_usuarios (
   empresa_id uuid not null default private.current_empresa_id() references public.empresas(id),
   usuario_id uuid not null references public.usuarios(id) on delete cascade,

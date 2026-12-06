@@ -1,0 +1,94 @@
+{
+  "data": "2026-12-05",
+  "aplicadas_conferidas": 428,
+  "novos_arquivos_historicos": 9,
+  "originais_preservados": [
+    {
+      "arquivo": "20261119181333_prospeccao_fotos_local_privadas_v1.sql",
+      "sha256": "dd41b86683ab3c1530ac2d6d21c5cc3ebef2cbd9d4a14e1770a322b3f75ce4a1",
+      "md5": "5f83f7ac7486efb232c55baf10768cc6"
+    },
+    {
+      "arquivo": "20261124163814_prospeccao_mapa_autorizacao_assumir_v1.sql",
+      "sha256": "80fa137f06288c33cffe6d8b424fb642b2a64d7781fb9a6dad55563915b6005b",
+      "md5": "d8e299feb7222c3a4eca346b303401ba"
+    },
+    {
+      "arquivo": "20261125113604_atlas_chat_base_aditiva_revisada.sql",
+      "sha256": "3587d9c09765c7365bb5042286f416b97b976302d8d5d6fbd36561b67d905e9b",
+      "md5": "de868d8b226e1685348692bf5cd7b24a"
+    },
+    {
+      "arquivo": "20261125143340_atlas_chat_nomes_pessoais.sql",
+      "sha256": "5b8c8faecde720f707d21204e7a6976da50dc10d3955ed06d42d1121eb289351",
+      "md5": "b2c5ed220171dcb4c53a16b68362ed51"
+    },
+    {
+      "arquivo": "20261125155717_atlas_chat_arrobas.sql",
+      "sha256": "fadf1b60c2d135d37e1174586c667d4fd630ab4d85a820ac1f58940520c08067",
+      "md5": "4c3465eef5246f79b6d8e0eaa0316008"
+    },
+    {
+      "arquivo": "20261125160612_atlas_chat_entrada_permissoes.sql",
+      "sha256": "9319b19d05894776cc6a2b680d8b695fe327ac7adacef90de83a451a21740346",
+      "md5": "62182fc4f54a9786401285703af966d8"
+    }
+  ],
+  "pendentes_nao_executadas": [
+    "20261012151500_producao_separacao_por_peca_v1.sql",
+    "20261013105200_whatsapp_conexao_autorizacao_e_pausa.sql",
+    "20261013111500_whatsapp_pedido_reconectar_gateway.sql",
+    "20261013175000_recebimento_venda_autorizado_v1.sql",
+    "20261013182000_venda_cmv_edicao_auditoria_v1.sql",
+    "20261013222000_venda_cmv_recebimentos_peso_valor_v1.sql",
+    "20261014020500_venda_cmv_destino_etapa_v1.sql",
+    "20261015173000_compras_nf_vinculo_pedidos_v1.sql",
+    "20261015183000_compras_solicitacoes_agrupadas_v1.sql",
+    "20261015235000_compras_destino_por_item_v1.sql",
+    "20261016010000_compras_cancelamento_auditoria_item_v1.sql",
+    "20261016020000_compras_destinacao_recebimento_v1.sql",
+    "20261016053000_kanban_layout_visual_seguro_v1.sql",
+    "20261016063000_kanban_layout_permissoes_por_usuario_v1.sql",
+    "20261016090000_compras_identificacao_aprendizado_v1.sql",
+    "20261016101500_entrada_manual_romaneio_v1.sql",
+    "20261016102500_entrada_manual_romaneio_destinos_financeiro.sql",
+    "20261016112500_venda_conferencia_valor_wvetro_v1.sql",
+    "20261016130000_compras_cancelamento_pedido_agrupado_v1.sql",
+    "20261016140500_entrada_manual_parcelas_previstas.sql",
+    "20261019102000_venda_cmv_recebimentos_unidades_v2.sql",
+    "20261027115146_venda_correcao_com_parcela_e_recebimentos_master.sql",
+    "20261027130007_kanban_obra_cards_auditados_20261027.sql",
+    "20261027170000_conferencia_independente_wvetro_atlas_pagamentos_v1.sql",
+    "20261027203000_conferencia_financeira_respeitar_permissoes_v1.sql",
+    "20261028104500_inativacao_clientes_permissoes_auditoria.sql",
+    "20261028120000_kanban_comercial_retirada_auditada_v1.sql",
+    "20261103210000_compras_cliente_avulso_cotacoes_comparativo.sql",
+    "20261103233500_clientes_unificacao_segura.sql",
+    "20261104222000_venda_preparacao_compras_isolada.sql",
+    "20261109150000_evento_conclusoes_usuario_v1.sql",
+    "20261109160000_tarefa_lembretes_usuario_v1.sql",
+    "20261110110000_kanban_principal_movimento_visual.sql",
+    "20261110140000_kanban_colunas_compartilhadas_20261110.sql",
+    "20261110170000_kanban_geral_permissoes_contextuais_20261110.sql",
+    "20261110235500_venda_exclusao_usuarios_permitidos_motivo.sql",
+    "20261111003000_kanban_status_por_etapa_v1.sql",
+    "20261111183005_chat_interno_reacoes_20261111.sql",
+    "20261114150000_tarefas_equipe_colaborativas.sql",
+    "20261114221500_kanban_comercial_movimento_sem_validacao.sql",
+    "20261117155000_kanban_comercial_mesclagem_auditada_v1.sql",
+    "20261117155100_whatsapp_orcamento_intake_relogio_idempotencia_v1.sql",
+    "20261117163000_kanban_comercial_mesclagem_editores_v2.sql",
+    "20261117185500_kanban_mesclagem_multiplos_cards_v2.sql",
+    "20261118112500_rh_pessoas_holerites_isolados.sql",
+    "20261118142000_rh_adiantamentos_modelo_duplicado.sql",
+    "20261120091500_assistencia_itens_parciais_fotos.sql",
+    "20261124235000_medicao_contramarco_local_v1.sql",
+    "20261125090000_contramarco_comercial_v1.sql",
+    "20261201121800_delegacao_estorno_recebimento_nominal.sql"
+  ],
+  "conversao": {
+    "versao": "20261206004729",
+    "md5": "6c5f5073d25ae000e192abf39d5f83a4",
+    "isolamento": "apenas esta migração foi aplicada via Supabase; sem db push em lote"
+  }
+}

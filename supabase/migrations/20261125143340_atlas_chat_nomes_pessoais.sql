@@ -1,4 +1,3 @@
--- Aditivo: nome pessoal não altera cadastro, responsável, mensagem ou grupo.
 begin;
 set local lock_timeout='1s';
 set local statement_timeout='10s';

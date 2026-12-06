@@ -1,3 +1,4 @@
+
 create table if not exists public.prospeccao_fotos (
   id uuid primary key default gen_random_uuid(),
   empresa_id uuid not null default private.current_empresa_id() references public.empresas(id),

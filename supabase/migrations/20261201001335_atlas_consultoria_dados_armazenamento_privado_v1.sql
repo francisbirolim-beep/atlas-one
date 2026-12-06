@@ -1,0 +1,2 @@
+insert into storage.buckets (id,name,public,file_size_limit,allowed_mime_types) values ('atlas-consultoria-dados-privado','atlas-consultoria-dados-privado',false,524288,array['application/json']) on conflict (id) do nothing;
+create policy atlas_consultoria_dados_somente_servidor on storage.objects as restrictive for all to anon, authenticated using (bucket_id <> 'atlas-consultoria-dados-privado') with check (bucket_id <> 'atlas-consultoria-dados-privado');
