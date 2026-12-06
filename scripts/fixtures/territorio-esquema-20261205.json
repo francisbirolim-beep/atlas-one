@@ -1,0 +1,1667 @@
+{
+  "funcoes": [
+    "CREATE OR REPLACE FUNCTION private.current_empresa_id()\n RETURNS uuid\n LANGUAGE sql\n STABLE SECURITY DEFINER\n SET search_path TO ''\nAS $function$\n  select u.empresa_id\n  from public.usuarios u\n  where u.id = (select auth.uid())\n  limit 1\n$function$\n",
+    "CREATE OR REPLACE FUNCTION private.is_master_atlas()\n RETURNS boolean\n LANGUAGE sql\n STABLE SECURITY DEFINER\n SET search_path TO ''\nAS $function$\n  select exists(\n    select 1 from public.usuarios u\n    where u.id=auth.uid()\n      and u.empresa_id=private.current_empresa_id()\n      and u.role='master'\n  );\n$function$\n"
+  ],
+  "indices": [
+    "CREATE UNIQUE INDEX idx_clientes_whatsapp ON public.clientes USING btree (whatsapp) WHERE ((whatsapp IS NOT NULL) AND (whatsapp <> ''::text))"
+  ],
+  "tabelas": [
+    {
+      "nome": "cadastro_pendencias",
+      "colunas": [
+        {
+          "nome": "id",
+          "tipo": "uuid",
+          "gerada": "",
+          "padrao": "gen_random_uuid()",
+          "identidade": "",
+          "obrigatorio": true
+        },
+        {
+          "nome": "empresa_id",
+          "tipo": "uuid",
+          "gerada": "",
+          "padrao": "private.current_empresa_id()",
+          "identidade": "",
+          "obrigatorio": true
+        },
+        {
+          "nome": "tipo",
+          "tipo": "text",
+          "gerada": "",
+          "padrao": null,
+          "identidade": "",
+          "obrigatorio": true
+        },
+        {
+          "nome": "status",
+          "tipo": "text",
+          "gerada": "",
+          "padrao": "'pendente'::text",
+          "identidade": "",
+          "obrigatorio": true
+        },
+        {
+          "nome": "prioridade",
+          "tipo": "text",
+          "gerada": "",
+          "padrao": "'normal'::text",
+          "identidade": "",
+          "obrigatorio": true
+        },
+        {
+          "nome": "titulo",
+          "tipo": "text",
+          "gerada": "",
+          "padrao": null,
+          "identidade": "",
+          "obrigatorio": true
+        },
+        {
+          "nome": "descricao",
+          "tipo": "text",
+          "gerada": "",
+          "padrao": null,
+          "identidade": "",
+          "obrigatorio": false
+        },
+        {
+          "nome": "origem",
+          "tipo": "text",
+          "gerada": "",
+          "padrao": "'atlas'::text",
+          "identidade": "",
+          "obrigatorio": true
+        },
+        {
+          "nome": "chave_unica",
+          "tipo": "text",
+          "gerada": "",
+          "padrao": null,
+          "identidade": "",
+          "obrigatorio": true
+        },
+        {
+          "nome": "cliente_id",
+          "tipo": "uuid",
+          "gerada": "",
+          "padrao": null,
+          "identidade": "",
+          "obrigatorio": false
+        },
+        {
+          "nome": "cliente_candidato_id",
+          "tipo": "uuid",
+          "gerada": "",
+          "padrao": null,
+          "identidade": "",
+          "obrigatorio": false
+        },
+        {
+          "nome": "dados",
+          "tipo": "jsonb",
+          "gerada": "",
+          "padrao": "'{}'::jsonb",
+          "identidade": "",
+          "obrigatorio": true
+        },
+        {
+          "nome": "criado_por_id",
+          "tipo": "uuid",
+          "gerada": "",
+          "padrao": null,
+          "identidade": "",
+          "obrigatorio": false
+        },
+        {
+          "nome": "criado_por_nome",
+          "tipo": "text",
+          "gerada": "",
+          "padrao": null,
+          "identidade": "",
+          "obrigatorio": false
+        },
+        {
+          "nome": "criado_em",
+          "tipo": "timestamp with time zone",
+          "gerada": "",
+          "padrao": "now()",
+          "identidade": "",
+          "obrigatorio": true
+        },
+        {
+          "nome": "atualizado_em",
+          "tipo": "timestamp with time zone",
+          "gerada": "",
+          "padrao": "now()",
+          "identidade": "",
+          "obrigatorio": true
+        },
+        {
+          "nome": "resolvido_em",
+          "tipo": "timestamp with time zone",
+          "gerada": "",
+          "padrao": null,
+          "identidade": "",
+          "obrigatorio": false
+        },
+        {
+          "nome": "resolvido_por_id",
+          "tipo": "uuid",
+          "gerada": "",
+          "padrao": null,
+          "identidade": "",
+          "obrigatorio": false
+        },
+        {
+          "nome": "resolvido_por_nome",
+          "tipo": "text",
+          "gerada": "",
+          "padrao": null,
+          "identidade": "",
+          "obrigatorio": false
+        }
+      ]
+    },
+    {
+      "nome": "clientes",
+      "colunas": [
+        {
+          "nome": "id",
+          "tipo": "uuid",
+          "gerada": "",
+          "padrao": "gen_random_uuid()",
+          "identidade": "",
+          "obrigatorio": true
+        },
+        {
+          "nome": "created_at",
+          "tipo": "timestamp with time zone",
+          "gerada": "",
+          "padrao": "now()",
+          "identidade": "",
+          "obrigatorio": false
+        },
+        {
+          "nome": "updated_at",
+          "tipo": "timestamp with time zone",
+          "gerada": "",
+          "padrao": "now()",
+          "identidade": "",
+          "obrigatorio": false
+        },
+        {
+          "nome": "nome",
+          "tipo": "text",
+          "gerada": "",
+          "padrao": null,
+          "identidade": "",
+          "obrigatorio": true
+        },
+        {
+          "nome": "whatsapp",
+          "tipo": "text",
+          "gerada": "",
+          "padrao": null,
+          "identidade": "",
+          "obrigatorio": false
+        },
+        {
+          "nome": "cidade",
+          "tipo": "text",
+          "gerada": "",
+          "padrao": null,
+          "identidade": "",
+          "obrigatorio": false
+        },
+        {
+          "nome": "cpf_cnpj",
+          "tipo": "text",
+          "gerada": "",
+          "padrao": null,
+          "identidade": "",
+          "obrigatorio": false
+        },
+        {
+          "nome": "data_nascimento",
+          "tipo": "date",
+          "gerada": "",
+          "padrao": null,
+          "identidade": "",
+          "obrigatorio": false
+        },
+        {
+          "nome": "endereco",
+          "tipo": "text",
+          "gerada": "",
+          "padrao": null,
+          "identidade": "",
+          "obrigatorio": false
+        },
+        {
+          "nome": "origem",
+          "tipo": "text",
+          "gerada": "",
+          "padrao": "'outros'::text",
+          "identidade": "",
+          "obrigatorio": false
+        },
+        {
+          "nome": "responsavel",
+          "tipo": "text",
+          "gerada": "",
+          "padrao": null,
+          "identidade": "",
+          "obrigatorio": false
+        },
+        {
+          "nome": "observacoes",
+          "tipo": "text",
+          "gerada": "",
+          "padrao": null,
+          "identidade": "",
+          "obrigatorio": false
+        },
+        {
+          "nome": "bairro",
+          "tipo": "text",
+          "gerada": "",
+          "padrao": null,
+          "identidade": "",
+          "obrigatorio": false
+        },
+        {
+          "nome": "cep",
+          "tipo": "text",
+          "gerada": "",
+          "padrao": null,
+          "identidade": "",
+          "obrigatorio": false
+        },
+        {
+          "nome": "email",
+          "tipo": "text",
+          "gerada": "",
+          "padrao": null,
+          "identidade": "",
+          "obrigatorio": false
+        },
+        {
+          "nome": "telefone",
+          "tipo": "text",
+          "gerada": "",
+          "padrao": null,
+          "identidade": "",
+          "obrigatorio": false
+        },
+        {
+          "nome": "apelido",
+          "tipo": "text",
+          "gerada": "",
+          "padrao": null,
+          "identidade": "",
+          "obrigatorio": false
+        },
+        {
+          "nome": "empresa_id",
+          "tipo": "uuid",
+          "gerada": "",
+          "padrao": "private.current_empresa_id()",
+          "identidade": "",
+          "obrigatorio": true
+        },
+        {
+          "nome": "ativo",
+          "tipo": "boolean",
+          "gerada": "",
+          "padrao": "true",
+          "identidade": "",
+          "obrigatorio": true
+        },
+        {
+          "nome": "mesclado_em_cliente_id",
+          "tipo": "uuid",
+          "gerada": "",
+          "padrao": null,
+          "identidade": "",
+          "obrigatorio": false
+        }
+      ]
+    },
+    {
+      "nome": "empresas",
+      "colunas": [
+        {
+          "nome": "id",
+          "tipo": "uuid",
+          "gerada": "",
+          "padrao": "gen_random_uuid()",
+          "identidade": "",
+          "obrigatorio": true
+        },
+        {
+          "nome": "nome",
+          "tipo": "text",
+          "gerada": "",
+          "padrao": null,
+          "identidade": "",
+          "obrigatorio": true
+        },
+        {
+          "nome": "slug",
+          "tipo": "text",
+          "gerada": "",
+          "padrao": null,
+          "identidade": "",
+          "obrigatorio": true
+        },
+        {
+          "nome": "ativo",
+          "tipo": "boolean",
+          "gerada": "",
+          "padrao": "true",
+          "identidade": "",
+          "obrigatorio": true
+        },
+        {
+          "nome": "created_at",
+          "tipo": "timestamp with time zone",
+          "gerada": "",
+          "padrao": "now()",
+          "identidade": "",
+          "obrigatorio": true
+        },
+        {
+          "nome": "updated_at",
+          "tipo": "timestamp with time zone",
+          "gerada": "",
+          "padrao": "now()",
+          "identidade": "",
+          "obrigatorio": true
+        }
+      ]
+    },
+    {
+      "nome": "obras",
+      "colunas": [
+        {
+          "nome": "id",
+          "tipo": "uuid",
+          "gerada": "",
+          "padrao": "gen_random_uuid()",
+          "identidade": "",
+          "obrigatorio": true
+        },
+        {
+          "nome": "numero",
+          "tipo": "bigint",
+          "gerada": "",
+          "padrao": null,
+          "identidade": "d",
+          "obrigatorio": true
+        },
+        {
+          "nome": "cliente_id",
+          "tipo": "uuid",
+          "gerada": "",
+          "padrao": null,
+          "identidade": "",
+          "obrigatorio": true
+        },
+        {
+          "nome": "nome",
+          "tipo": "text",
+          "gerada": "",
+          "padrao": null,
+          "identidade": "",
+          "obrigatorio": true
+        },
+        {
+          "nome": "status",
+          "tipo": "text",
+          "gerada": "",
+          "padrao": "'planejamento'::text",
+          "identidade": "",
+          "obrigatorio": true
+        },
+        {
+          "nome": "endereco",
+          "tipo": "text",
+          "gerada": "",
+          "padrao": null,
+          "identidade": "",
+          "obrigatorio": false
+        },
+        {
+          "nome": "numero_endereco",
+          "tipo": "text",
+          "gerada": "",
+          "padrao": null,
+          "identidade": "",
+          "obrigatorio": false
+        },
+        {
+          "nome": "complemento",
+          "tipo": "text",
+          "gerada": "",
+          "padrao": null,
+          "identidade": "",
+          "obrigatorio": false
+        },
+        {
+          "nome": "bairro",
+          "tipo": "text",
+          "gerada": "",
+          "padrao": null,
+          "identidade": "",
+          "obrigatorio": false
+        },
+        {
+          "nome": "cidade",
+          "tipo": "text",
+          "gerada": "",
+          "padrao": null,
+          "identidade": "",
+          "obrigatorio": false
+        },
+        {
+          "nome": "uf",
+          "tipo": "text",
+          "gerada": "",
+          "padrao": null,
+          "identidade": "",
+          "obrigatorio": false
+        },
+        {
+          "nome": "cep",
+          "tipo": "text",
+          "gerada": "",
+          "padrao": null,
+          "identidade": "",
+          "obrigatorio": false
+        },
+        {
+          "nome": "responsavel",
+          "tipo": "text",
+          "gerada": "",
+          "padrao": null,
+          "identidade": "",
+          "obrigatorio": false
+        },
+        {
+          "nome": "data_inicio",
+          "tipo": "date",
+          "gerada": "",
+          "padrao": null,
+          "identidade": "",
+          "obrigatorio": false
+        },
+        {
+          "nome": "previsao_entrega",
+          "tipo": "date",
+          "gerada": "",
+          "padrao": null,
+          "identidade": "",
+          "obrigatorio": false
+        },
+        {
+          "nome": "observacoes",
+          "tipo": "text",
+          "gerada": "",
+          "padrao": null,
+          "identidade": "",
+          "obrigatorio": false
+        },
+        {
+          "nome": "criado_por_id",
+          "tipo": "uuid",
+          "gerada": "",
+          "padrao": null,
+          "identidade": "",
+          "obrigatorio": false
+        },
+        {
+          "nome": "criado_por_nome",
+          "tipo": "text",
+          "gerada": "",
+          "padrao": null,
+          "identidade": "",
+          "obrigatorio": false
+        },
+        {
+          "nome": "created_at",
+          "tipo": "timestamp with time zone",
+          "gerada": "",
+          "padrao": "now()",
+          "identidade": "",
+          "obrigatorio": true
+        },
+        {
+          "nome": "updated_at",
+          "tipo": "timestamp with time zone",
+          "gerada": "",
+          "padrao": "now()",
+          "identidade": "",
+          "obrigatorio": true
+        },
+        {
+          "nome": "empresa_id",
+          "tipo": "uuid",
+          "gerada": "",
+          "padrao": "private.current_empresa_id()",
+          "identidade": "",
+          "obrigatorio": true
+        }
+      ]
+    },
+    {
+      "nome": "prospeccao_interacoes",
+      "colunas": [
+        {
+          "nome": "id",
+          "tipo": "uuid",
+          "gerada": "",
+          "padrao": "gen_random_uuid()",
+          "identidade": "",
+          "obrigatorio": true
+        },
+        {
+          "nome": "empresa_id",
+          "tipo": "uuid",
+          "gerada": "",
+          "padrao": "private.current_empresa_id()",
+          "identidade": "",
+          "obrigatorio": true
+        },
+        {
+          "nome": "prospeccao_id",
+          "tipo": "uuid",
+          "gerada": "",
+          "padrao": null,
+          "identidade": "",
+          "obrigatorio": true
+        },
+        {
+          "nome": "tipo",
+          "tipo": "text",
+          "gerada": "",
+          "padrao": null,
+          "identidade": "",
+          "obrigatorio": true
+        },
+        {
+          "nome": "descricao",
+          "tipo": "text",
+          "gerada": "",
+          "padrao": null,
+          "identidade": "",
+          "obrigatorio": true
+        },
+        {
+          "nome": "status_anterior",
+          "tipo": "text",
+          "gerada": "",
+          "padrao": null,
+          "identidade": "",
+          "obrigatorio": false
+        },
+        {
+          "nome": "status_novo",
+          "tipo": "text",
+          "gerada": "",
+          "padrao": null,
+          "identidade": "",
+          "obrigatorio": false
+        },
+        {
+          "nome": "proxima_acao",
+          "tipo": "text",
+          "gerada": "",
+          "padrao": null,
+          "identidade": "",
+          "obrigatorio": false
+        },
+        {
+          "nome": "proxima_acao_em",
+          "tipo": "timestamp with time zone",
+          "gerada": "",
+          "padrao": null,
+          "identidade": "",
+          "obrigatorio": false
+        },
+        {
+          "nome": "usuario_id",
+          "tipo": "uuid",
+          "gerada": "",
+          "padrao": null,
+          "identidade": "",
+          "obrigatorio": true
+        },
+        {
+          "nome": "usuario_nome",
+          "tipo": "text",
+          "gerada": "",
+          "padrao": null,
+          "identidade": "",
+          "obrigatorio": true
+        },
+        {
+          "nome": "created_at",
+          "tipo": "timestamp with time zone",
+          "gerada": "",
+          "padrao": "now()",
+          "identidade": "",
+          "obrigatorio": true
+        }
+      ]
+    },
+    {
+      "nome": "prospeccao_permissoes_usuarios",
+      "colunas": [
+        {
+          "nome": "empresa_id",
+          "tipo": "uuid",
+          "gerada": "",
+          "padrao": "private.current_empresa_id()",
+          "identidade": "",
+          "obrigatorio": true
+        },
+        {
+          "nome": "usuario_id",
+          "tipo": "uuid",
+          "gerada": "",
+          "padrao": null,
+          "identidade": "",
+          "obrigatorio": true
+        },
+        {
+          "nome": "pode_ver_mapa",
+          "tipo": "boolean",
+          "gerada": "",
+          "padrao": "false",
+          "identidade": "",
+          "obrigatorio": true
+        },
+        {
+          "nome": "pode_assumir",
+          "tipo": "boolean",
+          "gerada": "",
+          "padrao": "false",
+          "identidade": "",
+          "obrigatorio": true
+        },
+        {
+          "nome": "autorizado_por",
+          "tipo": "uuid",
+          "gerada": "",
+          "padrao": null,
+          "identidade": "",
+          "obrigatorio": false
+        },
+        {
+          "nome": "atualizado_em",
+          "tipo": "timestamp with time zone",
+          "gerada": "",
+          "padrao": "now()",
+          "identidade": "",
+          "obrigatorio": true
+        }
+      ]
+    },
+    {
+      "nome": "prospeccoes",
+      "colunas": [
+        {
+          "nome": "id",
+          "tipo": "uuid",
+          "gerada": "",
+          "padrao": "gen_random_uuid()",
+          "identidade": "",
+          "obrigatorio": true
+        },
+        {
+          "nome": "empresa_id",
+          "tipo": "uuid",
+          "gerada": "",
+          "padrao": "private.current_empresa_id()",
+          "identidade": "",
+          "obrigatorio": true
+        },
+        {
+          "nome": "nome_cliente",
+          "tipo": "text",
+          "gerada": "",
+          "padrao": null,
+          "identidade": "",
+          "obrigatorio": true
+        },
+        {
+          "nome": "telefone",
+          "tipo": "text",
+          "gerada": "",
+          "padrao": null,
+          "identidade": "",
+          "obrigatorio": false
+        },
+        {
+          "nome": "nome_obra",
+          "tipo": "text",
+          "gerada": "",
+          "padrao": null,
+          "identidade": "",
+          "obrigatorio": false
+        },
+        {
+          "nome": "cidade",
+          "tipo": "text",
+          "gerada": "",
+          "padrao": null,
+          "identidade": "",
+          "obrigatorio": false
+        },
+        {
+          "nome": "bairro",
+          "tipo": "text",
+          "gerada": "",
+          "padrao": null,
+          "identidade": "",
+          "obrigatorio": false
+        },
+        {
+          "nome": "endereco",
+          "tipo": "text",
+          "gerada": "",
+          "padrao": null,
+          "identidade": "",
+          "obrigatorio": false
+        },
+        {
+          "nome": "complemento",
+          "tipo": "text",
+          "gerada": "",
+          "padrao": null,
+          "identidade": "",
+          "obrigatorio": false
+        },
+        {
+          "nome": "latitude",
+          "tipo": "numeric(10,7)",
+          "gerada": "",
+          "padrao": null,
+          "identidade": "",
+          "obrigatorio": false
+        },
+        {
+          "nome": "longitude",
+          "tipo": "numeric(10,7)",
+          "gerada": "",
+          "padrao": null,
+          "identidade": "",
+          "obrigatorio": false
+        },
+        {
+          "nome": "precisao_m",
+          "tipo": "numeric(10,2)",
+          "gerada": "",
+          "padrao": null,
+          "identidade": "",
+          "obrigatorio": false
+        },
+        {
+          "nome": "localizacao_capturada_em",
+          "tipo": "timestamp with time zone",
+          "gerada": "",
+          "padrao": null,
+          "identidade": "",
+          "obrigatorio": false
+        },
+        {
+          "nome": "fase_obra",
+          "tipo": "text",
+          "gerada": "",
+          "padrao": null,
+          "identidade": "",
+          "obrigatorio": false
+        },
+        {
+          "nome": "interesses",
+          "tipo": "text[]",
+          "gerada": "",
+          "padrao": "'{}'::text[]",
+          "identidade": "",
+          "obrigatorio": true
+        },
+        {
+          "nome": "temperatura",
+          "tipo": "text",
+          "gerada": "",
+          "padrao": "'frio'::text",
+          "identidade": "",
+          "obrigatorio": true
+        },
+        {
+          "nome": "status",
+          "tipo": "text",
+          "gerada": "",
+          "padrao": "'nova'::text",
+          "identidade": "",
+          "obrigatorio": true
+        },
+        {
+          "nome": "observacoes",
+          "tipo": "text",
+          "gerada": "",
+          "padrao": null,
+          "identidade": "",
+          "obrigatorio": false
+        },
+        {
+          "nome": "responsavel_id",
+          "tipo": "uuid",
+          "gerada": "",
+          "padrao": null,
+          "identidade": "",
+          "obrigatorio": true
+        },
+        {
+          "nome": "responsavel_nome",
+          "tipo": "text",
+          "gerada": "",
+          "padrao": null,
+          "identidade": "",
+          "obrigatorio": true
+        },
+        {
+          "nome": "proxima_acao",
+          "tipo": "text",
+          "gerada": "",
+          "padrao": null,
+          "identidade": "",
+          "obrigatorio": false
+        },
+        {
+          "nome": "proxima_acao_em",
+          "tipo": "timestamp with time zone",
+          "gerada": "",
+          "padrao": null,
+          "identidade": "",
+          "obrigatorio": false
+        },
+        {
+          "nome": "agenda_evento_id",
+          "tipo": "uuid",
+          "gerada": "",
+          "padrao": null,
+          "identidade": "",
+          "obrigatorio": false
+        },
+        {
+          "nome": "cliente_id",
+          "tipo": "uuid",
+          "gerada": "",
+          "padrao": null,
+          "identidade": "",
+          "obrigatorio": false
+        },
+        {
+          "nome": "obra_id",
+          "tipo": "uuid",
+          "gerada": "",
+          "padrao": null,
+          "identidade": "",
+          "obrigatorio": false
+        },
+        {
+          "nome": "convertido_em",
+          "tipo": "timestamp with time zone",
+          "gerada": "",
+          "padrao": null,
+          "identidade": "",
+          "obrigatorio": false
+        },
+        {
+          "nome": "status_atualizado_em",
+          "tipo": "timestamp with time zone",
+          "gerada": "",
+          "padrao": "now()",
+          "identidade": "",
+          "obrigatorio": true
+        },
+        {
+          "nome": "created_at",
+          "tipo": "timestamp with time zone",
+          "gerada": "",
+          "padrao": "now()",
+          "identidade": "",
+          "obrigatorio": true
+        },
+        {
+          "nome": "updated_at",
+          "tipo": "timestamp with time zone",
+          "gerada": "",
+          "padrao": "now()",
+          "identidade": "",
+          "obrigatorio": true
+        },
+        {
+          "nome": "cep",
+          "tipo": "text",
+          "gerada": "",
+          "padrao": null,
+          "identidade": "",
+          "obrigatorio": false
+        }
+      ]
+    },
+    {
+      "nome": "usuarios",
+      "colunas": [
+        {
+          "nome": "id",
+          "tipo": "uuid",
+          "gerada": "",
+          "padrao": null,
+          "identidade": "",
+          "obrigatorio": true
+        },
+        {
+          "nome": "nome",
+          "tipo": "text",
+          "gerada": "",
+          "padrao": null,
+          "identidade": "",
+          "obrigatorio": true
+        },
+        {
+          "nome": "email",
+          "tipo": "text",
+          "gerada": "",
+          "padrao": null,
+          "identidade": "",
+          "obrigatorio": true
+        },
+        {
+          "nome": "role",
+          "tipo": "text",
+          "gerada": "",
+          "padrao": "'funcionario'::text",
+          "identidade": "",
+          "obrigatorio": true
+        },
+        {
+          "nome": "created_at",
+          "tipo": "timestamp with time zone",
+          "gerada": "",
+          "padrao": "now()",
+          "identidade": "",
+          "obrigatorio": false
+        },
+        {
+          "nome": "whatsapp",
+          "tipo": "text",
+          "gerada": "",
+          "padrao": null,
+          "identidade": "",
+          "obrigatorio": false
+        },
+        {
+          "nome": "empresa_id",
+          "tipo": "uuid",
+          "gerada": "",
+          "padrao": "private.current_empresa_id()",
+          "identidade": "",
+          "obrigatorio": true
+        },
+        {
+          "nome": "cargo",
+          "tipo": "text",
+          "gerada": "",
+          "padrao": null,
+          "identidade": "",
+          "obrigatorio": false
+        },
+        {
+          "nome": "setor_principal_id",
+          "tipo": "text",
+          "gerada": "",
+          "padrao": null,
+          "identidade": "",
+          "obrigatorio": false
+        },
+        {
+          "nome": "observacoes_perfil",
+          "tipo": "text",
+          "gerada": "",
+          "padrao": null,
+          "identidade": "",
+          "obrigatorio": false
+        }
+      ]
+    }
+  ],
+  "triggers": [
+    {
+      "def": "CREATE TRIGGER clientes_pendencia_nome_trg AFTER INSERT OR UPDATE OF nome ON public.clientes FOR EACH ROW EXECUTE FUNCTION sincronizar_pendencia_nome_cliente()",
+      "nome": "clientes_pendencia_nome_trg",
+      "funcao": "CREATE OR REPLACE FUNCTION public.sincronizar_pendencia_nome_cliente()\n RETURNS trigger\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'public', 'pg_temp'\nAS $function$\ndeclare\n  v_nome text;\n  v_chave text;\nbegin\n  v_nome := regexp_replace(trim(coalesce(new.nome, '')), '[[:space:]]+', ' ', 'g');\n  v_chave := 'cliente:' || new.id::text || ':nome_incompleto';\n\n  if v_nome <> ''\n     and position(' ' in v_nome) = 0\n     and upper(v_nome) not like 'TESTE%' then\n    insert into public.cadastro_pendencias (\n      empresa_id, tipo, status, prioridade, titulo, descricao, origem,\n      chave_unica, cliente_id, dados, atualizado_em\n    )\n    values (\n      new.empresa_id,\n      'cadastro_incompleto',\n      'pendente',\n      'normal',\n      'Completar cadastro de ' || v_nome,\n      'O cliente está com apenas um nome. Confirme nome e sobrenome ou valide o cadastro.',\n      coalesce(nullif(new.origem, ''), 'atlas'),\n      v_chave,\n      new.id,\n      jsonb_build_object(\n        'nome', new.nome,\n        'whatsapp', new.whatsapp,\n        'telefone', new.telefone,\n        'cpf_cnpj', new.cpf_cnpj,\n        'cidade', new.cidade\n      ),\n      now()\n    )\n    on conflict (empresa_id, chave_unica) do update set\n      titulo = excluded.titulo,\n      descricao = excluded.descricao,\n      origem = excluded.origem,\n      cliente_id = excluded.cliente_id,\n      dados = excluded.dados,\n      atualizado_em = now(),\n      status = case\n        when public.cadastro_pendencias.status = 'ignorada' then 'ignorada'\n        else 'pendente'\n      end,\n      resolvido_em = case\n        when public.cadastro_pendencias.status = 'ignorada' then public.cadastro_pendencias.resolvido_em\n        else null\n      end,\n      resolvido_por_id = case\n        when public.cadastro_pendencias.status = 'ignorada' then public.cadastro_pendencias.resolvido_por_id\n        else null\n      end,\n      resolvido_por_nome = case\n        when public.cadastro_pendencias.status = 'ignorada' then public.cadastro_pendencias.resolvido_por_nome\n        else null\n      end;\n  else\n    update public.cadastro_pendencias\n       set status = 'resolvida',\n           resolvido_em = coalesce(resolvido_em, now()),\n           resolvido_por_nome = coalesce(resolvido_por_nome, 'Cadastro completado'),\n           atualizado_em = now()\n     where empresa_id = new.empresa_id\n       and chave_unica = v_chave\n       and status in ('pendente','em_analise');\n  end if;\n\n  return new;\nend;\n$function$\n",
+      "tabela": "clientes"
+    },
+    {
+      "def": "CREATE TRIGGER clientes_updated_at BEFORE UPDATE ON public.clientes FOR EACH ROW EXECUTE FUNCTION update_updated_at()",
+      "nome": "clientes_updated_at",
+      "funcao": "CREATE OR REPLACE FUNCTION public.update_updated_at()\n RETURNS trigger\n LANGUAGE plpgsql\n SET search_path TO 'public'\nAS $function$\r\nBEGIN\r\n  NEW.updated_at = NOW();\r\n  RETURN NEW;\r\nEND;\r\n$function$\n",
+      "tabela": "clientes"
+    },
+    {
+      "def": "CREATE TRIGGER trg_bloquear_status_cliente BEFORE UPDATE ON public.clientes FOR EACH ROW EXECUTE FUNCTION private.bloquear_alteracao_direta_status_cliente()",
+      "nome": "trg_bloquear_status_cliente",
+      "funcao": "CREATE OR REPLACE FUNCTION private.bloquear_alteracao_direta_status_cliente()\n RETURNS trigger\n LANGUAGE plpgsql\n SET search_path TO ''\nAS $function$\nBEGIN\n  IF NEW.ativo IS DISTINCT FROM OLD.ativo AND current_user NOT IN ('postgres', 'supabase_admin') THEN\n    RAISE EXCEPTION 'Situacao do cliente deve ser alterada pela rotina autorizada'\n      USING ERRCODE = '42501';\n  END IF;\n  RETURN NEW;\nEND;\n$function$\n",
+      "tabela": "clientes"
+    },
+    {
+      "def": "CREATE TRIGGER trg_proteger_cliente_ja_unificado BEFORE UPDATE ON public.clientes FOR EACH ROW EXECUTE FUNCTION private.proteger_cliente_ja_unificado()",
+      "nome": "trg_proteger_cliente_ja_unificado",
+      "funcao": "CREATE OR REPLACE FUNCTION private.proteger_cliente_ja_unificado()\n RETURNS trigger\n LANGUAGE plpgsql\n SET search_path TO ''\nAS $function$\nBEGIN\n  IF OLD.mesclado_em_cliente_id IS NOT NULL AND NEW.ativo IS DISTINCT FROM false THEN\n    RAISE EXCEPTION 'Cadastro ja unificado nao pode ser reativado';\n  END IF;\n  IF NEW.mesclado_em_cliente_id IS DISTINCT FROM OLD.mesclado_em_cliente_id\n     AND current_user NOT IN ('postgres','supabase_admin') THEN\n    RAISE EXCEPTION 'Unificacao de clientes exige rotina autorizada'\n      USING ERRCODE='42501';\n  END IF;\n  RETURN NEW;\nEND;\n$function$\n",
+      "tabela": "clientes"
+    },
+    {
+      "def": "CREATE TRIGGER obras_updated_at BEFORE UPDATE ON public.obras FOR EACH ROW EXECUTE FUNCTION update_updated_at_cliente360()",
+      "nome": "obras_updated_at",
+      "funcao": "CREATE OR REPLACE FUNCTION public.update_updated_at_cliente360()\n RETURNS trigger\n LANGUAGE plpgsql\n SET search_path TO 'public'\nAS $function$\nbegin\n  new.updated_at = now();\n  return new;\nend;\n$function$\n",
+      "tabela": "obras"
+    },
+    {
+      "def": "CREATE TRIGGER trg_tenant_fk_549db7f12fcabd1ad16b BEFORE INSERT OR UPDATE OF empresa_id, cliente_id ON public.obras FOR EACH ROW EXECUTE FUNCTION private.tenant_fk_same_empresa_guard('clientes', 'cliente_id', 'id', 'obras_cliente_id_fkey')",
+      "nome": "trg_tenant_fk_549db7f12fcabd1ad16b",
+      "funcao": "CREATE OR REPLACE FUNCTION private.tenant_fk_same_empresa_guard()\n RETURNS trigger\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO ''\nAS $function$\ndeclare\n  v_fk uuid;\n  v_parent_empresa uuid;\nbegin\n  v_fk := nullif(to_jsonb(new)->>tg_argv[1], '')::uuid;\n  if v_fk is null then return new; end if;\n\n  execute format('select p.empresa_id from public.%I p where p.%I=$1', tg_argv[0], tg_argv[2])\n    into v_parent_empresa\n    using v_fk;\n\n  -- A FK nativa tratará pai inexistente. Para pais tenant-owned, empresa_id é NOT NULL.\n  if v_parent_empresa is null then return new; end if;\n\n  if new.empresa_id is null then\n    new.empresa_id := v_parent_empresa;\n  elsif new.empresa_id is distinct from v_parent_empresa then\n    raise exception 'TENANT_FK_GUARD: %.% referencia %.% de outra empresa (% x %)',\n      tg_table_name, tg_argv[1], tg_argv[0], tg_argv[2], new.empresa_id, v_parent_empresa;\n  end if;\n\n  return new;\nend;\n$function$\n",
+      "tabela": "obras"
+    },
+    {
+      "def": "CREATE TRIGGER prospeccoes_updated_at BEFORE UPDATE ON public.prospeccoes FOR EACH ROW EXECUTE FUNCTION update_updated_at()",
+      "nome": "prospeccoes_updated_at",
+      "funcao": "CREATE OR REPLACE FUNCTION public.update_updated_at()\n RETURNS trigger\n LANGUAGE plpgsql\n SET search_path TO 'public'\nAS $function$\r\nBEGIN\r\n  NEW.updated_at = NOW();\r\n  RETURN NEW;\r\nEND;\r\n$function$\n",
+      "tabela": "prospeccoes"
+    }
+  ],
+  "politicas": [
+    {
+      "cmd": "DELETE",
+      "qual": "(empresa_id = ( SELECT private.current_empresa_id() AS current_empresa_id))",
+      "roles": [
+        "authenticated"
+      ],
+      "tablename": "usuarios",
+      "permissive": "PERMISSIVE",
+      "policyname": "usuarios_delete_empresa",
+      "schemaname": "public",
+      "with_check": null
+    },
+    {
+      "cmd": "INSERT",
+      "qual": null,
+      "roles": [
+        "authenticated"
+      ],
+      "tablename": "usuarios",
+      "permissive": "PERMISSIVE",
+      "policyname": "usuarios_insert_empresa",
+      "schemaname": "public",
+      "with_check": "(empresa_id = ( SELECT private.current_empresa_id() AS current_empresa_id))"
+    },
+    {
+      "cmd": "SELECT",
+      "qual": "(empresa_id = ( SELECT private.current_empresa_id() AS current_empresa_id))",
+      "roles": [
+        "authenticated"
+      ],
+      "tablename": "usuarios",
+      "permissive": "PERMISSIVE",
+      "policyname": "usuarios_select_empresa",
+      "schemaname": "public",
+      "with_check": null
+    },
+    {
+      "cmd": "UPDATE",
+      "qual": "(empresa_id = ( SELECT private.current_empresa_id() AS current_empresa_id))",
+      "roles": [
+        "authenticated"
+      ],
+      "tablename": "usuarios",
+      "permissive": "PERMISSIVE",
+      "policyname": "usuarios_update_empresa",
+      "schemaname": "public",
+      "with_check": "(empresa_id = ( SELECT private.current_empresa_id() AS current_empresa_id))"
+    },
+    {
+      "cmd": "DELETE",
+      "qual": "((empresa_id = ( SELECT private.current_empresa_id() AS current_empresa_id)) AND ((responsavel_id = ( SELECT auth.uid() AS uid)) OR ( SELECT private.is_master_atlas() AS is_master_atlas)))",
+      "roles": [
+        "authenticated"
+      ],
+      "tablename": "prospeccoes",
+      "permissive": "PERMISSIVE",
+      "policyname": "prospeccoes_delete",
+      "schemaname": "public",
+      "with_check": null
+    },
+    {
+      "cmd": "INSERT",
+      "qual": null,
+      "roles": [
+        "authenticated"
+      ],
+      "tablename": "prospeccoes",
+      "permissive": "PERMISSIVE",
+      "policyname": "prospeccoes_insert",
+      "schemaname": "public",
+      "with_check": "((empresa_id = ( SELECT private.current_empresa_id() AS current_empresa_id)) AND (responsavel_id = ( SELECT auth.uid() AS uid)))"
+    },
+    {
+      "cmd": "SELECT",
+      "qual": "((empresa_id = ( SELECT private.current_empresa_id() AS current_empresa_id)) AND ((responsavel_id = ( SELECT auth.uid() AS uid)) OR ( SELECT private.is_master_atlas() AS is_master_atlas) OR (EXISTS ( SELECT 1\n   FROM prospeccao_permissoes_usuarios a\n  WHERE ((a.empresa_id = prospeccoes.empresa_id) AND (a.usuario_id = ( SELECT auth.uid() AS uid)) AND a.pode_ver_mapa)))))",
+      "roles": [
+        "authenticated"
+      ],
+      "tablename": "prospeccoes",
+      "permissive": "PERMISSIVE",
+      "policyname": "prospeccoes_select",
+      "schemaname": "public",
+      "with_check": null
+    },
+    {
+      "cmd": "UPDATE",
+      "qual": "((empresa_id = ( SELECT private.current_empresa_id() AS current_empresa_id)) AND ((responsavel_id = ( SELECT auth.uid() AS uid)) OR ( SELECT private.is_master_atlas() AS is_master_atlas)))",
+      "roles": [
+        "authenticated"
+      ],
+      "tablename": "prospeccoes",
+      "permissive": "PERMISSIVE",
+      "policyname": "prospeccoes_update",
+      "schemaname": "public",
+      "with_check": "((empresa_id = ( SELECT private.current_empresa_id() AS current_empresa_id)) AND ((responsavel_id = ( SELECT auth.uid() AS uid)) OR ( SELECT private.is_master_atlas() AS is_master_atlas)))"
+    },
+    {
+      "cmd": "INSERT",
+      "qual": null,
+      "roles": [
+        "public"
+      ],
+      "tablename": "cadastro_pendencias",
+      "permissive": "PERMISSIVE",
+      "policyname": "cadastro_pendencias_insert_empresa",
+      "schemaname": "public",
+      "with_check": "(empresa_id = private.current_empresa_id())"
+    },
+    {
+      "cmd": "SELECT",
+      "qual": "(empresa_id = private.current_empresa_id())",
+      "roles": [
+        "public"
+      ],
+      "tablename": "cadastro_pendencias",
+      "permissive": "PERMISSIVE",
+      "policyname": "cadastro_pendencias_select_empresa",
+      "schemaname": "public",
+      "with_check": null
+    },
+    {
+      "cmd": "UPDATE",
+      "qual": "(empresa_id = private.current_empresa_id())",
+      "roles": [
+        "public"
+      ],
+      "tablename": "cadastro_pendencias",
+      "permissive": "PERMISSIVE",
+      "policyname": "cadastro_pendencias_update_empresa",
+      "schemaname": "public",
+      "with_check": "(empresa_id = private.current_empresa_id())"
+    },
+    {
+      "cmd": "DELETE",
+      "qual": "((empresa_id = ( SELECT private.current_empresa_id() AS current_empresa_id)) AND ( SELECT private.is_master_atlas() AS is_master_atlas))",
+      "roles": [
+        "authenticated"
+      ],
+      "tablename": "prospeccao_permissoes_usuarios",
+      "permissive": "PERMISSIVE",
+      "policyname": "prospeccao_permissoes_usuarios_delete",
+      "schemaname": "public",
+      "with_check": null
+    },
+    {
+      "cmd": "INSERT",
+      "qual": null,
+      "roles": [
+        "authenticated"
+      ],
+      "tablename": "prospeccao_permissoes_usuarios",
+      "permissive": "PERMISSIVE",
+      "policyname": "prospeccao_permissoes_usuarios_insert",
+      "schemaname": "public",
+      "with_check": "((empresa_id = ( SELECT private.current_empresa_id() AS current_empresa_id)) AND ( SELECT private.is_master_atlas() AS is_master_atlas) AND (autorizado_por = ( SELECT auth.uid() AS uid)) AND (EXISTS ( SELECT 1\n   FROM usuarios u\n  WHERE ((u.id = prospeccao_permissoes_usuarios.usuario_id) AND (u.empresa_id = ( SELECT private.current_empresa_id() AS current_empresa_id)) AND (u.role <> 'master'::text)))))"
+    },
+    {
+      "cmd": "SELECT",
+      "qual": "((empresa_id = ( SELECT private.current_empresa_id() AS current_empresa_id)) AND ((usuario_id = ( SELECT auth.uid() AS uid)) OR ( SELECT private.is_master_atlas() AS is_master_atlas)))",
+      "roles": [
+        "authenticated"
+      ],
+      "tablename": "prospeccao_permissoes_usuarios",
+      "permissive": "PERMISSIVE",
+      "policyname": "prospeccao_permissoes_usuarios_select",
+      "schemaname": "public",
+      "with_check": null
+    },
+    {
+      "cmd": "UPDATE",
+      "qual": "((empresa_id = ( SELECT private.current_empresa_id() AS current_empresa_id)) AND ( SELECT private.is_master_atlas() AS is_master_atlas))",
+      "roles": [
+        "authenticated"
+      ],
+      "tablename": "prospeccao_permissoes_usuarios",
+      "permissive": "PERMISSIVE",
+      "policyname": "prospeccao_permissoes_usuarios_update",
+      "schemaname": "public",
+      "with_check": "((empresa_id = ( SELECT private.current_empresa_id() AS current_empresa_id)) AND ( SELECT private.is_master_atlas() AS is_master_atlas) AND (autorizado_por = ( SELECT auth.uid() AS uid)) AND (EXISTS ( SELECT 1\n   FROM usuarios u\n  WHERE ((u.id = prospeccao_permissoes_usuarios.usuario_id) AND (u.empresa_id = ( SELECT private.current_empresa_id() AS current_empresa_id)) AND (u.role <> 'master'::text)))))"
+    },
+    {
+      "cmd": "DELETE",
+      "qual": "((empresa_id = ( SELECT private.current_empresa_id() AS current_empresa_id)) AND ((usuario_id = ( SELECT auth.uid() AS uid)) OR ( SELECT private.is_master_atlas() AS is_master_atlas)))",
+      "roles": [
+        "authenticated"
+      ],
+      "tablename": "prospeccao_interacoes",
+      "permissive": "PERMISSIVE",
+      "policyname": "prospeccao_interacoes_delete",
+      "schemaname": "public",
+      "with_check": null
+    },
+    {
+      "cmd": "INSERT",
+      "qual": null,
+      "roles": [
+        "authenticated"
+      ],
+      "tablename": "prospeccao_interacoes",
+      "permissive": "PERMISSIVE",
+      "policyname": "prospeccao_interacoes_insert",
+      "schemaname": "public",
+      "with_check": "((empresa_id = ( SELECT private.current_empresa_id() AS current_empresa_id)) AND (usuario_id = ( SELECT auth.uid() AS uid)) AND (EXISTS ( SELECT 1\n   FROM prospeccoes p\n  WHERE ((p.id = prospeccao_interacoes.prospeccao_id) AND (p.empresa_id = ( SELECT private.current_empresa_id() AS current_empresa_id)) AND ((p.responsavel_id = ( SELECT auth.uid() AS uid)) OR ( SELECT private.is_master_atlas() AS is_master_atlas))))))"
+    },
+    {
+      "cmd": "SELECT",
+      "qual": "((empresa_id = ( SELECT private.current_empresa_id() AS current_empresa_id)) AND (EXISTS ( SELECT 1\n   FROM prospeccoes p\n  WHERE ((p.id = prospeccao_interacoes.prospeccao_id) AND (p.empresa_id = ( SELECT private.current_empresa_id() AS current_empresa_id)) AND ((p.responsavel_id = ( SELECT auth.uid() AS uid)) OR ( SELECT private.is_master_atlas() AS is_master_atlas) OR (EXISTS ( SELECT 1\n           FROM prospeccao_permissoes_usuarios a\n          WHERE ((a.empresa_id = p.empresa_id) AND (a.usuario_id = ( SELECT auth.uid() AS uid)) AND a.pode_ver_mapa))))))))",
+      "roles": [
+        "authenticated"
+      ],
+      "tablename": "prospeccao_interacoes",
+      "permissive": "PERMISSIVE",
+      "policyname": "prospeccao_interacoes_select",
+      "schemaname": "public",
+      "with_check": null
+    },
+    {
+      "cmd": "UPDATE",
+      "qual": "((empresa_id = ( SELECT private.current_empresa_id() AS current_empresa_id)) AND ((usuario_id = ( SELECT auth.uid() AS uid)) OR ( SELECT private.is_master_atlas() AS is_master_atlas)))",
+      "roles": [
+        "authenticated"
+      ],
+      "tablename": "prospeccao_interacoes",
+      "permissive": "PERMISSIVE",
+      "policyname": "prospeccao_interacoes_update",
+      "schemaname": "public",
+      "with_check": "((empresa_id = ( SELECT private.current_empresa_id() AS current_empresa_id)) AND ((usuario_id = ( SELECT auth.uid() AS uid)) OR ( SELECT private.is_master_atlas() AS is_master_atlas)))"
+    },
+    {
+      "cmd": "DELETE",
+      "qual": "(empresa_id = ( SELECT private.current_empresa_id() AS current_empresa_id))",
+      "roles": [
+        "authenticated"
+      ],
+      "tablename": "obras",
+      "permissive": "PERMISSIVE",
+      "policyname": "obras_delete_empresa",
+      "schemaname": "public",
+      "with_check": null
+    },
+    {
+      "cmd": "INSERT",
+      "qual": null,
+      "roles": [
+        "authenticated"
+      ],
+      "tablename": "obras",
+      "permissive": "PERMISSIVE",
+      "policyname": "obras_insert_empresa",
+      "schemaname": "public",
+      "with_check": "(empresa_id = ( SELECT private.current_empresa_id() AS current_empresa_id))"
+    },
+    {
+      "cmd": "SELECT",
+      "qual": "(empresa_id = ( SELECT private.current_empresa_id() AS current_empresa_id))",
+      "roles": [
+        "authenticated"
+      ],
+      "tablename": "obras",
+      "permissive": "PERMISSIVE",
+      "policyname": "obras_select_empresa",
+      "schemaname": "public",
+      "with_check": null
+    },
+    {
+      "cmd": "UPDATE",
+      "qual": "(empresa_id = ( SELECT private.current_empresa_id() AS current_empresa_id))",
+      "roles": [
+        "authenticated"
+      ],
+      "tablename": "obras",
+      "permissive": "PERMISSIVE",
+      "policyname": "obras_update_empresa",
+      "schemaname": "public",
+      "with_check": "(empresa_id = ( SELECT private.current_empresa_id() AS current_empresa_id))"
+    },
+    {
+      "cmd": "DELETE",
+      "qual": "(empresa_id = ( SELECT private.current_empresa_id() AS current_empresa_id))",
+      "roles": [
+        "authenticated"
+      ],
+      "tablename": "clientes",
+      "permissive": "PERMISSIVE",
+      "policyname": "clientes_delete_empresa",
+      "schemaname": "public",
+      "with_check": null
+    },
+    {
+      "cmd": "INSERT",
+      "qual": null,
+      "roles": [
+        "authenticated"
+      ],
+      "tablename": "clientes",
+      "permissive": "PERMISSIVE",
+      "policyname": "clientes_insert_empresa",
+      "schemaname": "public",
+      "with_check": "(empresa_id = ( SELECT private.current_empresa_id() AS current_empresa_id))"
+    },
+    {
+      "cmd": "SELECT",
+      "qual": "(empresa_id = ( SELECT private.current_empresa_id() AS current_empresa_id))",
+      "roles": [
+        "authenticated"
+      ],
+      "tablename": "clientes",
+      "permissive": "PERMISSIVE",
+      "policyname": "clientes_select_empresa",
+      "schemaname": "public",
+      "with_check": null
+    },
+    {
+      "cmd": "UPDATE",
+      "qual": "(empresa_id = ( SELECT private.current_empresa_id() AS current_empresa_id))",
+      "roles": [
+        "authenticated"
+      ],
+      "tablename": "clientes",
+      "permissive": "PERMISSIVE",
+      "policyname": "clientes_update_empresa",
+      "schemaname": "public",
+      "with_check": "(empresa_id = ( SELECT private.current_empresa_id() AS current_empresa_id))"
+    },
+    {
+      "cmd": "SELECT",
+      "qual": "(id = ( SELECT private.current_empresa_id() AS current_empresa_id))",
+      "roles": [
+        "authenticated"
+      ],
+      "tablename": "empresas",
+      "permissive": "PERMISSIVE",
+      "policyname": "empresa_select_propria",
+      "schemaname": "public",
+      "with_check": null
+    }
+  ],
+  "restricoes": [
+    {
+      "def": "FOREIGN KEY (cliente_candidato_id) REFERENCES clientes(id) ON DELETE SET NULL",
+      "nome": "cadastro_pendencias_cliente_candidato_id_fkey",
+      "tipo": "f",
+      "tabela": "cadastro_pendencias"
+    },
+    {
+      "def": "FOREIGN KEY (cliente_id) REFERENCES clientes(id) ON DELETE SET NULL",
+      "nome": "cadastro_pendencias_cliente_id_fkey",
+      "tipo": "f",
+      "tabela": "cadastro_pendencias"
+    },
+    {
+      "def": "UNIQUE (empresa_id, chave_unica)",
+      "nome": "cadastro_pendencias_empresa_id_chave_unica_key",
+      "tipo": "u",
+      "tabela": "cadastro_pendencias"
+    },
+    {
+      "def": "PRIMARY KEY (id)",
+      "nome": "cadastro_pendencias_pkey",
+      "tipo": "p",
+      "tabela": "cadastro_pendencias"
+    },
+    {
+      "def": "CHECK ((prioridade = ANY (ARRAY['baixa'::text, 'normal'::text, 'alta'::text, 'urgente'::text])))",
+      "nome": "cadastro_pendencias_prioridade_check",
+      "tipo": "c",
+      "tabela": "cadastro_pendencias"
+    },
+    {
+      "def": "CHECK ((status = ANY (ARRAY['pendente'::text, 'em_analise'::text, 'resolvida'::text, 'ignorada'::text])))",
+      "nome": "cadastro_pendencias_status_check",
+      "tipo": "c",
+      "tabela": "cadastro_pendencias"
+    },
+    {
+      "def": "CHECK ((tipo = ANY (ARRAY['cadastro_incompleto'::text, 'possivel_duplicidade'::text, 'vinculo_wvetro'::text])))",
+      "nome": "cadastro_pendencias_tipo_check",
+      "tipo": "c",
+      "tabela": "cadastro_pendencias"
+    },
+    {
+      "def": "FOREIGN KEY (empresa_id) REFERENCES empresas(id)",
+      "nome": "clientes_empresa_id_fkey",
+      "tipo": "f",
+      "tabela": "clientes"
+    },
+    {
+      "def": "FOREIGN KEY (mesclado_em_cliente_id) REFERENCES clientes(id) ON DELETE RESTRICT",
+      "nome": "clientes_mesclado_em_cliente_id_fkey",
+      "tipo": "f",
+      "tabela": "clientes"
+    },
+    {
+      "def": "PRIMARY KEY (id)",
+      "nome": "clientes_pkey",
+      "tipo": "p",
+      "tabela": "clientes"
+    },
+    {
+      "def": "PRIMARY KEY (id)",
+      "nome": "empresas_pkey",
+      "tipo": "p",
+      "tabela": "empresas"
+    },
+    {
+      "def": "UNIQUE (slug)",
+      "nome": "empresas_slug_key",
+      "tipo": "u",
+      "tabela": "empresas"
+    },
+    {
+      "def": "FOREIGN KEY (cliente_id) REFERENCES clientes(id) ON DELETE CASCADE",
+      "nome": "obras_cliente_id_fkey",
+      "tipo": "f",
+      "tabela": "obras"
+    },
+    {
+      "def": "FOREIGN KEY (empresa_id) REFERENCES empresas(id)",
+      "nome": "obras_empresa_id_fkey",
+      "tipo": "f",
+      "tabela": "obras"
+    },
+    {
+      "def": "PRIMARY KEY (id)",
+      "nome": "obras_pkey",
+      "tipo": "p",
+      "tabela": "obras"
+    },
+    {
+      "def": "CHECK ((length(TRIM(BOTH FROM descricao)) > 0))",
+      "nome": "prospeccao_interacoes_descricao_check",
+      "tipo": "c",
+      "tabela": "prospeccao_interacoes"
+    },
+    {
+      "def": "FOREIGN KEY (empresa_id) REFERENCES empresas(id)",
+      "nome": "prospeccao_interacoes_empresa_id_fkey",
+      "tipo": "f",
+      "tabela": "prospeccao_interacoes"
+    },
+    {
+      "def": "PRIMARY KEY (id)",
+      "nome": "prospeccao_interacoes_pkey",
+      "tipo": "p",
+      "tabela": "prospeccao_interacoes"
+    },
+    {
+      "def": "FOREIGN KEY (prospeccao_id) REFERENCES prospeccoes(id) ON DELETE CASCADE",
+      "nome": "prospeccao_interacoes_prospeccao_id_fkey",
+      "tipo": "f",
+      "tabela": "prospeccao_interacoes"
+    },
+    {
+      "def": "CHECK ((tipo = ANY (ARRAY['visita'::text, 'ligacao'::text, 'whatsapp'::text, 'nota'::text, 'status'::text, 'agenda'::text, 'conversao'::text, 'outro'::text])))",
+      "nome": "prospeccao_interacoes_tipo_check",
+      "tipo": "c",
+      "tabela": "prospeccao_interacoes"
+    },
+    {
+      "def": "FOREIGN KEY (usuario_id) REFERENCES usuarios(id)",
+      "nome": "prospeccao_interacoes_usuario_id_fkey",
+      "tipo": "f",
+      "tabela": "prospeccao_interacoes"
+    },
+    {
+      "def": "CHECK (((NOT pode_assumir) OR pode_ver_mapa))",
+      "nome": "prospeccao_permissoes_assumir_exige_mapa",
+      "tipo": "c",
+      "tabela": "prospeccao_permissoes_usuarios"
+    },
+    {
+      "def": "FOREIGN KEY (autorizado_por) REFERENCES usuarios(id)",
+      "nome": "prospeccao_permissoes_usuarios_autorizado_por_fkey",
+      "tipo": "f",
+      "tabela": "prospeccao_permissoes_usuarios"
+    },
+    {
+      "def": "FOREIGN KEY (empresa_id) REFERENCES empresas(id)",
+      "nome": "prospeccao_permissoes_usuarios_empresa_id_fkey",
+      "tipo": "f",
+      "tabela": "prospeccao_permissoes_usuarios"
+    },
+    {
+      "def": "PRIMARY KEY (empresa_id, usuario_id)",
+      "nome": "prospeccao_permissoes_usuarios_pkey",
+      "tipo": "p",
+      "tabela": "prospeccao_permissoes_usuarios"
+    },
+    {
+      "def": "FOREIGN KEY (usuario_id) REFERENCES usuarios(id) ON DELETE CASCADE",
+      "nome": "prospeccao_permissoes_usuarios_usuario_id_fkey",
+      "tipo": "f",
+      "tabela": "prospeccao_permissoes_usuarios"
+    },
+    {
+      "def": "FOREIGN KEY (agenda_evento_id) REFERENCES eventos(id) ON DELETE SET NULL",
+      "nome": "prospeccoes_agenda_evento_id_fkey",
+      "tipo": "f",
+      "tabela": "prospeccoes"
+    },
+    {
+      "def": "FOREIGN KEY (cliente_id) REFERENCES clientes(id) ON DELETE SET NULL",
+      "nome": "prospeccoes_cliente_id_fkey",
+      "tipo": "f",
+      "tabela": "prospeccoes"
+    },
+    {
+      "def": "FOREIGN KEY (empresa_id) REFERENCES empresas(id)",
+      "nome": "prospeccoes_empresa_id_fkey",
+      "tipo": "f",
+      "tabela": "prospeccoes"
+    },
+    {
+      "def": "CHECK ((length(TRIM(BOTH FROM nome_cliente)) > 0))",
+      "nome": "prospeccoes_nome_cliente_check",
+      "tipo": "c",
+      "tabela": "prospeccoes"
+    },
+    {
+      "def": "FOREIGN KEY (obra_id) REFERENCES obras(id) ON DELETE SET NULL",
+      "nome": "prospeccoes_obra_id_fkey",
+      "tipo": "f",
+      "tabela": "prospeccoes"
+    },
+    {
+      "def": "PRIMARY KEY (id)",
+      "nome": "prospeccoes_pkey",
+      "tipo": "p",
+      "tabela": "prospeccoes"
+    },
+    {
+      "def": "FOREIGN KEY (responsavel_id) REFERENCES usuarios(id)",
+      "nome": "prospeccoes_responsavel_id_fkey",
+      "tipo": "f",
+      "tabela": "prospeccoes"
+    },
+    {
+      "def": "CHECK ((status = ANY (ARRAY['nova'::text, 'tentando_contato'::text, 'contato_realizado'::text, 'aguardando_retorno'::text, 'aguardando_projeto'::text, 'visita_agendada'::text, 'oportunidade_qualificada'::text, 'convertido'::text, 'sem_interesse'::text])))",
+      "nome": "prospeccoes_status_check",
+      "tipo": "c",
+      "tabela": "prospeccoes"
+    },
+    {
+      "def": "CHECK ((temperatura = ANY (ARRAY['frio'::text, 'morno'::text, 'quente'::text])))",
+      "nome": "prospeccoes_temperatura_check",
+      "tipo": "c",
+      "tabela": "prospeccoes"
+    },
+    {
+      "def": "FOREIGN KEY (empresa_id) REFERENCES empresas(id)",
+      "nome": "usuarios_empresa_id_fkey",
+      "tipo": "f",
+      "tabela": "usuarios"
+    },
+    {
+      "def": "FOREIGN KEY (id) REFERENCES auth.users(id) ON DELETE CASCADE",
+      "nome": "usuarios_id_fkey",
+      "tipo": "f",
+      "tabela": "usuarios"
+    },
+    {
+      "def": "PRIMARY KEY (id)",
+      "nome": "usuarios_pkey",
+      "tipo": "p",
+      "tabela": "usuarios"
+    },
+    {
+      "def": "CHECK ((role = ANY (ARRAY['master'::text, 'funcionario'::text])))",
+      "nome": "usuarios_role_check",
+      "tipo": "c",
+      "tabela": "usuarios"
+    },
+    {
+      "def": "FOREIGN KEY (setor_principal_id) REFERENCES setores(id) ON DELETE SET NULL",
+      "nome": "usuarios_setor_principal_id_fkey",
+      "tipo": "f",
+      "tabela": "usuarios"
+    }
+  ]
+}
