@@ -36,6 +36,14 @@ export default function ProspeccaoPage() {
   const [cidade, setCidade] = useState('')
   const [bairro, setBairro] = useState('')
   const [aba, setAba] = useState<'kanban' | 'agenda' | 'mapa'>('kanban')
+  const [mapaInicial,setMapaInicial]=useState<{uf:string;id:string}|undefined>()
+  useEffect(()=>{
+    const params=new URLSearchParams(window.location.search)
+    const uf=params.get('uf')||'',id=params.get('municipio')||''
+    if(/^[A-Z]{2}$/.test(uf)&&/^\d{7}$/.test(id)){
+      setMapaInicial({uf,id});setAba('mapa')
+    }
+  },[])
   const [arrastando, setArrastando] = useState<string | null>(null)
   const [acesso, setAcesso] = useState({ pode_ver_mapa: false, pode_assumir: false })
   const [painelPermissoes, setPainelPermissoes] = useState(false)
@@ -218,7 +226,7 @@ export default function ProspeccaoPage() {
             })}
           </div>
         ) : aba === 'mapa' ? (
-          <MapaProspeccoes registros={filtrados} orcamentos={orcamentosFiltrados} carregandoOrcamentos={carregandoPinosOrcamento} avisoOrcamentos={erroPinosOrcamento} />
+          <MapaProspeccoes municipioInicial={mapaInicial} registros={filtrados} orcamentos={orcamentosFiltrados} carregandoOrcamentos={carregandoPinosOrcamento} avisoOrcamentos={erroPinosOrcamento} />
         ) : (
           <section className="overflow-hidden rounded-2xl border bg-white">
             <div className="border-b px-5 py-4"><h2 className="font-bold text-slate-900">Próximas ações</h2><p className="text-xs text-slate-500">Os compromissos também aparecem na agenda pessoal do vendedor.</p></div>

@@ -1,8 +1,6 @@
--- Base aditiva. Nenhum atendimento alterado; flags permanecem desligadas.
 begin;
 set local lock_timeout = '1s';
 set local statement_timeout = '10s';
-
 create unique index if not exists atlas_chat_usuarios_tenant_uidx on public.usuarios(empresa_id,id);
 create unique index if not exists atlas_chat_canais_tenant_uidx on public.atendimento_whatsapp_canais(empresa_id,id);
 create table public.atlas_chat_acessos (
@@ -27,12 +25,10 @@ create table public.atlas_chat_vinculos (
   foreign key (empresa_id,responsavel_id) references public.usuarios(empresa_id,id) on delete set null (responsavel_id),
   foreign key (empresa_id,atualizado_por) references public.usuarios(empresa_id,id) on delete set null (atualizado_por)
 );
--- Uma linha sem responsável representa retorno explícito à central; não apagar a linha.
 alter table public.atlas_chat_acessos enable row level security;
 alter table public.atlas_chat_vinculos enable row level security;
 revoke all on public.atlas_chat_acessos,public.atlas_chat_vinculos from public,anon,authenticated,service_role;
 grant select,insert,update on public.atlas_chat_acessos,public.atlas_chat_vinculos to service_role;
-
 create table public.atlas_chat_ocultacoes (
  id uuid primary key default gen_random_uuid(),
  empresa_id uuid not null references public.empresas(id) on delete cascade,
@@ -48,18 +44,13 @@ create table public.atlas_chat_ocultacoes (
  ocultado_em timestamptz not null default now(),
  restaurado_em timestamptz,
  restaurado_por uuid,
- -- Identidade histórica: não usar FK que impeça desligamento do funcionário.
-
  check ((restaurado_em is null) = (restaurado_por is null))
 );
--- Sem FK em conversa/mensagem: registro de auditoria permanece mesmo se uma
--- manutenção administrativa remover o original. Não é cópia do conteúdo.
 create unique index atlas_chat_ocultacoes_ativas on public.atlas_chat_ocultacoes(empresa_id,usuario_id,conversa_id,coalesce(mensagem_id,'00000000-0000-0000-0000-000000000000'::uuid)) where restaurado_em is null and mensagem_id is not null;
 alter table public.atlas_chat_ocultacoes enable row level security;
 revoke all on public.atlas_chat_ocultacoes from public,anon,authenticated,service_role;
 grant select,insert on public.atlas_chat_ocultacoes to service_role;
 grant update(restaurado_em,restaurado_por) on public.atlas_chat_ocultacoes to service_role;
--- Não permitir edição da identidade ou reabertura de um registro restaurado.
 create function public.atlas_chat_registrar_ocultacao() returns trigger language plpgsql security invoker set search_path='' as $$
 declare c record; u record;
 begin
@@ -93,5 +84,4 @@ begin
 end; $$;
 revoke all on function public.atlas_chat_proteger_ocultacao() from public,anon,authenticated,service_role;
 create trigger atlas_chat_ocultacao_restaurar before update on public.atlas_chat_ocultacoes for each row execute function public.atlas_chat_proteger_ocultacao();
-
 commit;

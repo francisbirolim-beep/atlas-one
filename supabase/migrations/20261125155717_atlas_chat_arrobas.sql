@@ -1,4 +1,3 @@
--- Base aditiva; não altera atendimento, usuários ou vínculos existentes.
 begin;
 set local lock_timeout='1s';
 set local statement_timeout='10s';

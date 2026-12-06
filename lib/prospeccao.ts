@@ -44,6 +44,7 @@ export interface Prospeccao {
   telefone?: string | null
   nome_obra?: string | null
   cidade?: string | null
+  uf?: string | null
   bairro?: string | null
   cep?: string | null
   endereco?: string | null
@@ -100,6 +101,7 @@ export interface NovaProspeccao {
   telefone?: string
   nome_obra?: string
   cidade?: string
+  uf?: string
   bairro?: string
   cep?: string
   endereco?: string
@@ -141,6 +143,7 @@ export async function criarProspeccao(dados: NovaProspeccao): Promise<{ ok: bool
     telefone: textoOuNulo(dados.telefone),
     nome_obra: textoOuNulo(dados.nome_obra),
     cidade: textoOuNulo(dados.cidade),
+    ...(dados.uf ? {uf:dados.uf} : {}),
     bairro: textoOuNulo(dados.bairro),
     cep: textoOuNulo(dados.cep),
     endereco: textoOuNulo(dados.endereco),
