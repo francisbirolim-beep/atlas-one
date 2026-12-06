@@ -25,6 +25,7 @@ export default function DesempenhoVendedores(){
  return <main className="mx-auto max-w-7xl space-y-4 p-4">
   <Link href="/relatorios" className="text-sm text-blue-700">Voltar aos relatórios</Link>
   <h1 className="text-xl font-bold">Desempenho dos vendedores e conferência de comissões</h1>
+  <Link href="/relatorios/comissoes" className="inline-block rounded border px-3 py-2 text-sm font-bold text-blue-700">Simular comissões (sem lançamento financeiro)</Link>
   <p className="text-sm text-slate-600">Painel Master. Prospecções pelo responsável atual; registros de orçamento pela criação; vendas confirmadas pela competência comercial já registrada no Atlas. Registros anteriores ao vínculo confirmado ficam em revisão; não se atribui venda antiga ao criador do orçamento. Nenhum cálculo ou lançamento financeiro é efetuado.</p>
   <div className="flex flex-wrap items-end gap-3 text-sm"><label>De <input type="date" value={inicio} disabled={ocupado} onChange={e=>setInicio(e.target.value)} className="rounded border p-2"/></label><label>Até <input type="date" value={fim} disabled={ocupado} onChange={e=>setFim(e.target.value)} className="rounded border p-2"/></label><button type="button" disabled={ocupado||!inicio||!fim||inicio>fim} onClick={()=>void consultar()} className="rounded bg-blue-700 px-3 py-2 text-white disabled:opacity-50">{ocupado?'Consultando…':'Consultar'}</button></div>
   {erro&&<p role="alert" className="text-sm text-red-700">{erro}</p>}
