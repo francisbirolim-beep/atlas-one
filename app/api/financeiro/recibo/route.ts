@@ -135,29 +135,46 @@ export async function GET(req:NextRequest){
   ])
   if(cli.error||alocs.error)throw cli.error||alocs.error
   if(!cli.data)return bad('Cliente do recebimento indisponível.',404)
-  const idsObras=[...new Set([rec.obra_id,...(alocs.data||[]).map(a=>a.obra_id)].filter((v):v is string=>!!v))]
+  // O título associado à baixa é a fonte da verdade para o saldo do recibo.
+  // Alguns recebimentos legados não têm obra_id/venda_obra_id no cabeçalho,
+  // embora já possuam alocações válidas em uma parcela da venda.
+  const idsContasAlocadas=[...new Set((alocs.data||[])
+    .filter(a=>a.tipo==='conta').map(a=>a.conta_receber_id).filter((v):v is string=>!!v))]
+  const contasVinculadas=idsContasAlocadas.length
+    ?await supabaseAdmin.from('financeiro_contas_receber').select('id,obra_id,venda_obra_id')
+      .eq('empresa_id',u.empresa_id).eq('cliente_id',rec.cliente_id).in('id',idsContasAlocadas)
+    :{data:[],error:null}
+  if(contasVinculadas.error)throw contasVinculadas.error
+  if((contasVinculadas.data||[]).length!==idsContasAlocadas.length)
+    return bad('Não foi possível localizar todos os títulos vinculados a este recebimento.',422)
+  const referencias=contasVinculadas.data||[]
+  const idsObras=[...new Set([rec.obra_id,...(alocs.data||[]).map(a=>a.obra_id),
+    ...referencias.map(c=>c.obra_id)].filter((v):v is string=>!!v))]
   const filtroObra=req.nextUrl.searchParams.get('obraId')
   if(filtroObra&&filtroObra!=='sem-obra'&&!uuid.test(filtroObra))return bad('Obra inválida.',400)
   if(filtroObra && !(alocs.data||[]).some(a=>a.tipo==='conta' && (a.obra_id||'sem-obra')===filtroObra))return bad('Não existe alocação desse recebimento na obra selecionada.',422)
   let obraId:string|null=filtroObra==='sem-obra'?null:(filtroObra||(idsObras.length===1?idsObras[0]:null))
   if(!obraId&&!filtroObra){
-   const contasAlocadas=[...new Set((alocs.data||[]).map(a=>a.conta_receber_id).filter((v):v is string=>!!v))]
-   if(contasAlocadas.length){
-    const resp=await supabaseAdmin.from('financeiro_contas_receber').select('obra_id').eq('empresa_id',u.empresa_id).in('id',contasAlocadas)
-    if(resp.error)throw resp.error
-    const obras=[...new Set((resp.data||[]).map(c=>c.obra_id).filter((v):v is string=>!!v))]
-    if(obras.length===1)obraId=obras[0]
-   }
+   const obras=[...new Set(referencias.map(c=>c.obra_id).filter((v):v is string=>!!v))]
+   if(obras.length===1)obraId=obras[0]
   }
   const obra=obraId?await supabaseAdmin.from('obras').select('id,nome').eq('empresa_id',u.empresa_id).eq('id',obraId).eq('cliente_id',rec.cliente_id).maybeSingle():null
+  // Quando a baixa pertence a uma única venda, não misturar títulos de outras
+  // vendas/obras do mesmo cliente nem considerar recibo sem obra como quitado.
+  const vendaUnica=referencias.length>0 && referencias.every(c=>c.venda_obra_id &&
+    c.venda_obra_id===referencias[0].venda_obra_id) ? referencias[0].venda_obra_id : null
   let contas=supabaseAdmin.from('financeiro_contas_receber').select('id,valor,valor_pago,valor_desconto,status').eq('empresa_id',u.empresa_id).eq('cliente_id',rec.cliente_id)
-  if(filtroObra==='sem-obra')contas=contas.is('obra_id',null)
+  if(vendaUnica)contas=contas.eq('venda_obra_id',vendaUnica)
+  else if(filtroObra==='sem-obra')contas=contas.is('obra_id',null)
   else if(filtroObra&&obraId)contas=contas.eq('obra_id',obraId)
   else if(idsObras.length>1)contas=contas.in('obra_id',idsObras)
   else if(obraId)contas=contas.eq('obra_id',obraId)
   else contas=contas.is('obra_id',null) // Sem obra: não somar dívidas de obras distintas.
   const {data:titulos,error:erroTitulos}=await contas.limit(1000)
   if(erroTitulos)throw erroTitulos
+  // Nunca imprimir R$ 0,00 por ausência de títulos após encontrar alocações.
+  if(idsContasAlocadas.length && !(titulos||[]).some(c=>idsContasAlocadas.includes(c.id)))
+    return bad('Não foi possível conferir o saldo das parcelas deste recebimento. Recibo não emitido.',422)
   const valorOriginal=(titulos||[]).filter(c=>c.status!=='cancelado').reduce((a,c)=>a+Number(c.valor||0),0)
   const saldo=(titulos||[]).filter(c=>c.status!=='cancelado').reduce((a,c)=>a+Math.max(0,Number(c.valor||0)-Number(c.valor_pago||0)-Number(c.valor_desconto||0)),0)
   let formasDetalhadas:Array<{forma:string;valor:number;parcelas?:number|null}>=[]
@@ -170,6 +187,6 @@ export async function GET(req:NextRequest){
   const recebidoNaObra=filtroObra?(alocs.data||[]).filter(a=>a.tipo==='conta'&&(a.obra_id||'sem-obra')===filtroObra).reduce((v,a)=>v+Number(a.valor||0),0):Number(rec.valor)
   const descontoAlocado=(alocs.data||[]).filter(a=>a.tipo==='desconto').reduce((v,a)=>v+Number(a.valor||0),0)
   const recibo:ReciboInfo={tipo:'receber',id,itens:[{id,data:rec.data_recebimento,valor:Number(rec.valor),forma:rec.forma,desconto:Math.max(Number(rec.valor_desconto||0),descontoAlocado),cartaoParcelas:rec.cartao_parcelas,formas:formasDetalhadas,referencia:rec.referencia}],nome:cli.data.nome,documento:cli.data.cpf_cnpj,obra:obra?.data?.nome|| (idsObras.length>1&&!filtroObra?'Recebimento de múltiplas obras — consulte os extratos individualizados':'Sem obra vinculada'),descricao:rec.observacoes||null,referencia:rec.referencia,data:rec.data_recebimento,forma:rec.forma,valorOriginal:valorOriginal||Number(rec.valor),valorMovimento:recebidoNaObra,saldo,assinaturaDataUri:assinaturaReciboAutorizada()}
-  return NextResponse.json({ok:true,recibo})
+  return NextResponse.json({ok:true,recibo},{headers:{'Cache-Control':'no-store'}})
  }catch(e){console.error('recibo financeiro',e);return bad('Não foi possível carregar os dados do recibo.',500)}
 }
