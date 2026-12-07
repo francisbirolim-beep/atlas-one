@@ -1078,10 +1078,11 @@ export default function OrcamentoRapido() {
                 <input className={campo} data-preserve-case="true" value={clienteNome}
                   onFocus={()=>setBuscaClienteAberta(true)}
                   onKeyDown={e=>{if(e.key==='Escape')setBuscaClienteAberta(false)}}
-                  onChange={e=>{ limparErroValidacaoAoEditar();setBuscaClienteAberta(true);setClienteNome(e.target.value);setClienteIdOrigem(null);setObraIdSelecionada(null);setObrasDoCliente([]) }}
+                  onChange={e=>{ limparErroValidacaoAoEditar();setBuscaClienteAberta(true);setClienteNome(e.target.value);if(clienteIdOrigem)setClienteWhatsapp('');setClienteIdOrigem(null);setObraIdSelecionada(null);setObrasDoCliente([]) }}
                   placeholder="Nome do cliente"/>
                 {buscaClienteAberta&&<BuscaClientesComGestao busca={clienteNome} selecionadoId={clienteIdOrigem} onSelecionar={cliente=>{selecionarClienteExistente(cliente);setBuscaClienteAberta(false)}}/>}
               </div>
+              <div><label className={rotulo} htmlFor="pedido-cliente-telefone">Telefone / WhatsApp (opcional)</label><input id="pedido-cliente-telefone" type="tel" autoComplete="tel" className={campo} value={clienteWhatsapp} onChange={e=>{limparErroValidacaoAoEditar();setClienteWhatsapp(e.target.value)}} placeholder="(00) 00000-0000"/></div>
               <div><label className={rotulo}>Nome da obra / local</label><input className={campo} value={obraNome} onChange={e=>{limparErroValidacaoAoEditar();setObraNome(e.target.value)}} disabled={!!obraIdSelecionada} placeholder="Ex.: Residência / reforma"/></div>
               <div><label className={rotulo}>Cidade</label><input className={campo} value={cidade} onChange={e=>{limparErroValidacaoAoEditar();setCidade(e.target.value)}} placeholder="Cidade da obra"/></div>
             </div>
@@ -1374,7 +1375,7 @@ export default function OrcamentoRapido() {
 
             <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-3 sm:px-5 sm:py-4">
               <div className="mb-4 grid gap-3 rounded-xl border bg-slate-50 p-4 sm:grid-cols-3">
-                <div><p className="text-[11px] uppercase text-slate-400">Cliente</p><p className="font-semibold">{clienteNome}</p></div>
+                <div><p className="text-[11px] uppercase text-slate-400">Cliente</p><p className="font-semibold">{clienteNome}</p>{clienteWhatsapp.trim() && <p className="text-xs text-slate-600">{clienteWhatsapp.trim()}</p>}</div>
                 <div><p className="text-[11px] uppercase text-slate-400">Cidade</p><p className="font-semibold">{cidade}</p></div>
                 <div><p className="text-[11px] uppercase text-slate-400">Resumo</p><p className="font-semibold">{itens.length} {itens.length===1?'item':'itens'} • {totalEsquadrias} esquadria(s)</p></div>
               </div>

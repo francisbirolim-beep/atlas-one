@@ -66,6 +66,7 @@ export default function ImprimirOrcamentoPage() {
   const cliente = relacao(orcamento.clientes)
   const obra = relacao(orcamento.obras)
   const nomeCliente = cliente?.nome || orcamento.cliente_nome || 'Cliente'
+  const telefoneCliente = String(orcamento.cliente_whatsapp || '').trim()
   const cidade = obra?.cidade || orcamento.obra_cidade || orcamento.cidade || '—'
   const totalVenda = Number(orcamento.valor_estimado || 0)
   const temPendencias = dados.pendencias.length > 0
@@ -135,7 +136,7 @@ export default function ImprimirOrcamentoPage() {
         </header>
 
         <section className="mt-5 grid gap-3 border-b border-slate-200 pb-5 text-sm sm:grid-cols-2 lg:grid-cols-4">
-          <div><p className="text-[10px] uppercase text-slate-400">Cliente</p><p className="font-semibold text-slate-800">{nomeCliente}</p></div>
+          <div><p className="text-[10px] uppercase text-slate-400">Cliente</p><p className="font-semibold text-slate-800">{nomeCliente}</p>{telefoneCliente && <p className="text-xs text-slate-600">{telefoneCliente}</p>}</div>
           <div><p className="text-[10px] uppercase text-slate-400">Obra</p><p className="font-semibold text-slate-800">{obra?.nome || '—'}</p></div>
           <div><p className="text-[10px] uppercase text-slate-400">Cidade</p><p className="font-semibold text-slate-800">{cidade}</p></div>
           <div><p className="text-[10px] uppercase text-slate-400">Validade</p><p className="font-semibold text-slate-800">7 dias</p></div>
