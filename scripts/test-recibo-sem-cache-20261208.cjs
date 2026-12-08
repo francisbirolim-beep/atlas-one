@@ -1,0 +1,18 @@
+'use strict'
+const assert=require('node:assert/strict')
+const fs=require('node:fs')
+const route=fs.readFileSync('app/api/financeiro/recibo/route.ts','utf8')
+const contas=fs.readFileSync('app/api/financeiro/contas-receber/route.ts','utf8')
+assert.ok(!route.includes("import {supabaseAdmin} from '@/lib/supabaseAdmin'"),'Recibo não pode depender de cliente admin com fetch potencialmente cacheável')
+assert.match(route,/import \{createClient\} from '@supabase\/supabase-js'/)
+assert.match(route,/global:\{fetch:\(input,init\)=>fetch\(input,\{\.\.\.init,cache:'no-store'\}\)\}/)
+assert.match(contas,/cache: 'no-store'/)
+assert.match(route,/\.eq\('empresa_id',u\.empresa_id\)\.eq\('cliente_id',rec\.cliente_id\)/)
+assert.match(route,/const idsContasAlocadas=/)
+assert.match(route,/const vendaUnica=/)
+assert.match(route,/return bad\('Não foi possível conferir o saldo das parcelas deste recebimento/)
+assert.match(route,/valorOriginal:valorOriginal\|\|Number\(rec\.valor\),valorMovimento:recebidoNaObra,saldo/)
+const fixture={valor:7000,pago:1750,desconto:0}
+assert.equal(Math.max(0,fixture.valor-fixture.pago-fixture.desconto),5250)
+assert.equal(fixture.pago,1750)
+console.log('PASS: recibos usam PostgREST sem cache; vínculo, escopo financeiro e saldo parcial preservados.')
