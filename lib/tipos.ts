@@ -202,6 +202,7 @@ export interface OrcamentoRapido {
       observacoes?: string
       arquiteto_nome?: string | null
       arquiteto_contato?: string | null
+      parceiros_obra?: import('./parceirosPedido').ParceiroPedido[] | null
       criado_por_nome?: string | null
       criado_por_id?: string | null
       orcamento_iniciado_em?: string | null
