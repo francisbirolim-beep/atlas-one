@@ -24,6 +24,7 @@ function Cartao({o,tarefa}:{o:Orc;tarefa?:Tarefa}){
  </Link>
 }
 export default function CRMComercialOperacional(){
+ const [master,setMaster]=useState(false)
  const [nivel,setNivel]=useState<NivelPermissao>('oculto')
  const [escopo,setEscopo]=useState<'proprios'|'todos'>('proprios')
  const [carregando,setCarregando]=useState(true)
@@ -38,7 +39,8 @@ export default function CRMComercialOperacional(){
   setCarregando(true);setErro('')
   try{
    const me=await usuarioAtual()
-   if(!me){setNivel('oculto');return}
+   if(!me){setMaster(false);setNivel('oculto');return}
+   setMaster(me.role==='master')
    const mapa=me.role==='master'?{}:await listarPermissoesUsuario(me.id)
    const nv=nivelEfetivo(me,'crm',mapa);setNivel(nv)
    if(nv==='oculto')return
@@ -81,6 +83,7 @@ export default function CRMComercialOperacional(){
    ].map(m=><div key={m.nome} className="rounded-2xl border border-white/10 bg-white/[.07] p-4"><div className="flex items-center justify-between"><p className="text-[11px] font-bold uppercase text-slate-300">{m.nome}</p><m.icone size={17} className="text-[#7bdfd0]"/></div><p className="mt-3 text-2xl font-black tracking-tight">{m.valor}</p><p className="mt-1 text-[11px] text-slate-300">{m.sub}</p></div>)}</div>
   </div></header>
   <main className="mx-auto max-w-[1700px] space-y-5 px-4 pt-5 sm:px-6">
+   {master&&<div className="flex flex-wrap gap-3"><Link href="/crm/comercial/vendedores-parceiros" className="rounded-xl border bg-white px-4 py-3 text-sm font-bold text-blue-700">Vendedores e parceiros</Link><Link href="/relatorios/desempenho-vendedores" className="rounded-xl border bg-white px-4 py-3 text-sm font-bold text-blue-700">Relatórios comerciais</Link></div>}
    {erro&&<div className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800">Falha na consulta: {erro} <button onClick={()=>void carregar()} className="ml-2 font-bold underline">Tentar novamente</button></div>}
    {nivel==='consulta'&&<div className="rounded-xl border border-blue-200 bg-blue-50 p-3 text-xs font-semibold text-blue-700">Seu acesso ao CRM é somente de consulta. Edições continuam sujeitas à autorização de cada módulo.</div>}
    <div className="flex flex-wrap items-center justify-between gap-3"><div className="flex gap-1 rounded-xl border border-slate-200 bg-white p-1">{([{id:'funil',nome:'Funil real',icone:Columns3},{id:'agenda',nome:'Agenda e retornos',icone:CalendarClock},{id:'indicadores',nome:'Indicadores',icone:BarChart3}] as const).map(i=><button key={i.id} onClick={()=>setAba(i.id)} className={'flex items-center gap-2 rounded-lg px-3 py-2.5 text-xs font-bold '+(aba===i.id?'bg-[#142b4d] text-white':'text-slate-600')}><i.icone size={14}/>{i.nome}</button>)}</div><span className="text-xs text-slate-500"><ShieldCheck size={14} className="mr-1 inline text-teal-700"/> Alterações continuam no Kanban original</span></div>
