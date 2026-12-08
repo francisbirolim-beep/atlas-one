@@ -148,7 +148,7 @@ export default function ReciboImpressao({
               <b>{moeda(item.valor)}</b>
             </div>
             <div className="mt-2 space-y-1 border-t border-dashed pt-2">
-              {item.formas?.length ? item.formas.map((forma, i) => <div key={i} className="flex justify-between gap-3"><span>{descricaoFormaRecibo(forma.forma, forma.parcelas)}</span><b>{moeda(forma.valor)}</b></div>) : <p>{descricaoFormaRecibo(item.forma, item.cartaoParcelas)}</p>}
+              {dados.parcialPorObra && item.formas?.length ? <p>Formas do recebimento completo: {item.formas.map(f=>descricaoFormaRecibo(f.forma,f.parcelas)).join(', ')}. A alocação por obra não discrimina o valor de cada forma.</p> : item.formas?.length ? item.formas.map((forma, i) => <div key={i} className="flex justify-between gap-3"><span>{descricaoFormaRecibo(forma.forma, forma.parcelas)}</span><b>{moeda(forma.valor)}</b></div>) : <p>{descricaoFormaRecibo(item.forma, item.cartaoParcelas)}</p>}
             </div>
             {!!item.desconto && item.desconto > 0 && <p className="mt-2 flex justify-between gap-3 text-amber-800"><span>Desconto concedido</span><b>{moeda(item.desconto)}</b></p>}
           </div>)}
@@ -165,11 +165,11 @@ export default function ReciboImpressao({
       </section>}
       <section className="atlas-recibo-resumo mt-7 space-y-3 rounded-xl border border-slate-200 bg-slate-50 p-5">
         <div className="flex items-center justify-between gap-3 border-b border-slate-200 pb-3">
-          <span className="text-xs font-bold uppercase tracking-wide text-slate-500">{dados.tipo === 'pagar' ? 'Valor pago' : dados.consolidado ? 'Total efetivamente recebido' : 'Valor recebido neste lançamento'}</span>
+          <span className="text-xs font-bold uppercase tracking-wide text-slate-500">{dados.tipo === 'pagar' ? 'Valor pago' : dados.consolidado ? 'Total efetivamente recebido' : dados.parcialPorObra ? 'Valor recebido nesta obra' : 'Valor recebido neste lançamento'}</span>
           <b className="text-2xl text-slate-900">{r.movimento}</b>
         </div>
         {!dados.consolidado && <><p className="flex justify-between gap-4 text-sm"><span>Valor total dos títulos considerados</span><b>{r.original}</b></p>
-        <p className="flex justify-between gap-4 text-sm"><span>Saldo atual em aberto (consulta)</span><b>{r.saldo}</b></p></>}
+        <p className="flex justify-between gap-4 text-sm"><span>Saldo atual em aberto (consulta){dados.escopoSaldo && ` · ${dados.escopoSaldo}`}</span><b>{r.saldo}</b></p></>}
       </section>
       {dados.consolidado ? <p className="mt-5 text-xs leading-relaxed text-slate-600">Este documento reúne exclusivamente os recebimentos acima, sem criar novos lançamentos. Descontos não integram o valor efetivamente recebido. Não representa quitação integral de uma venda ou obrigação.</p> : dados.tipo==='pagar' ? <p className="mt-5 text-xs leading-relaxed text-slate-600">
         Este documento registra o pagamento identificado acima, com os ajustes financeiros discriminados. O troco recebido não integra o pagamento líquido.
