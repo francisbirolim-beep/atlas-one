@@ -43,14 +43,14 @@ export async function registrarHistorico(empresaId: string, tarefaId: string, au
 
 export async function notificarEnvolvidos(tarefa: {
   id: string; empresa_id: string; criado_por_id: string; responsaveis_ids: string[]; titulo: string;
-}, autorId: string, titulo: string, mensagem: string) {
+}, autorId: string, titulo: string, mensagem: string, evento?: string) {
   const destinatarios = [...new Set([tarefa.criado_por_id, ...tarefa.responsaveis_ids])].filter(id => id !== autorId)
   if (!destinatarios.length) return
   const rows = destinatarios.map(usuario_id => ({
     empresa_id: tarefa.empresa_id, usuario_id,
     categoria: 'tarefas', tipo: 'tarefa_equipe',
     titulo, mensagem, href: '/?tarefa=' + tarefa.id,
-    origem_tipo: 'atlas_tarefas_equipe', origem_id: tarefa.id,
+    origem_tipo: 'atlas_tarefas_equipe', origem_id: evento ? `${tarefa.id}:${evento}` : tarefa.id,
     criado_por_id: autorId,
     push_status: 'pendente',
   }))
