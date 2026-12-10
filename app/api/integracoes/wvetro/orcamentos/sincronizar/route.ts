@@ -638,7 +638,7 @@ export async function sincronizar(req: NextRequest, usuarioForcado?: UsuarioWVet
             margem_regra_cidade_id: regraMargem.regraId,
           } : {}),
         }
-        let escrita = supabaseAdmin.from('orcamentos').update(patch).eq('id', existente.id).eq('empresa_id', usuario.empresa_id)
+        let escrita = supabaseAdmin.from('orcamentos').update(patch).eq('id', existente.id).eq('empresa_id', usuario.empresa_id).eq('revisao_atual', true)
         // Não sobrescrever uma validação que chegou enquanto a sincronização processava o lote.
         escrita = existente.updated_at ? escrita.eq('updated_at', existente.updated_at) : escrita.is('updated_at', null)
         const { data: salvo, error } = await escrita.select('id').maybeSingle()
@@ -766,6 +766,7 @@ export async function GET(req: NextRequest) {
     .from('orcamentos')
     .select('id,numero,cliente_id,cliente_nome,valor_estimado,updated_at,wvetro_fluxo,itens')
     .eq('empresa_id', usuario.empresa_id)
+    .eq('revisao_atual', true)
     .contains('wvetro_fluxo', { origem: 'wvetro_api' })
     .neq('modo_entrada', 'wvetro_api_vinculado')
     .order('updated_at', { ascending: false })

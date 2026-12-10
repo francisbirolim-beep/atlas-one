@@ -113,7 +113,7 @@ export async function POST(req: NextRequest) {
     if(!r)return falha('Número não localizado no histórico nem na consulta direta do W.Vetro.',404)
     if(!r.nome)return falha('O W.Vetro não informou o nome do cliente. Vinculação bloqueada.',409)
     const existentes=await db.from('orcamentos').select('id,cliente_id,cliente_nome,modo_entrada')
-      .eq('empresa_id',u.empresa_id).contains('wvetro_fluxo',{numero}).limit(50)
+      .eq('empresa_id',u.empresa_id).eq('revisao_atual',true).contains('wvetro_fluxo',{numero}).limit(50)
     if(existentes.error)throw existentes.error
     const anterior=(existentes.data||[]).find((o:any)=>o.modo_entrada!=='wvetro_api_vinculado')||null
     const outroCliente=Boolean(clienteId&&anterior?.cliente_id&&anterior.cliente_id!==clienteId)
