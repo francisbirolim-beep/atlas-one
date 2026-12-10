@@ -51,6 +51,7 @@ export async function PATCH(req:NextRequest,{params}:{params:{id:string}}) {
   if(error) return NextResponse.json({error:'Não foi possível atualizar o andamento.'},{status:500})
   if(!atualizada) return NextResponse.json({error:'Esta tarefa já foi atualizada em outra sessão. Atualize para continuar.'},{status:409})
   await registrarHistorico(usuario.empresa_id,tarefa.id,usuario.id,'status',body.status)
-  await notificarEnvolvidos(tarefa,usuario.id,body.status==='concluido'?'Tarefa concluída':'Andamento atualizado',tarefa.titulo)
+  await notificarEnvolvidos(tarefa,usuario.id,body.status==='concluido'?'Tarefa concluída':'Andamento atualizado',tarefa.titulo,
+    `status:${atualizada.updated_at}:${atualizada.status}`)
   return NextResponse.json({ok:true,tarefa:atualizada},{headers:{'Cache-Control':'no-store'}})
 }
