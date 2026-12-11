@@ -1,0 +1,35 @@
+// Motor puro. Os adaptadores deverão fornecer apenas registros autorizados da empresa.
+export type Periodo = {inicio:string;fim:string}
+export type Visita = {id:string;vendedorId:string;data:string;salva:boolean;foto:boolean;gps:boolean;endereco:string}
+export type OrcamentoMeta = {id:string;vendedorId:string|null;data:string;centavos:number;valido:boolean}
+export type VendaMeta = {id:string;orcamentoId:string;vendedorId:string|null;data:string;centavos:number;confirmada:boolean}
+export const progressoMeta=(real:number,meta:number|null)=> {
+ if(!Number.isSafeInteger(real)||real<0||meta!==null&&(!Number.isSafeInteger(meta)||meta<0))throw Error('Meta inválida')
+ return {real,meta,percentual:meta&&meta>0?100*real/meta:null,faltante:meta===null?null:Math.max(0,meta-real),superado:meta===null?null:Math.max(0,real-meta)}
+}
+const dataValida=(s:string)=>/^\d{4}-\d{2}-\d{2}$/.test(s)&&Number.isFinite(Date.parse(s))&&new Date(s).toISOString().slice(0,10)===s
+const em=(d:string,p:Periodo)=>{if(!dataValida(d))throw Error('Data inválida');return d>=p.inicio&&d<=p.fim}
+function unicos<T extends {id:string}>(registros:T[]):T[]{
+ const m=new Map<string,T>()
+ for(const r of registros){if(!r.id)throw Error('Registro sem identificação');const anterior=m.get(r.id);if(anterior&&JSON.stringify(anterior)!==JSON.stringify(r))throw Error('Registros divergentes: '+r.id);m.set(r.id,r)}
+ return [...m.values()]
+}
+const total=(rs:{centavos:number}[])=>rs.reduce((s,r)=>{if(!Number.isSafeInteger(r.centavos)||r.centavos<0||!Number.isSafeInteger(s+r.centavos))throw Error('Valor inválido');return s+r.centavos},0)
+export function consolidarMetas(periodo:Periodo,visitas:Visita[],orcamentos:OrcamentoMeta[],vendas:VendaMeta[],vendedorId?:string){
+ if(!dataValida(periodo.inicio)||!dataValida(periodo.fim)||periodo.inicio>periodo.fim)throw Error('Período inválido')
+ const pertence=(r:{vendedorId:string|null})=>vendedorId===undefined||r.vendedorId===vendedorId
+ const vs=unicos(visitas).filter(v=>v.salva&&v.foto&&(v.gps||v.endereco.trim())&&pertence(v)&&em(v.data,periodo))
+ const os=unicos(orcamentos).filter(o=>o.valido&&pertence(o)&&em(o.data,periodo))
+ const ss=unicos(vendas).filter(s=>s.confirmada)
+ const vendidas=ss.filter(s=>pertence(s)&&em(s.data,periodo))
+ const ids=new Set(os.map(o=>o.id))
+ // Conversão por coorte observa as vendas confirmadas vinculadas às propostas do período,
+ // inclusive as posteriores ao período; o adaptador controla a data de corte.
+ const convertidas=ss.filter(s=>ids.has(s.orcamentoId))
+ const valorOrcado=total(os),valorVendido=total(vendidas),valorConvertido=total(convertidas)
+ const qtdConvertida=new Set(convertidas.map(s=>s.orcamentoId)).size
+ return {visitas:vs.length,orcamentos:os.length,vendas:vendidas.length,valorOrcado,valorVendido,
+ ticketOrcado:os.length?Math.round(valorOrcado/os.length):null,ticketVendido:vendidas.length?Math.round(valorVendido/vendidas.length):null,
+ conversaoQuantidade:os.length?100*qtdConvertida/os.length:null,conversaoFinanceira:valorOrcado?100*valorConvertido/valorOrcado:null,
+ razaoFluxo:valorOrcado?100*valorVendido/valorOrcado:null}
+}
