@@ -42,7 +42,7 @@ export async function salvarBackup(
     const { tabelas, resumo } = await capturarSnapshot()
     const { data, error } = await supabaseAdmin
       .from('backups')
-      .insert({ tipo, criado_por_nome: criadoPorNome, tabelas, resumo })
+      .insert({ empresa_id: null, tipo, criado_por_nome: criadoPorNome, tabelas, resumo })
       .select('id, created_at, tipo, resumo')
       .single()
     if (error) throw new Error(`Erro ao salvar backup: ${error.message}`)
