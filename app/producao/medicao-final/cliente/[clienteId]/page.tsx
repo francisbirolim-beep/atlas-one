@@ -115,6 +115,7 @@ export default function AbrirMedidaFinalCliente() {
   const [orcamentos, setOrcamentos] = useState<OrcamentoResumo[]>([])
   const [orcamentosVendidos, setOrcamentosVendidos] = useState<string[]>([])
   const [medicoes, setMedicoes] = useState<MedicaoResumo[]>([])
+  const [nomesObrasMedicoes,setNomesObrasMedicoes]=useState<Record<string,string>>({})
   const [historicosWVetro, setHistoricosWVetro] = useState<HistoricoWVetroResumo[]>([])
   const [candidatosWVetro, setCandidatosWVetro] = useState<CandidatoWVetro[]>([])
   const [sincronizandoWVetro, setSincronizandoWVetro] = useState(false)
@@ -191,6 +192,20 @@ export default function AbrirMedidaFinalCliente() {
     }
   }
 
+  useEffect(()=>{
+    let ativo=true
+    setNomesObrasMedicoes({})
+    if(!clienteId)return
+    void (async()=>{
+      try{
+        const token=await tokenAtual()
+        if(!token)return
+        const resp=await fetch('/api/medicao-final/locais-contramarco?cliente='+encodeURIComponent(clienteId),{headers:{Authorization:'Bearer '+token},cache:'no-store'})
+        if(resp.ok){const d=await resp.json();if(ativo)setNomesObrasMedicoes(d.nomes||{})}
+      }catch{ /* The existing measurement history remains available. */ }
+    })()
+    return()=>{ativo=false}
+  },[clienteId])
   const orcamentosAtuais = useMemo(() => orcamentos.filter(o => {
     if (o.revisao_atual === false) return false
     if (orcamentosVendidos.includes(o.id)) return true
@@ -208,6 +223,15 @@ export default function AbrirMedidaFinalCliente() {
     )),
     [medicoes, orcamentosVendidos, orcamentosAtuais],
   )
+  // A proposta é somente a origem das medidas; não equivale a uma venda.
+  const orcamentosParaMedir = tipo === 'contramarco'
+    ? orcamentos.filter(o => o.revisao_atual !== false && (
+        orcamentosAtuais.some(v => v.id === o.id) ||
+        ['rascunho', 'enviado', 'aprovado'].includes(String(o.status || ''))
+      ))
+    : orcamentosAtuais
+  const contramarcoAvulso = medicoes.find(m => !m.orcamento_id && m.tipo_medicao === 'contramarco')
+  const medicoesVisiveis = medicoes.filter(m => medicoesVendidas.some(v => v.id === m.id) || m.tipo_medicao === 'contramarco')
   const candidatosVisiveis = useMemo(
     () => candidatosWVetro.filter(c => c.statusValidacao !== 'rejeitado' && ['V', 'F'].includes(String(c.situacao || '').trim().toUpperCase())),
     [candidatosWVetro]
@@ -347,10 +371,10 @@ export default function AbrirMedidaFinalCliente() {
     }
   }
 
-  async function iniciarSemOrcamento() {
-    if (!tipo || criando) return
+  async function iniciarSemOrcamento(nova = false) {
+    if (tipo !== 'contramarco' || criando || !cliente || !usuario) return
     const existente = medicoes.find(m => !m.orcamento_id && (m.tipo_medicao || 'tipologia') === tipo)
-    if (existente) {
+    if (existente && !nova) {
       try { localStorage.setItem(`atlas-medicao-cliente-${clienteId}`, existente.id) } catch {}
       router.push(`/producao/medicao-final/${existente.id}`)
       return
@@ -378,10 +402,12 @@ export default function AbrirMedidaFinalCliente() {
       return
     }
 
-    const fluxo = await verificarFluxoVendaOrcamento(escolhido)
-    if (!fluxo.ativo && !fluxo.wvetroVendidoValidado) {
-      router.push(`/vendas/confirmar?orcamento=${encodeURIComponent(escolhido)}&origem=medicao-final&tipo=${encodeURIComponent(tipo)}`)
-      return
+    if (tipo !== 'contramarco') {
+      const fluxo = await verificarFluxoVendaOrcamento(escolhido)
+      if (!fluxo.ativo && !fluxo.wvetroVendidoValidado) {
+        router.push(`/vendas/confirmar?orcamento=${encodeURIComponent(escolhido)}&origem=medicao-final&tipo=${encodeURIComponent(tipo)}`)
+        return
+      }
     }
 
     setCriando(true)
@@ -400,7 +426,7 @@ export default function AbrirMedidaFinalCliente() {
     return <div className="min-h-[70vh] grid place-items-center text-slate-500"><Loader2 className="animate-spin" /></div>
   }
 
-  const orcamentoVisualizado = orcamentosAtuais.find(o => o.id === orcamentoAbertoId) || null
+  const orcamentoVisualizado = orcamentosParaMedir.find(o => o.id === orcamentoAbertoId) || null
   const candidatoVisualizado = candidatosVisiveis.find(c => c.historicoId === candidatoAbertoId) || null
 
   return (
@@ -418,7 +444,9 @@ export default function AbrirMedidaFinalCliente() {
                 ? 'Escolha o tipo de medição para continuar.'
                 : orcamentoVisualizado
                   ? 'Confira as tipologias antes de selecionar.'
-                  : 'Escolha o orçamento que será usado para a medição.'}
+                  : tipo === 'contramarco'
+                    ? 'Escolha um orçamento (mesmo sem venda) ou inicie um contramarco manual.'
+                    : 'Escolha o orçamento que será usado para a medição.'}
             </p>
           </div>
         </div>
@@ -467,14 +495,15 @@ export default function AbrirMedidaFinalCliente() {
               <p className="mt-1 text-xs">Primeiro faz o contramarco e depois a medida final das esquadrias.</p>
             </div>
 
-            {medicoesVendidas.length > 0 && (
+            {medicoesVisiveis.length > 0 && (
               <div className="mt-6">
                 <p className="mb-2 text-xs font-black uppercase tracking-[.1em] text-slate-400">Medições já iniciadas</p>
                 <div className="space-y-2">
-                  {medicoesVendidas.map(m => (
+                  {medicoesVisiveis.map(m => (
                     <Link key={m.id} href={`/producao/medicao-final/${m.id}`} className="flex items-center justify-between rounded-xl border border-slate-200 bg-white p-3">
                       <div>
-                        <p className="text-sm font-bold text-slate-800">{tipoLabel(m.tipo_medicao)}</p>
+                        <p className="text-sm font-bold text-slate-800">{tipoLabel(m.tipo_medicao)}{!m.orcamento_id ? ' · Manual' : ''}</p>
+                        {nomesObrasMedicoes[m.id]&&<p className="break-words text-xs font-semibold text-slate-700">{nomesObrasMedicoes[m.id]}</p>}
                         <p className="text-xs text-slate-500">{dataBR(m.created_at)} · {statusLabel(m.status_operacional)}</p>
                       </div>
                       <span className="text-xs font-bold text-blue-700">Continuar</span>
@@ -502,6 +531,31 @@ export default function AbrirMedidaFinalCliente() {
               </button>
             </div>
 
+            {tipo === 'contramarco' && (
+              <button
+                type="button"
+                onClick={() => void iniciarSemOrcamento()}
+                disabled={criando || !cliente || !usuario}
+                className="mb-5 flex w-full items-center gap-3 rounded-2xl border-2 border-emerald-200 bg-emerald-50 p-4 text-left disabled:opacity-50"
+              >
+                <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-emerald-600 text-white">
+                  {criando ? <Loader2 size={22} className="animate-spin" /> : <Plus size={22} />}
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block text-sm font-black text-emerald-900">{contramarcoAvulso ? 'Continuar contramarco manual' : 'Iniciar contramarco manualmente'}</span>
+                  <span className="mt-1 block text-xs text-emerald-800">Adicione posições, medidas e folgas sem orçamento ou venda. A produção automática continua condicionada à venda.</span>
+                </span>
+                <ChevronRight size={20} className="shrink-0 text-emerald-700" />
+              </button>
+            )}
+
+            {tipo === 'contramarco' && contramarcoAvulso && (
+              <button type="button" disabled={criando || !cliente || !usuario} onClick={() => {
+                if (window.confirm('Criar uma nova medição independente para outra obra deste cliente? A anterior será preservada.')) void iniciarSemOrcamento(true)
+              }} className="mb-5 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border border-emerald-300 bg-white px-3 py-3 text-sm font-bold text-emerald-800 disabled:opacity-50">
+                <Plus size={18}/> Nova medição em outra obra
+              </button>
+            )}
             <h2 className="text-xl font-black text-slate-900">Selecionar orçamento</h2>
             <p className="mt-1 text-sm text-slate-500">Lista com as tipologias de cada um.</p>
 
@@ -520,7 +574,7 @@ export default function AbrirMedidaFinalCliente() {
                     const bloqueado = candidato.statusValidacao === 'outro_cliente'
                     return (
                       <div key={candidato.historicoId} className="rounded-xl border border-violet-100 bg-white p-3">
-                        <div className="flex items-start justify-between gap-3">
+                        <div className="flex flex-wrap items-start justify-between gap-3">
                           <button type="button" onClick={() => setCandidatoAbertoId(candidato.historicoId)} className="min-w-0 flex-1 text-left">
                             <p className="text-sm font-black text-slate-900">W.Vetro #{candidato.numeroWvetro}</p>
                             <p className="truncate text-xs font-semibold text-slate-600">{candidato.clienteNomeWvetro || 'Nome não informado'}</p>
@@ -548,25 +602,26 @@ export default function AbrirMedidaFinalCliente() {
             )}
 
             <div className="mt-4 space-y-3">
-              {orcamentosAtuais.map(o => {
+              {orcamentosParaMedir.map(o => {
                 const itens = itensDoOrcamento(o)
                 const exibicao = numeroExibicao(o)
                 const existente = medicaoExistente(o.id, tipo)
                 return (
                   <div key={o.id} className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="min-w-0">
+                    <div className="flex flex-wrap items-start justify-between gap-3">
+                      <div className="min-w-0 flex-1">
                         <div className="flex flex-wrap items-center gap-2">
                           <p className="text-lg font-black text-slate-900">#{exibicao.numero}</p>
                           <span className={`rounded-full px-2 py-0.5 text-[10px] font-black ${exibicao.origem === 'W.Vetro' ? 'bg-blue-100 text-blue-700' : 'bg-emerald-100 text-emerald-700'}`}>
                             {exibicao.origem}
                           </span>
+                          {tipo === 'contramarco' && !orcamentosAtuais.some(v => v.id === o.id) && <span className="rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-bold text-amber-800">SEM VENDA · MEDIÇÃO</span>}
                           {existente && <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-black text-emerald-700">JÁ INICIADO</span>}
                         </div>
                         <p className="mt-1 text-xs text-slate-500">{dataBR(o.created_at)} · {itens.length} tipologia(s)</p>
                         {o.descricao_livre && <p className="mt-1 truncate text-xs text-slate-500">{o.descricao_livre}</p>}
                       </div>
-                      <div className="flex shrink-0 flex-col gap-2">
+                      <div className="flex flex-wrap gap-2 sm:shrink-0 sm:flex-col">
                         <button onClick={() => setOrcamentoAbertoId(o.id)} className="rounded-lg border border-slate-200 px-3 py-2 text-xs font-black text-slate-700">
                           Ver itens
                         </button>
@@ -590,16 +645,16 @@ export default function AbrirMedidaFinalCliente() {
                 )
               })}
 
-              {orcamentosAtuais.length === 0 && (
+              {orcamentosParaMedir.length === 0 && (
                 <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-6 text-center">
-                  <p className="text-sm font-black text-slate-800">Nenhuma venda vinculada encontrada para este cliente.</p>
-                  <p className="mt-1 text-xs text-slate-500">A Medida Final do Cliente 360 mostra apenas orçamentos efetivamente vendidos ou vendas do W.Vetro validadas.</p>
+                  <p className="text-sm font-black text-slate-800">{tipo === 'contramarco' ? 'Nenhum orçamento disponível para este cliente.' : 'Nenhuma venda vinculada encontrada para este cliente.'}</p>
+                  <p className="mt-1 text-xs text-slate-500">{tipo === 'contramarco' ? 'Você pode iniciar uma medição manual.' : 'A Medida Final do Cliente 360 mostra apenas orçamentos efetivamente vendidos ou vendas do W.Vetro validadas.'}</p>
                 </div>
               )}
             </div>
 
             <p className="mt-4 text-center text-[11px] text-slate-500">
-              Para medições avulsas, utilize o módulo Produção → Medição Final. Aqui são exibidas somente vendas.
+              {tipo === 'contramarco' ? 'Orçamentos sem venda podem servir de referência para medir. A produção não é liberada por esta seleção.' : 'Para medições avulsas, utilize o módulo Produção → Medição Final. Aqui são exibidas somente vendas.'}
             </p>
           </section>
         )}

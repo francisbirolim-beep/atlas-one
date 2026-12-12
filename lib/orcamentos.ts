@@ -1,3 +1,4 @@
+import { consolidarParceiros, type ParceiroPedido } from './parceirosPedido'
 import { descricaoMedidaPadrao } from './orcamentoRapidoProdutoLivre'
 import { coordenadasEmTexto, decomporEnderecoObra, registrarFeedbackLocalizacao } from '@/lib/enderecoObra'
 import { supabase } from './supabase'
@@ -86,6 +87,7 @@ export interface DadosOrcamentoForm {
   tipoMedida: 'comum' | 'final' | ''
   arquitetoNome: string
   arquitetoContato: string
+  parceirosObra?: ParceiroPedido[]
   fotos: File[]
   arquivos: File[]
 }
@@ -167,6 +169,8 @@ export async function criarOrcamentoNoServidor(dados: DadosOrcamentoForm): Promi
     temperatura, acabamento, acabamentoOutroTexto, contramarco, tipoMedida,
     arquitetoNome, arquitetoContato, fotos, arquivos = [],
   } = dados
+  const parceiros = consolidarParceiros(dados.parceirosObra)
+  if (parceiros.length > 50) return { ok: false, error: 'Limite de 50 parceiros por pedido.' }
   const obraId = dados.obraId || (typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('obra') : null)
   const gpsConfirmado = coordenadasEmTexto(obraLocalizacao)
   const gpsRejeitado = coordenadasEmTexto(obraGpsRejeitado)
@@ -363,27 +367,38 @@ export async function criarOrcamentoNoServidor(dados: DadosOrcamentoForm): Promi
   let idResultado = novoId
 
   if (orcamentoIdDestino) {
-    const { data: existente, error: erroLeitura } = await supabase
-      .from('orcamentos')
-      .select('id,itens,fotos_urls,anexos')
-      .eq('id', orcamentoIdDestino)
-      .maybeSingle()
+    const consulta = supabase.from('orcamentos')
+    const { data: existente, error: erroLeitura } = await (parceiros.length
+      ? consulta.select('id,itens,fotos_urls,anexos,parceiros_obra').eq('id', orcamentoIdDestino).maybeSingle()
+      : consulta.select('id,itens,fotos_urls,anexos').eq('id', orcamentoIdDestino).maybeSingle())
     if (erroLeitura || !existente) return { ok: false, error: erroLeitura?.message || 'Orçamento original não encontrado' }
 
     const itensExistentes = Array.isArray(existente.itens) ? existente.itens : []
     const fotosExistentes = Array.isArray(existente.fotos_urls) ? existente.fotos_urls : []
     const anexosExistentes = Array.isArray(existente.anexos) ? existente.anexos : []
-    const atualizado = await supabase.from('orcamentos').update({
+    const anteriores = (existente as any).parceiros_obra
+    const listaParceiros = consolidarParceiros(anteriores, parceiros)
+    if (parceiros.length && listaParceiros.length > 50) return { ok: false, error: 'Limite de 50 parceiros por pedido.' }
+    let atualizar = supabase.from('orcamentos').update({
+      ...(parceiros.length?{parceiros_obra:listaParceiros}:{}),
       itens: [...itensExistentes, ...itensSalvos],
       fotos_urls: [...fotosExistentes, ...fotosUrls],
       anexos: [...anexosExistentes, ...anexosSalvos],
       tipo_medida: [...itensExistentes, ...itensSalvos].every((item: any) => item?.tipo_medida === 'final') ? 'final' : 'comum',
     }).eq('id', orcamentoIdDestino)
-    error = atualizado.error
+    if (parceiros.length) {
+      atualizar = anteriores === null ? atualizar.is('parceiros_obra', null) : atualizar.eq('parceiros_obra', JSON.stringify(anteriores))
+      const atualizado = await atualizar.select('id').maybeSingle()
+      if (!atualizado.error && !atualizado.data) return { ok: false, error: 'Parceiros alterados em outra sessão. Atualize o pedido antes de reenviar.' }
+      error = atualizado.error
+    } else {
+      error = (await atualizar).error
+    }
     idResultado = orcamentoIdDestino
   } else {
     const margemInicial = await resolverMargemOrcamentoCliente(obraCidade || cidade)
     const inserido = await supabase.from('orcamentos').insert({
+    ...(parceiros.length?{parceiros_obra:parceiros}:{}),
     id: novoId, cliente_id: clienteId, obra_id: obraIdEfetiva || null, cliente_nome: clienteNome,
     cliente_whatsapp: clienteWhatsapp, cidade, origem,
     tipo_esquadria: primeiro?.tipo_esquadria || 'outro', largura_mm: primeiro?.largura_mm || null,

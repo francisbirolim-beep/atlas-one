@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation'
 import { ArrowLeft, CheckCircle2, FileText, Play, UserRound, AlertTriangle, Paperclip, Building2, Plus, Trash2 } from 'lucide-react'
 import { OrcamentoRapido, Usuario } from '@/lib/tipos'
 import { usuarioAtual, tokenAtual } from '@/lib/auth'
+import { consolidarParceiros } from '@/lib/parceirosPedido'
 import { supabase } from '@/lib/supabase'
 import { criarObraCliente, listarObrasCliente, type ObraCliente360 } from '@/lib/cliente360'
 import {
@@ -458,6 +459,13 @@ export default function ConfirmarVendaPage() {
 
           {selecionado && (
             <div className="space-y-4">
+              {consolidarParceiros(selecionado.parceiros_obra).length > 0 && (
+                <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
+                  <p className="text-sm font-semibold text-slate-800">Parceiros vinculados ao orçamento</p>
+                  {consolidarParceiros(selecionado.parceiros_obra).map(p => <div key={p.id} className="mt-2 text-xs text-slate-700"><b>{p.nome}</b> · {p.atividade} · {p.beneficiarioId ? 'Cadastro informado — regra comercial a validar' : 'Vínculo pendente'}</div>)}
+                  <p className="mt-2 text-xs text-slate-500">A identificação não autoriza comissão ou pagamento.</p>
+                </div>
+              )}
               {anexos.length > 0 && (
                 <div>
                   <p className="text-xs font-medium text-slate-600 mb-2 flex items-center gap-1"><Paperclip size={13} /> Anexos</p>

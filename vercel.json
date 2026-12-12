@@ -7,6 +7,10 @@
     {
       "path": "/api/integracoes/wvetro/atualizacao-diaria",
       "schedule": "30 23 * * *"
+    },
+    {
+      "path": "/api/consultoria/monitoramento",
+      "schedule": "0 5 * * *"
     }
   ],
   "git": {

@@ -6,13 +6,32 @@ export type FormatoContramarco = 'porta' | 'janela'
 
 export type CodigoPerfilContramarco = 'CM200' | 'CM060'
 
+// A decisão explícita do orçamento/medição prevalece sobre a tipologia.
+export function usoContramarcoAutomatico(item: {
+  contramarco?: string | null; tipo_esquadria?: string | null;
+  tipo_outro_texto?: string | null; descricao?: string | null;
+}): 'sim' | 'nao' | null {
+  const uso = String(item.contramarco || '').trim().toLowerCase()
+  if (uso === 'sim' || uso === 'com') return 'sim'
+  if (uso === 'nao' || uso === 'sem' || uso === 'não') return 'nao'
+  const nome = [item.tipo_esquadria, item.tipo_outro_texto, item.descricao]
+    .filter(Boolean).join(' ').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+  if (/(^|[^a-z0-9])(box|claraboia)([^a-z0-9]|$)/.test(nome)) return 'nao'
+  return null
+}
+
+export function exibirPosicaoContramarco(item: Parameters<typeof usoContramarcoAutomatico>[0]): boolean {
+  return usoContramarcoAutomatico(item) !== 'nao'
+}
+
 /** Sugestão editável: a decisão técnica final pertence à obra/receita. */
 export function sugerirPerfilContramarco(item: { tipo_esquadria?: string | null; tipo_outro_texto?: string | null; descricao?: string | null }): CodigoPerfilContramarco {
   const nome = [item.tipo_esquadria, item.tipo_outro_texto, item.descricao]
     .filter(Boolean).join(' ').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
   const portaGiro = /porta[_\s-]*(giro|de[_\s-]*giro|abrir)/.test(nome)
   const maximArOuBasculante = /maxim[\s_-]*ar|maximiar|maxim|basculante/.test(nome)
-  return portaGiro || maximArOuBasculante ? 'CM200' : 'CM060'
+  const painelFixo = /painel[\s_-]*fixo/.test(nome)
+  return portaGiro || maximArOuBasculante || painelFixo ? 'CM200' : 'CM060'
 }
 
 export function perfilAprovadoContramarco(item: {

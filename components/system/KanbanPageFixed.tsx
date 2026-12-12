@@ -28,6 +28,7 @@ import {centavosVendaWVetro,valorOrigemVendaWVetro} from '@/lib/wvetroValorVenda
 import { prepararRascunhoWVetro } from '@/lib/wvetroRascunhoOrcamento'
 import LeituraTrenaIA from '@/components/system/LeituraTrenaIA'
 import WhatsAppOrcamentoNotas from '@/components/system/WhatsAppOrcamentoNotas'
+import ParceirosNegociacao from '@/components/orcamento/ParceirosNegociacao'
 import { linkRotaObra, localizacaoRegistradaNaObra, enderecoCompletoObra } from '@/lib/enderecoObra'
 
 type ClienteTrocaOpcao = {
@@ -2486,6 +2487,7 @@ className="flex-shrink-0 w-[86vw] max-w-72 snap-start h-12 flex items-center jus
 <div className="p-5 space-y-4">
 {(cardSelecionado.modo_entrada === "whatsapp" || (Array.isArray(cardSelecionado.ia_fontes?.origem_cards) && cardSelecionado.ia_fontes.origem_cards.length > 0)) && <WhatsAppOrcamentoNotas key={cardSelecionado.id} card={cardSelecionado}/>}
 <div id="atlas-campos-orcamento" />
+<ParceirosNegociacao key={cardSelecionado.id} orcamentoId={cardSelecionado.id}/>
 <section data-orcamento-localizacao="true" className="rounded-xl border border-blue-100 bg-blue-50/60 p-3 text-sm">
   <p className="mb-2 text-[11px] font-bold uppercase tracking-wide text-blue-700">Cliente e local da obra</p>
   <p className="flex items-start gap-2 font-bold text-slate-800"><User size={16} className="mt-0.5 shrink-0"/>{cardSelecionado.cliente_nome}</p>

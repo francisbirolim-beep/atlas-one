@@ -202,6 +202,7 @@ export interface OrcamentoRapido {
       observacoes?: string
       arquiteto_nome?: string | null
       arquiteto_contato?: string | null
+      parceiros_obra?: import('./parceirosPedido').ParceiroPedido[] | null
       criado_por_nome?: string | null
       criado_por_id?: string | null
       orcamento_iniciado_em?: string | null
@@ -318,6 +319,13 @@ export interface AssistenciaColuna {
       created_at?: string
 }
 
+export interface AssistenciaItem {
+      id: string
+      titulo: string
+      descricao: string
+      fotos_urls: string[]
+}
+
 export interface Assistencia {
       id: string
       created_at: string
@@ -329,6 +337,8 @@ export interface Assistencia {
       numero?: string | null
       bairro?: string | null
       descricao_problema: string
+      itens?: AssistenciaItem[] | null
+      responsavel_abertura_nome?: string | null
       fotos_urls?: string[] | null
       status: StatusAssistencia
       criado_por_nome?: string | null

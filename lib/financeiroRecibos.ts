@@ -30,6 +30,8 @@ export type ReciboInfo={
   tipo:'pagar'|'receber';nome:string;documento?:string|null;obra?:string|null;
   referencia?:string|null;descricao?:string|null;data:string;forma?:string|null;
   valorOriginal:number;valorMovimento:number;saldo:number;id:string;assinaturaDataUri?:string|null
+  escopoSaldo?: string
+  parcialPorObra?: boolean
   consolidado?: boolean
   itens?: ItemReciboRecebimento[]
   ajustesPagamento?: { desconto:number; juros:number; multa:number; troco:number; valorEntregue:number }

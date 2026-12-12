@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useId, useMemo, useState } from 'react'
 import Link from 'next/link'
 import {
   AlertTriangle, ArrowLeft, Check, ChevronLeft, ChevronRight, FileText, Loader2, Menu,
@@ -17,11 +17,14 @@ import {
   type DadosMedidaItem,
 } from '@/lib/medicaoFinal'
 import { listarTipologias } from '@/lib/tipologias'
+import ContramarcoLocalObra from './ContramarcoLocalObra'
+import { medidaInicialContramarco } from '@/lib/contramarcoConferencia'
+import { gerarPdfRelatorioConferenciaContramarcos } from '@/lib/contramarcoConferenciaPdf'
 import { gerarPdfMedicaoFinal } from '@/lib/medicaoFinalPdf'
 import { gerarPdfPlanoCorteContramarcos } from '@/lib/contramarcoPlanoCortePdf'
 import { listarProdutos } from '@/lib/produtos'
 import type { Produto } from '@/lib/tipos'
-import { perfilAprovadoContramarco, sugerirPerfilContramarco } from '@/lib/contramarcoRegrasCorte'
+import { perfilAprovadoContramarco, sugerirPerfilContramarco, exibirPosicaoContramarco } from '@/lib/contramarcoRegrasCorte'
 import { supabase } from '@/lib/supabase'
 import { tokenAtual } from '@/lib/auth'
 
@@ -84,15 +87,26 @@ export default function ContramarcoFlow({
   const [processandoFluxo, setProcessandoFluxo] = useState(false)
   const [mensagemFluxo, setMensagemFluxo] = useState('')
   const [erroFluxo, setErroFluxo] = useState('')
+  const [planoEmGeracao, setPlanoEmGeracao] = useState<string | null>(null)
 
   const [modalItem, setModalItem] = useState(false)
   const [editandoId, setEditandoId] = useState<string | null>(null)
-  const [formTipo, setFormTipo] = useState<TipoEsquadria>('porta_correr')
-  const [formTipoOutro, setFormTipoOutro] = useState('')
+  const [formTipoNome, setFormTipoNome] = useState('')
+  const listaTipologiasId = useId()
   const [formAmbiente, setFormAmbiente] = useState('')
   const [formDescricao, setFormDescricao] = useState('')
   const [formQuantidade, setFormQuantidade] = useState(1)
   const [salvandoItem, setSalvandoItem] = useState(false)
+  const [formMedidasAtivas, setFormMedidasAtivas] = useState(false)
+  const [formVaoL, setFormVaoL] = useState('')
+  const [formVaoA, setFormVaoA] = useState('')
+  const [formFolgaL, setFormFolgaL] = useState('')
+  const [formFolgaA, setFormFolgaA] = useState('')
+  const formTemMedidas = [formVaoL, formVaoA, formFolgaL, formFolgaA].some(v => v.trim() !== '')
+  const formProducaoL = Number(formVaoL) - Number(formFolgaL)
+  const formProducaoA = Number(formVaoA) - Number(formFolgaA)
+  const formMedidasValidas = [formVaoL, formVaoA, formFolgaL, formFolgaA].every(v => v.trim() !== '' && Number.isFinite(Number(v)))
+    && Number(formFolgaL) >= 0 && Number(formFolgaA) >= 0 && formProducaoL > 0 && formProducaoA > 0
 
   const [vaoLargura, setVaoLargura] = useState('')
   const [vaoAltura, setVaoAltura] = useState('')
@@ -176,15 +190,18 @@ export default function ContramarcoFlow({
       })
   }, [medicao.orcamento_id])
 
+  const manual = !medicao.orcamento_id
+  const visiveis = itens.map((item, pos) => ({ item, pos })).filter(({ item }) => manual || exibirPosicaoContramarco(item))
   const atual = itens[indice] || null
-  const revisados = itens.filter(i => i.medido).length
-  const comContramarco = itens.filter(i => i.medido && i.contramarco !== 'nao' && i.producao_largura_mm && i.producao_altura_mm).length
-  const semContramarco = itens.filter(i => i.medido && i.contramarco === 'nao').length
-  const pendentes = itens.length - revisados
+  const temMedicaoContramarco = (i: MedicaoItem) => Boolean(i.medido && i.contramarco === 'sim' && i.producao_largura_mm && i.producao_altura_mm)
+  const revisados = visiveis.filter(({ item: i }) => manual ? temMedicaoContramarco(i) : i.medido).length
+  const comContramarco = visiveis.filter(({ item: i }) => manual ? temMedicaoContramarco(i) : i.medido && i.producao_largura_mm && i.producao_altura_mm).length
+  const semContramarco = itens.length - visiveis.length
+  const pendentes = visiveis.length - revisados
   const producaoLargura = Math.max(0, (Number(vaoLargura) || 0) - (Number(folgaLargura) || 0))
   const producaoAltura = Math.max(0, (Number(vaoAltura) || 0) - (Number(folgaAltura) || 0))
   const origemLabel = orcamentoNumero ? `Orçamento #${orcamentoNumero}` : 'Sem orçamento'
-  const fluxoVendaBloqueado = Boolean(medicao.orcamento_id) && fluxoVendaAtivo === false
+  const fluxoVendaBloqueado = Boolean(medicao.orcamento_id) && fluxoVendaAtivo !== true
   const aguardandoConferencia = statusOperacional === 'aguardando_conferencia' || itens.some(i => i.status_medicao === 'aguardando_conferencia')
   const contramarcoAprovado = statusOperacional === 'contramarco_aprovado'
   const master = usuario?.role === 'master'
@@ -196,18 +213,18 @@ export default function ContramarcoFlow({
     const item = itens[pos]
     if (!item) return
     setIndice(pos)
-    setVaoLargura(item.vao_largura_mm != null ? String(item.vao_largura_mm) : '')
-    setVaoAltura(item.vao_altura_mm != null ? String(item.vao_altura_mm) : '')
+    setVaoLargura(medidaInicialContramarco(item.vao_largura_mm, item.orcamento_largura_mm))
+    setVaoAltura(medidaInicialContramarco(item.vao_altura_mm, item.orcamento_altura_mm))
     setFolgaLargura(item.folga_largura_mm != null ? String(item.folga_largura_mm) : '')
     setFolgaAltura(item.folga_altura_mm != null ? String(item.folga_altura_mm) : '')
     setObservacoes(item.observacoes_medicao || '')
-    setDecisaoUso(item.contramarco === 'nao' ? 'nao' : item.contramarco === 'sim' || (item.producao_largura_mm && item.producao_altura_mm) ? 'sim' : '')
+    setDecisaoUso(manual ? 'sim' : item.contramarco === 'nao' ? 'nao' : 'sim')
     setTela('medicao')
   }
 
   function iniciarMedicao() {
-    if (!itens.length) return
-    const pendente = itens.findIndex(i => !i.medido)
+    if (!visiveis.length) return
+    const pendente = itens.findIndex(i => manual ? !temMedicaoContramarco(i) : exibirPosicaoContramarco(i) && !i.medido)
     if (pendente < 0) {
       setTela('resumo')
       return
@@ -217,8 +234,12 @@ export default function ContramarcoFlow({
 
   function abrirNovo() {
     setEditandoId(null)
-    setFormTipo('porta_correr')
-    setFormTipoOutro('')
+    setFormTipoNome('')
+    setFormMedidasAtivas(true)
+    setFormVaoL('')
+    setFormVaoA('')
+    setFormFolgaL('')
+    setFormFolgaA('')
     setFormAmbiente('')
     setFormDescricao('')
     setFormQuantidade(1)
@@ -227,8 +248,12 @@ export default function ContramarcoFlow({
 
   function abrirEditar(item: MedicaoItem) {
     setEditandoId(item.id)
-    setFormTipo(item.tipo_esquadria as TipoEsquadria)
-    setFormTipoOutro(item.tipo_outro_texto || '')
+    setFormTipoNome(nomeTipo(item, tipos))
+    setFormMedidasAtivas(manual && item.status_medicao !== 'aprovada' && item.status_medicao !== 'aguardando_conferencia')
+    setFormVaoL(medidaInicialContramarco(item.vao_largura_mm, item.orcamento_largura_mm))
+    setFormVaoA(medidaInicialContramarco(item.vao_altura_mm, item.orcamento_altura_mm))
+    setFormFolgaL(item.folga_largura_mm != null ? String(item.folga_largura_mm) : '')
+    setFormFolgaA(item.folga_altura_mm != null ? String(item.folga_altura_mm) : '')
     setFormAmbiente(item.ambiente || '')
     setFormDescricao(item.descricao || '')
     setFormQuantidade(item.quantidade || 1)
@@ -236,52 +261,102 @@ export default function ContramarcoFlow({
   }
 
   async function salvarItem() {
+    if (salvandoItem) return
     if (!formAmbiente.trim()) {
       alert('Informe o ambiente.')
       return
     }
-    if (formTipo === 'outro' && !formTipoOutro.trim()) {
+    const nomeLivre = formTipoNome.trim()
+    if (!nomeLivre) {
       alert('Informe qual é a tipologia.')
       return
     }
 
-    setSalvandoItem(true)
-    const outro = formTipo === 'outro' ? formTipoOutro.trim() : null
-    const descricao = formDescricao.trim() || (formTipo === 'outro'
-      ? formTipoOutro.trim()
-      : tipos.find(t => t.chave === formTipo)?.label || String(formTipo))
+    if (formMedidasAtivas && formTemMedidas && !formMedidasValidas) {
+      alert('Informe largura e altura do vão e as duas folgas válidas em mm. Use 0 quando não houver folga.')
+      return
+    }
 
-    if (editandoId) {
-      const ok = await editarItemMedicao(editandoId, {
+    // Preserve existing technical keys on edit; match catalog suggestions,
+    // otherwise store the free name in the existing custom-type field.
+    const original = itens.find(i => i.id === editandoId)
+    const normalizar = (valor: string) => valor.trim().normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+    const catalogada = tipos.find(t => t.chave !== 'outro' &&
+      (normalizar(t.label) === normalizar(nomeLivre) || normalizar(t.chave) === normalizar(nomeLivre)))
+    const preservar = original && nomeTipo(original, tipos) === nomeLivre
+    const formTipo: TipoEsquadria = preservar ? original.tipo_esquadria as TipoEsquadria : (catalogada?.chave || 'outro') as TipoEsquadria
+    const outro = formTipo === 'outro' ? (preservar ? original.tipo_outro_texto || nomeLivre : nomeLivre) : null
+    const descricao = formDescricao.trim() || nomeLivre
+    setSalvandoItem(true)
+
+    try {
+      let item: MedicaoItem | null = null
+      const campos = {
         tipo_esquadria: formTipo,
         tipo_outro_texto: outro,
         ambiente: formAmbiente.trim(),
         descricao,
         quantidade: Math.max(1, formQuantidade),
-      })
-      if (ok) {
-        setItens(prev => prev.map(i => i.id === editandoId ? {
-          ...i,
-          tipo_esquadria: formTipo,
-          tipo_outro_texto: outro,
-          ambiente: formAmbiente.trim(),
-          descricao,
-          quantidade: Math.max(1, formQuantidade),
-        } : i))
       }
-    } else {
-      const criado = await adicionarItemMedicao(
-        medicao.id,
-        formTipo,
-        outro,
-        descricao,
-        Math.max(1, formQuantidade),
-        formAmbiente.trim(),
-      )
-      if (criado) setItens(prev => [...prev, criado])
+      if (editandoId) {
+        if (!original || !await editarItemMedicao(editandoId, campos)) {
+          alert('Não foi possível salvar a posição. Tente novamente.')
+          return
+        }
+        item = { ...original, ...campos }
+        const atualizado = item
+        setItens(prev => prev.map(i => i.id === atualizado.id ? atualizado : i))
+      } else {
+        item = await adicionarItemMedicao(medicao.id, formTipo, outro, descricao, campos.quantidade, campos.ambiente)
+        if (!item) {
+          alert('Não foi possível adicionar a posição. Tente novamente.')
+          return
+        }
+        const criado = item
+        setItens(prev => [...prev, criado])
+        // Retrying a failed measurement must update the created position,
+        // not insert another one.
+        setEditandoId(criado.id)
+      }
+
+      const medidasIguais = item.medido && item.contramarco === 'sim' &&
+        item.vao_largura_mm === Number(formVaoL) && item.vao_altura_mm === Number(formVaoA) &&
+        item.folga_largura_mm === Number(formFolgaL) && item.folga_altura_mm === Number(formFolgaA)
+      if (formMedidasAtivas && formTemMedidas && !medidasIguais) {
+        const dados: DadosMedidaItem = {
+          largura_baixo_mm: null, largura_meio_mm: null, largura_cima_mm: null,
+          altura_direita_mm: null, altura_meio_mm: null, altura_esquerda_mm: null,
+          vao_largura_mm: Number(formVaoL), vao_altura_mm: Number(formVaoA),
+          folga_largura_mm: Number(formFolgaL), folga_altura_mm: Number(formFolgaA),
+          producao_largura_mm: formProducaoL, producao_altura_mm: formProducaoA,
+          referencia_vista: null, contramarco: 'sim', cadeirinha: null,
+          observacoes_medicao: item.observacoes_medicao || null,
+          foto_larguras_url: null, foto_alturas_url: null,
+          campos_extras: item.campos_extras || {},
+        }
+        if (!await salvarMedidaItemApi(item.id, dados, usuario)) {
+          alert('A posição foi cadastrada, mas a medida não foi salva. Tente salvar novamente sem duplicar a posição.')
+          return
+        }
+        const medido: MedicaoItem = { ...item, ...dados, medido: true, status_medicao: 'concluida',
+          medido_em: new Date().toISOString(), medido_por_id: usuario?.id || null, medido_por_nome: usuario?.nome || null }
+        setItens(prev => prev.map(i => i.id === medido.id ? medido : i))
+      }
+      if (manual && !item.medido && !formTemMedidas && item.contramarco !== 'sim') {
+        if (!await definirUsoContramarco(item.id, true, usuario)) {
+          alert('A posição foi cadastrada, mas não foi possível marcar a medição pendente. Tente salvar novamente.')
+          return
+        }
+        const itemId = item.id
+        setItens(prev => prev.map(i => i.id === itemId ? { ...i, contramarco: 'sim', status_medicao: 'rascunho' } : i))
+      }
+      setModalItem(false)
+    } catch (e) {
+      console.error('Erro ao salvar posição de contramarco:', e)
+      alert('Não foi possível concluir o salvamento. Confira a posição e tente novamente.')
+    } finally {
+      setSalvandoItem(false)
     }
-    setSalvandoItem(false)
-    setModalItem(false)
   }
 
   async function excluir(item: MedicaoItem) {
@@ -292,16 +367,16 @@ export default function ContramarcoFlow({
   }
 
   function avancarDepois(pos: number, novos: MedicaoItem[]) {
-    if (pos < novos.length - 1) {
-      const prox = pos + 1
+    const prox = novos.findIndex((item, i) => i > pos && (manual || exibirPosicaoContramarco(item)))
+    if (prox >= 0) {
       const item = novos[prox]
       setIndice(prox)
-      setVaoLargura(item.vao_largura_mm != null ? String(item.vao_largura_mm) : '')
-      setVaoAltura(item.vao_altura_mm != null ? String(item.vao_altura_mm) : '')
+      setVaoLargura(medidaInicialContramarco(item.vao_largura_mm, item.orcamento_largura_mm))
+      setVaoAltura(medidaInicialContramarco(item.vao_altura_mm, item.orcamento_altura_mm))
       setFolgaLargura(item.folga_largura_mm != null ? String(item.folga_largura_mm) : '')
       setFolgaAltura(item.folga_altura_mm != null ? String(item.folga_altura_mm) : '')
       setObservacoes(item.observacoes_medicao || '')
-      setDecisaoUso(item.contramarco === 'nao' ? 'nao' : item.contramarco === 'sim' || (item.producao_largura_mm && item.producao_altura_mm) ? 'sim' : '')
+      setDecisaoUso(manual ? 'sim' : item.contramarco === 'nao' ? 'nao' : 'sim')
       setTela('medicao')
     } else {
       setTela('resumo')
@@ -309,7 +384,11 @@ export default function ContramarcoFlow({
   }
 
   async function escolherUso(item: MedicaoItem, pos: number, usar: boolean, avancar = false) {
-    if (salvandoUso) return
+    if (salvandoUso || (manual && !usar)) return
+    if (['aguardando_conferencia', 'aprovada'].includes(String(item.status_medicao || ''))) {
+      alert('Esta posição já foi enviada ou aprovada. Use o fluxo de revisão existente para alterá-la.')
+      return
+    }
     setSalvandoUso(item.id)
     const ok = await definirUsoContramarco(item.id, usar, usuario)
     setSalvandoUso(null)
@@ -350,8 +429,8 @@ export default function ContramarcoFlow({
     setDecisaoUso(usar ? 'sim' : 'nao')
 
     if (usar) {
-      setVaoLargura(atualizado.vao_largura_mm != null ? String(atualizado.vao_largura_mm) : '')
-      setVaoAltura(atualizado.vao_altura_mm != null ? String(atualizado.vao_altura_mm) : '')
+      setVaoLargura(medidaInicialContramarco(atualizado.vao_largura_mm, atualizado.orcamento_largura_mm))
+      setVaoAltura(medidaInicialContramarco(atualizado.vao_altura_mm, atualizado.orcamento_altura_mm))
       setFolgaLargura(atualizado.folga_largura_mm != null ? String(atualizado.folga_largura_mm) : '')
       setFolgaAltura(atualizado.folga_altura_mm != null ? String(atualizado.folga_altura_mm) : '')
       setObservacoes(atualizado.observacoes_medicao || '')
@@ -363,7 +442,11 @@ export default function ContramarcoFlow({
 
   async function salvarEAvancar() {
     if (!atual || salvandoMedida) return
-    if (decisaoUso !== 'sim') {
+    if (['aguardando_conferencia', 'aprovada'].includes(String(atual.status_medicao || ''))) {
+      alert('Esta posição já foi enviada ou aprovada. Use o fluxo de revisão existente para alterá-la.')
+      return
+    }
+    if (!manual && decisaoUso !== 'sim') {
       alert('Selecione “Usar contramarco” para informar as medidas, ou “Não usar” para pular este item.')
       return
     }
@@ -376,7 +459,7 @@ export default function ContramarcoFlow({
       alert('Informe a largura e a altura do vão.')
       return
     }
-    if (folgaLargura === '' || folgaAltura === '' || folgaL < 0 || folgaA < 0) {
+    if (folgaLargura === '' || folgaAltura === '' || !Number.isFinite(folgaL) || !Number.isFinite(folgaA) || folgaL < 0 || folgaA < 0) {
       alert('Informe a folga da largura e da altura. Use 0 quando não houver folga.')
       return
     }
@@ -402,9 +485,9 @@ export default function ContramarcoFlow({
       contramarco: 'sim',
       cadeirinha: null,
       observacoes_medicao: observacoes.trim() || null,
-      foto_larguras_url: null,
-      foto_alturas_url: null,
-      campos_extras: {},
+      foto_larguras_url: atual.foto_larguras_url || null,
+      foto_alturas_url: atual.foto_alturas_url || null,
+      campos_extras: atual.campos_extras || {},
     }
 
     setSalvandoMedida(true)
@@ -443,7 +526,7 @@ export default function ContramarcoFlow({
   }
 
   async function enviarParaConferencia() {
-    if (processandoFluxo || pendentes > 0) return
+    if (processandoFluxo || pendentes > 0 || salvandoPerfilId || Object.keys(escolhasPerfilPendentes).length) return
     if (fluxoVendaBloqueado) {
       setErroFluxo('Confirme a venda e envie o orçamento para o fluxo Vendido antes de enviar os contramarcos.')
       return
@@ -462,7 +545,9 @@ export default function ContramarcoFlow({
     }
 
     setItens(prev => prev.map(item => (
-      item.medido && item.status_medicao === 'concluida'
+      !manual && !exibirPosicaoContramarco(item)
+        ? { ...item, contramarco: 'nao', medido: true, status_medicao: item.status_medicao === 'aprovada' ? 'aprovada' : 'aguardando_conferencia' }
+        : item.medido && item.status_medicao === 'concluida'
         ? { ...item, status_medicao: 'aguardando_conferencia' }
         : item
     )))
@@ -518,7 +603,36 @@ export default function ContramarcoFlow({
     item,
     pos,
     tipo: nomeTipo(item, tipos),
-  })), [itens, tipos])
+  })).filter(({ item }) => manual || exibirPosicaoContramarco(item)), [itens, tipos, manual])
+
+  // Keep each position and quantity intact, even when the same type has
+  // different dimensions. The existing generator retains the technical gate.
+  const gruposPlano = new Map<string, { nome: string; itens: MedicaoItem[] }>()
+  for (const item of itens) {
+    if (!manual && !exibirPosicaoContramarco(item)) continue
+    const nome = nomeTipo(item, tipos).trim()
+    const chave = nome.normalize('NFC').toLocaleLowerCase('pt-BR')
+    const grupo = gruposPlano.get(chave) || { nome, itens: [] }
+    grupo.itens.push(item)
+    gruposPlano.set(chave, grupo)
+  }
+
+  async function imprimirPlanoSelecionado(chave: string, selecionados: MedicaoItem[], nome: string) {
+    if (planoEmGeracao || salvandoPerfilId || Object.keys(escolhasPerfilPendentes).length || !selecionados.length || !selecionados.every(temMedicaoContramarco)) return
+    setPlanoEmGeracao(chave)
+    setErroFluxo('')
+    try {
+      const doc = await gerarPdfPlanoCorteContramarcos({ ...medicao, status_operacional: statusOperacional as MedicaoFinal['status_operacional'] }, selecionados, false)
+      const slug = (valor: string) => valor.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-zA-Z0-9_-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60) || 'contramarco'
+      doc.save(`plano-corte-${slug(medicao.cliente_nome || 'cliente')}-${slug(nome)}.pdf`)
+    } catch (e) {
+      console.error('Erro ao gerar plano de corte:', e)
+      setErroFluxo('Não foi possível gerar o plano de corte. Tente novamente.')
+      alert('Não foi possível gerar o plano de corte. Tente novamente.')
+    } finally {
+      setPlanoEmGeracao(null)
+    }
+  }
 
   return (
     <div className={embedded ? 'bg-transparent pb-6' : 'min-h-screen bg-slate-50 pb-24'}>
@@ -559,14 +673,17 @@ export default function ContramarcoFlow({
         </div>
       )}
 
+      <div className={tela === 'medicao' ? 'hidden' : 'mx-auto w-full max-w-3xl px-4 pt-4'}>
+        <ContramarcoLocalObra key={medicao.id} medicaoId={medicao.id} cliente={medicao.cliente_nome}/>
+      </div>
       {tela === 'lista' && (
         <main className="mx-auto max-w-3xl px-4 py-5">
           <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
             <div>
               <p className="text-sm font-semibold text-slate-700">{origemLabel}</p>
-              <p className="text-xs text-slate-500">Para cada item, informe se será usado contramarco.</p>
+              <p className="text-xs text-slate-500">{manual ? 'Adicione os contramarcos e informe as medidas dos vãos e as folgas.' : 'Itens sem contramarco são pulados automaticamente; confirme os casos indefinidos.'}</p>
             </div>
-            <span className="rounded-lg bg-blue-50 px-2.5 py-1 text-xs font-bold text-blue-700">{revisados}/{itens.length} definidos</span>
+            <span className="rounded-lg bg-blue-50 px-2.5 py-1 text-xs font-bold text-blue-700">{revisados}/{visiveis.length} {manual ? 'medidos' : 'definidos'}</span>
           </div>
 
           {fluxoVendaBloqueado && medicao.orcamento_id && (
@@ -574,36 +691,25 @@ export default function ContramarcoFlow({
               <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                 <div>
                   <p className="flex items-center gap-2 text-sm font-black text-amber-900">
-                    <AlertTriangle size={16} /> Fora do fluxo Vendido
+                    <AlertTriangle size={16} /> {fluxoVendaAtivo === null ? "Verificando venda" : "Fora do fluxo Vendido"}
                   </p>
                   <p className="mt-1 text-xs leading-5 text-amber-800">
-                    Este orçamento ainda não possui uma Venda operacional no Atlas
+                    {fluxoVendaAtivo === null ? 'Verificando a situação comercial do orçamento' : 'Este orçamento ainda não possui uma Venda operacional no Atlas'}
                     {colunaComercial ? ` e está em “${colunaComercial}”` : ''}.
-                    A medição fica preservada, mas não libera Produção até a venda ser confirmada.
+                    A medição e os PDFs podem ser preparados sem confirmar a venda de esquadrias. A produção continua bloqueada até a confirmação comercial adequada.
                   </p>
                 </div>
-                <Link
-                  href={`/vendas/confirmar?orcamento=${encodeURIComponent(medicao.orcamento_id)}&origem=medicao-final`}
-                  className="inline-flex shrink-0 items-center justify-center rounded-xl bg-amber-900 px-4 py-2.5 text-xs font-black text-white"
-                >
-                  Enviar para o fluxo / Vendido
-                </Link>
+
               </div>
             </div>
           )}
 
           <div className="mb-4 rounded-2xl border border-blue-100 bg-blue-50 p-4 text-sm text-blue-800">
-            <b>Revise item por item.</b>
-            <p className="mt-1 text-xs">Se usar contramarco, informe as medidas do vão e as folgas. Se não usar, marque “Não usar” e siga para o próximo.</p>
+            <b>{manual ? 'Medição direta de contramarcos.' : 'Revise item por item.'}</b>
+            <p className="mt-1 text-xs">{manual ? 'Informe largura, altura e folgas em milímetros. O Atlas calcula as medidas de fabricação automaticamente.' : 'Confirme ou corrija as medidas importadas e informe as folgas totais em mm. Se uma posição não tiver contramarco, marque “Não usar”.'}</p>
           </div>
 
-          {fluxoVendaBloqueado && medicao.orcamento_id && (
-            <div className="mb-4 rounded-2xl border border-amber-300 bg-amber-50 p-4">
-              <p className="flex items-center gap-2 text-sm font-black text-amber-900"><AlertTriangle size={16} /> Falta confirmar a venda</p>
-              <p className="mt-1 text-xs text-amber-800">As medidas estão salvas. Para enviar ao Kanban de liberação e liberar Produção, coloque este orçamento no fluxo Vendido.</p>
-              <Link href={`/vendas/confirmar?orcamento=${encodeURIComponent(medicao.orcamento_id)}&origem=medicao-final`} className="mt-3 inline-flex rounded-xl bg-amber-900 px-4 py-2.5 text-xs font-black text-white">Enviar para o fluxo / Vendido</Link>
-            </div>
-          )}
+
 
           {mensagemFluxo && <div className="mb-4 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs font-semibold text-emerald-800">{mensagemFluxo}</div>}
           {erroFluxo && <div className="mb-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs font-semibold text-red-700">{erroFluxo}</div>}
@@ -622,15 +728,15 @@ export default function ContramarcoFlow({
             </div>
           )}
 
-          <div className="mb-4 grid grid-cols-3 gap-2 text-center">
+          <div className={`mb-4 grid gap-2 text-center ${manual ? "grid-cols-2" : "grid-cols-3"}`}>
             <div className="rounded-xl border border-emerald-100 bg-emerald-50 px-2 py-2">
               <p className="text-lg font-black text-emerald-700">{comContramarco}</p>
               <p className="text-[10px] font-bold uppercase text-emerald-700">Medidos</p>
             </div>
-            <div className="rounded-xl border border-red-100 bg-red-50 px-2 py-2">
+            {!manual && <div className="rounded-xl border border-red-100 bg-red-50 px-2 py-2">
               <p className="text-lg font-black text-red-700">{semContramarco}</p>
               <p className="text-[10px] font-bold uppercase text-red-700">Não usam</p>
-            </div>
+            </div>}
             <div className="rounded-xl border border-amber-100 bg-amber-50 px-2 py-2">
               <p className="text-lg font-black text-amber-700">{pendentes}</p>
               <p className="text-[10px] font-bold uppercase text-amber-700">Pendentes</p>
@@ -645,20 +751,20 @@ export default function ContramarcoFlow({
           </button>
 
           <div className="space-y-3">
-            {itens.map((item, pos) => {
+            {visiveis.map(({ item, pos }, numero) => {
               const usa = item.contramarco === 'sim'
-              const naoUsa = item.contramarco === 'nao'
+              const naoUsa = !manual && item.contramarco === 'nao'
               const medidoComContramarco = Boolean(item.medido && usa && item.producao_largura_mm && item.producao_altura_mm)
               const temMedidaOrcamento = Number(item.orcamento_largura_mm) > 0 || Number(item.orcamento_altura_mm) > 0
               return (
                 <div key={item.id} className={`rounded-2xl border bg-white p-4 shadow-sm ${medidoComContramarco ? 'border-emerald-200' : naoUsa ? 'border-red-200' : 'border-slate-200'}`}>
                   <div className="flex items-start gap-3">
                     <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full border border-blue-200 bg-blue-50 text-xs font-black text-blue-700">
-                      {pos + 1}
+                      {numero + 1}
                     </span>
                     <IconeTipologia tipo={item.tipo_esquadria} />
-                    <button onClick={() => carregarPosicao(pos)} className="min-w-0 flex-1 text-left">
-                      <p className="truncate text-sm font-black text-slate-900">{nomeTipo(item, tipos)}</p>
+                    <button onClick={() => carregarPosicao(pos)} className="min-w-0 flex-1 break-words text-left">
+                      <p className="break-words text-sm font-black text-slate-900">{nomeTipo(item, tipos)}</p>
                       <p className="mt-0.5 truncate text-xs text-slate-500">Ambiente: {item.ambiente || '—'}</p>
                       <p className="text-xs text-slate-500">Quantidade: {item.quantidade || 1} unidade{(item.quantidade || 1) > 1 ? 's' : ''}</p>
                     </button>
@@ -668,15 +774,21 @@ export default function ContramarcoFlow({
                     </div>
                   </div>
 
-                  <div className="mt-3 rounded-xl bg-slate-50 px-3 py-2.5">
+                  {!manual && <div className="mt-3 rounded-xl bg-slate-50 px-3 py-2.5">
                     <p className="text-[10px] font-black uppercase tracking-wide text-slate-400">Medidas no orçamento</p>
                     <p className="mt-1 text-xs font-bold text-slate-600">
                       {temMedidaOrcamento
                         ? `Largura: ${item.orcamento_largura_mm || '—'} mm · Altura: ${item.orcamento_altura_mm || '—'} mm`
                         : 'Medida não informada no orçamento'}
                     </p>
-                  </div>
+                  </div>}
 
+                  {manual && (
+                    <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2 rounded-xl bg-slate-50 p-3 text-xs text-slate-600">
+                      <div>Vão (mm)<p className="font-bold text-slate-800">{item.vao_largura_mm ?? '—'} × {item.vao_altura_mm ?? '—'}</p></div>
+                      <div>Folga total (mm)<p className="font-bold text-slate-800">{item.folga_largura_mm ?? '—'} × {item.folga_altura_mm ?? '—'}</p></div>
+                    </div>
+                  )}
                   {medidoComContramarco && (
                     <button onClick={() => carregarPosicao(pos)} className="mt-3 flex w-full items-center justify-between rounded-xl border border-emerald-100 bg-emerald-50 px-3 py-2.5 text-left">
                       <span>
@@ -687,6 +799,14 @@ export default function ContramarcoFlow({
                     </button>
                   )}
 
+                  {medidoComContramarco && (
+                    <button type="button" onClick={() => void imprimirPlanoSelecionado(item.id, [item], `posicao-${pos + 1}-${item.ambiente || 'ambiente'}-${nomeTipo(item, tipos)}`)}
+                      disabled={planoEmGeracao !== null}
+                      className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl border border-emerald-200 bg-white px-3 py-3 text-xs font-black text-emerald-800 disabled:opacity-50">
+                      {planoEmGeracao === item.id ? <Loader2 size={16} className="animate-spin" /> : <FileText size={16} />} Imprimir plano de corte desta posição (A4)
+                    </button>
+                  )}
+
                   {naoUsa && (
                     <div className="mt-3 rounded-xl border border-red-100 bg-red-50 px-3 py-2.5">
                       <p className="text-xs font-black text-red-700">Não usa contramarco</p>
@@ -694,7 +814,12 @@ export default function ContramarcoFlow({
                     </div>
                   )}
 
-                  <div className="mt-3 grid grid-cols-2 gap-2">
+                  {manual ? (
+                    <button type="button" onClick={() => abrirEditar(item)}
+                      className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl border border-blue-200 bg-blue-50 px-3 py-3 text-xs font-black text-blue-700">
+                      <Ruler size={16} /> {medidoComContramarco ? 'Editar posição' : 'Informar medidas e folgas'}
+                    </button>
+                  ) : <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
                     <button
                       onClick={() => {
                         carregarPosicao(pos)
@@ -702,7 +827,7 @@ export default function ContramarcoFlow({
                       }}
                       className={`flex items-center justify-center gap-1.5 rounded-xl border px-3 py-2.5 text-xs font-black ${usa && !naoUsa ? 'border-emerald-300 bg-emerald-50 text-emerald-700' : 'border-slate-200 bg-white text-slate-600'}`}
                     >
-                      <Check size={14} /> Usar contramarco
+                      <Ruler size={14} /> {medidoComContramarco ? 'Editar medidas' : 'Confirmar medidas'}
                     </button>
                     <button
                       onClick={() => void escolherUso(item, pos, false, false)}
@@ -711,26 +836,32 @@ export default function ContramarcoFlow({
                     >
                       {salvandoUso === item.id ? <Loader2 size={14} className="animate-spin" /> : <X size={14} />} Não usar
                     </button>
-                  </div>
+                  </div>}
                 </div>
               )
             })}
 
-            {!itens.length && (
+            {!visiveis.length && (
               <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center">
                 <Ruler size={28} className="mx-auto text-slate-300" />
-                <p className="mt-3 text-sm font-bold text-slate-700">Nenhuma tipologia adicionada</p>
-                <p className="mt-1 text-xs text-slate-500">Cadastre ambiente, tipologia e quantidade para começar.</p>
+                <p className="mt-3 text-sm font-bold text-slate-700">Nenhuma posição com contramarco</p>
+                <p className="mt-1 text-xs text-slate-500">Adicione uma posição que utilize contramarco, se necessário.</p>
               </div>
             )}
           </div>
 
+          <button type="button" onClick={() => void gerarPdfRelatorioConferenciaContramarcos(medicao, visiveis.map(v => v.item), orcamentoNumero)}
+            disabled={!itens.length}
+            className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl border border-blue-200 bg-white px-3 py-3 text-sm font-bold text-blue-700 disabled:opacity-40">
+            <FileText size={16} /> Relatório de conferência na obra (A4)
+          </button>
+
           <button
             onClick={iniciarMedicao}
-            disabled={!itens.length}
+            disabled={!visiveis.length}
             className="mt-5 flex w-full items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 py-3.5 text-sm font-black text-white shadow-sm disabled:opacity-40"
           >
-            {pendentes > 0 ? 'Continuar revisão dos itens' : 'Ver resumo e gerar PDF'} <ChevronRight size={17} />
+            {pendentes > 0 ? (manual ? 'Continuar medição' : 'Continuar revisão dos itens') : 'Ver resumo e gerar PDF'} <ChevronRight size={17} />
           </button>
         </main>
       )}
@@ -741,23 +872,23 @@ export default function ContramarcoFlow({
             <div className="flex min-w-0 items-center gap-3">
               <IconeTipologia tipo={atual.tipo_esquadria} />
               <div className="min-w-0">
-                <p className="truncate text-sm font-black text-slate-900">{nomeTipo(atual, tipos)}</p>
+                <p className="break-words text-sm font-black text-slate-900">{nomeTipo(atual, tipos)}</p>
                 <p className="truncate text-xs text-slate-500">Ambiente: {atual.ambiente || '—'} · Quantidade: {atual.quantidade || 1}</p>
               </div>
             </div>
-            <span className="shrink-0 text-xs font-bold text-slate-500">{indice + 1} de {itens.length}</span>
+            <span className="shrink-0 text-xs font-bold text-slate-500">{visiveis.findIndex(v => v.pos === indice) + 1} de {visiveis.length}</span>
           </div>
 
-          <div className="mb-4 rounded-xl bg-slate-100 px-4 py-3">
+          {!manual && <div className="mb-4 rounded-xl bg-slate-100 px-4 py-3">
             <p className="text-[10px] font-black uppercase tracking-wide text-slate-400">Medidas no orçamento</p>
             <p className="mt-1 text-sm font-bold text-slate-700">
               {Number(atual.orcamento_largura_mm) > 0 || Number(atual.orcamento_altura_mm) > 0
                 ? `Largura: ${atual.orcamento_largura_mm || '—'} mm · Altura: ${atual.orcamento_altura_mm || '—'} mm`
                 : 'Medida não informada no orçamento'}
             </p>
-          </div>
+          </div>}
 
-          <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+          {!manual && <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
             <h2 className="text-sm font-black text-slate-900">Uso de contramarco</h2>
             <div className="mt-3 grid gap-3 sm:grid-cols-2">
               <button
@@ -775,22 +906,23 @@ export default function ContramarcoFlow({
                 <p className="mt-1 text-xs text-slate-500">Esta tipologia não terá contramarco e será pulada nesta medição.</p>
               </button>
             </div>
-          </section>
+          </section>}
 
-          {decisaoUso === 'nao' && (
+          {!manual && decisaoUso === 'nao' && (
             <div className="mt-4 rounded-2xl border border-amber-200 bg-amber-50 p-4">
               <p className="text-sm font-black text-amber-800">A medição de contramarco será pulada para este item.</p>
               <p className="mt-1 text-xs text-amber-700">Ao salvar, essa decisão fica registrada para quando você abrir a medição novamente.</p>
             </div>
           )}
 
-          {decisaoUso === 'sim' && (
+          {(manual || decisaoUso === 'sim') && (
             <section className="mt-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
               <h2 className="text-sm font-black text-slate-900">Medidas do vão e folga</h2>
+              <p className="mt-1 text-xs text-slate-600">Confirme a medida real do vão em mm. A folga é o desconto total da dimensão (não por lado).</p>
 
               <div className="mt-4">
                 <p className="mb-2 text-xs font-black uppercase tracking-[.08em] text-slate-500">Largura</p>
-                <div className="grid grid-cols-2 gap-3">
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <label className="text-xs text-slate-500">
                     Largura do vão (mm)
                     <input
@@ -828,7 +960,7 @@ export default function ContramarcoFlow({
 
               <div className="mt-5">
                 <p className="mb-2 text-xs font-black uppercase tracking-[.08em] text-slate-500">Altura</p>
-                <div className="grid grid-cols-2 gap-3">
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <label className="text-xs text-slate-500">
                     Altura do vão (mm)
                     <input
@@ -877,10 +1009,12 @@ export default function ContramarcoFlow({
             </section>
           )}
 
-          <div className="mt-4 grid grid-cols-2 gap-3">
+          <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
             <button
               onClick={() => {
-                if (indice > 0) carregarPosicao(indice - 1)
+                const anteriores = visiveis.filter(v => v.pos < indice)
+                const anterior = anteriores[anteriores.length - 1]
+                if (anterior) carregarPosicao(anterior.pos)
                 else setTela('lista')
               }}
               className="flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm font-bold text-slate-600"
@@ -889,14 +1023,14 @@ export default function ContramarcoFlow({
             </button>
             <button
               onClick={() => {
-                if (decisaoUso === 'nao') void escolherUso(atual, indice, false, true)
+                if (!manual && decisaoUso === 'nao') void escolherUso(atual, indice, false, true)
                 else void salvarEAvancar()
               }}
-              disabled={!decisaoUso || salvandoMedida || salvandoUso === atual.id}
+              disabled={(!manual && !decisaoUso) || salvandoMedida || salvandoUso === atual.id}
               className="flex items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 py-3 text-sm font-black text-white disabled:opacity-40"
             >
               {(salvandoMedida || salvandoUso === atual.id) && <Loader2 size={16} className="animate-spin" />}
-              {indice === itens.length - 1 ? 'Finalizar' : 'Salvar e próximo'} <ChevronRight size={17} />
+              {indice === visiveis[visiveis.length - 1]?.pos ? 'Salvar e finalizar' : 'Salvar e próximo'} <ChevronRight size={17} />
             </button>
           </div>
         </main>
@@ -911,15 +1045,15 @@ export default function ContramarcoFlow({
             </span>
           </div>
 
-          <div className="mb-4 grid grid-cols-3 gap-2 text-center">
+          <div className={`mb-4 grid gap-2 text-center ${manual ? "grid-cols-2" : "grid-cols-3"}`}>
             <div className="rounded-xl border border-emerald-100 bg-emerald-50 px-2 py-2">
               <p className="text-lg font-black text-emerald-700">{comContramarco}</p>
               <p className="text-[10px] font-bold uppercase text-emerald-700">Produzir</p>
             </div>
-            <div className="rounded-xl border border-red-100 bg-red-50 px-2 py-2">
+            {!manual && <div className="rounded-xl border border-red-100 bg-red-50 px-2 py-2">
               <p className="text-lg font-black text-red-700">{semContramarco}</p>
               <p className="text-[10px] font-bold uppercase text-red-700">Sem contramarco</p>
-            </div>
+            </div>}
             <div className="rounded-xl border border-amber-100 bg-amber-50 px-2 py-2">
               <p className="text-lg font-black text-amber-700">{pendentes}</p>
               <p className="text-[10px] font-bold uppercase text-amber-700">Pendentes</p>
@@ -935,7 +1069,7 @@ export default function ContramarcoFlow({
               <span>Qtd</span>
             </div>
             {resumo.map(({ item, pos, tipo }) => {
-              const naoUsa = item.contramarco === 'nao'
+              const naoUsa = !manual && item.contramarco === 'nao'
               const medido = Boolean(item.medido && item.producao_largura_mm && item.producao_altura_mm)
               return (
                 <div key={item.id} className="border-b border-slate-100 p-3 last:border-b-0 sm:grid sm:grid-cols-[1.35fr_.8fr_.7fr_1fr_.35fr] sm:items-center sm:gap-2">
@@ -964,7 +1098,7 @@ export default function ContramarcoFlow({
             })}
           </div>
 
-          {aguardandoConferencia && master && <section className="mt-4 rounded-2xl border border-emerald-200 bg-white p-4">
+          {!contramarcoAprovado && master && comContramarco > 0 && <section className="mt-4 rounded-2xl border border-emerald-200 bg-white p-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <h3 className="text-sm font-black text-emerald-900">Validar perfil de cada contramarco</h3>
@@ -972,7 +1106,7 @@ export default function ContramarcoFlow({
               </div>
               <button type="button" onClick={() => void atualizarCatalogoPerfis()} disabled={carregandoPerfis} className="rounded-lg border px-2.5 py-2 text-xs font-semibold text-slate-600 disabled:opacity-50">{carregandoPerfis ? 'Atualizando...' : 'Atualizar perfis'}</button>
             </div>
-            <div className="mt-3 space-y-3">{itens.filter(i => i.medido && i.contramarco === 'sim' && i.status_medicao === 'aguardando_conferencia').map(item => {
+            <div className="mt-3 space-y-3">{itens.filter(i => i.medido && i.contramarco === 'sim' && (i.status_medicao === 'aguardando_conferencia' || i.status_medicao === 'concluida')).map(item => {
               const escolha = escolhasPerfilPendentes[item.id] ?? escolhaAtualDoItem(item)
               const produtoSelecionado = escolha.startsWith('produto:') ? perfisCadastrados.find(p => p.id === escolha.slice(8)) : null
               return <div key={item.id} className="rounded-xl border border-slate-200 p-3">
@@ -1017,12 +1151,12 @@ export default function ContramarcoFlow({
             </div>
           )}
 
-          <div className="mt-3 grid grid-cols-2 gap-3">
+          <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
             <button onClick={() => setTela('lista')} className="rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm font-bold text-slate-600">
               Voltar
             </button>
             <button
-              onClick={() => gerarPdfMedicaoFinal(medicao, itens)}
+              onClick={() => gerarPdfMedicaoFinal(medicao, visiveis.map(v => v.item))}
               disabled={pendentes > 0 || comContramarco === 0}
               className="flex items-center justify-center gap-2 rounded-xl border border-emerald-600 bg-white px-4 py-3 text-sm font-black text-emerald-700 disabled:opacity-40"
             >
@@ -1030,15 +1164,42 @@ export default function ContramarcoFlow({
             </button>
           </div>
 
+          {gruposPlano.size > 0 && <section className="mt-4 rounded-2xl border border-emerald-200 bg-white p-4">
+            <h3 className="text-sm font-black text-emerald-900">Imprimir plano de corte por tipologia</h3>
+            <p className="mt-1 text-xs text-slate-600">Cada PDF A4 inclui somente as posições da tipologia selecionada. As medidas e quantidades de cada posição permanecem separadas.</p>
+            <div className="mt-3 space-y-2">
+              {[...gruposPlano.entries()].map(([chave, grupo]) => {
+                const prontos = grupo.itens.filter(temMedicaoContramarco).length
+                const id = 'tipo:' + chave
+                return <div key={chave} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 p-3">
+                  <div className="min-w-0">
+                    <p className="text-sm font-bold text-slate-800">{grupo.nome}</p>
+                    <p className="text-xs text-slate-500">{prontos}/{grupo.itens.length} posições medidas{prontos < grupo.itens.length ? ' · conclua as medidas para imprimir' : ''}</p>
+                  </div>
+                  <button type="button" disabled={prontos !== grupo.itens.length || planoEmGeracao !== null || salvandoPerfilId !== null || Object.keys(escolhasPerfilPendentes).length > 0}
+                    onClick={() => void imprimirPlanoSelecionado(id, grupo.itens, 'tipologia-' + grupo.nome)}
+                    className="inline-flex items-center gap-2 rounded-lg bg-emerald-700 px-3 py-2 text-xs font-bold text-white disabled:opacity-40">
+                    {planoEmGeracao === id ? <Loader2 size={15} className="animate-spin" /> : <FileText size={15} />} Imprimir A4
+                  </button>
+                </div>
+              })}
+            </div>
+            <p className="mt-2 text-[11px] text-slate-500">Planos não aprovados são prévias para conferência. Receitas técnicas não validadas permanecem sinalizadas no PDF.</p>
+          </section>}
+
+          {medicao.cliente_id && pendentes === 0 && comContramarco > 0 && <Link
+            href={`/clientes/${medicao.cliente_id}/contramarcos?medicao=${encodeURIComponent(medicao.id)}`}
+            className="mt-3 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border border-emerald-700 bg-white px-4 py-3 text-center text-sm font-black text-emerald-800"><FileText size={16}/> Gerar orçamento exclusivo de contramarcos</Link>}
           {comContramarco > 0 && <button type="button"
-            onClick={() => void gerarPdfPlanoCorteContramarcos(medicao, itens)}
+            onClick={() => void gerarPdfPlanoCorteContramarcos(medicao, visiveis.map(v => v.item))}
+            disabled={salvandoPerfilId !== null || Object.keys(escolhasPerfilPendentes).length > 0}
             className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-800 px-4 py-3 text-sm font-black text-white"
           ><FileText size={16} /> Plano de Corte A4 — {contramarcoAprovado ? 'Aprovado' : 'Prévia para conferir'}</button>}
 
           {!aguardandoConferencia && !contramarcoAprovado && (
             <button
               onClick={() => void enviarParaConferencia()}
-              disabled={pendentes > 0 || comContramarco === 0 || fluxoVendaBloqueado || processandoFluxo}
+              disabled={pendentes > 0 || comContramarco === 0 || fluxoVendaBloqueado || processandoFluxo || salvandoPerfilId !== null || Object.keys(escolhasPerfilPendentes).length > 0}
               className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl bg-blue-700 px-4 py-3.5 text-sm font-black text-white disabled:opacity-40"
             >
               {processandoFluxo ? <Loader2 size={16} className="animate-spin" /> : <Send size={16} />}
@@ -1061,13 +1222,13 @@ export default function ContramarcoFlow({
 
       {modalItem && (
         <div className="fixed inset-0 z-[100] flex items-end justify-center bg-black/40 p-0 sm:items-center sm:p-4">
-          <div className="w-full max-w-md rounded-t-3xl bg-white p-5 shadow-2xl sm:rounded-2xl">
+          <div className="max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-t-3xl bg-white p-5 shadow-2xl sm:rounded-2xl">
             <div className="flex items-center justify-between">
               <div>
                 <p className="text-xs font-bold uppercase tracking-[.12em] text-blue-600">Contramarco</p>
                 <h3 className="text-lg font-black text-slate-900">{editandoId ? 'Editar posição' : 'Adicionar posição'}</h3>
               </div>
-              <button onClick={() => setModalItem(false)} className="rounded-lg p-2 text-slate-400"><X size={19} /></button>
+              <button onClick={() => setModalItem(false)} disabled={salvandoItem} className="rounded-lg p-2 text-slate-400 disabled:opacity-50"><X size={19} /></button>
             </div>
 
             <div className="mt-4 space-y-3">
@@ -1082,20 +1243,18 @@ export default function ContramarcoFlow({
               </label>
               <label className="block text-xs font-semibold text-slate-600">
                 Tipologia
-                <select
-                  value={formTipo}
-                  onChange={e => setFormTipo(e.target.value as TipoEsquadria)}
+                <input
+                  value={formTipoNome}
+                  onChange={e => setFormTipoNome(e.target.value)}
+                  list={listaTipologiasId}
+                  placeholder="Ex.: Janela de correr 3 folhas"
                   className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-3 text-sm"
-                >
-                  {tipos.map(t => <option key={t.chave} value={t.chave}>{t.label}</option>)}
-                </select>
+                />
+                <datalist id={listaTipologiasId}>
+                  {tipos.filter(t => t.chave !== 'outro').map(t => <option key={t.chave} value={t.label} />)}
+                </datalist>
+                <span className="mt-1 block text-[11px] font-normal text-slate-500">Digite qualquer tipologia ou escolha uma sugestão. Não é necessário cadastrar antes.</span>
               </label>
-              {formTipo === 'outro' && (
-                <label className="block text-xs font-semibold text-slate-600">
-                  Qual tipologia?
-                  <input value={formTipoOutro} onChange={e => setFormTipoOutro(e.target.value)} className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-3 text-sm" />
-                </label>
-              )}
               <label className="block text-xs font-semibold text-slate-600">
                 Quantidade
                 <input
@@ -1106,6 +1265,31 @@ export default function ContramarcoFlow({
                   className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-3 text-sm"
                 />
               </label>
+              {formMedidasAtivas && (
+                <section className="rounded-xl border border-emerald-200 bg-emerald-50/50 p-3">
+                  <h4 className="text-sm font-black text-slate-800">Medidas do vão e folgas (mm)</h4>
+                  <p className="mt-1 text-[11px] text-slate-600">Informe a folga total solicitada pelo pedreiro em cada dimensão. Use 0 se não houver folga. Deixe todos os campos vazios para medir depois.</p>
+                  <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    {([
+                      ['Largura do vão', formVaoL, setFormVaoL, '1000'],
+                      ['Altura do vão', formVaoA, setFormVaoA, '1500'],
+                      ['Folga da largura', formFolgaL, setFormFolgaL, '20'],
+                      ['Folga da altura', formFolgaA, setFormFolgaA, '20'],
+                    ] as const).map(([label, valor, setter, exemplo]) => (
+                      <label key={label} className="block min-w-0 text-xs font-semibold text-slate-600">
+                        {label} (mm)
+                        <input type="number" inputMode="decimal" min={0} step="any" value={valor}
+                          onChange={e => setter(e.target.value)} placeholder={exemplo}
+                          className="mt-1 w-full min-w-0 rounded-xl border border-slate-300 bg-white px-3 py-3 text-base" />
+                      </label>
+                    ))}
+                  </div>
+                  <div className="mt-3 rounded-lg bg-white p-3 text-center">
+                    <p className="text-xs font-semibold text-emerald-800">Medida para fabricação</p>
+                    <p className="mt-1 text-xl font-black text-emerald-700">{formMedidasValidas ? `${formProducaoL} × ${formProducaoA} mm` : '—'}</p>
+                  </div>
+                </section>
+              )}
               <label className="block text-xs font-semibold text-slate-600">
                 Descrição (opcional)
                 <input value={formDescricao} onChange={e => setFormDescricao(e.target.value)} className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-3 text-sm" />
@@ -1117,7 +1301,7 @@ export default function ContramarcoFlow({
               disabled={salvandoItem}
               className="mt-5 flex w-full items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 py-3 text-sm font-black text-white disabled:opacity-50"
             >
-              <Check size={17} /> {salvandoItem ? 'Salvando...' : 'Salvar posição'}
+              <Check size={17} /> {salvandoItem ? 'Salvando...' : formMedidasAtivas && formTemMedidas ? 'Salvar posição e medidas' : 'Salvar posição'}
             </button>
           </div>
         </div>

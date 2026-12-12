@@ -26,4 +26,14 @@ assert.equal(identificarFormatoContramarco({tipo_esquadria:'porta_correr'}),'por
 assert.equal(identificarFormatoContramarco({tipo_esquadria:'janela_correr'}),'janela');
 assert.throws(()=>calcularPlanoContramarco('porta',50,25),/conexão/i);
 assert.throws(()=>calcularPlanoContramarco('janela',1000,1000,0),/Quantidade/i);
-console.log('OK: 19 validações funcionais do Plano de Corte de Contramarcos.');
+const {usoContramarcoAutomatico,exibirPosicaoContramarco}=mod.exports;
+assert.equal(sugerirPerfilContramarco({descricao:'PAINEL FIXO COM "3" MÓDULOS'}),'CM200');
+assert.equal(perfilAprovadoContramarco({descricao:'Painel fixo',campos_extras:{contramarco_perfil_codigo:'CM060'}}),'CM060');
+const obra=[...Array.from({length:8},(_,i)=>({ordem:i,tipo_esquadria:'janela_correr',contramarco:'com'})),{ordem:8,tipo_esquadria:'claraboia'},{ordem:9,tipo_esquadria:'box'}];
+assert.deepEqual(obra.filter(exibirPosicaoContramarco).map(i=>i.ordem),[0,1,2,3,4,5,6,7]);
+assert.equal(usoContramarcoAutomatico({tipo_esquadria:'janela_correr',contramarco:'sem'}),'nao');
+assert.equal(usoContramarcoAutomatico({tipo_esquadria:'outro',descricao:'BOX DE VIDRO'}),'nao');
+assert.equal(usoContramarcoAutomatico({tipo_esquadria:'box',contramarco:'com'}),'sim');
+assert.equal(usoContramarcoAutomatico({tipo_esquadria:'painel_fixo'}),null);
+assert.equal(usoContramarcoAutomatico({tipo_esquadria:'janela_correr',contramarco:'com'}),'sim');
+console.log('OK: regras anteriores e 8 novas verificações de seleção, exclusão e perfil.');

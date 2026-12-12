@@ -1,3 +1,4 @@
+import { atlasChatNotificacao } from '@/supabase/functions/_shared/atlasChatNotificacao'
 import crypto from 'crypto'
 import { supabaseAdmin } from '@/lib/supabaseAdmin'
 import { elegivelAoSecundario, obterDistribuicaoWhatsApp } from '@/lib/whatsappEscalonamento'
@@ -1264,10 +1265,10 @@ async function conversasComRespostaDoUsuario(usuario: UsuarioTenant, ids: string
 
 export async function listarConversasAtendimento(
   usuario: UsuarioTenant,
-  opcoes: { modo?: 'minhas' | 'monitoramento' } = {},
+  opcoes: { modo?: 'minhas' | 'monitoramento'; somentePendentes?: boolean; acessos?: Awaited<ReturnType<typeof listarAcessosCanaisAtendimento>> } = {},
 ) {
   const [acessos, distribuicao] = await Promise.all([
-    listarAcessosCanaisAtendimento(usuario), obterDistribuicaoWhatsApp(usuario.empresa_id),
+    opcoes.acessos ?? listarAcessosCanaisAtendimento(usuario), obterDistribuicaoWhatsApp(usuario.empresa_id),
   ])
   const canaisConectados = acessos.map(acesso => acesso.canal_id)
   if (!canaisConectados.length) return []
@@ -1283,7 +1284,10 @@ export async function listarConversasAtendimento(
   if (error) throw error
 
   const acessoPorCanal = new Map(acessos.map(acesso => [acesso.canal_id, acesso]))
-  const avaliadas = await Promise.all(((data || []) as AtendimentoConversa[]).map(async conversa => {
+  const candidatas = ((data || []) as AtendimentoConversa[]).filter(conversa =>
+    !opcoes.somentePendentes || Number(conversa.nao_lidas || 0) > 0,
+  )
+  const avaliar = async (conversa: AtendimentoConversa) => {
     if (!conversa.whatsapp_canal_id) return { conversa, permitido: false, grupo: null as AcessoGrupo | null }
     const acesso = acessoPorCanal.get(conversa.whatsapp_canal_id)
     if (!acesso) return { conversa, permitido: false, grupo: null as AcessoGrupo | null }
@@ -1329,20 +1333,22 @@ export async function listarConversasAtendimento(
         conversa.responsavel_id === grupo.delegacaoExpiradaDestinoId
       ) {
         const agora = new Date().toISOString()
-        await supabaseAdmin.from('atendimento_conversas').update({
-          responsavel_id: grupo.responsavelEfetivoId,
-          responsavel_nome: grupo.responsavelEfetivoNome,
-          updated_at: agora,
-        }).eq('id', conversa.id)
-        if (grupo.grupoId) {
-          await supabaseAdmin.from('atendimento_whatsapp_grupo_delegacoes').update({
-            ativo: false,
-            encerrado_em: agora,
-          })
-            .eq('empresa_id', usuario.empresa_id)
-            .eq('grupo_id', grupo.grupoId)
-            .eq('ativo', true)
-            .lte('fim_em', agora)
+        if (!opcoes.somentePendentes) {
+          await supabaseAdmin.from('atendimento_conversas').update({
+            responsavel_id: grupo.responsavelEfetivoId,
+            responsavel_nome: grupo.responsavelEfetivoNome,
+            updated_at: agora,
+          }).eq('id', conversa.id)
+          if (grupo.grupoId) {
+            await supabaseAdmin.from('atendimento_whatsapp_grupo_delegacoes').update({
+              ativo: false,
+              encerrado_em: agora,
+            })
+              .eq('empresa_id', usuario.empresa_id)
+              .eq('grupo_id', grupo.grupoId)
+              .eq('ativo', true)
+              .lte('fim_em', agora)
+          }
         }
         conversa = {
           ...conversa,
@@ -1361,7 +1367,19 @@ export async function listarConversasAtendimento(
       conversa, distribuicao, usuario.id, acesso?.principal === true,
     )
     return { conversa, permitido: atrasada || (!conversa.responsavel_id && Boolean(acesso?.atender)), grupo: null }
-  }))
+  }
+  // Limita a concorrência das consultas por grupo sem mudar ordem ou permissões.
+  // Contatos não consultam ACLs individuais; só grupos entram em lotes.
+  const avaliacoes = new Map<string, Awaited<ReturnType<typeof avaliar>>>()
+  const grupos = candidatas.filter(c => c.whatsapp_chat_tipo === 'grupo')
+  const contatos = candidatas.filter(c => c.whatsapp_chat_tipo !== 'grupo')
+  for (const item of await Promise.all(contatos.map(avaliar))) avaliacoes.set(item.conversa.id, item)
+  for (let inicio = 0; inicio < grupos.length; inicio += 8) {
+    for (const item of await Promise.all(grupos.slice(inicio, inicio + 8).map(avaliar))) {
+      avaliacoes.set(item.conversa.id, item)
+    }
+  }
+  const avaliadas = candidatas.map(c => avaliacoes.get(c.id)!)
   const autorizadas = avaliadas.filter(item => item.permitido)
   // A supervisão é solicitada por rota separada, nunca embutida na caixa
   // pessoal. Apenas mensagens de saída com o ID do usuário comprovam autoria.
@@ -1395,6 +1413,9 @@ export async function listarConversasAtendimento(
         return elegivelAoSecundario(conversa, distribuicao, usuario.id, acesso?.principal === true)
       })
   const permitidas = permitidasComGrupo.map(item => item.conversa)
+  // O contador usa exatamente a mesma autorização, mas não precisa de nomes,
+  // diretório, clientes, transferências ou acompanhamento.
+  if (opcoes.somentePendentes) return permitidas
 
   const ids = permitidas.map(conversa => conversa.id)
   if (!ids.length) return permitidas
@@ -1693,6 +1714,7 @@ export async function iniciarConversaWhatsApp(
     jid: string
     telefone?: string | null
     nome?: string | null
+    somenteNovoAtlas?: boolean
   },
 ) {
   const acesso = await acessoCanalWhatsApp(usuario, dados.canalId)
@@ -1739,7 +1761,7 @@ export async function iniciarConversaWhatsApp(
   if (!telefone) throw new Error('Contato sem telefone válido.')
 
   if (tipo === 'contato') {
-    const { data: bloqueio } = await supabaseAdmin
+    const { data: bloqueio, error: erroBloqueio } = await supabaseAdmin
       .from('atendimento_whatsapp_bloqueios')
       .select('id,bloqueado_em,bloqueado_por_nome')
       .eq('empresa_id', usuario.empresa_id)
@@ -1747,12 +1769,13 @@ export async function iniciarConversaWhatsApp(
       .eq('chat_jid', jid)
       .eq('ativo', true)
       .maybeSingle()
+    if(dados.somenteNovoAtlas&&erroBloqueio)throw erroBloqueio
     if (bloqueio) {
       throw new Error(`Este contato está bloqueado neste WhatsApp${bloqueio.bloqueado_por_nome ? ` por ${bloqueio.bloqueado_por_nome}` : ''}. Desbloqueie antes de iniciar uma nova conversa.`)
     }
   }
 
-  const { data: existente } = await supabaseAdmin
+  const { data: existente, error: erroExistente } = await supabaseAdmin
     .from('atendimento_conversas')
     .select('*')
     .eq('empresa_id', usuario.empresa_id)
@@ -1763,6 +1786,7 @@ export async function iniciarConversaWhatsApp(
     .limit(1)
     .maybeSingle()
 
+  if(dados.somenteNovoAtlas&&erroExistente)throw erroExistente
   const cliente = tipo === 'contato'
     ? await clientePorTelefone(usuario.empresa_id, telefone)
     : null
@@ -1777,6 +1801,7 @@ export async function iniciarConversaWhatsApp(
   const status = tipo === 'contato' ? 'em_atendimento' : 'finalizado'
 
   if (existente) {
+    if(dados.somenteNovoAtlas)throw new Error('Contato existente. Nenhuma conversa foi alterada.')
     const reabrindo = tipo === 'contato' && existente.status === 'finalizado'
     if (
       tipo === 'contato' &&
@@ -2762,9 +2787,12 @@ export async function definirBloqueioContatoWhatsApp(
   })
 }
 
-export async function assumirConversa(conversaId: string, usuario: UsuarioTenant) {
+export async function assumirConversa(conversaId: string, usuario: UsuarioTenant, opcoes?: { somentePropria?: boolean }) {
   const conversa = await conversaAcessivel(conversaId, usuario, true)
   if (!conversa) throw new Error('Conversa não disponível.')
+  if(opcoes?.somentePropria && (conversa.responsavel_id!==usuario.id || conversa.status!=='aguardando' || conversa.whatsapp_chat_tipo!=='contato')) {
+    throw new Error('O atendimento não está mais na sua caixa individual.')
+  }
   const acessoCanal = await acessoCanalWhatsApp(usuario, conversa.whatsapp_canal_id)
   const [{ data: canal }, distribuicao] = await Promise.all([
     supabaseAdmin.from('atendimento_whatsapp_canais').select('principal')
@@ -2873,6 +2901,22 @@ export async function transferirConversa(conversaId: string, destinoId: string, 
     usuarioNome: usuario.nome,
     dados: { destino_id: destino.id, destino_nome: destino.nome, setor: setor || null },
   })
+  // O piloto não modifica notificações de outros usuários ou grupos.
+  let alertaIndividual: ReturnType<typeof atlasChatNotificacao> = null
+  if (process.env.ATLAS_CHAT_PILOTO === 'true' && process.env.ATLAS_CHAT_NOTIFICACOES_PILOTO === 'true' && conversa.whatsapp_chat_tipo === 'contato') {
+    try {
+      const [{ data: canal }, { data: atual }] = await Promise.all([
+        supabaseAdmin.from('atendimento_whatsapp_canais').select('id,empresa_id,principal,ativo')
+          .eq('empresa_id', usuario.empresa_id).eq('id', conversa.whatsapp_canal_id).maybeSingle(),
+        supabaseAdmin.from('atendimento_conversas').select('id,empresa_id,whatsapp_canal_id,whatsapp_chat_tipo,responsavel_id,ocultar_da_caixa')
+          .eq('empresa_id', usuario.empresa_id).eq('id', conversaId).maybeSingle(),
+      ])
+      if (canal && atual) alertaIndividual = atlasChatNotificacao({
+        ativo: true, usuarios: process.env.ATLAS_CHAT_USUARIOS || '', empresa: usuario.empresa_id,
+        canal, conversa: atual, destinatario: destino.id,
+      })
+    } catch { /* preserva a notificação existente */ }
+  }
   await supabaseAdmin.from('notificacoes').insert({
     empresa_id: usuario.empresa_id,
     usuario_id: destino.id,
@@ -2884,6 +2928,7 @@ export async function transferirConversa(conversaId: string, destinoId: string, 
     origem_tipo: 'whatsapp_transferencia',
     origem_id: `${conversaId}:${agora}`,
     push_status: 'pendente',
+    ...(alertaIndividual ? {...alertaIndividual, titulo: 'Atlas Chat · Atendimento transferido'} : {}),
   })
 }
 

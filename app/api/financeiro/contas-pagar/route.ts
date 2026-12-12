@@ -18,9 +18,19 @@ export async function GET(req:NextRequest){
  try{
   const limite=limiteSeguro(req.nextUrl.searchParams.get('limit'),300,1000)
   const status=req.nextUrl.searchParams.get('status')
-  let q=supabaseAdmin.from('financeiro_contas_pagar').select('id,nf_id,fornecedor_id,fornecedor_nome,documento,parcela,descricao,data_emissao,vencimento,valor,status,data_pagamento,valor_pago,forma_pagamento,forma_pagamento_prevista,origem,observacoes,created_at,valor_desconto,valor_juros,valor_multa,valor_troco').eq('empresa_id',u.empresa_id).order('vencimento',{ascending:true,nullsFirst:false}).order('created_at',{ascending:false}).limit(limite)
+  let q=supabaseAdmin.from('financeiro_contas_pagar').select('id,nf_id,fornecedor_id,fornecedor_nome,documento,parcela,descricao,data_emissao,vencimento,valor,status,data_pagamento,valor_pago,forma_pagamento,forma_pagamento_prevista,origem,observacoes,created_at,valor_desconto,valor_juros,valor_multa,valor_troco,rh_pessoa_id').eq('empresa_id',u.empresa_id).order('vencimento',{ascending:true,nullsFirst:false}).order('created_at',{ascending:false}).limit(limite)
   if(status)q=q.eq('status',status)
   let {data,error}=await q
+  let erroColaboradores:string|null=null
+  // Compatibilidade durante a implantação: a falta da coluna não bloqueia os títulos existentes.
+  if(error && /rh_pessoa_id/i.test(error.message)){
+   erroColaboradores='Vínculo financeiro RH indisponível.'
+   let anterior=supabaseAdmin.from('financeiro_contas_pagar').select('id,nf_id,fornecedor_id,fornecedor_nome,documento,parcela,descricao,data_emissao,vencimento,valor,status,data_pagamento,valor_pago,forma_pagamento,forma_pagamento_prevista,origem,observacoes,created_at,valor_desconto,valor_juros,valor_multa,valor_troco').eq('empresa_id',u.empresa_id).order('vencimento',{ascending:true,nullsFirst:false}).order('created_at',{ascending:false}).limit(limite)
+   if(status)anterior=anterior.eq('status',status)
+   const resultado=await anterior
+   data=(resultado.data||[]).map(c=>({...c,rh_pessoa_id:null})) as typeof data
+   error=resultado.error
+  }
   // Prévia somente leitura enquanto as colunas novas aguardam migração de homologação.
   if(error && process.env.VERCEL_ENV==='preview' && /valor_desconto|valor_juros|valor_multa|valor_troco/i.test(error.message)){
     let antiga=supabaseAdmin.from('financeiro_contas_pagar').select('id,nf_id,fornecedor_id,fornecedor_nome,documento,parcela,descricao,data_emissao,vencimento,valor,status,data_pagamento,valor_pago,forma_pagamento,forma_pagamento_prevista,origem,observacoes,created_at').eq('empresa_id',u.empresa_id).order('vencimento',{ascending:true,nullsFirst:false}).order('created_at',{ascending:false}).limit(limite)
@@ -40,13 +50,15 @@ export async function GET(req:NextRequest){
    if(cadastro.error)throw cadastro.error
    for(const f of cadastro.data||[])dadosFornecedor.set(f.id,f)
   }
-  const contas=(data||[]).map(c=>({...c,fornecedor_cnpj_cpf:dadosFornecedor.get(c.fornecedor_id||'')?.cnpj_cpf||null,fornecedor_cidade:dadosFornecedor.get(c.fornecedor_id||'')?.cidade||null}))
+  const rh=await supabaseAdmin.from('rh_pessoas').select('id,nome,ativo').eq('empresa_id',u.empresa_id).in('tipo',['funcionario','prestador','terceiro']).order('nome').limit(2000)
+  if(rh.error)erroColaboradores='Cadastro RH indisponível.'
+  const contas=(data||[]).map(c=>({...c,rh_pessoa_id:c.rh_pessoa_id||null,fornecedor_cnpj_cpf:dadosFornecedor.get(c.fornecedor_id||'')?.cnpj_cpf||null,fornecedor_cidade:dadosFornecedor.get(c.fornecedor_id||'')?.cidade||null}))
   const [categorias,alocacoes]=await Promise.all([
    supabaseAdmin.from('financeiro_plano_contas').select('id,codigo,nome,grupo').eq('empresa_id',u.empresa_id).eq('ativo',true).order('codigo'),
    ids.length?supabaseAdmin.from('financeiro_conta_classificacoes').select('conta_pagar_id,plano_conta_id').eq('empresa_id',u.empresa_id).in('conta_pagar_id',ids):Promise.resolve({data:[],error:null})
   ])
   if(categorias.error||alocacoes.error)throw categorias.error||alocacoes.error
-  return NextResponse.json({ok:true,fornecedoresCadastro:cadastroFornecedores.data||[],contas,categorias:categorias.data||[],classificacoes:alocacoes.data||[]})
+  return NextResponse.json({ok:true,fornecedoresCadastro:cadastroFornecedores.data||[],colaboradoresCadastro:rh.data||[],erroColaboradores,contas,categorias:categorias.data||[],classificacoes:alocacoes.data||[]})
  }catch(e){console.error(e);return NextResponse.json({error:'Não foi possível carregar Contas a Pagar.'},{status:500})}
 }
 

@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { supabaseAdmin } from '@/lib/supabaseAdmin'
 import { idCardContramarco } from '@/lib/idCardMedicaoFinal'
 import { usuarioPodeAcaoServer } from '@/lib/acessoUsuarioServer'
-import { perfilAprovadoContramarco } from '@/lib/contramarcoRegrasCorte'
+import { perfilAprovadoContramarco, exibirPosicaoContramarco } from '@/lib/contramarcoRegrasCorte'
 import { medicaoComprovada } from '@/lib/medicaoComprovacao'
 import { ehWVetroVendidoValidado } from '@/lib/medicaoVendaElegivel'
 import { avisarConferenciaParcial, validarDestinatariosParcial } from '@/lib/medicaoParcialNotificacoesServer'
@@ -430,13 +430,13 @@ export async function POST(req: NextRequest, context: { params: Promise<{ id: st
 
     if (action === 'enviar') {
       if (medicao.orcamento_id) {
-        const { data: venda } = await supabaseAdmin
+        const consultaVenda = supabaseAdmin
           .from('vendas_obras')
           .select('id')
           .eq('orcamento_id', medicao.orcamento_id)
           .eq('empresa_id', usuario.empresa_id)
-          .limit(1)
-          .maybeSingle()
+        if (medicao.tipo_medicao === 'contramarco') consultaVenda.eq('status', 'ativa')
+        const { data: venda } = await consultaVenda.limit(1).maybeSingle()
 
         if (!venda?.id) {
           return NextResponse.json({
@@ -447,6 +447,23 @@ export async function POST(req: NextRequest, context: { params: Promise<{ id: st
         }
       }
 
+      // Preserve the original row/ordem for linking the sold item; skip non-frame positions.
+      if (medicao.tipo_medicao === 'contramarco' && medicao.orcamento_id) {
+        const { data: candidatos, error: erroCandidatos } = await supabaseAdmin.from('medicao_itens')
+          .select('id,contramarco,tipo_esquadria,tipo_outro_texto,descricao,medido,status_medicao')
+          .eq('medicao_id', id).eq('empresa_id', usuario.empresa_id)
+        if (erroCandidatos) throw erroCandidatos
+        const excluirDaMedicao = (candidatos || []).filter(i => !exibirPosicaoContramarco(i)
+          && i.status_medicao !== 'aprovada' && i.status_medicao !== 'aguardando_conferencia'
+          && (!i.medido || i.contramarco !== 'nao'))
+        if (excluirDaMedicao.length) {
+          const { error } = await supabaseAdmin.from('medicao_itens')
+            .update({ contramarco: 'nao', medido: true, status_medicao: 'concluida', updated_at: new Date().toISOString() })
+            .eq('medicao_id', id).eq('empresa_id', usuario.empresa_id)
+            .in('id', excluirDaMedicao.map(i => i.id))
+          if (error) throw error
+        }
+      }
       const { data: itens } = await supabaseAdmin
         .from('medicao_itens')
         .select('id,medido,status_medicao')
@@ -525,8 +542,8 @@ export async function POST(req: NextRequest, context: { params: Promise<{ id: st
         setorId: 'medida-final-msdwtt9y', acaoId: 'producao.medida_final.aprovar', minimo: 'edicao',
       })
       if (!autorizado) return NextResponse.json({ error: 'Sem permissão para validar o perfil.' }, { status: 403 })
-      if (!item.medido || item.status_medicao !== 'aguardando_conferencia' || medicao.status_operacional === 'contramarco_aprovado') {
-        return NextResponse.json({ error: 'Somente posições medidas e aguardando conferência permitem alterar o perfil.' }, { status: 409 })
+      if (!item.medido || !['concluida', 'aguardando_conferencia'].includes(item.status_medicao) || medicao.status_operacional === 'contramarco_aprovado') {
+        return NextResponse.json({ error: 'Somente posições medidas e ainda não aprovadas permitem alterar o perfil.' }, { status: 409 })
       }
       const codigo = String(body?.perfilCodigo || '').trim().toUpperCase().replace(/\s+/g, '')
       const produtoId = String(body?.perfilProdutoId || '').trim()
@@ -557,7 +574,7 @@ export async function POST(req: NextRequest, context: { params: Promise<{ id: st
           contramarco_perfil_codigo: codigo,
           contramarco_perfil_produto_id: produtoId || '',
         }, updated_at: new Date().toISOString(),
-      }).eq('empresa_id', usuario.empresa_id).eq('medicao_id', id).eq('id', item.id).eq('status_medicao', 'aguardando_conferencia').select('id').maybeSingle()
+      }).eq('empresa_id', usuario.empresa_id).eq('medicao_id', id).eq('id', item.id).eq('status_medicao', item.status_medicao).select('id').maybeSingle()
       if (error) throw error
       if (!salvo) return NextResponse.json({ error: 'A posição mudou de status durante a validação. Atualize e confira novamente.' }, { status: 409 })
       return NextResponse.json({ ok: true, action, perfilCodigo: codigo, perfilProdutoId: produtoId })
