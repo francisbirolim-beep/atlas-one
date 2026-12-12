@@ -25,6 +25,7 @@ export async function GET(
     const { data: fornecedor, error: fornecedorError } = await supabaseAdmin
       .from("fornecedores")
       .select("*")
+      .eq("empresa_id", usuario.empresa_id)
       .eq("id", fornecedorId)
       .eq("empresa_id", usuario.empresa_id)
       .maybeSingle();
