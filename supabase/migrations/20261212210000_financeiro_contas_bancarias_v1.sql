@@ -1,6 +1,6 @@
 SET LOCAL lock_timeout = '3s';
 SET LOCAL statement_timeout = '45s';
--- Aditiva: nenhuma tabela existente e alterada. Rollback: DROP TABLE das 3 tabelas abaixo (sem dados de outros modulos).
+-- Aditiva: nenhuma tabela existente e alterada. Rollback: remover as 3 tabelas abaixo (sem dados de outros modulos).
 CREATE TABLE IF NOT EXISTS public.financeiro_contas_bancarias (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   empresa_id uuid NOT NULL REFERENCES public.empresas(id),
