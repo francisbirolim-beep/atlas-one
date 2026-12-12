@@ -218,3 +218,39 @@ export function resolverAtorMetas(sessao:SessaoMetasConfirmada|null,vinculos:rea
  if(elegiveis.length!==1)throw Error('Acesso negado')
  return {empresaId:sessao.empresaId,usuarioId:sessao.usuarioId,papel:'vendedor',vendedorId:elegiveis[0].vendedorId}
 }
+
+export interface DependenciasHttpMetas {
+ confirmarSessao(token:string):Promise<SessaoMetasConfirmada|null>
+ listarVinculos(empresaId:string,usuarioId:string):Promise<VinculoVendedorMetas[]>
+ repositorio:RepositorioMetas
+}
+// Adaptador HTTP independente, ainda não registrado em rotas de produção.
+export async function atenderMetas(req:Request,deps:DependenciasHttpMetas):Promise<Response>{
+ const resposta=(status:number,body:unknown)=>Response.json(body,{status,headers:{'Cache-Control':'no-store'}})
+ if(req.method!=='GET'&&req.method!=='POST')return resposta(405,{erro:'Método não permitido'})
+ const token=req.headers.get('authorization')?.match(/^Bearer ([^\s]+)$/i)?.[1]
+ if(!token)return resposta(401,{erro:'Sessão inválida'})
+ try{
+  const sessao=await deps.confirmarSessao(token)
+  if(!sessao?.ativo||!sessao.empresaId||!sessao.usuarioId)return resposta(401,{erro:'Sessão inválida'})
+  let ator:AtorMetas
+  try{ator=resolverAtorMetas(sessao,sessao.role==='master'?[]:await deps.listarVinculos(sessao.empresaId,sessao.usuarioId))}
+  catch{return resposta(403,{erro:'Acesso negado'})}
+  if(req.method==='GET')return resposta(200,{configs:await consultarMetasAutorizadas(ator,deps.repositorio)})
+  if(ator.papel!=='master')return resposta(403,{erro:'Acesso negado'})
+  let entrada:EntradaMeta
+  try{
+   const raw=await req.json()
+   if(!raw||typeof raw!=='object'||Array.isArray(raw)||Object.keys(raw).some(k=>!['vendedorId','frequencia','inicio','alvos','revisaoEsperada'].includes(k))||typeof raw.vendedorId!=='string'||!raw.vendedorId||!['semanal','mensal'].includes(raw.frequencia)||typeof raw.inicio!=='string'||!Number.isSafeInteger(raw.revisaoEsperada)||raw.revisaoEsperada<0)return resposta(400,{erro:'Entrada inválida'})
+   entrada=raw
+  }catch{return resposta(400,{erro:'JSON inválido'})}
+  try{return resposta(200,{config:await salvarMetaAutorizada(ator,deps.repositorio,entrada)})}
+  catch(e){
+   const msg=e instanceof Error?e.message:''
+   if(msg==='Acesso negado')return resposta(403,{erro:msg})
+   if(msg==='Conflito de revisão')return resposta(409,{erro:msg})
+   if(['Início deve coincidir com o período','Alvos inválidos','Alvo inválido','Informe ao menos uma meta','Data inválida','Frequência inválida'].includes(msg))return resposta(400,{erro:'Entrada inválida'})
+   throw e
+  }
+ }catch{return resposta(500,{erro:'Falha interna'})}
+}
