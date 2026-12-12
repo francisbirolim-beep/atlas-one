@@ -1,10 +1,14 @@
 // Repositório exclusivo de homologação local, com SQLite e dados fictícios.
 // Não importar na aplicação Next nem apontar para o banco de produção.
 import { DatabaseSync } from 'node:sqlite'
-export function abrirRepositorioMetasTeste(caminho, membros){
+export function abrirRepositorioMetasTeste(caminho, membros, destinatarios=[]){
  const db=new DatabaseSync(caminho)
  db.exec('PRAGMA busy_timeout=5000; CREATE TABLE IF NOT EXISTS metas (empresa TEXT NOT NULL, vendedor TEXT NOT NULL, frequencia TEXT NOT NULL, inicio TEXT NOT NULL, revisao INTEGER NOT NULL CHECK(revisao>0), payload TEXT NOT NULL, PRIMARY KEY(empresa,vendedor,frequencia,inicio))')
+ db.exec('CREATE TABLE IF NOT EXISTS agendas (empresa TEXT NOT NULL, frequencia TEXT NOT NULL CHECK(frequencia IN (\'semanal\',\'mensal\')), payload TEXT NOT NULL, PRIMARY KEY(empresa,frequencia))')
  return {
+  async listarDestinatarios(empresa){return destinatarios.filter(d=>d.empresaId===empresa).map(d=>({...d}))},
+  async listarAgendas(empresa){return db.prepare('SELECT payload FROM agendas WHERE empresa=?').all(empresa).map(r=>JSON.parse(r.payload))},
+  async gravarAgenda(a){db.prepare('INSERT INTO agendas VALUES(?,?,?) ON CONFLICT(empresa,frequencia) DO UPDATE SET payload=excluded.payload').run(a.empresaId,a.frequencia,JSON.stringify(a))},
   close:()=>db.close(),
   async listarMembros(empresa){return membros.filter(m=>m.empresaId===empresa).map(m=>({...m}))},
   async listarConfigs(empresa,vendedor){
