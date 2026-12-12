@@ -1,3 +1,15 @@
+## 2026-12-12 — Envio automático de metas (seg/qua/sex)
+
+Com a programação ATIVA (Master), o cron 17:35 SP gera a fila do dia e envia os PDFs por WhatsApp: individual a cada vendedor com meta e WhatsApp cadastrado, gerencial aos destinatários escolhidos. Envio em nome do Master que salvou a programação (conversas ficam com ele). Sem WhatsApp cadastrado, canal indisponível ou conversa de outro atendente = estado falha na fila. Sem retentativa no mesmo dia. NÃO testado em produção.
+
+## 2026-12-12 — Meta geral da empresa
+
+Meta geral cadastrável em /crm/metas (mesma tabela metas_comerciais_config com vendedor_id = uuid zero, independente das individuais; rota /api/comercial/metas/geral, só Master, com auditoria). O PDF gerencial usa a meta geral cadastrada e cai na soma das individuais só onde faltar.
+
+## 2026-12-12 — PDFs de metas e envio ao Master
+
+lib/metasPdf.ts reproduz os PDFs aprovados (individual e gerencial) com dados reais; lib/metasPdfEnvio.ts gera e, só por ação do Master com confirmação, envia os PDFs ao WhatsApp do PRÓPRIO Master pelo canal conectado (fluxo de atendimento existente). Envio automático aos vendedores NÃO implementado. Meta geral da empresa ainda não cadastrada (usa soma das individuais).
+
 ## 2026-12-12 — Relatórios automáticos de metas (seg/qua/sex)
 
 Em código: aba Metas no Comercial (só Master), programação de dias/destinatários, geração das mensagens por vendedor e gerencial num outbox (metas_relatorios_envios, estado pendente_canal), cron Vercel seg/qua/sex 20:35 UTC (17:35 SP, exige CRON_SECRET). NÃO envia WhatsApp: falta definir canal/número remetente e homologar. Migration 20261212224310 já aplicada.

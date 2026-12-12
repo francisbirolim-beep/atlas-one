@@ -1,3 +1,7 @@
+## 2026-12-12 — Metas: automático e meta geral
+
+Validar envio real ao Master, depois ligar o cron para vendedores (outbox metas_relatorios_envios → PDF → WhatsApp) e cadastrar a meta geral da empresa.
+
 ## 2026-12-12 — Envio dos relatórios de metas
 
 Ligar o outbox ao WhatsApp existente (lib/whatsappServer.ts: canal conectado + telefone em usuarios.whatsapp), com confirmação explícita no primeiro envio; marcar estado enviado/falha.

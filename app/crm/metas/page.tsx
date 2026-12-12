@@ -71,6 +71,8 @@ export default function MetasReal() {
     {erro && <p role="alert" className="mb-3 rounded bg-red-50 p-3 text-red-700">{erro}</p>}
     {msg && <p className="mb-3 rounded bg-emerald-50 p-3 text-emerald-800">{msg}</p>}
     {carregando && <p>Carregando…</p>}
+    {painel && <MetaGeral chamar={chamar} frequencia={frequencia} referencia={referencia} />}
+    <p className="mb-3 text-xs text-slate-600">Dica: metas de vendas valem para o período Mensal; metas de visitas (prospecção) e orçamentos, para o período Semanal. Troque o período acima para configurar cada um.</p>
     <p className="mb-3 text-xs text-slate-600">Visitas contam prospecções com foto e localização/endereço. Orçamentos contam status enviado/vendido com valor. Vendas sem vínculo de vendedor confirmado ficam sem atribuição (nenhum número é inventado).</p>
     {painel?.linhas.map(l => <section key={l.vendedorId} className="mb-4 rounded-2xl bg-white p-4 shadow-sm">
       <h2 className="mb-3 text-lg font-bold">{nomes[l.vendedorId] || l.vendedorId}</h2>
@@ -99,6 +101,7 @@ const dias = [[1, 'Seg'], [2, 'Ter'], [3, 'Qua'], [4, 'Qui'], [5, 'Sex'], [6, 'S
 function RelatoriosAgenda({ chamar }: { chamar: (u: string, i?: RequestInit) => Promise<any> }) { // eslint-disable-line @typescript-eslint/no-explicit-any
   const [cfg, setCfg] = useState<Cfg | null>(null)
   const [aviso, setAviso] = useState('')
+  const [confirmar, setConfirmar] = useState(false)
   const carregar = useCallback(async () => { try { setCfg(await chamar('/api/comercial/metas/relatorios/config')) } catch (e) { setAviso(e instanceof Error ? e.message : 'Falha') } }, [chamar])
   useEffect(() => { carregar() }, [carregar])
   if (!cfg) return aviso ? <p className="text-sm text-slate-600">{aviso}</p> : null
@@ -113,16 +116,60 @@ function RelatoriosAgenda({ chamar }: { chamar: (u: string, i?: RequestInit) => 
     try { const r = await chamar('/api/comercial/metas/relatorios/config', { method: 'POST', body: JSON.stringify({ acao: 'teste' }) }); setAviso(`Prévia gerada (${r.gerados} novas). Nada foi enviado.`); carregar() }
     catch (e) { setAviso(e instanceof Error ? e.message : 'Erro') }
   }
+  async function verPdfs() {
+    try {
+      const r = await chamar('/api/comercial/metas/relatorios/config', { method: 'PUT' })
+      for (const p of r.pdfs as { arquivo: string; base64: string }[]) {
+        const bin = atob(p.base64), bytes = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i)
+        const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' })); a.download = p.arquivo; a.click()
+      }
+      setAviso(`${r.pdfs.length} PDF(s) gerado(s) com dados reais. Nada foi enviado.`)
+    } catch (e) { setAviso(e instanceof Error ? e.message : 'Erro ao gerar PDFs') }
+  }
+  async function enviarMaster() {
+    try { const r = await chamar('/api/comercial/metas/relatorios/config', { method: 'POST', body: JSON.stringify({ acao: 'enviar_pdf_master', confirmar: true }) }); setAviso(`${r.enviados} PDF(s) enviados para o seu WhatsApp.`) }
+    catch (e) { setAviso(e instanceof Error ? e.message : 'Erro no envio') }
+    finally { setConfirmar(false) }
+  }
   return <section className="mb-4 rounded-2xl bg-white p-4 shadow-sm">
     <h2 className="text-lg font-bold">Relatórios automáticos (Master)</h2>
-    <p className="text-sm text-slate-600">Cada vendedor com meta recebe o relatório dele; os destinatários escolhidos recebem o gerencial. O canal WhatsApp ainda não está ligado: as mensagens ficam registradas abaixo como pendentes.</p>
+    <p className="text-sm text-slate-600">Cada vendedor com meta recebe o PDF dele; os destinatários escolhidos recebem o gerencial. Com a programação ATIVA, o Atlas envia os PDFs por WhatsApp nos dias marcados, em seu nome (a conversa fica com você). Use a prévia e o envio para o seu número antes de ativar.</p>
     <form key={JSON.stringify([cfg.diasSemana, cfg.ativo, cfg.destinatarios])} className="mt-3 grid gap-3" onSubmit={e => { e.preventDefault(); salvar(new FormData(e.currentTarget)) }}>
       <fieldset className="flex flex-wrap gap-3"><legend className="text-sm font-semibold">Dias (17h30, horário de São Paulo)</legend>{dias.map(([n, r]) => <label key={n} className="inline-flex min-h-11 items-center gap-1"><input type="checkbox" name="dia" value={n} defaultChecked={cfg.diasSemana.includes(n)} />{r}</label>)}</fieldset>
       <fieldset className="flex flex-wrap gap-3"><legend className="text-sm font-semibold">Destinatários do relatório gerencial</legend>{cfg.usuarios.map(u => <label key={u.id} className="inline-flex min-h-11 items-center gap-1"><input type="checkbox" name="dest" value={u.id} defaultChecked={cfg.destinatarios.includes(u.id)} />{u.nome}</label>)}</fieldset>
-      <label className="inline-flex min-h-11 items-center gap-2"><input type="checkbox" name="ativo" defaultChecked={cfg.ativo} /> Programação ativa</label>
+      <label className="inline-flex min-h-11 items-center gap-2"><input type="checkbox" name="ativo" defaultChecked={cfg.ativo} /> Programação ativa (envia de verdade por WhatsApp)</label>
       <div className="flex flex-wrap gap-2"><button className="min-h-11 rounded-lg bg-teal-700 px-4 py-2 font-semibold text-white">Salvar programação</button><button type="button" onClick={teste} className="min-h-11 rounded-lg border px-4 py-2 font-semibold">Gerar prévia agora (sem enviar)</button></div>
     </form>
+    <div className="mt-3 flex flex-wrap items-center gap-2 border-t pt-3">
+      <button type="button" onClick={verPdfs} className="min-h-11 rounded-lg border px-4 py-2 font-semibold">Baixar PDFs (prévia com dados reais)</button>
+      {!confirmar ? <button type="button" onClick={() => setConfirmar(true)} className="min-h-11 rounded-lg bg-slate-800 px-4 py-2 font-semibold text-white">Enviar PDFs para o meu WhatsApp</button>
+        : <><span className="text-sm">Envia o gerencial e o de cada vendedor para o SEU número cadastrado. Confirmar?</span><button type="button" onClick={enviarMaster} className="min-h-11 rounded-lg bg-red-700 px-4 py-2 font-semibold text-white">Sim, enviar agora</button><button type="button" onClick={() => setConfirmar(false)} className="min-h-11 rounded-lg border px-4 py-2">Cancelar</button></>}
+    </div>
     {aviso && <p className="mt-2 text-sm">{aviso}</p>}
     {cfg.envios.length > 0 && <div className="mt-3"><h3 className="text-sm font-semibold">Últimas mensagens geradas</h3>{cfg.envios.map(x => <details key={x.chave} className="mt-1 rounded border p-2"><summary className="text-sm">{nome(x.usuario_id)} · {x.tipo}{x.teste ? ' · teste' : ''} · {x.data} · {x.estado === 'pendente_canal' ? 'não enviada' : x.estado}</summary><pre className="whitespace-pre-wrap text-xs">{x.conteudo}</pre></details>)}</div>}
+  </section>
+}
+
+function MetaGeral({ chamar, frequencia, referencia }: { chamar: (u: string, i?: RequestInit) => Promise<any>; frequencia: FrequenciaMeta; referencia: string }) { // eslint-disable-line @typescript-eslint/no-explicit-any
+  const [g, setG] = useState<{ inicio: string; alvos: AlvosMeta; revisao: number } | null>(null)
+  const [aviso, setAviso] = useState('')
+  const carregar = useCallback(async () => { try { setG(await chamar(`/api/comercial/metas/geral?frequencia=${frequencia}&referencia=${referencia}`)) } catch (e) { setAviso(e instanceof Error ? e.message : 'Falha') } }, [chamar, frequencia, referencia])
+  useEffect(() => { carregar() }, [carregar])
+  if (!g) return aviso ? <p className="mb-3 text-sm text-red-700">{aviso}</p> : null
+  async function salvar(f: FormData) {
+    const alvos: AlvosMeta = {}
+    for (const k of chaves) { const raw = String(f.get(k) ?? '').trim(); if (raw) alvos[k] = moeda(k) ? Math.round(Number(raw) * 100) : Math.round(Number(raw)) }
+    try { await chamar('/api/comercial/metas/geral', { method: 'POST', body: JSON.stringify({ frequencia, inicio: g!.inicio, alvos, revisaoEsperada: g!.revisao }) }); setAviso('Meta geral salva.'); carregar() }
+    catch (e) { setAviso(e instanceof Error ? e.message : 'Erro ao salvar') }
+  }
+  return <section className="mb-4 rounded-2xl bg-white p-4 shadow-sm">
+    <h2 className="text-lg font-bold">Meta geral da empresa · {frequencia === 'mensal' ? 'mensal' : 'semanal'}</h2>
+    <p className="text-sm text-slate-600">Independente da soma das metas por vendedor. O relatório gerencial usa esta meta.</p>
+    <form key={frequencia + g.inicio + g.revisao} className="mt-3" onSubmit={e => { e.preventDefault(); salvar(new FormData(e.currentTarget)) }}>
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-5">{chaves.map(k => <label key={k} className="grid gap-1 text-sm">{rotulos[k]}{moeda(k) ? ' (R$)' : ''}
+        <input className="rounded border p-2" name={k} type="number" inputMode={moeda(k) ? 'decimal' : 'numeric'} min="0" step={moeda(k) ? '0.01' : '1'} defaultValue={g.alvos[k] === undefined ? '' : g.alvos[k]! / (moeda(k) ? 100 : 1)} /></label>)}</div>
+      <button className="mt-3 min-h-11 rounded-lg bg-teal-700 px-4 py-2 font-semibold text-white">Salvar meta geral</button>
+      {aviso && <span className="ml-3 text-sm">{aviso}</span>}
+    </form>
   </section>
 }

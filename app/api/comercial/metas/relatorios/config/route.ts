@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { autenticarTenant } from '@/lib/tenantServer'
 import { supabaseAdmin as db } from '@/lib/supabaseAdmin'
 import { gerarTesteMetas } from '@/lib/metasRelatoriosServer'
+import { enviarPdfsParaMaster, gerarPdfsMetas } from '@/lib/metasPdfEnvio'
 
 export const dynamic = 'force-dynamic'
 const r = (b: unknown, s = 200) => NextResponse.json(b, { status: s, headers: { 'Cache-Control': 'private, no-store' } })
@@ -20,13 +21,28 @@ export async function GET(req: NextRequest) {
   return r({ diasSemana: c.data?.dias_semana ?? [1, 3, 5], ativo: c.data?.ativo ?? false, destinatarios: (d.data || []).filter(x => x.ativo).map(x => x.usuario_id), usuarios: us.data, envios: e.data })
 }
 
+export async function PUT(req: NextRequest) {
+  // Baixa a prévia dos PDFs (somente Master), sem enviar nada.
+  const u = await autenticarTenant(req)
+  if (!u) return r({ erro: 'Sessão inválida' }, 401)
+  if (u.role !== 'master') return r({ erro: 'Acesso negado' }, 403)
+  try {
+    const pdfs = await gerarPdfsMetas(u.empresa_id)
+    return r({ pdfs: pdfs.map(p => ({ tipo: p.tipo, nome: p.nome, arquivo: p.arquivo, base64: Buffer.from(p.bytes).toString('base64') })) })
+  } catch { return r({ erro: 'Não foi possível gerar os PDFs' }, 503) }
+}
+
 export async function POST(req: NextRequest) {
   const u = await autenticarTenant(req)
   if (!u) return r({ erro: 'Sessão inválida' }, 401)
   if (u.role !== 'master') return r({ erro: 'Acesso negado' }, 403)
-  let b: { acao?: string; diasSemana?: unknown; ativo?: unknown; destinatarios?: unknown }
+  let b: { confirmar?: unknown; acao?: string; diasSemana?: unknown; ativo?: unknown; destinatarios?: unknown }
   try { b = await req.json() } catch { return r({ erro: 'JSON inválido' }, 400) }
   try {
+    if (b.acao === 'enviar_pdf_master') {
+      if (b.confirmar !== true) return r({ erro: 'Confirmação necessária' }, 400)
+      try { return r(await enviarPdfsParaMaster(u)) } catch (e) { return r({ erro: e instanceof Error ? e.message : 'Falha no envio' }, 422) }
+    }
     if (b.acao === 'teste') return r(await gerarTesteMetas(u.empresa_id))
     if (b.acao !== 'salvar') return r({ erro: 'Ação inválida' }, 400)
     const dias = b.diasSemana, dest = b.destinatarios
