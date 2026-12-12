@@ -1,12 +1,14 @@
 'use client'
 
-import { useState } from 'react'
-import { painelMetas, prepararGravacaoMeta, periodoMeta, relatorioGeralMetas, configurarAgendaMetas, entregasMetas } from '@/lib/metasComerciais'
+import { useEffect, useState } from 'react'
+import { painelMetas, prepararGravacaoMeta, periodoMeta, relatorioGeralMetas, configurarAgendaMetas, entregasMetas, restaurarMetasDemo } from '@/lib/metasComerciais'
 import type { AtorMetas, ConfigMeta, DadosMetasEmpresa, FrequenciaMeta, IndicadorMeta, AlvosMeta, AgendaMetas } from '@/lib/metasComerciais'
 
 const empresaId='demo-esquadrifacio'
 const referencia='2026-12-11'
 const membros=['Gabriel','Francis'].map(vendedorId=>({empresaId,vendedorId,ativo:true}))
+const autorizados=['Diretoria','Gerência comercial'].map(usuarioId=>({empresaId,usuarioId,ativo:true,podeReceberRelatorioGeral:true}))
+const chaveDemo='atlas:metas-preview:ficticio:v1'
 const master:AtorMetas={empresaId,usuarioId:'demo-master',papel:'master'}
 const dados:DadosMetasEmpresa={
  visitas:membros.flatMap((m,i)=>Array.from({length:i?8:16},(_,j)=>({empresaId,vendedorId:m.vendedorId,id:m.vendedorId+'v'+j,data:'2026-12-08',salva:true,foto:true,gps:true,endereco:''}))),
@@ -27,13 +29,16 @@ export default function MetasPreview(){
  const [configs,setConfigs]=useState(inicial)
  const [erro,setErro]=useState('')
  const [agendas,setAgendas]=useState<AgendaMetas[]>([])
- const autorizados=['Diretoria','Gerência comercial'].map(usuarioId=>({empresaId,usuarioId,ativo:true,podeReceberRelatorioGeral:true}))
+ const [carregado,setCarregado]=useState(false)
+ useEffect(()=>{try{const salvo=restaurarMetasDemo(localStorage.getItem(chaveDemo),master,membros,autorizados);if(salvo){setConfigs(salvo.configs);setAgendas(salvo.agendas)}}catch{setErro('Armazenamento local indisponível')}finally{setCarregado(true)}},[])
+ useEffect(()=>{if(carregado){try{localStorage.setItem(chaveDemo,JSON.stringify({versao:1,configs,agendas}))}catch{setErro('Não foi possível guardar a prévia neste navegador')}}},[carregado,configs,agendas])
  const agenda=agendas.find(a=>a.frequencia===frequencia)
  const geral=perfil==='master'?relatorioGeralMetas(master,membros,configs,dados,frequencia,referencia):null
  const ator:AtorMetas=perfil==='master'?master:{empresaId,usuarioId:'demo-vendedor',papel:'vendedor',vendedorId:perfil}
  const painel=painelMetas(ator,membros,configs,dados,frequencia,referencia)
+ if(!carregado)return <main className="p-8">Carregando prévia fictícia…</main>
  return <main className="min-h-screen bg-slate-50 p-4 text-slate-900 md:p-8">
-  <header className="mb-5 rounded-2xl bg-slate-900 p-6 text-white"><p className="text-xs font-semibold uppercase tracking-widest text-teal-300">Esquadrifácio · Atlas One</p><h1 className="mt-2 text-3xl font-bold">Metas comerciais</h1><p className="mt-2 text-slate-300">Prévia com dados fictícios. Sem integração com produção. Perfis simulados; alterações ficam apenas nesta sessão.</p></header>
+  <header className="mb-5 rounded-2xl bg-slate-900 p-6 text-white"><p className="text-xs font-semibold uppercase tracking-widest text-teal-300">Esquadrifácio · Atlas One</p><h1 className="mt-2 text-3xl font-bold">Metas comerciais</h1><p className="mt-2 text-slate-300">Prévia com dados fictícios. Sem integração com produção. Perfis simulados; alterações fictícias ficam apenas neste navegador.</p></header>
   <div className="mb-5 flex flex-wrap gap-4 rounded-xl bg-white p-4 shadow-sm">
    <label className="grid gap-1 text-sm">Período<select className="rounded border p-2" value={frequencia} onChange={e=>setFrequencia(e.target.value as FrequenciaMeta)}><option value="semanal">Semanal</option><option value="mensal">Mensal</option></select></label>
    <label className="grid gap-1 text-sm">Simular perfil<select className="rounded border p-2" value={perfil} onChange={e=>setPerfil(e.target.value)}><option value="master">Master · equipe</option>{membros.map(m=><option key={m.vendedorId}>{m.vendedorId}</option>)}</select></label>
