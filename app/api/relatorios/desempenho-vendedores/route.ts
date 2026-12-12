@@ -40,7 +40,7 @@ export async function GET(req:NextRequest){
    const lote=ids.slice(i,i+100)
    const [a,b]=await Promise.all([
     db.from('obras').select('id,cliente_id').eq('empresa_id',u.empresa_id).in('id',lote),
-    db.from('obra_responsavel_comercial').select('obra_id,vendedor_id,vendedor_nome,registrado_em').eq('empresa_id',u.empresa_id).in('obra_id',lote)
+    db.from('obra_responsavel_comercial').select('obra_id,vendedor_id,vendedor_nome,registrado_em,retroativo').eq('empresa_id',u.empresa_id).in('obra_id',lote)
    ])
    if(a.error||b.error)throw Error('Vínculos indisponíveis')
    obras.push(...a.data||[]);vinculos.push(...b.data||[])
