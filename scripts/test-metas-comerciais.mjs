@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import {consolidarMetas,progressoMeta,periodoMeta,avaliarMetas,prepararGravacaoMeta,listarConfiguracoesMetas,painelMetas} from '../lib/metasComerciais.ts'
+import {consolidarMetas,progressoMeta,periodoMeta,avaliarMetas,prepararGravacaoMeta,listarConfiguracoesMetas,painelMetas,configurarAgendaMetas,entregasMetas} from '../lib/metasComerciais.ts'
 const p={inicio:'2026-12-01',fim:'2026-12-31'}
 const data='2026-12-05'
 const v={id:'v',vendedorId:'g',data,salva:true,foto:true,gps:false,endereco:'Rua A'}
@@ -63,3 +63,18 @@ assert.equal(pg.linhas[0].real.visitas,1)
 assert.equal(pg.linhas[0].indicadores[0].meta,20)
 assert.equal(painelMetas(master,membros2,outros,dados,'semanal','2026-12-09').linhas.length,2)
 console.log('PASS: painel por vendedor, tenant e corte temporal.')
+
+const destinatarios=[{empresaId:'a',usuarioId:'m',ativo:true,podeReceberRelatorioGeral:true},{empresaId:'a',usuarioId:'gerente',ativo:true,podeReceberRelatorioGeral:true},{empresaId:'b',usuarioId:'outro',ativo:true,podeReceberRelatorioGeral:true}]
+const agenda=configurarAgendaMetas(master,destinatarios,{frequencia:'semanal',dia:1,horario:'08:00',destinatarios:['m','gerente','m'],ativo:true})
+assert.equal(agenda.destinatarios.length,2)
+assert.throws(()=>configurarAgendaMetas(vendedor,destinatarios,agenda),/Acesso/)
+assert.throws(()=>configurarAgendaMetas(master,destinatarios,{...agenda,destinatarios:['outro']}),/autorização/)
+assert.equal(entregasMetas(agenda,destinatarios,'2026-12-14','07:59',new Set()).length,0)
+const entregas=entregasMetas(agenda,destinatarios,'2026-12-14','08:01',new Set())
+assert.equal(entregas.length,2)
+assert.deepEqual(entregas[0].periodo,{inicio:'2026-12-07',fim:'2026-12-13'})
+assert.equal(entregasMetas(agenda,destinatarios,'2026-12-14','09:00',new Set([entregas[0].chave])).length,1)
+assert.equal(entregasMetas(agenda,destinatarios.filter(d=>d.usuarioId!=='gerente'),'2026-12-14','09:00',new Set()).length,1)
+const agendaMensal=configurarAgendaMetas(master,destinatarios,{...agenda,frequencia:'mensal',dia:31})
+assert.deepEqual(entregasMetas(agendaMensal,destinatarios,'2027-02-28','08:00',new Set())[0].periodo,{inicio:'2027-01-01',fim:'2027-01-31'})
+console.log('PASS: agenda semanal/mensal, destinatários, revogação e idempotência.')
