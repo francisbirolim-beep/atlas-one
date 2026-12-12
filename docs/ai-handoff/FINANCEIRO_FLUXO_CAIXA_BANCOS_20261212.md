@@ -18,3 +18,7 @@
 
 ## Inadimplência (consulta)
 - /financeiro/inadimplencia + GET /api/financeiro/inadimplencia: títulos a receber vencidos com saldo, faixas 1-30/31-60/61-90/90+, por cliente. Só Master, só leitura, sem migration.
+
+## Centros de custo
+- Migration aditiva 20261212214741 (2 tabelas: financeiro_centros_custo, financeiro_centro_custo_vinculos; um centro por lançamento). Rollback: remover as 2 tabelas.
+- API /api/financeiro/centros-custo (GET/POST criar|vincular, Master, auditada). Fluxo de Caixa: seletor por baixa e card "Centros de custo (caixa)".
