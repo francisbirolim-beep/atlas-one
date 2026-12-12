@@ -1,3 +1,7 @@
+## 2026-12-12 — Relatórios de metas
+
+lib/metasRelatoriosServer.ts, rotas /api/comercial/metas/relatorios(/config), seção na tela /crm/metas e link Metas no Comercial.
+
 ## 2026-12-12 — Metas comerciais reais
 
 Adaptador Supabase, rota, tela /crm/metas e migration aditiva sobre o motor do #1178; corrigido erro de TypeScript da prévia.
