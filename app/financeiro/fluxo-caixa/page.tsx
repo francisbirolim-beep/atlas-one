@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import {ArrowDownCircle,ArrowUpCircle,RefreshCw,Wallet,Landmark,ShieldCheck} from 'lucide-react'
 import {tokenAtual} from '@/lib/auth'
-import ContasBancarias,{chamarContas,type ContaBancaria} from './ContasBancarias'
+import ContasBancarias,{chamarContas,chamarMovimento,type ContaBancaria} from './ContasBancarias'
 
 type Movimento={id:string;tipo:'entrada'|'saida';situacao:'realizado'|'previsto';data:string;descricao:string;origem:string;valor:number;categoria:string;grupo:string}
 type Resumo={entradasRealizadas:number;saidasRealizadas:number;entradasPrevistas:number;saidasPrevistas:number}
@@ -40,6 +40,12 @@ export default function FluxoCaixaPage(){
   finally{setLoading(false)}
  },[periodo.inicio,periodo.fim])
  useEffect(()=>{void carregar()},[carregar])
+ async function estornar(id:string){
+  const motivo=window.prompt('Motivo do estorno deste lançamento manual:')
+  if(!motivo)return
+  try{await chamarMovimento({acao:'estornar',id:id.slice(4),motivo});await carregar()}
+  catch(e){setErro(e instanceof Error?e.message:'Falha ao estornar.')}
+ }
  async function vincular(id:string,conta_id:string){
   try{const i=id.indexOf('-');await chamarContas({acao:'vincular',origem:id.slice(0,i)==='rec'?'recebimento':'pagar',origem_id:id.slice(i+1),conta_id});await carregar()}
   catch(e){setErro(e instanceof Error?e.message:'Falha ao vincular.')}
@@ -89,7 +95,7 @@ export default function FluxoCaixaPage(){
      <input aria-label="Buscar movimentações" placeholder="Buscar descrição, origem ou grupo DRE..." value={busca} onChange={e=>setBusca(e.target.value)} className={'my-4 w-full '+classes}/>
      <div className="overflow-x-auto">
       <table className="w-full min-w-[680px] text-left text-xs"><thead className="bg-slate-100 text-slate-600"><tr><th className="p-3">Data</th><th className="p-3">Descrição</th><th className="p-3">Grupo / categoria DRE</th><th className="p-3">Origem</th><th className="p-3">Situação</th><th className="p-3 text-right">Valor</th></tr></thead>
-      <tbody>{movimentos.map(m=><tr key={m.id} className="border-t"><td className="p-3">{m.data.split('-').reverse().join('/')}</td><td className="p-3 font-semibold text-slate-800">{m.descricao}</td><td className="p-3"><span>{m.categoria}</span><div className="text-[10px] text-slate-500">{m.grupo==='nao_classificado'?'Classificação pendente':m.grupo}</div></td><td className="p-3">{m.origem}</td><td className="p-3">{m.situacao==='realizado'?'Realizado':'Previsto'}{m.situacao==='realizado'&&(m.id.startsWith('rec-')||m.id.startsWith('pagar-'))&&contas.length>0&&<select aria-label="Conta da baixa" disabled={!!vinculos[m.id]} value={vinculos[m.id]||''} onChange={e=>{if(e.target.value)void vincular(m.id,e.target.value)}} className="mt-1 block max-w-[140px] rounded border border-slate-300 bg-white px-1 py-1 text-[11px]"><option value="">Sem conta</option>{contas.map(c=><option key={c.id} value={c.id}>{c.nome}</option>)}</select>}</td><td className={'p-3 text-right font-bold tabular-nums '+(m.tipo==='entrada'?'text-emerald-700':'text-red-700')}>{m.tipo==='entrada'?'+':'−'} {money(m.valor)}</td></tr>)}
+      <tbody>{movimentos.map(m=><tr key={m.id} className="border-t"><td className="p-3">{m.data.split('-').reverse().join('/')}</td><td className="p-3 font-semibold text-slate-800">{m.descricao}</td><td className="p-3"><span>{m.categoria}</span><div className="text-[10px] text-slate-500">{m.grupo==='nao_classificado'?'Classificação pendente':m.grupo}</div></td><td className="p-3">{m.origem}</td><td className="p-3">{m.situacao==='realizado'?'Realizado':'Previsto'}{m.id.startsWith('man-')&&<button onClick={()=>void estornar(m.id)} className="mt-1 block rounded border px-2 py-1 text-[11px] font-bold text-red-700">Estornar</button>}{m.situacao==='realizado'&&(m.id.startsWith('rec-')||m.id.startsWith('pagar-'))&&contas.length>0&&<select aria-label="Conta da baixa" disabled={!!vinculos[m.id]} value={vinculos[m.id]||''} onChange={e=>{if(e.target.value)void vincular(m.id,e.target.value)}} className="mt-1 block max-w-[140px] rounded border border-slate-300 bg-white px-1 py-1 text-[11px]"><option value="">Sem conta</option>{contas.map(c=><option key={c.id} value={c.id}>{c.nome}</option>)}</select>}</td><td className={'p-3 text-right font-bold tabular-nums '+(m.tipo==='entrada'?'text-emerald-700':'text-red-700')}>{m.tipo==='entrada'?'+':'−'} {money(m.valor)}</td></tr>)}
       {!movimentos.length&&<tr><td colSpan={6} className="p-8 text-center text-slate-500">Nenhuma movimentação neste filtro.</td></tr>}</tbody></table>
      </div>
     </section>

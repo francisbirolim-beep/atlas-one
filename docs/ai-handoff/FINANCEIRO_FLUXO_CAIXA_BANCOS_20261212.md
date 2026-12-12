@@ -4,3 +4,8 @@
 - Saldo = saldo inicial + recebimentos vinculados − pagamentos vinculados, a partir da data de corte. Baixas sem vínculo não entram; vínculo não é sobrescrito.
 - Rollback: DROP das 3 tabelas (não afeta outros módulos). Backup: nada existente é alterado.
 - Próximos: PR 2 lançamentos manuais/transferências; PR 3 classificação DRE de receitas (#1133).
+
+## PR 2 — lançamentos manuais, transferências e estorno
+- Migration aditiva 20261212211129: financeiro_movimentos_conta (idempotente por chave, transferência exige destino distinto, estorno com motivo, FK composta por empresa). Rollback: remover a tabela.
+- API /api/financeiro/movimentos-conta (criar|estornar), só Master, auditada. Saldo das contas inclui manuais não estornados; transferências somam no destino e subtraem na origem e ficam fora das entradas/saídas do fluxo.
+- Fluxo de Caixa mostra manuais como "Lançamento manual" com botão Estornar.
