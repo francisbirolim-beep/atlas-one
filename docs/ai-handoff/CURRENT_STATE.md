@@ -1,3 +1,7 @@
+## 2026-12-12 — PDFs de metas e envio ao Master
+
+lib/metasPdf.ts reproduz os PDFs aprovados (individual e gerencial) com dados reais; lib/metasPdfEnvio.ts gera e, só por ação do Master com confirmação, envia os PDFs ao WhatsApp do PRÓPRIO Master pelo canal conectado (fluxo de atendimento existente). Envio automático aos vendedores NÃO implementado. Meta geral da empresa ainda não cadastrada (usa soma das individuais).
+
 ## 2026-12-12 — Relatórios automáticos de metas (seg/qua/sex)
 
 Em código: aba Metas no Comercial (só Master), programação de dias/destinatários, geração das mensagens por vendedor e gerencial num outbox (metas_relatorios_envios, estado pendente_canal), cron Vercel seg/qua/sex 20:35 UTC (17:35 SP, exige CRON_SECRET). NÃO envia WhatsApp: falta definir canal/número remetente e homologar. Migration 20261212224310 já aplicada.
