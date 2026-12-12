@@ -1,8 +1,8 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { painelMetas, prepararGravacaoMeta, periodoMeta, relatorioGeralMetas, configurarAgendaMetas, entregasMetas, restaurarMetasDemo } from '@/lib/metasComerciais'
-import type { AtorMetas, ConfigMeta, DadosMetasEmpresa, FrequenciaMeta, IndicadorMeta, AlvosMeta, AgendaMetas } from '@/lib/metasComerciais'
+import { painelMetas, prepararGravacaoMeta, periodoMeta, relatorioGeralMetas, configurarAgendaMetas, entregasMetas, restaurarMetasDemo, simularEnvioMetas } from '@/lib/metasComerciais'
+import type { AtorMetas, ConfigMeta, DadosMetasEmpresa, FrequenciaMeta, IndicadorMeta, AlvosMeta, AgendaMetas, RegistroEntregaMetas } from '@/lib/metasComerciais'
 
 const empresaId='demo-esquadrifacio'
 const referencia='2026-12-11'
@@ -30,6 +30,9 @@ export default function MetasPreview(){
  const [erro,setErro]=useState('')
  const [agendas,setAgendas]=useState<AgendaMetas[]>([])
  const [carregado,setCarregado]=useState(false)
+ const [historico,setHistorico]=useState<RegistroEntregaMetas[]>([])
+ const [dataSim,setDataSim]=useState('2026-12-14')
+ const [horaSim,setHoraSim]=useState('08:00')
  useEffect(()=>{try{const salvo=restaurarMetasDemo(localStorage.getItem(chaveDemo),master,membros,autorizados);if(salvo){setConfigs(salvo.configs);setAgendas(salvo.agendas)}}catch{setErro('Armazenamento local indisponível')}finally{setCarregado(true)}},[])
  useEffect(()=>{if(carregado){try{localStorage.setItem(chaveDemo,JSON.stringify({versao:1,configs,agendas}))}catch{setErro('Não foi possível guardar a prévia neste navegador')}}},[carregado,configs,agendas])
  const agenda=agendas.find(a=>a.frequencia===frequencia)
@@ -53,6 +56,8 @@ export default function MetasPreview(){
     <fieldset><legend>Destinatários fictícios autorizados</legend>{autorizados.map(a=><label key={a.usuarioId} className="mr-4 inline-flex gap-2"><input type="checkbox" name="dest" value={a.usuarioId} defaultChecked={agenda?.destinatarios.includes(a.usuarioId)??true}/>{a.usuarioId}</label>)}</fieldset>
     <label><input type="checkbox" name="ativo" defaultChecked={agenda?.ativo??true}/> Ativar simulação</label><button className="w-fit rounded bg-teal-700 px-4 py-2 text-white">Salvar agenda de teste</button>
    </form>{agenda&&<p className="mt-3 text-sm">Agenda {agenda.ativo?'ativa':'inativa'} · {agenda.destinatarios.join(', ')} · entregas previstas na data de referência: {entregasMetas(agenda,autorizados,referencia,'23:59',new Set()).length}</p>}
+   {agenda&&<div className="mt-4 border-t pt-4"><h3 className="font-semibold">Simular execução do agendamento</h3><div className="flex flex-wrap items-end gap-3"><label className="grid gap-1">Data simulada<input className="rounded border p-2" type="date" value={dataSim} onChange={e=>setDataSim(e.target.value)}/></label><label className="grid gap-1">Hora simulada<input className="rounded border p-2" type="time" value={horaSim} onChange={e=>setHoraSim(e.target.value)}/></label><button className="rounded bg-slate-800 px-4 py-2 text-white" onClick={()=>{try{const novas=simularEnvioMetas(master,agenda,autorizados,membros,configs,dados,dataSim,horaSim,historico);setHistorico(prev=>[...prev,...novas]);setErro(novas.length?'':'Nenhuma entrega pendente nesta data e hora')}catch(err){setErro(err instanceof Error?err.message:'Falha na simulação')}}}>Executar simulação</button></div></div>}
+   {historico.length>0&&<div className="mt-4"><h3 className="font-semibold">Histórico desta sessão · sem envio real</h3>{historico.map(h=><details key={h.chave} className="mt-2 rounded border p-3"><summary>{h.usuarioId} · {h.periodo.inicio} a {h.periodo.fim} · simulada</summary>{h.relatorio.totais.map(t=><p key={t.indicador}>{rotulos[t.indicador]}: {fmt(t.indicador,t.realTotal)} · meta {fmt(t.indicador,t.meta)}</p>)}</details>)}</div>}
   </section>}
   {painel.linhas.map(l=><section key={l.vendedorId} className="mb-5 rounded-2xl bg-white p-5 shadow-sm">
    <h2 className="mb-4 text-xl font-bold">{l.vendedorId}</h2>
