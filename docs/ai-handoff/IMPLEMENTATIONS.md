@@ -1,3 +1,7 @@
+## 2026-12-12 — Metas comerciais reais
+
+Adaptador Supabase, rota, tela /crm/metas e migration aditiva sobre o motor do #1178; corrigido erro de TypeScript da prévia.
+
 ## 2026-12-11 — Metas comerciais #1177
 
 Implementação inicial #1177: cálculo, filtros por vendedor, deduplicação, visitas GPS/endereço com foto, conversões e progresso; testes unitários aprovados.

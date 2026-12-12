@@ -1,3 +1,7 @@
+## 2026-12-12 — Metas comerciais
+
+Próximo: meta geral da empresa e por equipe, atribuição de vendedor no pedido de orçamento (hoje só via obra_responsavel_comercial), PDF, destinatários/agenda e gateway WhatsApp (somente após homologação). Link no menu da Central Comercial ainda não adicionado.
+
 ## 2026-12-11 — Metas comerciais #1177
 
 Integrar fontes autorizadas, cadastro de metas e destinatários, agenda, PDF e gateway; homologar e executar release:check antes de PR/publicação. Não enviar WhatsApp real automaticamente.

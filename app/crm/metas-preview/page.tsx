@@ -19,7 +19,7 @@ const rotulos:Record<IndicadorMeta,string>={visitas:'Visitas',orcamentos:'Orçam
 const chaves=Object.keys(rotulos) as IndicadorMeta[]
 const moeda=(k:IndicadorMeta)=>k==='valorOrcado'||k==='valorVendido'
 const fmt=(k:IndicadorMeta,n:number|null)=>n===null?'Sem meta':moeda(k)?(n/100).toLocaleString('pt-BR',{style:'currency',currency:'BRL'}):n.toLocaleString('pt-BR')
-const status={atingida:'Atingida',atrasada:'Abaixo do ritmo',no_ritmo:'No ritmo',nao_atingida:'Não atingida',sem_meta:'Sem meta'}
+const status:Record<string,string>={atingida:'Atingida',atrasada:'Abaixo do ritmo',no_ritmo:'No ritmo',nao_atingida:'Não atingida',sem_meta:'Sem meta'}
 function inicial():ConfigMeta[]{
  return membros.flatMap(m=>(['semanal','mensal'] as const).map(frequencia=>prepararGravacaoMeta(master,membros,[],{vendedorId:m.vendedorId,frequencia,inicio:periodoMeta(referencia,frequencia).inicio,alvos:frequencia==='semanal'?{visitas:20,orcamentos:10,vendas:2,valorOrcado:15000000,valorVendido:3000000}:{visitas:80,orcamentos:40,vendas:8,valorOrcado:60000000,valorVendido:12000000},revisaoEsperada:0})))
 }

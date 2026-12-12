@@ -1,0 +1,94 @@
+'use client'
+
+import { useCallback, useEffect, useState } from 'react'
+import Link from 'next/link'
+import { supabase } from '@/lib/supabase'
+import type { AlvosMeta, ConfigMeta, FrequenciaMeta, IndicadorMeta } from '@/lib/metasComerciais'
+
+// Metas comerciais com dados reais. Sem envio de WhatsApp/PDF (aguarda homologação).
+type Indicador = { indicador: IndicadorMeta; real: number; meta: number | null; percentual: number | null; faltante: number | null; superado: number | null; status: string }
+type Linha = { vendedorId: string; indicadores: Indicador[]; configuracao: ConfigMeta | null }
+type Painel = { periodo: { inicio: string; fim: string }; linhas: Linha[] }
+const rotulos: Record<IndicadorMeta, string> = { visitas: 'Visitas', orcamentos: 'Orçamentos', vendas: 'Vendas', valorOrcado: 'Valor orçado', valorVendido: 'Valor vendido' }
+const chaves = Object.keys(rotulos) as IndicadorMeta[]
+const moeda = (k: IndicadorMeta) => k === 'valorOrcado' || k === 'valorVendido'
+const fmt = (k: IndicadorMeta, n: number | null) => n === null ? 'Sem meta' : moeda(k) ? (n / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }) : n.toLocaleString('pt-BR')
+const status: Record<string, string> = { atingida: 'Atingida', atrasada: 'Abaixo do ritmo', no_ritmo: 'No ritmo', nao_atingida: 'Não atingida', sem_meta: 'Sem meta' }
+const hoje = () => new Date(Date.now() - 3 * 3600_000).toISOString().slice(0, 10)
+
+export default function MetasReal() {
+  const [frequencia, setFrequencia] = useState<FrequenciaMeta>('semanal')
+  const [referencia, setReferencia] = useState(hoje)
+  const [painel, setPainel] = useState<Painel | null>(null)
+  const [nomes, setNomes] = useState<Record<string, string>>({})
+  const [erro, setErro] = useState('')
+  const [carregando, setCarregando] = useState(true)
+  const [msg, setMsg] = useState('')
+
+  const chamar = useCallback(async (url: string, init?: RequestInit) => {
+    const { data } = await supabase.auth.getSession()
+    const token = data.session?.access_token
+    if (!token) throw Error('Sessão expirada')
+    const r = await fetch(url, { ...init, headers: { ...(init?.headers || {}), Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' } })
+    const j = await r.json().catch(() => ({}))
+    if (!r.ok) throw Error(j.erro || 'Não foi possível concluir')
+    return j
+  }, [])
+
+  const carregar = useCallback(async () => {
+    setCarregando(true); setErro('')
+    try {
+      const j = await chamar(`/api/comercial/metas?modo=painel&frequencia=${frequencia}&referencia=${referencia}`)
+      setPainel(j)
+      const { data } = await supabase.from('usuarios').select('id,nome')
+      setNomes(Object.fromEntries((data || []).map(u => [u.id as string, u.nome as string])))
+    } catch (e) { setPainel(null); setErro(e instanceof Error ? e.message : 'Falha ao carregar') }
+    finally { setCarregando(false) }
+  }, [chamar, frequencia, referencia])
+  useEffect(() => { carregar() }, [carregar])
+
+  async function salvar(l: Linha, form: FormData) {
+    if (!painel) return
+    const alvos: AlvosMeta = {}
+    for (const k of chaves) { const raw = String(form.get(k) ?? '').trim(); if (raw) alvos[k] = moeda(k) ? Math.round(Number(raw) * 100) : Math.round(Number(raw)) }
+    try {
+      await chamar('/api/comercial/metas', { method: 'POST', body: JSON.stringify({ vendedorId: l.vendedorId, frequencia, inicio: painel.periodo.inicio, alvos, revisaoEsperada: l.configuracao?.revisao ?? 0 }) })
+      setMsg('Meta salva.'); await carregar()
+    } catch (e) { setMsg(''); setErro(e instanceof Error ? e.message : 'Erro ao salvar') }
+  }
+
+  return <main className="min-h-screen bg-slate-50 p-3 text-slate-900 sm:p-6">
+    <header className="mb-4 rounded-2xl bg-slate-900 p-5 text-white">
+      <Link href="/crm/comercial" className="text-xs text-teal-300">← Central Comercial</Link>
+      <h1 className="mt-1 text-2xl font-bold">Metas comerciais</h1>
+      <p className="mt-1 text-sm text-slate-300">Dados reais do Atlas. Relatórios por WhatsApp/PDF ainda não ativados.</p>
+    </header>
+    <div className="mb-4 flex flex-wrap items-end gap-3 rounded-xl bg-white p-3 shadow-sm">
+      <label className="grid gap-1 text-sm">Período<select className="rounded border p-2" value={frequencia} onChange={e => setFrequencia(e.target.value as FrequenciaMeta)}><option value="semanal">Semanal</option><option value="mensal">Mensal</option></select></label>
+      <label className="grid gap-1 text-sm">Data de referência<input className="rounded border p-2" type="date" value={referencia} onChange={e => e.target.value && setReferencia(e.target.value)} /></label>
+      {painel && <p className="text-sm text-slate-600">{painel.periodo.inicio} a {painel.periodo.fim}</p>}
+    </div>
+    {erro && <p role="alert" className="mb-3 rounded bg-red-50 p-3 text-red-700">{erro}</p>}
+    {msg && <p className="mb-3 rounded bg-emerald-50 p-3 text-emerald-800">{msg}</p>}
+    {carregando && <p>Carregando…</p>}
+    <p className="mb-3 text-xs text-slate-600">Visitas contam prospecções com foto e localização/endereço. Orçamentos contam status enviado/vendido com valor. Vendas sem vínculo de vendedor confirmado ficam sem atribuição (nenhum número é inventado).</p>
+    {painel?.linhas.map(l => <section key={l.vendedorId} className="mb-4 rounded-2xl bg-white p-4 shadow-sm">
+      <h2 className="mb-3 text-lg font-bold">{nomes[l.vendedorId] || l.vendedorId}</h2>
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-5">{l.indicadores.map(i => <article key={i.indicador} className="rounded-xl border p-3">
+        <p className="text-sm text-slate-600">{rotulos[i.indicador]}</p>
+        <p className="mt-1 text-xl font-bold">{fmt(i.indicador, i.real)}</p>
+        <p className="text-sm">Meta: {fmt(i.indicador, i.meta)}</p>
+        <progress className="my-2 w-full accent-teal-600" max={100} value={Math.min(100, i.percentual ?? 0)} />
+        <p className="text-sm">{i.percentual === null ? '—' : i.percentual.toFixed(1) + '%'} · {status[i.status]}</p>
+        {i.faltante !== null && i.faltante > 0 && <p className="text-xs text-slate-600">Faltam {fmt(i.indicador, i.faltante)}</p>}
+        {i.superado !== null && i.superado > 0 && <p className="text-xs text-emerald-700">Superada em {fmt(i.indicador, i.superado)}</p>}
+      </article>)}</div>
+      <form key={frequencia + painel.periodo.inicio + (l.configuracao?.revisao ?? 0)} className="mt-3" onSubmit={e => { e.preventDefault(); salvar(l, new FormData(e.currentTarget)) }}>
+        <h3 className="text-sm font-semibold">Definir metas (vazio = sem meta)</h3>
+        <div className="my-2 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-5">{chaves.map(k => <label key={k} className="grid gap-1 text-sm">{rotulos[k]}{moeda(k) ? ' (R$)' : ''}
+          <input className="rounded border p-2" name={k} type="number" inputMode={moeda(k) ? 'decimal' : 'numeric'} min="0" step={moeda(k) ? '0.01' : '1'} defaultValue={l.configuracao?.alvos[k] === undefined ? '' : l.configuracao.alvos[k]! / (moeda(k) ? 100 : 1)} /></label>)}</div>
+        <button className="min-h-11 rounded-lg bg-teal-700 px-4 py-2 font-semibold text-white">Salvar meta</button>
+      </form>
+    </section>)}
+  </main>
+}
