@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import {consolidarMetas,progressoMeta,periodoMeta,avaliarMetas,prepararGravacaoMeta,listarConfiguracoesMetas,painelMetas,configurarAgendaMetas,entregasMetas,relatorioGeralMetas,restaurarMetasDemo,simularEnvioMetas,salvarMetaAutorizada,consultarMetasAutorizadas,resolverAtorMetas,atenderMetas} from '../lib/metasComerciais.ts'
+import {consolidarMetas,progressoMeta,periodoMeta,avaliarMetas,prepararGravacaoMeta,listarConfiguracoesMetas,painelMetas,configurarAgendaMetas,entregasMetas,relatorioGeralMetas,restaurarMetasDemo,simularEnvioMetas,salvarMetaAutorizada,consultarMetasAutorizadas,resolverAtorMetas,atenderMetas,executarRelatoriosTeste} from '../lib/metasComerciais.ts'
 const p={inicio:'2026-12-01',fim:'2026-12-31'}
 const data='2026-12-05'
 const v={id:'v',vendedorId:'g',data,salva:true,foto:true,gps:false,endereco:'Rua A'}
@@ -185,3 +185,15 @@ assert.equal(agGET.status,200)
 assert.equal((await agGET.json()).agendas[0].empresaId,'a')
 assert.equal((await atenderMetas(reqAgenda('m'),deps)).status,503)
 console.log('PASS: HTTP agenda Master, destinatários e isolamento.')
+
+const fila=new Map()
+const repoExecutor={...repo,...depsAgenda.agendas,async listarAgendas(){return [agenda,{...agenda,empresaId:'b'}]},async registrarSeNovo(r){if(fila.has(r.chave))return false;fila.set(r.chave,r);return true}}
+assert.equal((await executarRelatoriosTeste(master,repoExecutor,async()=>dados2,new Date('2026-12-14T10:59:00Z'))).length,0)
+const executar=()=>executarRelatoriosTeste(master,repoExecutor,async()=>dados2,new Date('2026-12-14T11:00:00Z'))
+const execucoes=await Promise.all([executar(),executar()])
+assert.equal(execucoes.flat().length,2)
+assert.equal(fila.size,2)
+assert.equal((await executar()).length,0)
+assert.ok([...fila.values()].every(r=>r.empresaId==='a'&&r.estado==='simulada'))
+await assert.rejects(()=>executarRelatoriosTeste(vendedor,repoExecutor,async()=>dados2,new Date()),/Acesso/)
+console.log('PASS: executor simulado, horário São Paulo, concorrência e empresa.')
