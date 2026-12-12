@@ -32,7 +32,7 @@ export async function GET(req:NextRequest){
  if(!data.test(inicio)||!data.test(fim)||inicio>fim)return erro('Informe um período válido.')
  try{
   const empresa=u.empresa_id
-  const [pagar,receber,recebimentos,plano]=await Promise.all([
+  const [pagar,receber,recebimentos,plano,manuais]=await Promise.all([
    buscarTodos((a,b)=>supabaseAdmin.from('financeiro_contas_pagar')
     .select('id,descricao,fornecedor_nome,status,valor,valor_pago,valor_desconto,valor_juros,valor_multa,valor_troco,vencimento,data_pagamento')
     .eq('empresa_id',empresa)
@@ -48,7 +48,11 @@ export async function GET(req:NextRequest){
     .eq('empresa_id',empresa).neq('status','cancelado')
     .gte('data_recebimento',inicio).lte('data_recebimento',fim).order('id').range(a,b)),
    buscarTodos((a,b)=>supabaseAdmin.from('financeiro_plano_contas')
-    .select('id,nome,grupo,codigo').eq('empresa_id',empresa).order('id').range(a,b),3000)
+    .select('id,nome,grupo,codigo').eq('empresa_id',empresa).order('id').range(a,b),3000),
+   // Lançamentos manuais de conta (tarifas, aportes). Transferências não são entrada nem saída do fluxo.
+   buscarTodos((a,b)=>supabaseAdmin.from('financeiro_movimentos_conta')
+    .select('id,tipo,data,descricao,valor,plano_conta_id').eq('empresa_id',empresa).is('estornado_em',null).neq('tipo','transferencia')
+    .gte('data',inicio).lte('data',fim).order('id').range(a,b))
   ])
   const classificacoes:any[]=[]
   for(let i=0;i<pagar.length;i+=80){
@@ -58,6 +62,14 @@ export async function GET(req:NextRequest){
     .select('conta_pagar_id,plano_conta_id').eq('empresa_id',empresa).in('conta_pagar_id',ids)
    if(error)throw error
    classificacoes.push(...(itens||[]))
+  }
+  const classRec=new Map<string,string>()
+  const idsRec=recebimentos.map((x:any)=>x.id)
+  for(let i=0;i<idsRec.length;i+=80){
+   const {data:itens,error}=await supabaseAdmin.from('financeiro_receita_classificacoes')
+    .select('recebimento_id,plano_conta_id').eq('empresa_id',empresa).in('recebimento_id',idsRec.slice(i,i+80))
+   if(error)throw error
+   for(const x of itens||[])classRec.set(x.recebimento_id,x.plano_conta_id)
   }
   const categorias=new Map(plano.map((x:any)=>[x.id,x]))
   const classificadas=new Map(classificacoes.map((x:any)=>[x.conta_pagar_id,x.plano_conta_id]))
@@ -81,7 +93,8 @@ export async function GET(req:NextRequest){
   for(const x of recebimentos){
    movimentos.push({id:'rec-'+x.id,tipo:'entrada',situacao:'realizado',data:x.data_recebimento,
     descricao:x.referencia||x.cliente_nome||'Recebimento',origem:'Recebimentos',valor:moeda(x.valor),
-    categoria:'Receita a classificar',grupo:'nao_classificado'})
+    categoria:(categorias.get(classRec.get(x.id)||'') as any)?.nome||'Receita a classificar',
+    grupo:(categorias.get(classRec.get(x.id)||'') as any)?.grupo||'nao_classificado'})
   }
   for(const x of receber){
    if(x.status==='cancelado')continue
@@ -92,15 +105,29 @@ export async function GET(req:NextRequest){
      valor:moeda(saldo),categoria:'Receita a classificar',grupo:'nao_classificado'})
    }
   }
+  for(const x of manuais){
+   const c:any=categorias.get(x.plano_conta_id)
+   movimentos.push({id:'man-'+x.id,tipo:x.tipo,situacao:'realizado',data:x.data,descricao:x.descricao,origem:'Lançamento manual',
+    valor:moeda(x.valor),categoria:c?.nome||(x.tipo==='entrada'?'Receita a classificar':'A classificar'),grupo:c?.grupo||'nao_classificado'})
+  }
   movimentos.sort((a,b)=>b.data.localeCompare(a.data)||a.id.localeCompare(b.id))
   const total=(tipo:'entrada'|'saida',situacao:'realizado'|'previsto')=>moeda(movimentos.filter(x=>x.tipo===tipo&&x.situacao===situacao).reduce((s,x)=>s+x.valor,0))
-  return NextResponse.json({ok:true,inicio,fim,movimentos,resumo:{
+  // Resultado do caixa por grupo gerencial (realizado). Transferências, estoque e imobilizado não entram como resultado.
+  const naoResultado=['estoque','investimento','transferencia']
+  const dre:Record<string,number>={}
+  for(const m of movimentos){
+   if(m.situacao!=='realizado'||m.grupo==='nao_classificado'||naoResultado.includes(m.grupo))continue
+   dre[m.grupo]=moeda((dre[m.grupo]||0)+(m.tipo==='entrada'?m.valor:-m.valor))
+  }
+  const semClassificar=movimentos.filter(m=>m.situacao==='realizado'&&m.grupo==='nao_classificado').length
+  return NextResponse.json({ok:true,inicio,fim,movimentos,dre,semClassificar,planos:plano.filter((x:any)=>x.grupo).map((x:any)=>({id:x.id,nome:x.nome,grupo:x.grupo})),resumo:{
    entradasRealizadas:total('entrada','realizado'),saidasRealizadas:total('saida','realizado'),
    entradasPrevistas:total('entrada','previsto'),saidasPrevistas:total('saida','previsto')
   },avisos:[
    'Visão do caixa por lançamentos registrados. Os saldos das contas bancárias ainda não estão conciliados.',
-   'Grupos gerenciais são classificações de lançamentos; esta consulta NÃO é uma DRE por competência.',
+   'O resultado por grupo é pelo regime de caixa (realizados), com base na classificação; NÃO é uma DRE por competência.',
    'Pagamentos realizados são deduzidos uma vez; recebimentos parciais vêm dos recibos efetivos e não das parcelas.',
+   'Lançamentos manuais são identificados como tal; transferências entre contas não entram nas entradas e saídas.',
    'Movimentos sem banco identificado não são atribuídos automaticamente a nenhuma conta.'
   ]},{headers:{'Cache-Control':'private, no-store'}})
  }catch(e){

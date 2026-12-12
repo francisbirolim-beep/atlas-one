@@ -30,9 +30,10 @@ export async function GET(req:NextRequest){
  if(u.role!=='master')return erro('Restrito ao Master.',403)
  try{
   const e=u.empresa_id
-  const [contas,vinc]=await Promise.all([
+  const [contas,vinc,movs]=await Promise.all([
    todos((a,b)=>supabaseAdmin.from('financeiro_contas_bancarias').select('*').eq('empresa_id',e).order('nome').range(a,b)),
-   todos((a,b)=>supabaseAdmin.from('financeiro_baixa_conta_bancaria').select('origem,origem_id,conta_id').eq('empresa_id',e).order('id').range(a,b))
+   todos((a,b)=>supabaseAdmin.from('financeiro_baixa_conta_bancaria').select('origem,origem_id,conta_id').eq('empresa_id',e).order('id').range(a,b)),
+   todos((a,b)=>supabaseAdmin.from('financeiro_movimentos_conta').select('tipo,data,valor,conta_id,conta_destino_id').eq('empresa_id',e).is('estornado_em',null).order('id').range(a,b))
   ])
   const rec=vinc.filter(v=>v.origem==='recebimento').map(v=>v.origem_id)
   const pag=vinc.filter(v=>v.origem==='pagar').map(v=>v.origem_id)
@@ -54,6 +55,11 @@ export async function GET(req:NextRequest){
     const m=valores.get(v.origem+':'+v.origem_id)
     if(!m||m.data<c.data_saldo_inicial)continue
     if(v.origem==='recebimento')ent+=m.cent;else sai+=m.cent
+   }
+   for(const m of movs){
+    if(m.data<c.data_saldo_inicial)continue
+    if(m.conta_id===c.id){if(m.tipo==='entrada')ent+=cent(m.valor);else sai+=cent(m.valor)}
+    else if(m.conta_destino_id===c.id&&m.tipo==='transferencia')ent+=cent(m.valor)
    }
    const saldo=(cent(c.saldo_inicial)+ent-sai)/100
    return {...c,entradas:ent/100,saidas:sai/100,saldo_atual:saldo}

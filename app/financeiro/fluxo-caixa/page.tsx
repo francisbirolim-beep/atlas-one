@@ -3,11 +3,12 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import {ArrowDownCircle,ArrowUpCircle,RefreshCw,Wallet,Landmark,ShieldCheck} from 'lucide-react'
 import {tokenAtual} from '@/lib/auth'
-import ContasBancarias,{chamarContas,type ContaBancaria} from './ContasBancarias'
+import ContasBancarias,{chamarContas,chamarMovimento,type ContaBancaria} from './ContasBancarias'
 
 type Movimento={id:string;tipo:'entrada'|'saida';situacao:'realizado'|'previsto';data:string;descricao:string;origem:string;valor:number;categoria:string;grupo:string}
 type Resumo={entradasRealizadas:number;saidasRealizadas:number;entradasPrevistas:number;saidasPrevistas:number}
-type Dados={movimentos:Movimento[];resumo:Resumo;avisos:string[]}
+type Plano={id:string;nome:string;grupo:string}
+type Dados={movimentos:Movimento[];resumo:Resumo;avisos:string[];dre:Record<string,number>;semClassificar:number;planos:Plano[]}
 const money=(v:number)=>new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'}).format(v||0)
 function mesAtual(){
  const agora=new Date()
@@ -35,11 +36,30 @@ export default function FluxoCaixaPage(){
    if(!r.ok)throw Error(j.error||'Não foi possível carregar o fluxo de caixa.')
    const rc=await fetch('/api/financeiro/contas-bancarias',{headers:{Authorization:'Bearer '+token},cache:'no-store'})
    if(rc.ok){const jc=await rc.json();setContas(jc.contas||[]);setVinculos(Object.fromEntries((jc.vinculos||[]).map((v:any)=>[(v.origem==='recebimento'?'rec-':'pagar-')+v.origem_id,v.conta_id])))}
-   setDados({movimentos:j.movimentos||[],resumo:j.resumo,avisos:j.avisos||[]})
+   setDados({movimentos:j.movimentos||[],resumo:j.resumo,avisos:j.avisos||[],dre:j.dre||{},semClassificar:j.semClassificar||0,planos:j.planos||[]})
   }catch(e){setErro(e instanceof Error?e.message:'Falha na consulta.');setDados(null)}
   finally{setLoading(false)}
  },[periodo.inicio,periodo.fim])
  useEffect(()=>{void carregar()},[carregar])
+ async function classificar(id:string,plano:string){
+  if(!plano)return
+  try{
+   const token=await tokenAtual()
+   if(!token)throw Error('Faça login novamente.')
+   const rec=id.startsWith('rec-')
+   const r=await fetch(rec?'/api/financeiro/classificar-receita':'/api/financeiro/lancamentos-manuais',{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},
+    body:JSON.stringify(rec?{recebimento_id:id.slice(4),plano_conta_id:plano}:{tipo:'pagar',operacao:'classificar',tituloId:id.slice(6),categoriaId:plano})})
+   const j=await r.json().catch(()=>({}))
+   if(!r.ok)throw Error(j.error||'Falha ao classificar.')
+   await carregar()
+  }catch(e){setErro(e instanceof Error?e.message:'Falha ao classificar.')}
+ }
+ async function estornar(id:string){
+  const motivo=window.prompt('Motivo do estorno deste lançamento manual:')
+  if(!motivo)return
+  try{await chamarMovimento({acao:'estornar',id:id.slice(4),motivo});await carregar()}
+  catch(e){setErro(e instanceof Error?e.message:'Falha ao estornar.')}
+ }
  async function vincular(id:string,conta_id:string){
   try{const i=id.indexOf('-');await chamarContas({acao:'vincular',origem:id.slice(0,i)==='rec'?'recebimento':'pagar',origem_id:id.slice(i+1),conta_id});await carregar()}
   catch(e){setErro(e instanceof Error?e.message:'Falha ao vincular.')}
@@ -89,15 +109,17 @@ export default function FluxoCaixaPage(){
      <input aria-label="Buscar movimentações" placeholder="Buscar descrição, origem ou grupo DRE..." value={busca} onChange={e=>setBusca(e.target.value)} className={'my-4 w-full '+classes}/>
      <div className="overflow-x-auto">
       <table className="w-full min-w-[680px] text-left text-xs"><thead className="bg-slate-100 text-slate-600"><tr><th className="p-3">Data</th><th className="p-3">Descrição</th><th className="p-3">Grupo / categoria DRE</th><th className="p-3">Origem</th><th className="p-3">Situação</th><th className="p-3 text-right">Valor</th></tr></thead>
-      <tbody>{movimentos.map(m=><tr key={m.id} className="border-t"><td className="p-3">{m.data.split('-').reverse().join('/')}</td><td className="p-3 font-semibold text-slate-800">{m.descricao}</td><td className="p-3"><span>{m.categoria}</span><div className="text-[10px] text-slate-500">{m.grupo==='nao_classificado'?'Classificação pendente':m.grupo}</div></td><td className="p-3">{m.origem}</td><td className="p-3">{m.situacao==='realizado'?'Realizado':'Previsto'}{m.situacao==='realizado'&&(m.id.startsWith('rec-')||m.id.startsWith('pagar-'))&&contas.length>0&&<select aria-label="Conta da baixa" disabled={!!vinculos[m.id]} value={vinculos[m.id]||''} onChange={e=>{if(e.target.value)void vincular(m.id,e.target.value)}} className="mt-1 block max-w-[140px] rounded border border-slate-300 bg-white px-1 py-1 text-[11px]"><option value="">Sem conta</option>{contas.map(c=><option key={c.id} value={c.id}>{c.nome}</option>)}</select>}</td><td className={'p-3 text-right font-bold tabular-nums '+(m.tipo==='entrada'?'text-emerald-700':'text-red-700')}>{m.tipo==='entrada'?'+':'−'} {money(m.valor)}</td></tr>)}
+      <tbody>{movimentos.map(m=><tr key={m.id} className="border-t"><td className="p-3">{m.data.split('-').reverse().join('/')}</td><td className="p-3 font-semibold text-slate-800">{m.descricao}</td><td className="p-3"><span>{m.categoria}</span>{m.situacao==='realizado'&&(m.id.startsWith('rec-')||m.id.startsWith('pagar-'))&&<select aria-label="Classificar no plano de contas" value="" onChange={e=>void classificar(m.id,e.target.value)} className="mt-1 block max-w-[170px] rounded border border-slate-300 bg-white px-1 py-1 text-[11px]"><option value="">Classificar...</option>{dados.planos.filter(p=>m.tipo==='entrada'?p.grupo==='receita':p.grupo!=='receita').map(p=><option key={p.id} value={p.id}>{p.nome}</option>)}</select>}<div className="text-[10px] text-slate-500">{m.grupo==='nao_classificado'?'Classificação pendente':m.grupo}</div></td><td className="p-3">{m.origem}</td><td className="p-3">{m.situacao==='realizado'?'Realizado':'Previsto'}{m.id.startsWith('man-')&&<button onClick={()=>void estornar(m.id)} className="mt-1 block rounded border px-2 py-1 text-[11px] font-bold text-red-700">Estornar</button>}{m.situacao==='realizado'&&(m.id.startsWith('rec-')||m.id.startsWith('pagar-'))&&contas.length>0&&<select aria-label="Conta da baixa" disabled={!!vinculos[m.id]} value={vinculos[m.id]||''} onChange={e=>{if(e.target.value)void vincular(m.id,e.target.value)}} className="mt-1 block max-w-[140px] rounded border border-slate-300 bg-white px-1 py-1 text-[11px]"><option value="">Sem conta</option>{contas.map(c=><option key={c.id} value={c.id}>{c.nome}</option>)}</select>}</td><td className={'p-3 text-right font-bold tabular-nums '+(m.tipo==='entrada'?'text-emerald-700':'text-red-700')}>{m.tipo==='entrada'?'+':'−'} {money(m.valor)}</td></tr>)}
       {!movimentos.length&&<tr><td colSpan={6} className="p-8 text-center text-slate-500">Nenhuma movimentação neste filtro.</td></tr>}</tbody></table>
      </div>
     </section>
     <aside className="space-y-4">
      <ContasBancarias contas={contas} onMudou={()=>void carregar()}/>
-     <section className="rounded-xl border bg-white p-4"><h2 className="font-bold">DRE e classificação</h2>
-       <p className="mt-2 text-sm text-slate-600">Descrições identificam o que foi pago ou recebido; o grupo DRE deve ser escolhido separadamente, conforme o plano de contas já existente.</p>
-       <p className="mt-2 text-xs text-slate-500">Uma saída de caixa nem sempre é despesa da DRE (por exemplo, transferência, estoque ou equipamento).</p></section>
+     <section className="rounded-xl border bg-white p-4"><h2 className="font-bold">Resultado por grupo (caixa)</h2>
+       <ul className="mt-2 space-y-1 text-sm">{Object.entries(dados.dre).map(([g,v])=><li key={g} className="flex justify-between gap-2"><span>{g.replace(/_/g,' ')}</span><b className={'tabular-nums '+(v>=0?'text-emerald-700':'text-red-700')}>{money(v)}</b></li>)}
+        {!Object.keys(dados.dre).length&&<li className="text-slate-500">Nenhuma movimentação classificada no período.</li>}</ul>
+       {dados.semClassificar>0&&<p className="mt-2 rounded-lg bg-amber-50 p-2 text-xs font-semibold text-amber-800">{dados.semClassificar} movimentação(ões) realizada(s) sem classificação ficam fora deste resultado.</p>}
+       <p className="mt-2 text-xs text-slate-500">Regime de caixa, não competência. Estoque, investimento e transferência não entram como resultado.</p></section>
     </aside>
    </div>
    <section className="rounded-xl border bg-slate-50 p-4 text-xs text-slate-600"><b>Limites desta homologação</b><ul className="mt-2 list-inside list-disc space-y-1">{dados.avisos.map(a=><li key={a}>{a}</li>)}</ul></section>
