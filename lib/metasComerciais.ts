@@ -154,3 +154,25 @@ export function relatorioGeralMetas(ator:AtorMetas,membros:readonly MembroMetas[
  })
  return {...painel,totais}
 }
+
+export type EstadoMetasDemo={versao:1;configs:ConfigMeta[];agendas:AgendaMetas[]}
+// Exclusivo da prévia fictícia; nunca utilizar localStorage como autorização ou banco real.
+export function restaurarMetasDemo(raw:string|null,ator:AtorMetas,membros:readonly MembroMetas[],autorizados:readonly DestinatarioMetas[]):EstadoMetasDemo|null{
+ if(!raw)return null
+ try{
+  const e=JSON.parse(raw) as EstadoMetasDemo
+  if(e.versao!==1||!Array.isArray(e.configs)||!Array.isArray(e.agendas)||e.configs.length>500||e.agendas.length>2)return null
+  const configs:ConfigMeta[]=[]
+  for(const c of e.configs){
+   if(c.empresaId!==ator.empresaId||!Number.isSafeInteger(c.revisao)||c.revisao<1)return null
+   const base=prepararGravacaoMeta(ator,membros,configs,{vendedorId:c.vendedorId,frequencia:c.frequencia,inicio:c.inicio,alvos:c.alvos,revisaoEsperada:0})
+   configs.push({...base,revisao:c.revisao})
+  }
+  const agendas:AgendaMetas[]=[]
+  for(const ag of e.agendas){
+   if(ag.empresaId!==ator.empresaId||agendas.some(a=>a.frequencia===ag.frequencia))return null
+   agendas.push(configurarAgendaMetas(ator,autorizados,ag))
+  }
+  return {versao:1,configs,agendas}
+ }catch{return null}
+}
