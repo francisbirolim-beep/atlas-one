@@ -1,10 +1,22 @@
 import { NextRequest,NextResponse } from 'next/server'
 import { createHash } from 'node:crypto'
 import {autenticarCompras} from '@/lib/comprasServer'
-import {supabaseAdmin} from '@/lib/supabaseAdmin'
+import {createClient} from '@supabase/supabase-js'
 import {usuarioPodeAcaoServer} from '@/lib/acessoUsuarioServer'
 import { somarRecebimentos, type ReciboInfo, type ItemReciboRecebimento } from '@/lib/financeiroRecibos'
 import { assinaturaReciboAutorizada } from '@/lib/financeiroAssinatura'
+// Recibo financeiro deve ler parcelas e alocações sempre no estado atual.
+ // A camada fetch do Next.js pode reter respostas antigas do PostgREST mesmo
+ // quando a resposta da API e o fetch do navegador são no-store.
+ // Manter esta instância exclusiva para não mudar o comportamento de outros módulos.
+const supabaseAdmin=createClient(
+ process.env.NEXT_PUBLIC_SUPABASE_URL!,
+ process.env.SUPABASE_SECRET_KEY!,
+ {
+  auth:{autoRefreshToken:false,persistSession:false},
+  global:{fetch:(input,init)=>fetch(input,{...init,cache:'no-store'})},
+ }
+)
 export const runtime='nodejs'
 export const dynamic='force-dynamic'
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
