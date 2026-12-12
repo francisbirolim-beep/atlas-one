@@ -1,5 +1,6 @@
 import { NextRequest } from 'next/server'
 import { supabaseAdmin } from '@/lib/supabaseAdmin'
+import { acessoMetas } from '@/lib/metasAcesso'
 import { atenderMetas } from '@/lib/metasComerciais'
 import { consultarDadosMetas, listarVinculosMetas, repositorioMetasSupabase } from '@/lib/metasSupabase'
 
@@ -13,7 +14,8 @@ async function tratar(req: NextRequest) {
       if (a.error || !a.data?.user) return null
       const u = await supabaseAdmin.from('usuarios').select('id,role,empresa_id').eq('id', a.data.user.id).maybeSingle()
       if (u.error || !u.data?.empresa_id) return null
-      return { usuarioId: u.data.id, empresaId: u.data.empresa_id, role: u.data.role, ativo: true }
+      const ac = await acessoMetas({ id: u.data.id, nome: '', role: u.data.role, empresa_id: u.data.empresa_id })
+      return { usuarioId: u.data.id, empresaId: u.data.empresa_id, role: ac.gestor ? 'master' : u.data.role, ativo: true }
     },
     listarVinculos: listarVinculosMetas,
     repositorio: repositorioMetasSupabase,

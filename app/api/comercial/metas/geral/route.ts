@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { autenticarTenant } from '@/lib/tenantServer'
+import { acessoMetas } from '@/lib/metasAcesso'
 import { lerMetaGeral, salvarMetaGeral } from '@/lib/metasSupabase'
 
 export const dynamic = 'force-dynamic'
@@ -10,7 +11,7 @@ const dataOk = (v: string | null): v is string => !!v && /^\d{4}-\d{2}-\d{2}$/.t
 export async function GET(req: NextRequest) {
   const u = await autenticarTenant(req)
   if (!u) return r({ erro: 'Sessão inválida' }, 401)
-  if (u.role !== 'master') return r({ erro: 'Acesso negado' }, 403)
+  if (!(await acessoMetas(u).catch(() => ({ gestor: false }))).gestor) return r({ erro: 'Acesso negado' }, 403)
   const f = req.nextUrl.searchParams.get('frequencia'), ref = req.nextUrl.searchParams.get('referencia')
   if ((f !== 'semanal' && f !== 'mensal') || !dataOk(ref)) return r({ erro: 'Período inválido' }, 400)
   try { return r(await lerMetaGeral(u.empresa_id, f, ref)) } catch { return r({ erro: 'Meta geral indisponível' }, 503) }
@@ -18,7 +19,7 @@ export async function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
   const u = await autenticarTenant(req)
   if (!u) return r({ erro: 'Sessão inválida' }, 401)
-  if (u.role !== 'master') return r({ erro: 'Acesso negado' }, 403)
+  if (!(await acessoMetas(u).catch(() => ({ gestor: false }))).gestor) return r({ erro: 'Acesso negado' }, 403)
   let b: { frequencia?: unknown; inicio?: unknown; alvos?: unknown; revisaoEsperada?: unknown }
   try { b = await req.json() } catch { return r({ erro: 'JSON inválido' }, 400) }
   if ((b.frequencia !== 'semanal' && b.frequencia !== 'mensal') || typeof b.inicio !== 'string' || !dataOk(b.inicio) || !b.alvos || typeof b.alvos !== 'object' || Array.isArray(b.alvos) || !Number.isSafeInteger(b.revisaoEsperada) || (b.revisaoEsperada as number) < 0) return r({ erro: 'Entrada inválida' }, 400)

@@ -1,3 +1,7 @@
+## 2026-12-12 — Metas no menu e acesso gerencial
+
+"Metas" na seção Comercial do menu (lib/guias.ts), para todos; a API decide o escopo: Master e usuários marcados em metas_comerciais_gerentes (configurado na tela) veem/editam tudo; os demais veem só as próprias metas. Config de relatórios/WhatsApp segue só Master.
+
 ## 2026-12-12 — Envio automático de metas (seg/qua/sex)
 
 Com a programação ATIVA (Master), o cron 17:35 SP gera a fila do dia e envia os PDFs por WhatsApp: individual a cada vendedor com meta e WhatsApp cadastrado, gerencial aos destinatários escolhidos. Envio em nome do Master que salvou a programação (conversas ficam com ele). Sem WhatsApp cadastrado, canal indisponível ou conversa de outro atendente = estado falha na fila. Sem retentativa no mesmo dia. NÃO testado em produção.
