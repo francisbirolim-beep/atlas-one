@@ -5,7 +5,7 @@ import { supabaseAdmin } from '@/lib/supabaseAdmin'
 export const runtime='nodejs'
 export const dynamic='force-dynamic'
 
-type Movimento={id:string;tipo:'entrada'|'saida';situacao:'realizado'|'previsto';data:string;descricao:string;origem:string;valor:number;categoria:string;grupo:string}
+type Movimento={centro?:string;id:string;tipo:'entrada'|'saida';situacao:'realizado'|'previsto';data:string;descricao:string;origem:string;valor:number;categoria:string;grupo:string}
 const data=/^\d{4}-\d{2}-\d{2}$/
 const moeda=(v:unknown)=>Math.round((Number(v)||0)*100)/100
 const erro=(mensagem:string,status=400)=>NextResponse.json({error:mensagem},{status,headers:{'Cache-Control':'private, no-store'}})
@@ -71,6 +71,10 @@ export async function GET(req:NextRequest){
    if(error)throw error
    for(const x of itens||[])classRec.set(x.recebimento_id,x.plano_conta_id)
   }
+  const centros=new Map<string,string>()
+  const vinculosCentro=await buscarTodos((a,b)=>supabaseAdmin.from('financeiro_centro_custo_vinculos').select('origem,origem_id,centro_id').eq('empresa_id',empresa).order('id').range(a,b))
+  const nomesCentro=new Map((await buscarTodos((a,b)=>supabaseAdmin.from('financeiro_centros_custo').select('id,nome').eq('empresa_id',empresa).order('id').range(a,b),2000)).map((c:any)=>[c.id,c.nome]))
+  for(const v of vinculosCentro)centros.set(v.origem+':'+v.origem_id,nomesCentro.get(v.centro_id)||'')
   const categorias=new Map(plano.map((x:any)=>[x.id,x]))
   const classificadas=new Map(classificacoes.map((x:any)=>[x.conta_pagar_id,x.plano_conta_id]))
   const movimentos:Movimento[]=[]
@@ -110,6 +114,10 @@ export async function GET(req:NextRequest){
    movimentos.push({id:'man-'+x.id,tipo:x.tipo,situacao:'realizado',data:x.data,descricao:x.descricao,origem:'Lançamento manual',
     valor:moeda(x.valor),categoria:c?.nome||(x.tipo==='entrada'?'Receita a classificar':'A classificar'),grupo:c?.grupo||'nao_classificado'})
   }
+  for(const m of movimentos){
+   const k=m.id.startsWith('pagar-')?'pagar:'+m.id.slice(6):m.id.startsWith('rec-')?'recebimento:'+m.id.slice(4):m.id.startsWith('man-')?'movimento:'+m.id.slice(4):''
+   if(k&&centros.get(k))m.centro=centros.get(k)
+  }
   movimentos.sort((a,b)=>b.data.localeCompare(a.data)||a.id.localeCompare(b.id))
   const total=(tipo:'entrada'|'saida',situacao:'realizado'|'previsto')=>moeda(movimentos.filter(x=>x.tipo===tipo&&x.situacao===situacao).reduce((s,x)=>s+x.valor,0))
   // Resultado do caixa por grupo gerencial (realizado). Transferências, estoque e imobilizado não entram como resultado.
@@ -119,8 +127,13 @@ export async function GET(req:NextRequest){
    if(m.situacao!=='realizado'||m.grupo==='nao_classificado'||naoResultado.includes(m.grupo))continue
    dre[m.grupo]=moeda((dre[m.grupo]||0)+(m.tipo==='entrada'?m.valor:-m.valor))
   }
+  const porCentro:Record<string,number>={}
+  for(const m of movimentos){
+   if(m.situacao!=='realizado'||!m.centro)continue
+   porCentro[m.centro]=moeda((porCentro[m.centro]||0)+(m.tipo==='entrada'?m.valor:-m.valor))
+  }
   const semClassificar=movimentos.filter(m=>m.situacao==='realizado'&&m.grupo==='nao_classificado').length
-  return NextResponse.json({ok:true,inicio,fim,movimentos,dre,semClassificar,planos:plano.filter((x:any)=>x.grupo).map((x:any)=>({id:x.id,nome:x.nome,grupo:x.grupo})),resumo:{
+  return NextResponse.json({ok:true,inicio,fim,movimentos,dre,porCentro,semClassificar,planos:plano.filter((x:any)=>x.grupo).map((x:any)=>({id:x.id,nome:x.nome,grupo:x.grupo})),resumo:{
    entradasRealizadas:total('entrada','realizado'),saidasRealizadas:total('saida','realizado'),
    entradasPrevistas:total('entrada','previsto'),saidasPrevistas:total('saida','previsto')
   },avisos:[
