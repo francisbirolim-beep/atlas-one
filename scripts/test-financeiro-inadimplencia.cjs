@@ -1,0 +1,6 @@
+const fs=require('fs'),assert=require('assert')
+const api=fs.readFileSync('app/api/financeiro/inadimplencia/route.ts','utf8')
+assert(/role!=='master'/.test(api)&&/eq\('empresa_id',u\.empresa_id\)/.test(api),'master e empresa do token')
+assert(/neq\('status','cancelado'\)/.test(api)&&/lt\('vencimento',hoje\)/.test(api),'so vencidos nao cancelados')
+assert(!/\.(insert|update|delete|upsert)\(/.test(api),'somente leitura')
+console.log('ok inadimplencia')
