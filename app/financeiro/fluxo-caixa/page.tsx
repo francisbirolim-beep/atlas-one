@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import {ArrowDownCircle,ArrowUpCircle,RefreshCw,Wallet,Landmark,ShieldCheck} from 'lucide-react'
 import {tokenAtual} from '@/lib/auth'
+import ContasBancarias,{chamarContas,type ContaBancaria} from './ContasBancarias'
 
 type Movimento={id:string;tipo:'entrada'|'saida';situacao:'realizado'|'previsto';data:string;descricao:string;origem:string;valor:number;categoria:string;grupo:string}
 type Resumo={entradasRealizadas:number;saidasRealizadas:number;entradasPrevistas:number;saidasPrevistas:number}
@@ -21,6 +22,8 @@ export default function FluxoCaixaPage(){
  const [loading,setLoading]=useState(true)
  const [tab,setTab]=useState<'todos'|'realizado'|'previsto'>('todos')
  const [busca,setBusca]=useState('')
+ const [contas,setContas]=useState<ContaBancaria[]>([])
+ const [vinculos,setVinculos]=useState<Record<string,string>>({})
  const carregar=useCallback(async()=>{
   setLoading(true);setErro('')
   try{
@@ -30,11 +33,17 @@ export default function FluxoCaixaPage(){
    const r=await fetch('/api/financeiro/fluxo-caixa?'+query.toString(),{headers:{Authorization:'Bearer '+token},cache:'no-store'})
    const j=await r.json()
    if(!r.ok)throw Error(j.error||'Não foi possível carregar o fluxo de caixa.')
+   const rc=await fetch('/api/financeiro/contas-bancarias',{headers:{Authorization:'Bearer '+token},cache:'no-store'})
+   if(rc.ok){const jc=await rc.json();setContas(jc.contas||[]);setVinculos(Object.fromEntries((jc.vinculos||[]).map((v:any)=>[(v.origem==='recebimento'?'rec-':'pagar-')+v.origem_id,v.conta_id])))}
    setDados({movimentos:j.movimentos||[],resumo:j.resumo,avisos:j.avisos||[]})
   }catch(e){setErro(e instanceof Error?e.message:'Falha na consulta.');setDados(null)}
   finally{setLoading(false)}
  },[periodo.inicio,periodo.fim])
  useEffect(()=>{void carregar()},[carregar])
+ async function vincular(id:string,conta_id:string){
+  try{const i=id.indexOf('-');await chamarContas({acao:'vincular',origem:id.slice(0,i)==='rec'?'recebimento':'pagar',origem_id:id.slice(i+1),conta_id});await carregar()}
+  catch(e){setErro(e instanceof Error?e.message:'Falha ao vincular.')}
+ }
  const movimentos=useMemo(()=>dados?.movimentos.filter(m=>
   (tab==='todos'||m.situacao===tab)&&
   (!busca.trim()||(m.descricao+' '+m.origem+' '+m.categoria+' '+m.grupo).toLowerCase().includes(busca.toLowerCase().trim())))||[],[dados,tab,busca])
@@ -80,14 +89,12 @@ export default function FluxoCaixaPage(){
      <input aria-label="Buscar movimentações" placeholder="Buscar descrição, origem ou grupo DRE..." value={busca} onChange={e=>setBusca(e.target.value)} className={'my-4 w-full '+classes}/>
      <div className="overflow-x-auto">
       <table className="w-full min-w-[680px] text-left text-xs"><thead className="bg-slate-100 text-slate-600"><tr><th className="p-3">Data</th><th className="p-3">Descrição</th><th className="p-3">Grupo / categoria DRE</th><th className="p-3">Origem</th><th className="p-3">Situação</th><th className="p-3 text-right">Valor</th></tr></thead>
-      <tbody>{movimentos.map(m=><tr key={m.id} className="border-t"><td className="p-3">{m.data.split('-').reverse().join('/')}</td><td className="p-3 font-semibold text-slate-800">{m.descricao}</td><td className="p-3"><span>{m.categoria}</span><div className="text-[10px] text-slate-500">{m.grupo==='nao_classificado'?'Classificação pendente':m.grupo}</div></td><td className="p-3">{m.origem}</td><td className="p-3">{m.situacao==='realizado'?'Realizado':'Previsto'}</td><td className={'p-3 text-right font-bold tabular-nums '+(m.tipo==='entrada'?'text-emerald-700':'text-red-700')}>{m.tipo==='entrada'?'+':'−'} {money(m.valor)}</td></tr>)}
+      <tbody>{movimentos.map(m=><tr key={m.id} className="border-t"><td className="p-3">{m.data.split('-').reverse().join('/')}</td><td className="p-3 font-semibold text-slate-800">{m.descricao}</td><td className="p-3"><span>{m.categoria}</span><div className="text-[10px] text-slate-500">{m.grupo==='nao_classificado'?'Classificação pendente':m.grupo}</div></td><td className="p-3">{m.origem}</td><td className="p-3">{m.situacao==='realizado'?'Realizado':'Previsto'}{m.situacao==='realizado'&&(m.id.startsWith('rec-')||m.id.startsWith('pagar-'))&&contas.length>0&&<select aria-label="Conta da baixa" disabled={!!vinculos[m.id]} value={vinculos[m.id]||''} onChange={e=>{if(e.target.value)void vincular(m.id,e.target.value)}} className="mt-1 block max-w-[140px] rounded border border-slate-300 bg-white px-1 py-1 text-[11px]"><option value="">Sem conta</option>{contas.map(c=><option key={c.id} value={c.id}>{c.nome}</option>)}</select>}</td><td className={'p-3 text-right font-bold tabular-nums '+(m.tipo==='entrada'?'text-emerald-700':'text-red-700')}>{m.tipo==='entrada'?'+':'−'} {money(m.valor)}</td></tr>)}
       {!movimentos.length&&<tr><td colSpan={6} className="p-8 text-center text-slate-500">Nenhuma movimentação neste filtro.</td></tr>}</tbody></table>
      </div>
     </section>
     <aside className="space-y-4">
-     <section className="rounded-xl border bg-white p-4"><h2 className="flex items-center gap-2 font-bold"><Landmark size={18}/>Bancos e saldos</h2>
-       <p className="mt-2 text-sm text-slate-600">A conciliação diária só será habilitada após o cadastro seguro dos bancos e o vínculo de cada baixa à conta de origem ou destino.</p>
-       <p className="mt-3 rounded-lg bg-amber-50 p-3 text-xs font-semibold text-amber-800">Saldo bancário não calculado nesta versão. Não confundir diferença do fluxo com dinheiro disponível.</p></section>
+     <ContasBancarias contas={contas} onMudou={()=>void carregar()}/>
      <section className="rounded-xl border bg-white p-4"><h2 className="font-bold">DRE e classificação</h2>
        <p className="mt-2 text-sm text-slate-600">Descrições identificam o que foi pago ou recebido; o grupo DRE deve ser escolhido separadamente, conforme o plano de contas já existente.</p>
        <p className="mt-2 text-xs text-slate-500">Uma saída de caixa nem sempre é despesa da DRE (por exemplo, transferência, estoque ou equipamento).</p></section>
