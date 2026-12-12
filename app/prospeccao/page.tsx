@@ -9,6 +9,7 @@ import { CalendarDays, Clock3, FileText, Filter, Flame, Map, MapPin, Plus, Searc
 import { usuarioAtual } from '@/lib/auth'
 import { listarEquipeProspeccao, listarProspeccoes, moverProspeccao, STATUS_PROSPECCAO, type Prospeccao, type StatusProspeccao } from '@/lib/prospeccao'
 import type { Usuario } from '@/lib/tipos'
+import PainelVisitasSemana from '@/components/prospeccao/PainelVisitasSemana'
 import type { RegistroMapaGeral } from '@/lib/mapaGeral'
 import { listarPinosOrcamentosGPS } from '@/lib/pinosOrcamentosGPS'
 import { buscarMinhaPermissaoProspeccao, listarPermissoesProspeccao, salvarPermissaoProspeccao, type PermissaoProspeccao, type UsuarioPermissaoProspeccao } from '@/lib/prospeccaoPermissoes'
@@ -195,6 +196,7 @@ export default function ProspeccaoPage() {
         </section>}
         {!master&&!acesso.pode_ver_mapa&&!carregando&&<p className="rounded-xl border bg-white px-4 py-3 text-xs text-slate-600">Você visualiza apenas suas próprias prospecções. O Master pode liberar a visão geral do mapa e a opção de assumir outras obras.</p>}
         {!master&&acesso.pode_ver_mapa&&<p className="rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-xs text-blue-800">Acesso autorizado: você pode visualizar as prospecções da equipe{acesso.pode_assumir?' e assumir oportunidades ativas de outros responsáveis.':'. Para assumir, solicite autorização ao Master.'}</p>}
+        {usuario&&<PainelVisitasSemana empresaId={usuario.empresa_id} usuarioId={usuario.id}/>}
         <section className="grid gap-3 sm:grid-cols-3">
           <div className="rounded-2xl border bg-white p-4"><p className="text-xs text-slate-500">Prospecções visíveis</p><p className="mt-1 text-2xl font-bold">{filtrados.length}</p></div>
           <div className="rounded-2xl border bg-white p-4"><p className="text-xs text-slate-500">Retornos agendados</p><p className="mt-1 text-2xl font-bold text-blue-700">{agenda.length}</p></div>
