@@ -18,6 +18,7 @@ on:
           - audit
           - dry-run
           - security-test
+          - rls-audit
           - apply
       confirmation:
         description: "Para apply em producao, digite APPLY_PRODUCTION"
@@ -122,6 +123,18 @@ jobs:
             -c "SELECT version || '|' || md5(array_to_string(statements, E'\\n')) FROM supabase_migrations.schema_migrations ORDER BY version" \
             > "$RUNNER_TEMP/atlas-applied-migration-hashes.txt"
           node scripts/test-supabase-remote-hashes.cjs "$RUNNER_TEMP/atlas-applied-migration-hashes.txt"
+
+      - name: Auditoria RLS somente leitura (sem dados de clientes)
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.mode == 'rls-audit' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "== Tabelas public SEM RLS =="
+          psql "$SUPABASE_DB_URL" -X -q -v ON_ERROR_STOP=1 -A -t -c "SET default_transaction_read_only=on; SELECT c.relname FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='public' AND c.relkind='r' AND NOT c.relrowsecurity ORDER BY 1"
+          echo "== Policies permissivas (qual/with_check = true) para anon/public/authenticated =="
+          psql "$SUPABASE_DB_URL" -X -q -v ON_ERROR_STOP=1 -A -t -c "SET default_transaction_read_only=on; SELECT tablename||' | '||policyname||' | '||cmd||' | '||array_to_string(roles,',')||' | using='||coalesce(qual,'-')||' | check='||coalesce(with_check,'-') FROM pg_policies WHERE schemaname='public' AND (coalesce(qual,'true') IN ('true','(true)') OR with_check IN ('true','(true)')) ORDER BY tablename, policyname"
+          echo "== Grants para anon em tabelas public =="
+          psql "$SUPABASE_DB_URL" -X -q -v ON_ERROR_STOP=1 -A -t -c "SET default_transaction_read_only=on; SELECT table_name||' | '||string_agg(privilege_type,',' ORDER BY privilege_type) FROM information_schema.role_table_grants WHERE table_schema='public' AND grantee='anon' GROUP BY table_name ORDER BY 1"
 
       - name: Dry-run pending migrations
         if: ${{ github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && (inputs.mode == 'dry-run' || inputs.mode == 'apply')) }}
