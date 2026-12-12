@@ -133,11 +133,11 @@ function RelatoriosAgenda({ chamar }: { chamar: (u: string, i?: RequestInit) => 
   }
   return <section className="mb-4 rounded-2xl bg-white p-4 shadow-sm">
     <h2 className="text-lg font-bold">Relatórios automáticos (Master)</h2>
-    <p className="text-sm text-slate-600">Cada vendedor com meta recebe o relatório dele; os destinatários escolhidos recebem o gerencial. O canal WhatsApp ainda não está ligado: as mensagens ficam registradas abaixo como pendentes.</p>
+    <p className="text-sm text-slate-600">Cada vendedor com meta recebe o PDF dele; os destinatários escolhidos recebem o gerencial. Com a programação ATIVA, o Atlas envia os PDFs por WhatsApp nos dias marcados, em seu nome (a conversa fica com você). Use a prévia e o envio para o seu número antes de ativar.</p>
     <form key={JSON.stringify([cfg.diasSemana, cfg.ativo, cfg.destinatarios])} className="mt-3 grid gap-3" onSubmit={e => { e.preventDefault(); salvar(new FormData(e.currentTarget)) }}>
       <fieldset className="flex flex-wrap gap-3"><legend className="text-sm font-semibold">Dias (17h30, horário de São Paulo)</legend>{dias.map(([n, r]) => <label key={n} className="inline-flex min-h-11 items-center gap-1"><input type="checkbox" name="dia" value={n} defaultChecked={cfg.diasSemana.includes(n)} />{r}</label>)}</fieldset>
       <fieldset className="flex flex-wrap gap-3"><legend className="text-sm font-semibold">Destinatários do relatório gerencial</legend>{cfg.usuarios.map(u => <label key={u.id} className="inline-flex min-h-11 items-center gap-1"><input type="checkbox" name="dest" value={u.id} defaultChecked={cfg.destinatarios.includes(u.id)} />{u.nome}</label>)}</fieldset>
-      <label className="inline-flex min-h-11 items-center gap-2"><input type="checkbox" name="ativo" defaultChecked={cfg.ativo} /> Programação ativa</label>
+      <label className="inline-flex min-h-11 items-center gap-2"><input type="checkbox" name="ativo" defaultChecked={cfg.ativo} /> Programação ativa (envia de verdade por WhatsApp)</label>
       <div className="flex flex-wrap gap-2"><button className="min-h-11 rounded-lg bg-teal-700 px-4 py-2 font-semibold text-white">Salvar programação</button><button type="button" onClick={teste} className="min-h-11 rounded-lg border px-4 py-2 font-semibold">Gerar prévia agora (sem enviar)</button></div>
     </form>
     <div className="mt-3 flex flex-wrap items-center gap-2 border-t pt-3">

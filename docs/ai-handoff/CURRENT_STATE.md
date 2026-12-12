@@ -1,3 +1,7 @@
+## 2026-12-12 — Envio automático de metas (seg/qua/sex)
+
+Com a programação ATIVA (Master), o cron 17:35 SP gera a fila do dia e envia os PDFs por WhatsApp: individual a cada vendedor com meta e WhatsApp cadastrado, gerencial aos destinatários escolhidos. Envio em nome do Master que salvou a programação (conversas ficam com ele). Sem WhatsApp cadastrado, canal indisponível ou conversa de outro atendente = estado falha na fila. Sem retentativa no mesmo dia. NÃO testado em produção.
+
 ## 2026-12-12 — Meta geral da empresa
 
 Meta geral cadastrável em /crm/metas (mesma tabela metas_comerciais_config com vendedor_id = uuid zero, independente das individuais; rota /api/comercial/metas/geral, só Master, com auditoria). O PDF gerencial usa a meta geral cadastrada e cai na soma das individuais só onde faltar.

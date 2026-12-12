@@ -3,7 +3,7 @@ import type { UsuarioTenant } from '@/lib/tenantServer'
 import { painelMetas, periodoMeta, relatorioGeralMetas, type AtorMetas, type IndicadorMeta } from '@/lib/metasComerciais'
 import { consultarDadosMetas, lerMetaGeral, repositorioMetasSupabase } from '@/lib/metasSupabase'
 import { enviarMidiaWhatsApp, iniciarConversaWhatsApp, normalizarTelefone } from '@/lib/whatsappServer'
-import { agoraSP } from '@/lib/metasRelatoriosServer'
+import { agoraSP, executarAgendaMetas } from '@/lib/metasRelatoriosServer'
 import { mesNome, pdfGerencial, pdfIndividual, periodoCurto, type ItemMeta } from '@/lib/metasPdf'
 
 const BUCKET = 'whatsapp-midia'
@@ -15,7 +15,7 @@ function dataHoraSP(instante: Date) {
   return `${dia.charAt(0).toUpperCase() + dia.slice(1)}, ${g('day')}/${g('month')}/${g('year')}  •  ${g('hour')}h${g('minute')}`
 }
 
-export type PdfMetas = { tipo: 'gerencial' | 'individual'; nome: string; arquivo: string; bytes: Uint8Array }
+export type PdfMetas = { tipo: 'gerencial' | 'individual'; usuarioId?: string; nome: string; arquivo: string; bytes: Uint8Array }
 
 // Gera os PDFs com dados reais (nada é enviado aqui).
 export async function gerarPdfsMetas(empresaId: string, instante = new Date()): Promise<PdfMetas[]> {
@@ -55,7 +55,7 @@ export async function gerarPdfsMetas(empresaId: string, instante = new Date()): 
     notaMeta: usouSoma ? 'Onde a meta geral não foi cadastrada, usa a soma das metas individuais.' : '' }) })
   for (const m of ativos) {
     const nome = nomes.get(m.vendedorId) || 'Vendedor'
-    saida.push({ tipo: 'individual', nome, arquivo: `metas-${nome.toLowerCase().normalize('NFD').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')}-${stamp}.pdf`, bytes: pdfIndividual({
+    saida.push({ tipo: 'individual', usuarioId: m.vendedorId, nome, arquivo: `metas-${nome.toLowerCase().normalize('NFD').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')}-${stamp}.pdf`, bytes: pdfIndividual({
       nome, dataHora, mes: mesTxt, semana: semTxt, vendas: item(pm, m.vendedorId, 'valorVendido', 'Vendas', ''), visitas: item(ps, m.vendedorId, 'visitas', 'Visitas', 'visitas'), orcamentos: item(ps, m.vendedorId, 'orcamentos', 'Orçamentos', 'orçamentos') }) })
   }
   void fmtData
@@ -82,4 +82,45 @@ export async function enviarPdfsParaMaster(u: UsuarioTenant) {
     enviados++
   }
   return { enviados }
+}
+
+// Envio de um PDF a um usuário pelo canal conectado, em nome do Master que ativou a programação.
+async function enviarPdfParaUsuario(ator: UsuarioTenant, canalId: string, destinoId: string, p: PdfMetas) {
+  const d = await db.from('usuarios').select('whatsapp,nome').eq('id', destinoId).eq('empresa_id', ator.empresa_id).maybeSingle()
+  const telefone = normalizarTelefone(d.data?.whatsapp)
+  if (d.error || telefone.length < 12) throw Error('Destinatário sem WhatsApp cadastrado')
+  const conversa = await iniciarConversaWhatsApp(ator, { canalId, tipo: 'contato', jid: `${telefone}@s.whatsapp.net`, telefone, nome: d.data?.nome || undefined })
+  const caminho = `${ator.empresa_id}/saida/${new Date().toISOString().slice(0, 7)}/metas/${crypto.randomUUID()}-${p.arquivo}`
+  const up = await db.storage.from(BUCKET).upload(caminho, p.bytes, { contentType: 'application/pdf', upsert: false })
+  if (up.error) throw Error('Falha ao preparar o PDF')
+  await enviarMidiaWhatsApp((conversa as { id: string }).id, { mediaPath: caminho, mimeType: 'application/pdf', fileName: p.arquivo, tamanho: p.bytes.length, legenda: p.tipo === 'gerencial' ? 'Relatório gerencial de metas' : `Suas metas · ${p.nome}` }, ator)
+}
+
+// Cron (seg/qua/sex): gera a fila do dia e entrega os PDFs. Só roda para empresas com a programação ativada pelo Master.
+export async function executarEntregaAutomaticaMetas(instante = new Date()) {
+  const geradas = await executarAgendaMetas(instante)
+  const { data } = agoraSP(instante)
+  const resumo: Record<string, { enviados: number; falhas: number } | string> = {}
+  for (const empresaId of Object.keys(geradas)) {
+    try {
+      const cfg = await db.from('metas_relatorios_config').select('updated_by').eq('empresa_id', empresaId).eq('ativo', true).maybeSingle()
+      const ator = cfg.data?.updated_by ? (await db.from('usuarios').select('id,nome,role,empresa_id').eq('id', cfg.data.updated_by).eq('empresa_id', empresaId).maybeSingle()).data as UsuarioTenant | null : null
+      if (!ator || ator.role !== 'master') { resumo[empresaId] = 'sem Master responsável'; continue }
+      const canal = await db.from('atendimento_whatsapp_canais').select('id').eq('empresa_id', empresaId).eq('ativo', true).eq('gateway_status', 'connected').limit(2)
+      if (canal.error || (canal.data || []).length !== 1) { resumo[empresaId] = 'canal WhatsApp indisponível'; continue }
+      const pend = await db.from('metas_relatorios_envios').select('chave,usuario_id,tipo').eq('empresa_id', empresaId).eq('data', data).eq('teste', false).eq('estado', 'pendente_canal')
+      if (pend.error) throw Error()
+      const pdfs = await gerarPdfsMetas(empresaId, instante)
+      let enviados = 0, falhas = 0
+      for (const r of pend.data || []) {
+        const pdf = r.tipo === 'gerencial' ? pdfs.find(x => x.tipo === 'gerencial') : pdfs.find(x => x.tipo === 'individual' && x.usuarioId === r.usuario_id)
+        let estado = 'enviado'
+        try { if (!pdf) throw Error('PDF indisponível'); await enviarPdfParaUsuario(ator, canal.data![0].id as string, r.usuario_id as string, pdf) } catch { estado = 'falha' }
+        await db.from('metas_relatorios_envios').update({ estado }).eq('chave', r.chave)
+        if (estado === 'enviado') enviados++; else falhas++
+      }
+      resumo[empresaId] = { enviados, falhas }
+    } catch { resumo[empresaId] = 'falha' }
+  }
+  return resumo
 }
