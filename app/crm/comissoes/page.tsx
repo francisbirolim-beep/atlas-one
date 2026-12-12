@@ -89,7 +89,7 @@ function Politicas({ painel, acao, nomeVend }: any) {
   const [f, setF] = useState<any>({ beneficiarioId: '', inicio: '', fim: '', base: '', gatilho: '', modo: '' })
   const ac = painel.acesso
   const montar = () => faixas.map((x, i) => ({ deCentavos: reais(x.de || '0'), ateCentavos: i === faixas.length - 1 ? null : reais(x.ate), bps: Math.round(Number(String(x.pct).replace(',', '.')) * 100) }))
-  const sel = (k: string, rot: string, ops: [string, string][]) => <label className="grid gap-1 text-sm">{rot}<select className="rounded border p-2" value={f[k]} onChange={e => setF({ ...f, [k]: e.target.value })}><option value="">Selecione…</option>{ops.map(([v, n]) => <option key={v} value={v}>{n}</option>)}</select></label>
+  const sel = (k: string, rot: string, ops: [string, string][], bloq: string[] = []) => <label className="grid gap-1 text-sm">{rot}<select required className="rounded border p-2" value={f[k]} onChange={e => setF({ ...f, [k]: e.target.value })}><option value="">Selecione…</option>{ops.map(([v, n]) => <option key={v} value={v} disabled={bloq.includes(v)}>{n}{bloq.includes(v) ? ' (em breve)' : ''}</option>)}</select></label>
   return <section className="grid gap-4">
     {ac.configurar && <form className="rounded-2xl bg-white p-4 shadow-sm" onSubmit={async e => { e.preventDefault(); if (await acao({ acao: 'proposta', ...f, fim: f.fim || null, faixas: montar() }, 'Política criada em rascunho. Ela só vale depois de aprovada.')) { setFaixas([{ de: '0', ate: '', pct: '' }]) } }}>
       <h2 className="text-lg font-bold">Nova política (nasce em rascunho)</h2>
@@ -97,8 +97,8 @@ function Politicas({ painel, acao, nomeVend }: any) {
         {sel('beneficiarioId', 'Vendedor', painel.vendedores.filter((v: any) => v.ativo).map((v: any) => [v.id, v.nome]))}
         <label className="grid gap-1 text-sm">Vigência: início<input required type="date" className="rounded border p-2" value={f.inicio} onChange={e => setF({ ...f, inicio: e.target.value })} /></label>
         <label className="grid gap-1 text-sm">Vigência: fim (opcional)<input type="date" className="rounded border p-2" value={f.fim} onChange={e => setF({ ...f, fim: e.target.value })} /></label>
-        {sel('base', 'Base de cálculo', [['valor_venda', 'Valor da venda'], ['margem', 'Margem'], ['valor_recebido', 'Valor recebido']])}
-        {sel('gatilho', 'Comissão devida na', [['venda', 'Venda'], ['recebimento', 'Recebimento']])}
+        {sel('base', 'Base de cálculo', [['valor_venda', 'Valor da venda'], ['margem', 'Margem'], ['valor_recebido', 'Valor recebido']], ['margem', 'valor_recebido'])}
+        {sel('gatilho', 'Comissão devida na', [['venda', 'Venda'], ['recebimento', 'Recebimento']], ['recebimento'])}
         {sel('modo', 'Como aplicar as faixas', [['faixa_total', 'Percentual da faixa atingida sobre o total do mês'], ['marginal', 'Percentual de cada faixa só sobre a parte dentro dela']])}
       </div>
       <p className="mb-1 text-sm font-semibold">Faixas de faturamento mensal (a última não tem teto)</p>

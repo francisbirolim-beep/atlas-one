@@ -111,6 +111,7 @@ export async function POST(req:NextRequest){
    if(!ac.configurar)return resp({error:'Sem autorização para configurar.'},403)
    if(!uuid(b.beneficiarioId)||!dia(b.inicio)||(b.fim!=null&&!dia(b.fim))||(b.fim&&b.fim<=b.inicio))return resp({error:'Vendedor ou vigência inválidos.'},422)
    if(!['valor_venda','margem','valor_recebido'].includes(b.base)||!['venda','recebimento'].includes(b.gatilho)||!['faixa_total','marginal'].includes(b.modo))return resp({error:'Escolha base, momento e modo de faixa.'},422)
+   if(b.base!=='valor_venda'||b.gatilho!=='venda')return resp({error:'Por enquanto só é possível cadastrar base "valor da venda" devida na venda. Margem, valor recebido e recebimento chegam em atualização seguinte.'},422)
    const err=validarFaixas(b.faixas as Faixa[]);if(err)return resp({error:err},422)
    const p=await db.from('comercial_beneficiarios').select('tipo').eq('empresa_id',u.empresa_id).eq('id',b.beneficiarioId).eq('ativo',true).maybeSingle()
    if(p.error)throw Error('x')
@@ -125,6 +126,8 @@ export async function POST(req:NextRequest){
   case 'aprovar_politica':{
    if(!ac.aprovar)return resp({error:'Sem autorização para aprovar.'},403)
    if(!uuid(b.id)||b.confirmo!==true)return resp({error:'Confirme a aprovação.'},422)
+   const pc=await db.from('comercial_politicas_comissao').select('base,gatilho').eq('empresa_id',u.empresa_id).eq('id',b.id).maybeSingle()
+   if(pc.data&&(pc.data.base!=='valor_venda'||pc.data.gatilho!=='venda'))return resp({error:SEM_SUPORTE},422)
    const r=await db.from('comercial_politicas_comissao').update({estado:'aprovada',aprovado_por:u.id,aprovado_em:new Date().toISOString()}).eq('empresa_id',u.empresa_id).eq('id',b.id).eq('estado','rascunho').select('id').maybeSingle()
    if(r.error)throw Error('x')
    if(!r.data)return resp({error:'Política não encontrada em rascunho.'},404)
