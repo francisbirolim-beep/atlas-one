@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import {consolidarMetas,progressoMeta,periodoMeta,avaliarMetas,prepararGravacaoMeta,listarConfiguracoesMetas,painelMetas,configurarAgendaMetas,entregasMetas,relatorioGeralMetas,restaurarMetasDemo} from '../lib/metasComerciais.ts'
+import {consolidarMetas,progressoMeta,periodoMeta,avaliarMetas,prepararGravacaoMeta,listarConfiguracoesMetas,painelMetas,configurarAgendaMetas,entregasMetas,relatorioGeralMetas,restaurarMetasDemo,simularEnvioMetas} from '../lib/metasComerciais.ts'
 const p={inicio:'2026-12-01',fim:'2026-12-31'}
 const data='2026-12-05'
 const v={id:'v',vendedorId:'g',data,salva:true,foto:true,gps:false,endereco:'Rua A'}
@@ -99,3 +99,12 @@ assert.equal(restaurarMetasDemo(JSON.stringify({versao:1,configs:[cfg,cfg],agend
 assert.equal(restaurarMetasDemo(JSON.stringify({versao:1,configs:[{...cfg,empresaId:'b'}],agendas:[]}),master,membros,destinatarios),null)
 assert.equal(restaurarMetasDemo(salvo,master,membros,[]),null)
 console.log('PASS: restauração de prévia, corrupção, duplicidade e isolamento.')
+
+const sim=simularEnvioMetas(master,agenda,destinatarios,membros2,[cfg],dados,'2026-12-14','08:00',[])
+assert.equal(sim.length,2)
+assert.equal(sim[0].estado,'simulada')
+assert.equal(sim[0].relatorio.totais[0].realTotal,2)
+assert.deepEqual(sim[0].periodo,{inicio:'2026-12-07',fim:'2026-12-13'})
+assert.equal(simularEnvioMetas(master,agenda,destinatarios,membros2,[cfg],dados,'2026-12-14','09:00',sim).length,0)
+assert.throws(()=>simularEnvioMetas(vendedor,agenda,destinatarios,membros2,[cfg],dados,'2026-12-14','08:00',[]),/Acesso/)
+console.log('PASS: geração e entrega simulada do relatório encerrado.')
