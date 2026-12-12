@@ -93,3 +93,20 @@ export function prepararGravacaoMeta(ator:AtorMetas,membros:readonly MembroMetas
  if(!Number.isSafeInteger(revisao)||revisao<0||!Number.isSafeInteger(revisao+1)||entrada.revisaoEsperada!==revisao)throw Error('Conflito de revisão')
  return {empresaId:ator.empresaId,vendedorId:entrada.vendedorId,frequencia:entrada.frequencia,inicio:entrada.inicio,alvos,revisao:revisao+1,alteradoPor:ator.usuarioId}
 }
+
+export type DadosMetasEmpresa={visitas:(Visita&{empresaId:string})[];orcamentos:(OrcamentoMeta&{empresaId:string})[];vendas:(VendaMeta&{empresaId:string})[]}
+export function painelMetas(ator:AtorMetas,membros:readonly MembroMetas[],configs:readonly ConfigMeta[],dados:DadosMetasEmpresa,frequencia:FrequenciaMeta,referencia:string){
+ validarAtorMetas(ator)
+ const periodo=periodoMeta(referencia,frequencia)
+ const equipe=membros.filter(m=>m.empresaId===ator.empresaId&&m.ativo&&(ator.papel==='master'||m.vendedorId===ator.vendedorId))
+ const v=dados.visitas.filter(r=>r.empresaId===ator.empresaId&&r.data<=referencia)
+ const o=dados.orcamentos.filter(r=>r.empresaId===ator.empresaId&&r.data<=referencia)
+ const s=dados.vendas.filter(r=>r.empresaId===ator.empresaId&&r.data<=referencia)
+ const visiveis=listarConfiguracoesMetas(ator,configs)
+ return {periodo,linhas:equipe.map(m=>{
+  const id=m.vendedorId
+  const real=consolidarMetas(periodo,v,o,s.filter(r=>ator.papel==='master'||r.vendedorId===id),id)
+  const configuracao=visiveis.find(c=>c.vendedorId===id&&c.frequencia===frequencia&&c.inicio===periodo.inicio)
+  return {vendedorId:id,real,configuracao:configuracao??null,indicadores:avaliarMetas(real,configuracao?.alvos??{},periodo,referencia)}
+ })}
+}
