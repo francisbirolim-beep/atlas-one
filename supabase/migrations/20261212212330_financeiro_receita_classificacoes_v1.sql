@@ -1,7 +1,3 @@
-SET LOCAL lock_timeout = '3s';
-SET LOCAL statement_timeout = '45s';
--- Aditiva: vinculo de classificacao DRE para recebimentos (receitas). A tabela de classificacoes
--- existente so liga conta_pagar_id e nao e alterada. Rollback: remover esta tabela.
 CREATE TABLE IF NOT EXISTS public.financeiro_receita_classificacoes (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   empresa_id uuid NOT NULL REFERENCES public.empresas(id),

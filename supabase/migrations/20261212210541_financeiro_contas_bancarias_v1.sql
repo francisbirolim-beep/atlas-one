@@ -1,6 +1,3 @@
-SET LOCAL lock_timeout = '3s';
-SET LOCAL statement_timeout = '45s';
--- Aditiva: nenhuma tabela existente e alterada. Rollback: remover as 3 tabelas abaixo (sem dados de outros modulos).
 CREATE TABLE IF NOT EXISTS public.financeiro_contas_bancarias (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   empresa_id uuid NOT NULL REFERENCES public.empresas(id),
@@ -17,8 +14,6 @@ CREATE TABLE IF NOT EXISTS public.financeiro_contas_bancarias (
 );
 CREATE UNIQUE INDEX IF NOT EXISTS uq_financeiro_contas_bancarias_nome
   ON public.financeiro_contas_bancarias (empresa_id, lower(btrim(nome)));
-
--- Vinculo de uma baixa (recebimento ou pagamento) a uma conta. Unico por origem: impede contar duas vezes.
 CREATE TABLE IF NOT EXISTS public.financeiro_baixa_conta_bancaria (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   empresa_id uuid NOT NULL REFERENCES public.empresas(id),
@@ -31,8 +26,6 @@ CREATE TABLE IF NOT EXISTS public.financeiro_baixa_conta_bancaria (
   UNIQUE (empresa_id, origem, origem_id),
   FOREIGN KEY (conta_id, empresa_id) REFERENCES public.financeiro_contas_bancarias (id, empresa_id)
 );
-
--- Trilha de auditoria append-only.
 CREATE TABLE IF NOT EXISTS public.financeiro_contas_bancarias_auditoria (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   empresa_id uuid NOT NULL,
@@ -43,7 +36,6 @@ CREATE TABLE IF NOT EXISTS public.financeiro_contas_bancarias_auditoria (
   usuario_nome text,
   criado_em timestamptz NOT NULL DEFAULT now()
 );
-
 DO $$ DECLARE t text; BEGIN
   FOREACH t IN ARRAY ARRAY['financeiro_contas_bancarias','financeiro_baixa_conta_bancaria','financeiro_contas_bancarias_auditoria'] LOOP
     EXECUTE format('ALTER TABLE public.%I ENABLE ROW LEVEL SECURITY', t);
