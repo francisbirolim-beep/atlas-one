@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import {consolidarMetas,progressoMeta,periodoMeta,avaliarMetas,prepararGravacaoMeta,listarConfiguracoesMetas,painelMetas,configurarAgendaMetas,entregasMetas,relatorioGeralMetas} from '../lib/metasComerciais.ts'
+import {consolidarMetas,progressoMeta,periodoMeta,avaliarMetas,prepararGravacaoMeta,listarConfiguracoesMetas,painelMetas,configurarAgendaMetas,entregasMetas,relatorioGeralMetas,restaurarMetasDemo} from '../lib/metasComerciais.ts'
 const p={inicio:'2026-12-01',fim:'2026-12-31'}
 const data='2026-12-05'
 const v={id:'v',vendedorId:'g',data,salva:true,foto:true,gps:false,endereco:'Rua A'}
@@ -90,3 +90,12 @@ assert.equal(rg2.totais[0].realTotal,2)
 assert.equal(rg2.totais[0].real,1)
 assert.equal(rg2.totais[0].percentual,5)
 console.log('PASS: relatório Master e denominador comparável.')
+
+const salvo=JSON.stringify({versao:1,configs:[cfg],agendas:[agenda]})
+assert.equal(restaurarMetasDemo(salvo,master,membros,destinatarios).configs[0].alvos.visitas,20)
+assert.equal(restaurarMetasDemo(salvo,master,membros,destinatarios).agendas[0].destinatarios.length,2)
+assert.equal(restaurarMetasDemo('{',master,membros,destinatarios),null)
+assert.equal(restaurarMetasDemo(JSON.stringify({versao:1,configs:[cfg,cfg],agendas:[]}),master,membros,destinatarios),null)
+assert.equal(restaurarMetasDemo(JSON.stringify({versao:1,configs:[{...cfg,empresaId:'b'}],agendas:[]}),master,membros,destinatarios),null)
+assert.equal(restaurarMetasDemo(salvo,master,membros,[]),null)
+console.log('PASS: restauração de prévia, corrupção, duplicidade e isolamento.')
