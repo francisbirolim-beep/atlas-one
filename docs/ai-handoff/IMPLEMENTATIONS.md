@@ -1,3 +1,7 @@
+## 2026-12-12 — Relatórios de metas
+
+lib/metasRelatoriosServer.ts, rotas /api/comercial/metas/relatorios(/config), seção na tela /crm/metas e link Metas no Comercial.
+
 ## 2026-12-12 — Metas comerciais reais
 
 Adaptador Supabase, rota, tela /crm/metas e migration aditiva sobre o motor do #1178; corrigido erro de TypeScript da prévia.
@@ -601,3 +605,8 @@ Causa confirmada no banco: compras_necessidades revoga SELECT de authenticated (
 ## 2026-10-16 — Conferência W.Vetro por esquadria — candidata a prévia
 
 Branch feat/wvetro-validacao-por-item-20261016. Cada esquadria importada no Kanban tem Está certo, Corrigir e ensinar, status próprio e consulta de correções anteriores por modelo + linha. Ambiente, tipo, medidas, quantidade e demais campos conferidos usam diferenças por campo; descrição livre é aceita quando não há tipologia cadastrada. Correções de um item preservam rascunhos dos demais, fotos, anexos, valores e payload bruto. Snapshot invalida conferência após mudança; comparação CAS impede sobrescrever edição concorrente. Autorização usa permissão de edição de orçamento + domínio IA e escopo próprio; feedback filtrado por empresa e usuário quando próprio. Importação forçada com payload idêntico preserva IDs e correções por item. Materialização técnica existente somente após todos conferidos; receitas antigas não são homologadas por troca de nome. Sem migration. Prévia separada para homologação; não publicar em produção sem aprovação desta alteração.
+## 2026-12-12 — Prospecção: painel semanal de visitas
+- Módulo de prospecção já existia (Kanban, agenda, mapa, fotos, conversão com vendedor responsável em obra_responsavel_comercial, relatório). Não foi criado CRM paralelo.
+- Adicionado `components/prospeccao/PainelVisitasSemana.tsx` em /prospeccao: visitas válidas da semana do usuário (mesmo motor de /crm/metas: foto + GPS/endereço) vs meta inicial 20. Sem migration. Rollback: reverter o PR.
+- Meta semanal lida de metas_comerciais_config (padrão 20); painel mostra visitas agendadas da semana x realizadas; botão 'Criar orçamento' (abre /orcamento-rapido com cliente e obra) na prospecção convertida.
+- Pendente: homologação em aparelhos reais; publicação na Vercel.

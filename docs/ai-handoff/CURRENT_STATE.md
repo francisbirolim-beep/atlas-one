@@ -1,3 +1,7 @@
+## 2026-12-12 — Relatórios automáticos de metas (seg/qua/sex)
+
+Em código: aba Metas no Comercial (só Master), programação de dias/destinatários, geração das mensagens por vendedor e gerencial num outbox (metas_relatorios_envios, estado pendente_canal), cron Vercel seg/qua/sex 20:35 UTC (17:35 SP, exige CRON_SECRET). NÃO envia WhatsApp: falta definir canal/número remetente e homologar. Migration 20261212224310 já aplicada.
+
 ## 2026-12-12 — Metas comerciais reais (sobre #1178)
 
 Funcionando em código (branch, NÃO publicado): tabelas metas_comerciais_config/auditoria + função de gravação atômica (migration 20261212221100, já aplicada no Supabase; rollback no cabeçalho do arquivo), adaptador lib/metasSupabase.ts com dados reais (prospecções com foto, orçamentos enviado/vendido com valor_estimado, vendas confirmadas), rota /api/comercial/metas e tela /crm/metas. Atribuição de orçamento/venda depende de obra_responsavel_comercial (hoje vazia: aparece sem vendedor). Não implementado: WhatsApp, PDF, agenda real, destinatários, metas gerais da empresa/equipe.

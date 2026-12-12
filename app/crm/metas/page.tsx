@@ -90,5 +90,39 @@ export default function MetasReal() {
         <button className="min-h-11 rounded-lg bg-teal-700 px-4 py-2 font-semibold text-white">Salvar meta</button>
       </form>
     </section>)}
+    <RelatoriosAgenda chamar={chamar} />
   </main>
+}
+
+type Cfg = { diasSemana: number[]; ativo: boolean; destinatarios: string[]; usuarios: { id: string; nome: string }[]; envios: { chave: string; usuario_id: string; tipo: string; teste: boolean; data: string; conteudo: string; estado: string }[] }
+const dias = [[1, 'Seg'], [2, 'Ter'], [3, 'Qua'], [4, 'Qui'], [5, 'Sex'], [6, 'Sáb'], [7, 'Dom']] as const
+function RelatoriosAgenda({ chamar }: { chamar: (u: string, i?: RequestInit) => Promise<any> }) { // eslint-disable-line @typescript-eslint/no-explicit-any
+  const [cfg, setCfg] = useState<Cfg | null>(null)
+  const [aviso, setAviso] = useState('')
+  const carregar = useCallback(async () => { try { setCfg(await chamar('/api/comercial/metas/relatorios/config')) } catch (e) { setAviso(e instanceof Error ? e.message : 'Falha') } }, [chamar])
+  useEffect(() => { carregar() }, [carregar])
+  if (!cfg) return aviso ? <p className="text-sm text-slate-600">{aviso}</p> : null
+  const nome = (id: string) => cfg.usuarios.find(u => u.id === id)?.nome || id
+  async function salvar(f: FormData) {
+    try {
+      await chamar('/api/comercial/metas/relatorios/config', { method: 'POST', body: JSON.stringify({ acao: 'salvar', diasSemana: f.getAll('dia').map(Number), ativo: f.get('ativo') === 'on', destinatarios: f.getAll('dest').map(String) }) })
+      setAviso('Programação salva.'); carregar()
+    } catch (e) { setAviso(e instanceof Error ? e.message : 'Erro ao salvar') }
+  }
+  async function teste() {
+    try { const r = await chamar('/api/comercial/metas/relatorios/config', { method: 'POST', body: JSON.stringify({ acao: 'teste' }) }); setAviso(`Prévia gerada (${r.gerados} novas). Nada foi enviado.`); carregar() }
+    catch (e) { setAviso(e instanceof Error ? e.message : 'Erro') }
+  }
+  return <section className="mb-4 rounded-2xl bg-white p-4 shadow-sm">
+    <h2 className="text-lg font-bold">Relatórios automáticos (Master)</h2>
+    <p className="text-sm text-slate-600">Cada vendedor com meta recebe o relatório dele; os destinatários escolhidos recebem o gerencial. O canal WhatsApp ainda não está ligado: as mensagens ficam registradas abaixo como pendentes.</p>
+    <form key={JSON.stringify([cfg.diasSemana, cfg.ativo, cfg.destinatarios])} className="mt-3 grid gap-3" onSubmit={e => { e.preventDefault(); salvar(new FormData(e.currentTarget)) }}>
+      <fieldset className="flex flex-wrap gap-3"><legend className="text-sm font-semibold">Dias (17h30, horário de São Paulo)</legend>{dias.map(([n, r]) => <label key={n} className="inline-flex min-h-11 items-center gap-1"><input type="checkbox" name="dia" value={n} defaultChecked={cfg.diasSemana.includes(n)} />{r}</label>)}</fieldset>
+      <fieldset className="flex flex-wrap gap-3"><legend className="text-sm font-semibold">Destinatários do relatório gerencial</legend>{cfg.usuarios.map(u => <label key={u.id} className="inline-flex min-h-11 items-center gap-1"><input type="checkbox" name="dest" value={u.id} defaultChecked={cfg.destinatarios.includes(u.id)} />{u.nome}</label>)}</fieldset>
+      <label className="inline-flex min-h-11 items-center gap-2"><input type="checkbox" name="ativo" defaultChecked={cfg.ativo} /> Programação ativa</label>
+      <div className="flex flex-wrap gap-2"><button className="min-h-11 rounded-lg bg-teal-700 px-4 py-2 font-semibold text-white">Salvar programação</button><button type="button" onClick={teste} className="min-h-11 rounded-lg border px-4 py-2 font-semibold">Gerar prévia agora (sem enviar)</button></div>
+    </form>
+    {aviso && <p className="mt-2 text-sm">{aviso}</p>}
+    {cfg.envios.length > 0 && <div className="mt-3"><h3 className="text-sm font-semibold">Últimas mensagens geradas</h3>{cfg.envios.map(x => <details key={x.chave} className="mt-1 rounded border p-2"><summary className="text-sm">{nome(x.usuario_id)} · {x.tipo}{x.teste ? ' · teste' : ''} · {x.data} · {x.estado === 'pendente_canal' ? 'não enviada' : x.estado}</summary><pre className="whitespace-pre-wrap text-xs">{x.conteudo}</pre></details>)}</div>}
+  </section>
 }
