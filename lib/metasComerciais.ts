@@ -223,6 +223,7 @@ export interface DependenciasHttpMetas {
  confirmarSessao(token:string):Promise<SessaoMetasConfirmada|null>
  listarVinculos(empresaId:string,usuarioId:string):Promise<VinculoVendedorMetas[]>
  repositorio:RepositorioMetas
+ agendas?:RepositorioAgendaMetas
  // O adaptador deve filtrar por empresa e, para vendedor, pelo identificador confirmado.
  consultarDados?(empresaId:string,vendedorId:string|undefined,periodo:Periodo):Promise<DadosMetasEmpresa>
 }
@@ -238,6 +239,25 @@ export async function atenderMetas(req:Request,deps:DependenciasHttpMetas):Promi
   let ator:AtorMetas
   try{ator=resolverAtorMetas(sessao,sessao.role==='master'?[]:await deps.listarVinculos(sessao.empresaId,sessao.usuarioId))}
   catch{return resposta(403,{erro:'Acesso negado'})}
+  const modoHttp=new URL(req.url).searchParams.get('modo')
+  if(modoHttp==='agenda'){
+   if(ator.papel!=='master')return resposta(403,{erro:'Acesso negado'})
+   if(!deps.agendas)return resposta(503,{erro:'Agenda indisponível'})
+   if(req.method==='GET'){
+    const [agendas,destinatarios]=await Promise.all([consultarAgendasAutorizadas(ator,deps.agendas),deps.agendas.listarDestinatarios(ator.empresaId)])
+    return resposta(200,{agendas,destinatarios:destinatarios.filter(d=>d.empresaId===ator.empresaId&&d.ativo&&d.podeReceberRelatorioGeral).map(d=>d.usuarioId)})
+   }
+   let raw
+   try{raw=await req.json()}catch{return resposta(400,{erro:'JSON inválido'})}
+   if(!raw||typeof raw!=='object'||Array.isArray(raw)||Object.keys(raw).some(k=>!['frequencia','dia','horario','destinatarios','ativo'].includes(k))||typeof raw.horario!=='string'||!Array.isArray(raw.destinatarios)||raw.destinatarios.some((id:unknown)=>typeof id!=='string'))return resposta(400,{erro:'Entrada inválida'})
+   try{return resposta(200,{agenda:await salvarAgendaAutorizada(ator,deps.agendas,raw)})}
+   catch(e){
+    const msg=e instanceof Error?e.message:''
+    if(msg==='Destinatário sem autorização')return resposta(403,{erro:msg})
+    if(msg==='Agenda inválida'||msg==='Destinatários inválidos')return resposta(400,{erro:msg})
+    throw e
+   }
+  }
   if(req.method==='GET'){
    const url=new URL(req.url)
    const modo=url.searchParams.get('modo')
