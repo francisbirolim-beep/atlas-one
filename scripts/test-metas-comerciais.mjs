@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import {consolidarMetas,progressoMeta,periodoMeta,avaliarMetas,prepararGravacaoMeta,listarConfiguracoesMetas,painelMetas,configurarAgendaMetas,entregasMetas,relatorioGeralMetas,restaurarMetasDemo,simularEnvioMetas} from '../lib/metasComerciais.ts'
+import {consolidarMetas,progressoMeta,periodoMeta,avaliarMetas,prepararGravacaoMeta,listarConfiguracoesMetas,painelMetas,configurarAgendaMetas,entregasMetas,relatorioGeralMetas,restaurarMetasDemo,simularEnvioMetas,salvarMetaAutorizada,consultarMetasAutorizadas} from '../lib/metasComerciais.ts'
 const p={inicio:'2026-12-01',fim:'2026-12-31'}
 const data='2026-12-05'
 const v={id:'v',vendedorId:'g',data,salva:true,foto:true,gps:false,endereco:'Rua A'}
@@ -108,3 +108,20 @@ assert.deepEqual(sim[0].periodo,{inicio:'2026-12-07',fim:'2026-12-13'})
 assert.equal(simularEnvioMetas(master,agenda,destinatarios,membros2,[cfg],dados,'2026-12-14','09:00',sim).length,0)
 assert.throws(()=>simularEnvioMetas(vendedor,agenda,destinatarios,membros2,[cfg],dados,'2026-12-14','08:00',[]),/Acesso/)
 console.log('PASS: geração e entrega simulada do relatório encerrado.')
+
+const registros=[]
+const chamadas=[]
+const repo={
+ async listarMembros(empresa){chamadas.push(empresa);return membros2.filter(m=>m.empresaId===empresa)},
+ async listarConfigs(empresa,vendedor){chamadas.push([empresa,vendedor]);return registros.filter(c=>c.empresaId===empresa&&(!vendedor||vendedor===c.vendedorId))},
+ async gravarSeRevisao(c,r){const i=registros.findIndex(x=>x.empresaId===c.empresaId&&x.vendedorId===c.vendedorId&&x.frequencia===c.frequencia&&x.inicio===c.inicio);if((registros[i]?.revisao??0)!==r)return false;if(i<0)registros.push(c);else registros[i]=c;return true}
+}
+await salvarMetaAutorizada(master,repo,entrada)
+await assert.rejects(()=>salvarMetaAutorizada(vendedor,repo,entrada),/Acesso/)
+await assert.rejects(()=>salvarMetaAutorizada(master,repo,entrada),/revisão/)
+const concorrentes=await Promise.allSettled([salvarMetaAutorizada(master,repo,{...entrada,revisaoEsperada:1}),salvarMetaAutorizada(master,repo,{...entrada,revisaoEsperada:1})])
+assert.equal(concorrentes.filter(x=>x.status==='fulfilled').length,1)
+assert.equal((await consultarMetasAutorizadas(vendedor,repo))[0].revisao,2)
+assert.deepEqual(chamadas.at(-1),['a','g'])
+assert.equal((await consultarMetasAutorizadas({...vendedor,empresaId:'b'},repo)).length,0)
+console.log('PASS: serviço assíncrono, escopo de consulta e concorrência.')
