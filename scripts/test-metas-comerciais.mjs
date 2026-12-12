@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import {consolidarMetas,progressoMeta,periodoMeta,avaliarMetas,prepararGravacaoMeta,listarConfiguracoesMetas,painelMetas,configurarAgendaMetas,entregasMetas,relatorioGeralMetas,restaurarMetasDemo,simularEnvioMetas,salvarMetaAutorizada,consultarMetasAutorizadas,resolverAtorMetas} from '../lib/metasComerciais.ts'
+import {consolidarMetas,progressoMeta,periodoMeta,avaliarMetas,prepararGravacaoMeta,listarConfiguracoesMetas,painelMetas,configurarAgendaMetas,entregasMetas,relatorioGeralMetas,restaurarMetasDemo,simularEnvioMetas,salvarMetaAutorizada,consultarMetasAutorizadas,resolverAtorMetas,atenderMetas} from '../lib/metasComerciais.ts'
 const p={inicio:'2026-12-01',fim:'2026-12-31'}
 const data='2026-12-05'
 const v={id:'v',vendedorId:'g',data,salva:true,foto:true,gps:false,endereco:'Rua A'}
@@ -135,3 +135,19 @@ assert.throws(()=>resolverAtorMetas(sessao,[...vinculos,{...vinculos[0],vendedor
 assert.throws(()=>resolverAtorMetas(null,vinculos),/Sessão/)
 assert.deepEqual(resolverAtorMetas({...sessao,usuarioId:'m',role:'master'},[]),master)
 console.log('PASS: identidade confirmada, vínculo único e isolamento de empresa.')
+
+const deps={repositorio:repo,async confirmarSessao(token){return token==='m'?{...sessao,usuarioId:'m',role:'master'}:token==='v'?sessao:null},async listarVinculos(){return vinculos}}
+const requisicao=(token,body)=>new Request('https://example.test/metas?empresaId=b',{method:body?'POST':'GET',headers:token?{authorization:'Bearer '+token}:{},...(body?{body:JSON.stringify(body)}:{})})
+assert.equal((await atenderMetas(requisicao(null),deps)).status,401)
+assert.equal((await atenderMetas(requisicao('inv'),deps)).status,401)
+assert.equal((await atenderMetas(requisicao('v',{...entrada,papel:'master'}),deps)).status,403)
+assert.equal((await atenderMetas(requisicao('m',{...entrada,empresaId:'b'}),deps)).status,400)
+assert.equal((await atenderMetas(requisicao('m',entrada),deps)).status,409)
+const resp=await atenderMetas(requisicao('m',{...entrada,revisaoEsperada:2}),deps)
+assert.equal(resp.status,200)
+assert.equal((await resp.json()).config.empresaId,'a')
+const get=await atenderMetas(requisicao('v'),deps)
+assert.equal(get.headers.get('cache-control'),'no-store')
+assert.equal((await get.json()).configs[0].vendedorId,'g')
+assert.equal((await atenderMetas(requisicao('m'),{...deps,confirmarSessao:async()=>{throw Error('segredo')}})).status,500)
+console.log('PASS: fronteira HTTP, sessão, falsificação de papel/empresa, conflito e cache.')
