@@ -223,6 +223,8 @@ export interface DependenciasHttpMetas {
  confirmarSessao(token:string):Promise<SessaoMetasConfirmada|null>
  listarVinculos(empresaId:string,usuarioId:string):Promise<VinculoVendedorMetas[]>
  repositorio:RepositorioMetas
+ // O adaptador deve filtrar por empresa e, para vendedor, pelo identificador confirmado.
+ consultarDados?(empresaId:string,vendedorId:string|undefined,periodo:Periodo):Promise<DadosMetasEmpresa>
 }
 // Adaptador HTTP independente, ainda não registrado em rotas de produção.
 export async function atenderMetas(req:Request,deps:DependenciasHttpMetas):Promise<Response>{
@@ -236,7 +238,24 @@ export async function atenderMetas(req:Request,deps:DependenciasHttpMetas):Promi
   let ator:AtorMetas
   try{ator=resolverAtorMetas(sessao,sessao.role==='master'?[]:await deps.listarVinculos(sessao.empresaId,sessao.usuarioId))}
   catch{return resposta(403,{erro:'Acesso negado'})}
-  if(req.method==='GET')return resposta(200,{configs:await consultarMetasAutorizadas(ator,deps.repositorio)})
+  if(req.method==='GET'){
+   const url=new URL(req.url)
+   const modo=url.searchParams.get('modo')
+   if(!modo)return resposta(200,{configs:await consultarMetasAutorizadas(ator,deps.repositorio)})
+   if(modo!=='painel'&&modo!=='geral')return resposta(400,{erro:'Modo inválido'})
+   if(modo==='geral'&&ator.papel!=='master')return resposta(403,{erro:'Acesso negado'})
+   const frequencia=url.searchParams.get('frequencia')
+   const referencia=url.searchParams.get('referencia')
+   if((frequencia!=='semanal'&&frequencia!=='mensal')||!referencia||!dataValida(referencia))return resposta(400,{erro:'Período inválido'})
+   if(!deps.consultarDados)return resposta(503,{erro:'Dados indisponíveis'})
+   const vendedorId=ator.papel==='vendedor'?ator.vendedorId:undefined
+   const [membros,configs,dados]=await Promise.all([
+    deps.repositorio.listarMembros(ator.empresaId),
+    consultarMetasAutorizadas(ator,deps.repositorio),
+    deps.consultarDados(ator.empresaId,vendedorId,periodoMeta(referencia,frequencia))
+   ])
+   return resposta(200,modo==='geral'?relatorioGeralMetas(ator,membros,configs,dados,frequencia,referencia):painelMetas(ator,membros,configs,dados,frequencia,referencia))
+  }
   if(ator.papel!=='master')return resposta(403,{erro:'Acesso negado'})
   let entrada:EntradaMeta
   try{
