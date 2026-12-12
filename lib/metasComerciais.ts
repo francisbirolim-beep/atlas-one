@@ -207,3 +207,14 @@ export async function consultarMetasAutorizadas(ator:AtorMetas,repo:RepositorioM
  validarAtorMetas(ator)
  return listarConfiguracoesMetas(ator,await repo.listarConfigs(ator.empresaId,ator.papel==='vendedor'?ator.vendedorId:undefined))
 }
+
+export type SessaoMetasConfirmada={usuarioId:string;empresaId:string;role:string;ativo:boolean}
+export type VinculoVendedorMetas={empresaId:string;usuarioId:string;vendedorId:string;ativo:boolean}
+// Usar somente com identidade verificada pelo servidor e vínculos lidos do banco.
+export function resolverAtorMetas(sessao:SessaoMetasConfirmada|null,vinculos:readonly VinculoVendedorMetas[]):AtorMetas{
+ if(!sessao?.ativo||!sessao.usuarioId||!sessao.empresaId)throw Error('Sessão inválida')
+ if(sessao.role==='master')return {empresaId:sessao.empresaId,usuarioId:sessao.usuarioId,papel:'master'}
+ const elegiveis=vinculos.filter(v=>v.ativo&&v.empresaId===sessao.empresaId&&v.usuarioId===sessao.usuarioId&&v.vendedorId)
+ if(elegiveis.length!==1)throw Error('Acesso negado')
+ return {empresaId:sessao.empresaId,usuarioId:sessao.usuarioId,papel:'vendedor',vendedorId:elegiveis[0].vendedorId}
+}
