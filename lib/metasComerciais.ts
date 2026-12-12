@@ -138,3 +138,19 @@ export function entregasMetas(agenda:AgendaMetas,autorizados:readonly Destinatar
  const periodo=periodoMeta(anterior.toISOString().slice(0,10),agenda.frequencia)
  return [...new Set(agenda.destinatarios)].filter(id=>autorizados.some(a=>a.empresaId===agenda.empresaId&&a.usuarioId===id&&a.ativo&&a.podeReceberRelatorioGeral)).map(usuarioId=>({empresaId:agenda.empresaId,usuarioId,frequencia:agenda.frequencia,periodo,chave:JSON.stringify([agenda.empresaId,agenda.frequencia,periodo.inicio,usuarioId])})).filter(e=>!jaEntregues.has(e.chave))
 }
+
+export function relatorioGeralMetas(ator:AtorMetas,membros:readonly MembroMetas[],configs:readonly ConfigMeta[],dados:DadosMetasEmpresa,frequencia:FrequenciaMeta,referencia:string){
+ validarAtorMetas(ator)
+ if(ator.papel!=='master')throw Error('Acesso negado')
+ const painel=painelMetas(ator,membros,configs,dados,frequencia,referencia)
+ const totais=indicadoresMeta.map(indicador=>{
+  const valores=painel.linhas.map(l=>l.indicadores.find(i=>i.indicador===indicador)!)
+  const comMeta=valores.filter(v=>v.meta!==null)
+  const somar=(ns:number[])=>ns.reduce((a,b)=>{if(!Number.isSafeInteger(a+b))throw Error('Total inválido');return a+b},0)
+  const realTotal=somar(valores.map(v=>v.real))
+  const comparavel=somar(comMeta.map(v=>v.real))
+  const meta=comMeta.length?somar(comMeta.map(v=>v.meta!)):null
+  return {indicador,realTotal,vendedoresComMeta:comMeta.length,vendedoresSemMeta:valores.length-comMeta.length,...progressoMeta(comparavel,meta)}
+ })
+ return {...painel,totais}
+}
