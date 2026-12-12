@@ -187,3 +187,23 @@ export function simularEnvioMetas(ator:AtorMetas,agenda:AgendaMetas,autorizados:
  const chaves=new Set(historico.filter(h=>h.empresaId===ator.empresaId).map(h=>h.chave))
  return entregasMetas(agenda,autorizados,data,hora,chaves).map(e=>({...e,estado:'simulada',relatorio:relatorioGeralMetas(ator,membros,configs,dados,e.frequencia,e.periodo.fim)}))
 }
+
+export type EntradaMeta=Parameters<typeof prepararGravacaoMeta>[3]
+export interface RepositorioMetas {
+ listarMembros(empresaId:string):Promise<MembroMetas[]>
+ listarConfigs(empresaId:string,vendedorId?:string):Promise<ConfigMeta[]>
+ // Implementação obrigatoriamente atômica: insert se revisão 0, update somente se revisão anterior coincide.
+ gravarSeRevisao(config:ConfigMeta,revisaoEsperada:number):Promise<boolean>
+}
+export async function salvarMetaAutorizada(ator:AtorMetas,repo:RepositorioMetas,entrada:EntradaMeta){
+ validarAtorMetas(ator)
+ if(ator.papel!=='master')throw Error('Acesso negado')
+ const [membros,configs]=await Promise.all([repo.listarMembros(ator.empresaId),repo.listarConfigs(ator.empresaId,entrada.vendedorId)])
+ const config=prepararGravacaoMeta(ator,membros,configs,entrada)
+ if(!await repo.gravarSeRevisao(config,entrada.revisaoEsperada))throw Error('Conflito de revisão')
+ return config
+}
+export async function consultarMetasAutorizadas(ator:AtorMetas,repo:RepositorioMetas){
+ validarAtorMetas(ator)
+ return listarConfiguracoesMetas(ator,await repo.listarConfigs(ator.empresaId,ator.papel==='vendedor'?ator.vendedorId:undefined))
+}
