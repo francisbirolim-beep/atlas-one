@@ -33,3 +33,32 @@ export function consolidarMetas(periodo:Periodo,visitas:Visita[],orcamentos:Orca
  conversaoQuantidade:os.length?100*qtdConvertida/os.length:null,conversaoFinanceira:valorOrcado?100*valorConvertido/valorOrcado:null,
  razaoFluxo:valorOrcado?100*valorVendido/valorOrcado:null}
 }
+
+export type FrequenciaMeta = 'semanal' | 'mensal'
+export type IndicadorMeta = 'visitas' | 'orcamentos' | 'vendas' | 'valorOrcado' | 'valorVendido'
+export type AlvosMeta = Partial<Record<IndicadorMeta,number>>
+export function periodoMeta(data:string,frequencia:FrequenciaMeta):Periodo {
+ if(!dataValida(data))throw Error('Data inválida')
+ const d=new Date(data+'T00:00:00Z')
+ const inicio=new Date(d),fim=new Date(d)
+ if(frequencia==='semanal'){
+  inicio.setUTCDate(d.getUTCDate()-((d.getUTCDay()+6)%7))
+  fim.setTime(inicio.getTime());fim.setUTCDate(inicio.getUTCDate()+6)
+ }else if(frequencia==='mensal'){
+  inicio.setUTCDate(1);fim.setUTCMonth(d.getUTCMonth()+1,0)
+ }else throw Error('Frequência inválida')
+ return {inicio:inicio.toISOString().slice(0,10),fim:fim.toISOString().slice(0,10)}
+}
+export function avaliarMetas(real:Record<IndicadorMeta,number>,alvos:AlvosMeta,periodo:Periodo,referencia:string){
+ if(!dataValida(periodo.inicio)||!dataValida(periodo.fim)||periodo.inicio>periodo.fim||!dataValida(referencia))throw Error('Período inválido')
+ const dia=86400000
+ const dias=(Date.parse(periodo.fim)-Date.parse(periodo.inicio))/dia+1
+ const transcorridos=Math.max(0,Math.min(dias,(Date.parse(referencia)-Date.parse(periodo.inicio))/dia+1))
+ const indicadores:IndicadorMeta[]=['visitas','orcamentos','vendas','valorOrcado','valorVendido']
+ return indicadores.map(indicador=>{
+  const p=progressoMeta(real[indicador],alvos[indicador]??null)
+  const esperado=p.meta===null?null:p.meta*transcorridos/dias
+  const status=p.meta===null?'sem_meta':p.real>=p.meta?'atingida':transcorridos===dias?'nao_atingida':esperado!==null&&p.real<esperado?'atrasada':'no_ritmo'
+  return {indicador,...p,esperado,status}
+ })
+}
