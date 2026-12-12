@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import {consolidarMetas,progressoMeta,periodoMeta,avaliarMetas,prepararGravacaoMeta,listarConfiguracoesMetas,painelMetas,configurarAgendaMetas,entregasMetas,relatorioGeralMetas,restaurarMetasDemo,simularEnvioMetas,salvarMetaAutorizada,consultarMetasAutorizadas} from '../lib/metasComerciais.ts'
+import {consolidarMetas,progressoMeta,periodoMeta,avaliarMetas,prepararGravacaoMeta,listarConfiguracoesMetas,painelMetas,configurarAgendaMetas,entregasMetas,relatorioGeralMetas,restaurarMetasDemo,simularEnvioMetas,salvarMetaAutorizada,consultarMetasAutorizadas,resolverAtorMetas} from '../lib/metasComerciais.ts'
 const p={inicio:'2026-12-01',fim:'2026-12-31'}
 const data='2026-12-05'
 const v={id:'v',vendedorId:'g',data,salva:true,foto:true,gps:false,endereco:'Rua A'}
@@ -125,3 +125,13 @@ assert.equal((await consultarMetasAutorizadas(vendedor,repo))[0].revisao,2)
 assert.deepEqual(chamadas.at(-1),['a','g'])
 assert.equal((await consultarMetasAutorizadas({...vendedor,empresaId:'b'},repo)).length,0)
 console.log('PASS: serviço assíncrono, escopo de consulta e concorrência.')
+
+const sessao={usuarioId:'u',empresaId:'a',role:'funcionario',ativo:true}
+const vinculos=[{usuarioId:'u',empresaId:'a',vendedorId:'g',ativo:true},{usuarioId:'u',empresaId:'b',vendedorId:'x',ativo:true}]
+assert.deepEqual(resolverAtorMetas(sessao,vinculos),vendedor)
+assert.throws(()=>resolverAtorMetas({...sessao,ativo:false},vinculos),/Sessão/)
+assert.throws(()=>resolverAtorMetas(sessao,[vinculos[1]]),/Acesso/)
+assert.throws(()=>resolverAtorMetas(sessao,[...vinculos,{...vinculos[0],vendedorId:'f'}]),/Acesso/)
+assert.throws(()=>resolverAtorMetas(null,vinculos),/Sessão/)
+assert.deepEqual(resolverAtorMetas({...sessao,usuarioId:'m',role:'master'},[]),master)
+console.log('PASS: identidade confirmada, vínculo único e isolamento de empresa.')
