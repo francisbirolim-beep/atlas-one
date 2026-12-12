@@ -5,7 +5,7 @@ Deploys são manuais pela CLI. Para saber qual versão está no ar, **cada publi
 | Data (BRT) | Commit da main | Ambiente | Quem publicou | URL do deploy | Observação / rollback |
 |---|---|---|---|---|---|
 | 2026-12-06 | 4543a82f | prod | (GitHub deployment) | — | último deploy registrado no GitHub |
-| 2026-12-12 | d660c65 | prod | Claude (conector Vercel) | atlas-oo3unbz06-francisbirolim-beeps-projects.vercel.app (dpl_Ef4L2fmeAjDVk4yAys5xcqRwKBcB) | Inclui #1172 e #1137. Rollback: promover dpl_4FRLHUaKCChKWMRkWSnyEwZCJ4ZC (f0ff3f78, prod anterior). Migration 20261119084000 do #1137 NÃO aplicada no banco (conciliar-titulo falha até aplicar). |
+| 2026-12-12 | d660c65 | prod | Claude (conector Vercel) | atlas-oo3unbz06-francisbirolim-beeps-projects.vercel.app (dpl_Ef4L2fmeAjDVk4yAys5xcqRwKBcB) | Inclui #1172 e #1137. Rollback: promover dpl_4FRLHUaKCChKWMRkWSnyEwZCJ4ZC (f0ff3f78, prod anterior). Migration 20261119084000 (#1137) aplicada no Supabase em 12/12 após o deploy (só cria tabela financeiro_venda_conciliacoes_titulo e função fn_conciliar_titulo_venda_ajustada_v1; verificadas, anon sem execute). Rollback do banco: DROP FUNCTION public.fn_conciliar_titulo_venda_ajustada_v1(uuid,numeric,numeric); DROP TABLE public.financeiro_venda_conciliacoes_titulo; (tabela vazia na aplicação). |
 
 Rollback: `vercel rollback <url-do-deploy-anterior>` ou promover o deploy anterior no painel.
 
