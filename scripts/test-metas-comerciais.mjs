@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import {consolidarMetas,progressoMeta,periodoMeta,avaliarMetas,prepararGravacaoMeta,listarConfiguracoesMetas,painelMetas,configurarAgendaMetas,entregasMetas} from '../lib/metasComerciais.ts'
+import {consolidarMetas,progressoMeta,periodoMeta,avaliarMetas,prepararGravacaoMeta,listarConfiguracoesMetas,painelMetas,configurarAgendaMetas,entregasMetas,relatorioGeralMetas} from '../lib/metasComerciais.ts'
 const p={inicio:'2026-12-01',fim:'2026-12-31'}
 const data='2026-12-05'
 const v={id:'v',vendedorId:'g',data,salva:true,foto:true,gps:false,endereco:'Rua A'}
@@ -78,3 +78,15 @@ assert.equal(entregasMetas(agenda,destinatarios.filter(d=>d.usuarioId!=='gerente
 const agendaMensal=configurarAgendaMetas(master,destinatarios,{...agenda,frequencia:'mensal',dia:31})
 assert.deepEqual(entregasMetas(agendaMensal,destinatarios,'2027-02-28','08:00',new Set())[0].periodo,{inicio:'2027-01-01',fim:'2027-01-31'})
 console.log('PASS: agenda semanal/mensal, destinatários, revogação e idempotência.')
+
+const rg=relatorioGeralMetas(master,membros2,[cfg],dados,'semanal','2026-12-09')
+assert.equal(rg.totais[0].realTotal,1)
+assert.equal(rg.totais[0].meta,20)
+assert.equal(rg.totais[0].vendedoresSemMeta,1)
+assert.throws(()=>relatorioGeralMetas(vendedor,membros2,[cfg],dados,'semanal','2026-12-09'),/Acesso/)
+const dados2={...dados,visitas:[...dados.visitas,{...v,id:'f1',vendedorId:'f',empresaId:'a',data:'2026-12-08'}]}
+const rg2=relatorioGeralMetas(master,membros2,[cfg],dados2,'semanal','2026-12-09')
+assert.equal(rg2.totais[0].realTotal,2)
+assert.equal(rg2.totais[0].real,1)
+assert.equal(rg2.totais[0].percentual,5)
+console.log('PASS: relatório Master e denominador comparável.')
