@@ -22,3 +22,7 @@
 ## Centros de custo
 - Migration aditiva 20261212214741 (2 tabelas: financeiro_centros_custo, financeiro_centro_custo_vinculos; um centro por lançamento). Rollback: remover as 2 tabelas.
 - API /api/financeiro/centros-custo (GET/POST criar|vincular, Master, auditada). Fluxo de Caixa: seletor por baixa e card "Centros de custo (caixa)".
+
+## DRE por competência (consulta)
+- /financeiro/dre + GET /api/financeiro/dre: competência pela data de emissão (fallback vencimento). Receita = títulos a receber não cancelados menos descontos; despesas por grupo do plano de contas via financeiro_conta_classificacoes; manuais por categoria. Sem classificação ficam fora do resultado e aparecem como pendência. Só Master, só leitura, sem migration.
+- Limite conhecido: receitas não têm classificação por título (só por recebimento, no regime de caixa), então toda venda entra como receita de vendas.
