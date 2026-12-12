@@ -62,3 +62,34 @@ export function avaliarMetas(real:Record<IndicadorMeta,number>,alvos:AlvosMeta,p
   return {indicador,...p,esperado,status}
  })
 }
+
+export type MembroMetas = {empresaId:string;vendedorId:string;ativo:boolean}
+export type AtorMetas = {empresaId:string;usuarioId:string;papel:'master'|'vendedor';vendedorId?:string}
+export type ConfigMeta = {empresaId:string;vendedorId:string;frequencia:FrequenciaMeta;inicio:string;alvos:AlvosMeta;revisao:number;alteradoPor:string}
+const indicadoresMeta:IndicadorMeta[]=['visitas','orcamentos','vendas','valorOrcado','valorVendido']
+function validarAtorMetas(ator:AtorMetas){
+ if(!ator.empresaId||!ator.usuarioId||!['master','vendedor'].includes(ator.papel)||ator.papel==='vendedor'&&!ator.vendedorId)throw Error('Acesso negado')
+}
+export function listarConfiguracoesMetas(ator:AtorMetas,configs:readonly ConfigMeta[]){
+ validarAtorMetas(ator)
+ return configs.filter(c=>c.empresaId===ator.empresaId&&(ator.papel==='master'||c.vendedorId===ator.vendedorId)).map(c=>({...c,alvos:{...c.alvos}}))
+}
+// Adaptador de persistência deverá executar comparação de revisão e gravação atomicamente.
+// Ator e membros devem vir de sessão/consulta autorizada, nunca do corpo da requisição.
+export function prepararGravacaoMeta(ator:AtorMetas,membros:readonly MembroMetas[],configs:readonly ConfigMeta[],entrada:{vendedorId:string;frequencia:FrequenciaMeta;inicio:string;alvos:AlvosMeta;revisaoEsperada:number}):ConfigMeta{
+ validarAtorMetas(ator)
+ if(ator.papel!=='master'||!membros.some(m=>m.empresaId===ator.empresaId&&m.vendedorId===entrada.vendedorId&&m.ativo))throw Error('Acesso negado')
+ if(periodoMeta(entrada.inicio,entrada.frequencia).inicio!==entrada.inicio)throw Error('Início deve coincidir com o período')
+ if(!entrada.alvos||typeof entrada.alvos!=='object'||Array.isArray(entrada.alvos))throw Error('Alvos inválidos')
+ const alvos:AlvosMeta={}
+ for(const [k,v] of Object.entries(entrada.alvos)){
+  if(!indicadoresMeta.includes(k as IndicadorMeta)||!Number.isSafeInteger(v)||v<0)throw Error('Alvo inválido')
+  alvos[k as IndicadorMeta]=v
+ }
+ if(!Object.keys(alvos).length)throw Error('Informe ao menos uma meta')
+ const existentes=configs.filter(c=>c.empresaId===ator.empresaId&&c.vendedorId===entrada.vendedorId&&c.frequencia===entrada.frequencia&&c.inicio===entrada.inicio)
+ if(existentes.length>1)throw Error('Configuração duplicada')
+ const revisao=existentes[0]?.revisao??0
+ if(!Number.isSafeInteger(revisao)||revisao<0||!Number.isSafeInteger(revisao+1)||entrada.revisaoEsperada!==revisao)throw Error('Conflito de revisão')
+ return {empresaId:ator.empresaId,vendedorId:entrada.vendedorId,frequencia:entrada.frequencia,inicio:entrada.inicio,alvos,revisao:revisao+1,alteradoPor:ator.usuarioId}
+}
