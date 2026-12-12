@@ -1,3 +1,7 @@
+## 2026-12-12 — PDFs de metas
+
+lib/metasPdf.ts, lib/metasPdfEnvio.ts, PUT/POST em /api/comercial/metas/relatorios/config e botões na tela /crm/metas.
+
 ## 2026-12-12 — Relatórios de metas
 
 lib/metasRelatoriosServer.ts, rotas /api/comercial/metas/relatorios(/config), seção na tela /crm/metas e link Metas no Comercial.
