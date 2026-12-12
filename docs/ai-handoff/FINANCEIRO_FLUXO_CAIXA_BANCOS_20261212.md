@@ -11,7 +11,7 @@
 - Fluxo de Caixa mostra manuais como "Lançamento manual" com botão Estornar.
 
 ## PR 3 — classificação DRE de receitas e resultado por grupo
-- Migration aditiva 20261212230000 (nome final conforme versão aplicada): financeiro_receita_classificacoes (uma por recebimento, FK composta por empresa). Rollback: remover a tabela.
+- Migration aditiva 20261212212330 (nome final conforme versão aplicada): financeiro_receita_classificacoes (uma por recebimento, FK composta por empresa). Rollback: remover a tabela.
 - API /api/financeiro/classificar-receita (Master, auditada). Pagamentos reutilizam a classificação existente (lancamentos-manuais, operação classificar).
 - Fluxo de Caixa: seletor "Classificar..." nas baixas realizadas e card "Resultado por grupo (caixa)". Regime de caixa, não competência; estoque, investimento e transferência ficam fora do resultado.
 - Nota: o PR #1186 foi mesclado vazio por falha de push; o conteúdo do PR 2 segue junto com o PR 3 neste PR.
