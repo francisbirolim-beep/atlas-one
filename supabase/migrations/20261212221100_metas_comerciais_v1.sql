@@ -1,5 +1,3 @@
--- Metas comerciais v1 (aditiva). Acesso somente pelo servidor (service role); sem policies para anon/authenticated.
--- Rollback: drop table public.metas_comerciais_auditoria; drop table public.metas_comerciais_config;
 create table if not exists public.metas_comerciais_config (
   empresa_id uuid not null,
   vendedor_id uuid not null,
@@ -27,7 +25,6 @@ alter table public.metas_comerciais_config enable row level security;
 alter table public.metas_comerciais_auditoria enable row level security;
 revoke all on public.metas_comerciais_config, public.metas_comerciais_auditoria from anon, authenticated;
 
--- Gravação atômica com controle de revisão e auditoria.
 create or replace function public.metas_comerciais_gravar(
   p_empresa uuid, p_vendedor uuid, p_frequencia text, p_inicio date, p_alvos jsonb,
   p_revisao integer, p_revisao_esperada integer, p_usuario uuid
