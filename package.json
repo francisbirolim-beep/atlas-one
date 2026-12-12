@@ -40,6 +40,7 @@
     "test:financeiro-inadimplencia": "node scripts/test-financeiro-inadimplencia.cjs",
     "test:financeiro-centros-custo": "node scripts/test-financeiro-centros-custo.cjs",
     "test:financeiro-dre": "node scripts/test-financeiro-dre.cjs",
+    "test:comissao-motor": "node scripts/test-comissao-motor.cjs",
     "test:cliente360-permissoes": "node scripts/test-cliente360-permissoes.cjs",
     "test:clientes-unificacao": "node scripts/test-clientes-unificacao-segura.cjs",
     "test:ia-relatorios": "node scripts/test-ia-relatorios-permissoes.cjs",
