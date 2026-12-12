@@ -169,3 +169,19 @@ assert.equal((await atenderMetas(reqPainel('m','geral','diaria'),depsPainel)).st
 assert.equal((await atenderMetas(reqPainel('m','geral','mensal','2026-02-30'),depsPainel)).status,400)
 assert.equal((await atenderMetas(reqPainel('m','geral'),deps)).status,503)
 console.log('PASS: HTTP painel individual e geral, escopo confirmado e validação de período.')
+
+const agendasHttp=[]
+const depsAgenda={...deps,agendas:{async listarDestinatarios(){return destinatarios},async listarAgendas(){return agendasHttp},async gravarAgenda(a){agendasHttp.push(a)}}}
+const reqAgenda=(token,body)=>new Request('https://example.test/metas?modo=agenda&empresaId=b',{method:body?'POST':'GET',headers:{authorization:'Bearer '+token},...(body?{body:JSON.stringify(body)}:{})})
+const entradaAgenda={frequencia:'semanal',dia:1,horario:'08:00',destinatarios:agenda.destinatarios,ativo:true}
+assert.equal((await atenderMetas(reqAgenda('v'),depsAgenda)).status,403)
+assert.equal((await atenderMetas(reqAgenda('v',entradaAgenda),depsAgenda)).status,403)
+assert.equal((await atenderMetas(reqAgenda('m',{...entradaAgenda,empresaId:'b'}),depsAgenda)).status,400)
+assert.equal((await atenderMetas(reqAgenda('m',{...entradaAgenda,destinatarios:['outro']}),depsAgenda)).status,403)
+assert.equal((await atenderMetas(reqAgenda('m',{...entradaAgenda,horario:'25:00'}),depsAgenda)).status,400)
+assert.equal((await atenderMetas(reqAgenda('m',entradaAgenda),depsAgenda)).status,200)
+const agGET=await atenderMetas(reqAgenda('m'),depsAgenda)
+assert.equal(agGET.status,200)
+assert.equal((await agGET.json()).agendas[0].empresaId,'a')
+assert.equal((await atenderMetas(reqAgenda('m'),deps)).status,503)
+console.log('PASS: HTTP agenda Master, destinatários e isolamento.')
