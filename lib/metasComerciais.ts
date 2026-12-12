@@ -110,3 +110,31 @@ export function painelMetas(ator:AtorMetas,membros:readonly MembroMetas[],config
   return {vendedorId:id,real,configuracao:configuracao??null,indicadores:avaliarMetas(real,configuracao?.alvos??{},periodo,referencia)}
  })}
 }
+
+export type DestinatarioMetas={empresaId:string;usuarioId:string;ativo:boolean;podeReceberRelatorioGeral:boolean}
+export type AgendaMetas={empresaId:string;frequencia:FrequenciaMeta;dia:number;horario:string;destinatarios:string[];ativo:boolean}
+export function configurarAgendaMetas(ator:AtorMetas,autorizados:readonly DestinatarioMetas[],entrada:Omit<AgendaMetas,'empresaId'>):AgendaMetas{
+ validarAtorMetas(ator)
+ if(ator.papel!=='master')throw Error('Acesso negado')
+ const max=entrada.frequencia==='semanal'?7:entrada.frequencia==='mensal'?31:0
+ if(!Number.isInteger(entrada.dia)||entrada.dia<1||entrada.dia>max||!/^([01]\d|2[0-3]):[0-5]\d$/.test(entrada.horario)||typeof entrada.ativo!=='boolean')throw Error('Agenda inválida')
+ if(!Array.isArray(entrada.destinatarios))throw Error('Destinatários inválidos')
+ const destinatarios=[...new Set(entrada.destinatarios)]
+ if(!destinatarios.length||destinatarios.some(id=>!autorizados.some(a=>a.empresaId===ator.empresaId&&a.usuarioId===id&&a.ativo&&a.podeReceberRelatorioGeral)))throw Error('Destinatário sem autorização')
+ return {empresaId:ator.empresaId,frequencia:entrada.frequencia,dia:entrada.dia,horario:entrada.horario,destinatarios,ativo:entrada.ativo}
+}
+// O executor fornece data e hora local de São Paulo, revalida permissões e registra
+// cada chave de entrega atomicamente no outbox antes de enviar. Não envia mensagens.
+export function entregasMetas(agenda:AgendaMetas,autorizados:readonly DestinatarioMetas[],data:string,hora:string,jaEntregues:ReadonlySet<string>){
+ if(!dataValida(data)||!/^([01]\d|2[0-3]):[0-5]\d$/.test(hora))throw Error('Data/hora inválida')
+ if(!agenda.ativo||hora<agenda.horario)return []
+ const d=new Date(data+'T00:00:00Z')
+ const mensal=agenda.frequencia==='mensal'
+ const ultimoDia=new Date(Date.UTC(d.getUTCFullYear(),d.getUTCMonth()+1,0)).getUTCDate()
+ const dia=mensal?Math.min(agenda.dia,ultimoDia):agenda.dia
+ if((mensal?d.getUTCDate():((d.getUTCDay()+6)%7)+1)!==dia)return []
+ const atual=periodoMeta(data,agenda.frequencia)
+ const anterior=new Date(atual.inicio+'T00:00:00Z');anterior.setUTCDate(anterior.getUTCDate()-1)
+ const periodo=periodoMeta(anterior.toISOString().slice(0,10),agenda.frequencia)
+ return [...new Set(agenda.destinatarios)].filter(id=>autorizados.some(a=>a.empresaId===agenda.empresaId&&a.usuarioId===id&&a.ativo&&a.podeReceberRelatorioGeral)).map(usuarioId=>({empresaId:agenda.empresaId,usuarioId,frequencia:agenda.frequencia,periodo,chave:JSON.stringify([agenda.empresaId,agenda.frequencia,periodo.inicio,usuarioId])})).filter(e=>!jaEntregues.has(e.chave))
+}
