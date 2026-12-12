@@ -1,3 +1,7 @@
+## 2026-12-12 — Envio dos relatórios de metas
+
+Ligar o outbox ao WhatsApp existente (lib/whatsappServer.ts: canal conectado + telefone em usuarios.whatsapp), com confirmação explícita no primeiro envio; marcar estado enviado/falha.
+
 ## 2026-12-12 — Metas comerciais
 
 Próximo: meta geral da empresa e por equipe, atribuição de vendedor no pedido de orçamento (hoje só via obra_responsavel_comercial), PDF, destinatários/agenda e gateway WhatsApp (somente após homologação). Link no menu da Central Comercial ainda não adicionado.
