@@ -1,8 +1,8 @@
 'use client'
 
 import { useState } from 'react'
-import { painelMetas, prepararGravacaoMeta, periodoMeta } from '@/lib/metasComerciais'
-import type { AtorMetas, ConfigMeta, DadosMetasEmpresa, FrequenciaMeta, IndicadorMeta, AlvosMeta } from '@/lib/metasComerciais'
+import { painelMetas, prepararGravacaoMeta, periodoMeta, relatorioGeralMetas, configurarAgendaMetas, entregasMetas } from '@/lib/metasComerciais'
+import type { AtorMetas, ConfigMeta, DadosMetasEmpresa, FrequenciaMeta, IndicadorMeta, AlvosMeta, AgendaMetas } from '@/lib/metasComerciais'
 
 const empresaId='demo-esquadrifacio'
 const referencia='2026-12-11'
@@ -26,6 +26,10 @@ export default function MetasPreview(){
  const [perfil,setPerfil]=useState('master')
  const [configs,setConfigs]=useState(inicial)
  const [erro,setErro]=useState('')
+ const [agendas,setAgendas]=useState<AgendaMetas[]>([])
+ const autorizados=['Diretoria','Gerência comercial'].map(usuarioId=>({empresaId,usuarioId,ativo:true,podeReceberRelatorioGeral:true}))
+ const agenda=agendas.find(a=>a.frequencia===frequencia)
+ const geral=perfil==='master'?relatorioGeralMetas(master,membros,configs,dados,frequencia,referencia):null
  const ator:AtorMetas=perfil==='master'?master:{empresaId,usuarioId:'demo-vendedor',papel:'vendedor',vendedorId:perfil}
  const painel=painelMetas(ator,membros,configs,dados,frequencia,referencia)
  return <main className="min-h-screen bg-slate-50 p-4 text-slate-900 md:p-8">
@@ -36,6 +40,15 @@ export default function MetasPreview(){
    <p className="self-center text-sm text-slate-600">{painel.periodo.inicio} a {painel.periodo.fim} · posição em {referencia}</p>
   </div>
   {erro&&<p role="alert" className="mb-4 text-red-700">{erro}</p>}
+  {geral&&<section className="mb-5 rounded-xl bg-white p-5 shadow-sm"><h2 className="mb-3 text-xl font-bold">Relatório geral · equipe</h2><div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">{geral.totais.map(t=><article key={t.indicador} className="rounded border p-3"><p>{rotulos[t.indicador]}</p><p className="text-xl font-bold">{fmt(t.indicador,t.realTotal)}</p><p className="text-sm">Meta: {fmt(t.indicador,t.meta)} · {t.percentual===null?'—':t.percentual.toFixed(1)+'%'}</p><p className="text-xs text-slate-600">{t.vendedoresSemMeta} sem meta; percentual considera apenas vendedores com meta.</p></article>)}</div></section>}
+  {perfil==='master'&&<section className="mb-5 rounded-xl bg-white p-5 shadow-sm"><h2 className="text-xl font-bold">Envio programado · simulação</h2><p className="text-sm text-slate-600">Relatório do período anterior encerrado. Nenhum envio real.</p>
+   <form key={frequencia} className="mt-3 grid gap-3" onSubmit={e=>{e.preventDefault();const f=new FormData(e.currentTarget);try{const nova=configurarAgendaMetas(master,autorizados,{frequencia,dia:Number(f.get('dia')),horario:String(f.get('horario')),destinatarios:f.getAll('dest').map(String),ativo:f.get('ativo')==='on'});setAgendas(prev=>[...prev.filter(a=>a.frequencia!==frequencia),nova]);setErro('')}catch(err){setErro(err instanceof Error?err.message:'Agenda inválida')}}}>
+    <label>Dia {frequencia==='semanal'?'(1 = segunda, 7 = domingo)':'do mês'} <input className="rounded border p-2" name="dia" type="number" min={1} max={frequencia==='semanal'?7:31} defaultValue={agenda?.dia??1} required/></label>
+    <label>Horário de São Paulo <input className="rounded border p-2" name="horario" type="time" defaultValue={agenda?.horario??'08:00'} required/></label>
+    <fieldset><legend>Destinatários fictícios autorizados</legend>{autorizados.map(a=><label key={a.usuarioId} className="mr-4 inline-flex gap-2"><input type="checkbox" name="dest" value={a.usuarioId} defaultChecked={agenda?.destinatarios.includes(a.usuarioId)??true}/>{a.usuarioId}</label>)}</fieldset>
+    <label><input type="checkbox" name="ativo" defaultChecked={agenda?.ativo??true}/> Ativar simulação</label><button className="w-fit rounded bg-teal-700 px-4 py-2 text-white">Salvar agenda de teste</button>
+   </form>{agenda&&<p className="mt-3 text-sm">Agenda {agenda.ativo?'ativa':'inativa'} · {agenda.destinatarios.join(', ')} · entregas previstas na data de referência: {entregasMetas(agenda,autorizados,referencia,'23:59',new Set()).length}</p>}
+  </section>}
   {painel.linhas.map(l=><section key={l.vendedorId} className="mb-5 rounded-2xl bg-white p-5 shadow-sm">
    <h2 className="mb-4 text-xl font-bold">{l.vendedorId}</h2>
    <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">{l.indicadores.map(i=><article key={i.indicador} className="rounded-xl border border-slate-200 p-4"><p className="text-sm text-slate-600">{rotulos[i.indicador]}</p><p className="mt-2 text-2xl font-bold">{fmt(i.indicador,i.real)}</p><p className="text-sm">Meta: {fmt(i.indicador,i.meta)}</p><progress className="my-2 w-full accent-teal-600" max={100} value={Math.min(100,i.percentual??0)}/><p className="text-sm">{i.percentual===null?'—':i.percentual.toFixed(1)+'%'} · {status[i.status]}</p></article>)}</div>
