@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import {consolidarMetas,progressoMeta,periodoMeta,avaliarMetas,prepararGravacaoMeta,listarConfiguracoesMetas} from '../lib/metasComerciais.ts'
+import {consolidarMetas,progressoMeta,periodoMeta,avaliarMetas,prepararGravacaoMeta,listarConfiguracoesMetas,painelMetas} from '../lib/metasComerciais.ts'
 const p={inicio:'2026-12-01',fim:'2026-12-31'}
 const data='2026-12-05'
 const v={id:'v',vendedorId:'g',data,salva:true,foto:true,gps:false,endereco:'Rua A'}
@@ -54,3 +54,12 @@ assert.equal(listarConfiguracoesMetas(vendedor,outros).length,1)
 const copia=listarConfiguracoesMetas(vendedor,outros)[0];copia.alvos.visitas=999
 assert.equal(cfg.alvos.visitas,20)
 console.log('PASS: configuração individual, revisão e isolamento de empresa/vendedor.')
+
+const dados={visitas:[{...v,data:'2026-12-08',empresaId:'a'},{...v,data:'2026-12-08',empresaId:'b'},{...v,id:'future',data:'2026-12-12',empresaId:'a'}],orcamentos:[{...o,data:'2026-12-08',empresaId:'a'}],vendas:[{...s,data:'2026-12-08',empresaId:'a'}]}
+const membros2=[...membros,{empresaId:'a',vendedorId:'f',ativo:true}]
+const pg=painelMetas(vendedor,membros2,outros,dados,'semanal','2026-12-09')
+assert.equal(pg.linhas.length,1)
+assert.equal(pg.linhas[0].real.visitas,1)
+assert.equal(pg.linhas[0].indicadores[0].meta,20)
+assert.equal(painelMetas(master,membros2,outros,dados,'semanal','2026-12-09').linhas.length,2)
+console.log('PASS: painel por vendedor, tenant e corte temporal.')
