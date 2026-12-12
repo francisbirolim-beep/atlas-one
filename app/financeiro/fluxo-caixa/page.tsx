@@ -84,6 +84,7 @@ export default function FluxoCaixaPage(){
    <div className="flex flex-wrap gap-2">
     <Link href="/financeiro/contas-pagar" className={classes}>Contas a Pagar</Link>
     <Link href="/financeiro/contas-receber" className={classes}>Contas a Receber</Link>
+    <Link href="/financeiro/inadimplencia" className={classes}>Inadimplência</Link>
     <button className={classes} disabled={loading} onClick={()=>void carregar()}><RefreshCw size={16} className={'inline mr-1 '+(loading?'animate-spin':'')}/>Atualizar</button>
    </div>
   </header>
