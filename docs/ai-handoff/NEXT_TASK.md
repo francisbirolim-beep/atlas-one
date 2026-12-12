@@ -1,3 +1,11 @@
+## 2026-12-12 — Metas comerciais
+
+Próximo: meta geral da empresa e por equipe, atribuição de vendedor no pedido de orçamento (hoje só via obra_responsavel_comercial), PDF, destinatários/agenda e gateway WhatsApp (somente após homologação). Link no menu da Central Comercial ainda não adicionado.
+
+## 2026-12-11 — Metas comerciais #1177
+
+Integrar fontes autorizadas, cadastro de metas e destinatários, agenda, PDF e gateway; homologar e executar release:check antes de PR/publicação. Não enviar WhatsApp real automaticamente.
+
 ## 2026-11-25 — Validar e integrar comercial exclusivo de contramarcos
 
 1. Branch feat/contramarco-comercial-20261125: atualizar com main, revisar diff e executar release check; homologação PostgreSQL local e interface Chromium simulada já executadas. Criar/recuperar ambiente Supabase completo para validar migrations, API, storage, permissões e catálogo real sem escrever na produção.

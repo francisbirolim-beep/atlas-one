@@ -1,3 +1,11 @@
+## 2026-12-12 — Metas comerciais reais (sobre #1178)
+
+Funcionando em código (branch, NÃO publicado): tabelas metas_comerciais_config/auditoria + função de gravação atômica (migration 20261212221100, já aplicada no Supabase; rollback no cabeçalho do arquivo), adaptador lib/metasSupabase.ts com dados reais (prospecções com foto, orçamentos enviado/vendido com valor_estimado, vendas confirmadas), rota /api/comercial/metas e tela /crm/metas. Atribuição de orçamento/venda depende de obra_responsavel_comercial (hoje vazia: aparece sem vendedor). Não implementado: WhatsApp, PDF, agenda real, destinatários, metas gerais da empresa/equipe.
+
+## 2026-12-11 — Metas comerciais #1177
+
+Motor puro inicial em lib/metasComerciais.ts; testes Node 24 aprovados. Sem tela, banco, integração ou envio; não publicado.
+
 ## 2026-11-25 — Contramarcos: comercial independente e identificação da obra (LOCAL, NÃO PUBLICADO)
 
 - Branch isolada feat/contramarco-comercial-20261125 baseada em a4f0e96f (preserva prospecção, Kanban e alertas recentes). Reaproveita os ajustes de identificação da obra, GPS sob ação do usuário, fotos privadas, relatório e múltiplas medições.
