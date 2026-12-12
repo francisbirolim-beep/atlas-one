@@ -71,6 +71,8 @@ export default function MetasReal() {
     {erro && <p role="alert" className="mb-3 rounded bg-red-50 p-3 text-red-700">{erro}</p>}
     {msg && <p className="mb-3 rounded bg-emerald-50 p-3 text-emerald-800">{msg}</p>}
     {carregando && <p>Carregando…</p>}
+    {painel && <MetaGeral chamar={chamar} frequencia={frequencia} referencia={referencia} />}
+    <p className="mb-3 text-xs text-slate-600">Dica: metas de vendas valem para o período Mensal; metas de visitas (prospecção) e orçamentos, para o período Semanal. Troque o período acima para configurar cada um.</p>
     <p className="mb-3 text-xs text-slate-600">Visitas contam prospecções com foto e localização/endereço. Orçamentos contam status enviado/vendido com valor. Vendas sem vínculo de vendedor confirmado ficam sem atribuição (nenhum número é inventado).</p>
     {painel?.linhas.map(l => <section key={l.vendedorId} className="mb-4 rounded-2xl bg-white p-4 shadow-sm">
       <h2 className="mb-3 text-lg font-bold">{nomes[l.vendedorId] || l.vendedorId}</h2>
@@ -145,5 +147,29 @@ function RelatoriosAgenda({ chamar }: { chamar: (u: string, i?: RequestInit) => 
     </div>
     {aviso && <p className="mt-2 text-sm">{aviso}</p>}
     {cfg.envios.length > 0 && <div className="mt-3"><h3 className="text-sm font-semibold">Últimas mensagens geradas</h3>{cfg.envios.map(x => <details key={x.chave} className="mt-1 rounded border p-2"><summary className="text-sm">{nome(x.usuario_id)} · {x.tipo}{x.teste ? ' · teste' : ''} · {x.data} · {x.estado === 'pendente_canal' ? 'não enviada' : x.estado}</summary><pre className="whitespace-pre-wrap text-xs">{x.conteudo}</pre></details>)}</div>}
+  </section>
+}
+
+function MetaGeral({ chamar, frequencia, referencia }: { chamar: (u: string, i?: RequestInit) => Promise<any>; frequencia: FrequenciaMeta; referencia: string }) { // eslint-disable-line @typescript-eslint/no-explicit-any
+  const [g, setG] = useState<{ inicio: string; alvos: AlvosMeta; revisao: number } | null>(null)
+  const [aviso, setAviso] = useState('')
+  const carregar = useCallback(async () => { try { setG(await chamar(`/api/comercial/metas/geral?frequencia=${frequencia}&referencia=${referencia}`)) } catch (e) { setAviso(e instanceof Error ? e.message : 'Falha') } }, [chamar, frequencia, referencia])
+  useEffect(() => { carregar() }, [carregar])
+  if (!g) return aviso ? <p className="mb-3 text-sm text-red-700">{aviso}</p> : null
+  async function salvar(f: FormData) {
+    const alvos: AlvosMeta = {}
+    for (const k of chaves) { const raw = String(f.get(k) ?? '').trim(); if (raw) alvos[k] = moeda(k) ? Math.round(Number(raw) * 100) : Math.round(Number(raw)) }
+    try { await chamar('/api/comercial/metas/geral', { method: 'POST', body: JSON.stringify({ frequencia, inicio: g!.inicio, alvos, revisaoEsperada: g!.revisao }) }); setAviso('Meta geral salva.'); carregar() }
+    catch (e) { setAviso(e instanceof Error ? e.message : 'Erro ao salvar') }
+  }
+  return <section className="mb-4 rounded-2xl bg-white p-4 shadow-sm">
+    <h2 className="text-lg font-bold">Meta geral da empresa · {frequencia === 'mensal' ? 'mensal' : 'semanal'}</h2>
+    <p className="text-sm text-slate-600">Independente da soma das metas por vendedor. O relatório gerencial usa esta meta.</p>
+    <form key={frequencia + g.inicio + g.revisao} className="mt-3" onSubmit={e => { e.preventDefault(); salvar(new FormData(e.currentTarget)) }}>
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-5">{chaves.map(k => <label key={k} className="grid gap-1 text-sm">{rotulos[k]}{moeda(k) ? ' (R$)' : ''}
+        <input className="rounded border p-2" name={k} type="number" inputMode={moeda(k) ? 'decimal' : 'numeric'} min="0" step={moeda(k) ? '0.01' : '1'} defaultValue={g.alvos[k] === undefined ? '' : g.alvos[k]! / (moeda(k) ? 100 : 1)} /></label>)}</div>
+      <button className="mt-3 min-h-11 rounded-lg bg-teal-700 px-4 py-2 font-semibold text-white">Salvar meta geral</button>
+      {aviso && <span className="ml-3 text-sm">{aviso}</span>}
+    </form>
   </section>
 }

@@ -1,9 +1,31 @@
 import { supabaseAdmin as db } from '@/lib/supabaseAdmin'
+import { periodoMeta, type AlvosMeta, type FrequenciaMeta, type IndicadorMeta } from '@/lib/metasComerciais'
 import type { ConfigMeta, DadosMetasEmpresa, MembroMetas, Periodo, RepositorioMetas, VinculoVendedorMetas } from '@/lib/metasComerciais'
 
 // vendedorId = id do usuário (usuarios.id). Dados reais; falha de consulta nunca vira zero.
 const centavos = (v: unknown) => { const n = Math.round(Number(v) * 100); if (!Number.isFinite(n) || n < 0) throw Error('Valor inválido'); return n }
 const diaSP = (iso: string) => new Date(Date.parse(iso) - 3 * 3600_000).toISOString().slice(0, 10)
+
+// Meta geral da empresa: mesma tabela, vendedor_id nulo (uuid zero), independente da soma das individuais.
+export const GERAL_ID = '00000000-0000-0000-0000-000000000000'
+const CHAVES: IndicadorMeta[] = ['visitas', 'orcamentos', 'vendas', 'valorOrcado', 'valorVendido']
+export async function lerMetaGeral(empresaId: string, frequencia: FrequenciaMeta, referencia: string) {
+  const inicio = periodoMeta(referencia, frequencia).inicio
+  const r = await db.from('metas_comerciais_config').select('alvos,revisao').eq('empresa_id', empresaId).eq('vendedor_id', GERAL_ID).eq('frequencia', frequencia).eq('inicio', inicio).maybeSingle()
+  if (r.error) throw Error('Meta geral indisponível')
+  return { inicio, alvos: (r.data?.alvos ?? {}) as AlvosMeta, revisao: (r.data?.revisao ?? 0) as number }
+}
+export async function salvarMetaGeral(empresaId: string, usuarioId: string, e: { frequencia: FrequenciaMeta; inicio: string; alvos: Record<string, unknown>; revisaoEsperada: number }) {
+  if (!['semanal', 'mensal'].includes(e.frequencia) || periodoMeta(e.inicio, e.frequencia).inicio !== e.inicio) throw Error('Entrada inválida')
+  const alvos: AlvosMeta = {}
+  for (const [k, v] of Object.entries(e.alvos)) { if (!CHAVES.includes(k as IndicadorMeta) || !Number.isSafeInteger(v) || (v as number) < 0) throw Error('Entrada inválida'); alvos[k as IndicadorMeta] = v as number }
+  if (!Object.keys(alvos).length) throw Error('Informe ao menos uma meta')
+  const atual = await lerMetaGeral(empresaId, e.frequencia, e.inicio)
+  if (atual.revisao !== e.revisaoEsperada) throw Error('Conflito de revisão')
+  const r = await db.rpc('metas_comerciais_gravar', { p_empresa: empresaId, p_vendedor: GERAL_ID, p_frequencia: e.frequencia, p_inicio: e.inicio, p_alvos: alvos, p_revisao: atual.revisao + 1, p_revisao_esperada: e.revisaoEsperada, p_usuario: usuarioId })
+  if (r.error) throw Error('Gravação indisponível')
+  if (r.data !== true) throw Error('Conflito de revisão')
+}
 
 export const repositorioMetasSupabase: RepositorioMetas = {
   async listarMembros(empresaId): Promise<MembroMetas[]> {
@@ -12,7 +34,7 @@ export const repositorioMetasSupabase: RepositorioMetas = {
     return (r.data || []).map(u => ({ empresaId, vendedorId: u.id as string, ativo: true }))
   },
   async listarConfigs(empresaId, vendedorId): Promise<ConfigMeta[]> {
-    let q = db.from('metas_comerciais_config').select('*').eq('empresa_id', empresaId)
+    let q = db.from('metas_comerciais_config').select('*').eq('empresa_id', empresaId).neq('vendedor_id', GERAL_ID)
     if (vendedorId) q = q.eq('vendedor_id', vendedorId)
     const r = await q
     if (r.error) throw Error('Metas indisponíveis')

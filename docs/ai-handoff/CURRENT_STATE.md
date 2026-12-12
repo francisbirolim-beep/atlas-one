@@ -1,3 +1,7 @@
+## 2026-12-12 — Meta geral da empresa
+
+Meta geral cadastrável em /crm/metas (mesma tabela metas_comerciais_config com vendedor_id = uuid zero, independente das individuais; rota /api/comercial/metas/geral, só Master, com auditoria). O PDF gerencial usa a meta geral cadastrada e cai na soma das individuais só onde faltar.
+
 ## 2026-12-12 — PDFs de metas e envio ao Master
 
 lib/metasPdf.ts reproduz os PDFs aprovados (individual e gerencial) com dados reais; lib/metasPdfEnvio.ts gera e, só por ação do Master com confirmação, envia os PDFs ao WhatsApp do PRÓPRIO Master pelo canal conectado (fluxo de atendimento existente). Envio automático aos vendedores NÃO implementado. Meta geral da empresa ainda não cadastrada (usa soma das individuais).

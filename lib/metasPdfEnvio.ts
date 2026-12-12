@@ -1,7 +1,7 @@
 import { supabaseAdmin as db } from '@/lib/supabaseAdmin'
 import type { UsuarioTenant } from '@/lib/tenantServer'
 import { painelMetas, periodoMeta, relatorioGeralMetas, type AtorMetas, type IndicadorMeta } from '@/lib/metasComerciais'
-import { consultarDadosMetas, repositorioMetasSupabase } from '@/lib/metasSupabase'
+import { consultarDadosMetas, lerMetaGeral, repositorioMetasSupabase } from '@/lib/metasSupabase'
 import { enviarMidiaWhatsApp, iniciarConversaWhatsApp, normalizarTelefone } from '@/lib/whatsappServer'
 import { agoraSP } from '@/lib/metasRelatoriosServer'
 import { mesNome, pdfGerencial, pdfIndividual, periodoCurto, type ItemMeta } from '@/lib/metasPdf'
@@ -31,9 +31,13 @@ export async function gerarPdfsMetas(empresaId: string, instante = new Date()): 
     const i = p.linhas.find(l => l.vendedorId === id)?.indicadores.find(x => x.indicador === k)
     return i ? { rotulo, real: i.real, meta: i.meta, dinheiro: k === 'valorVendido', unidade } : undefined
   }
-  const total = (g: typeof gs, k: IndicadorMeta, rotulo: string, unidade: string): ItemMeta => {
+  const [gerSem, gerMes] = await Promise.all([lerMetaGeral(empresaId, 'semanal', data), lerMetaGeral(empresaId, 'mensal', data)])
+  let usouSoma = false
+  const total = (g: typeof gs, k: IndicadorMeta, rotulo: string, unidade: string, ger: { alvos: Partial<Record<IndicadorMeta, number>> }): ItemMeta => {
     const t = g.totais.find(x => x.indicador === k)!
-    return { rotulo, real: t.realTotal, meta: t.meta, dinheiro: k === 'valorVendido', unidade }
+    const cadastrada = ger.alvos[k]
+    if (cadastrada === undefined && t.meta !== null) usouSoma = true
+    return { rotulo, real: t.realTotal, meta: cadastrada ?? t.meta, dinheiro: k === 'valorVendido', unidade }
   }
   const dataHora = dataHoraSP(instante), semTxt = periodoCurto(sem.inicio, sem.fim), mesTxt = mesNome(data)
   const comMeta = (id: string) => [ps, pm].some(p => p.linhas.find(l => l.vendedorId === id)?.indicadores.some(i => i.meta !== null))
@@ -46,9 +50,9 @@ export async function gerarPdfsMetas(empresaId: string, instante = new Date()): 
   if (aValidar > 0) acoes.push('Validar vendas sem vendedor confirmado antes de contabilizar na meta.')
   const stamp = data.replace(/-/g, '')
   saida.push({ tipo: 'gerencial', nome: 'Relatório gerencial', arquivo: `metas-gerencial-${stamp}.pdf`, bytes: pdfGerencial({
-    dataHora, mes: mesTxt, semana: semTxt, vendas: total(gm, 'valorVendido', 'Vendas', ''), aValidarCentavos: aValidar,
-    visitas: total(gs, 'visitas', 'Visitas', 'visitas'), orcamentos: total(gs, 'orcamentos', 'Orçamentos', 'orçamentos'), vendedores, acoes,
-    notaMeta: 'Meta geral = soma das metas individuais (meta geral da empresa ainda não cadastrada).' }) })
+    dataHora, mes: mesTxt, semana: semTxt, vendas: total(gm, 'valorVendido', 'Vendas', '', gerMes), aValidarCentavos: aValidar,
+    visitas: total(gs, 'visitas', 'Visitas', 'visitas', gerSem), orcamentos: total(gs, 'orcamentos', 'Orçamentos', 'orçamentos', gerSem), vendedores, acoes,
+    notaMeta: usouSoma ? 'Onde a meta geral não foi cadastrada, usa a soma das metas individuais.' : '' }) })
   for (const m of ativos) {
     const nome = nomes.get(m.vendedorId) || 'Vendedor'
     saida.push({ tipo: 'individual', nome, arquivo: `metas-${nome.toLowerCase().normalize('NFD').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')}-${stamp}.pdf`, bytes: pdfIndividual({
