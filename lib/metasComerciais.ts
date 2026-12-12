@@ -176,3 +176,14 @@ export function restaurarMetasDemo(raw:string|null,ator:AtorMetas,membros:readon
   return {versao:1,configs,agendas}
  }catch{return null}
 }
+
+export type EntregaMetas = ReturnType<typeof entregasMetas>[number]
+export type RegistroEntregaMetas={chave:string;empresaId:string;usuarioId:string;frequencia:FrequenciaMeta;periodo:Periodo;estado:'simulada';relatorio:ReturnType<typeof relatorioGeralMetas>}
+// Homologação exclusivamente: gera relatório do período encerrado e registra uma
+// entrega simulada por destinatário. Não chama provedores, não envia mensagens.
+export function simularEnvioMetas(ator:AtorMetas,agenda:AgendaMetas,autorizados:readonly DestinatarioMetas[],membros:readonly MembroMetas[],configs:readonly ConfigMeta[],dados:DadosMetasEmpresa,data:string,hora:string,historico:readonly RegistroEntregaMetas[]):RegistroEntregaMetas[]{
+ validarAtorMetas(ator)
+ if(ator.papel!=='master'||ator.empresaId!==agenda.empresaId)throw Error('Acesso negado')
+ const chaves=new Set(historico.filter(h=>h.empresaId===ator.empresaId).map(h=>h.chave))
+ return entregasMetas(agenda,autorizados,data,hora,chaves).map(e=>({...e,estado:'simulada',relatorio:relatorioGeralMetas(ator,membros,configs,dados,e.frequencia,e.periodo.fim)}))
+}
