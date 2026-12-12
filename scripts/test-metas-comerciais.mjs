@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import {consolidarMetas,progressoMeta,periodoMeta,avaliarMetas} from '../lib/metasComerciais.ts'
+import {consolidarMetas,progressoMeta,periodoMeta,avaliarMetas,prepararGravacaoMeta,listarConfiguracoesMetas} from '../lib/metasComerciais.ts'
 const p={inicio:'2026-12-01',fim:'2026-12-31'}
 const data='2026-12-05'
 const v={id:'v',vendedorId:'g',data,salva:true,foto:true,gps:false,endereco:'Rua A'}
@@ -33,3 +33,24 @@ assert.equal(avaliarMetas(real,{visitas:20},semana,'2026-12-13')[0].status,'nao_
 assert.equal(avaliarMetas(real,{visitas:5},semana,'2026-12-13')[0].status,'atingida')
 assert.equal(avaliarMetas(real,{},semana,'2026-12-13')[0].status,'sem_meta')
 console.log('PASS: períodos semanais/mensais e alertas de ritmo.')
+
+const master={empresaId:'a',usuarioId:'m',papel:'master'}
+const vendedor={empresaId:'a',usuarioId:'u',papel:'vendedor',vendedorId:'g'}
+const membros=[{empresaId:'a',vendedorId:'g',ativo:true},{empresaId:'b',vendedorId:'x',ativo:true}]
+const entrada={vendedorId:'g',frequencia:'semanal',inicio:'2026-12-07',alvos:{visitas:20,valorVendido:100000},revisaoEsperada:0}
+const cfg=prepararGravacaoMeta(master,membros,[],entrada)
+assert.equal(cfg.revisao,1)
+assert.equal(cfg.empresaId,'a')
+assert.equal(prepararGravacaoMeta(master,membros,[cfg],{...entrada,revisaoEsperada:1}).revisao,2)
+assert.throws(()=>prepararGravacaoMeta(master,membros,[cfg],entrada),/revisão/)
+assert.throws(()=>prepararGravacaoMeta(vendedor,membros,[],entrada),/Acesso/)
+assert.throws(()=>prepararGravacaoMeta(master,membros,[],{...entrada,vendedorId:'x'}),/Acesso/)
+assert.throws(()=>prepararGravacaoMeta(master,membros,[],{...entrada,inicio:'2026-12-08'}),/Início/)
+assert.throws(()=>prepararGravacaoMeta(master,membros,[],{...entrada,alvos:{visitas:-1}}),/Alvo/)
+assert.throws(()=>prepararGravacaoMeta(master,membros,[],{...entrada,alvos:{invalido:1}}),/Alvo/)
+const outros=[cfg,{...cfg,vendedorId:'f'},{...cfg,empresaId:'b'}]
+assert.equal(listarConfiguracoesMetas(master,outros).length,2)
+assert.equal(listarConfiguracoesMetas(vendedor,outros).length,1)
+const copia=listarConfiguracoesMetas(vendedor,outros)[0];copia.alvos.visitas=999
+assert.equal(cfg.alvos.visitas,20)
+console.log('PASS: configuração individual, revisão e isolamento de empresa/vendedor.')
