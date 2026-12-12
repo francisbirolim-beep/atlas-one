@@ -8,7 +8,7 @@ function modulo(path, deps) {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2021 },
   }).outputText
   const exports = {}
-  vm.runInNewContext(code, { exports, console, require(name) {
+  vm.runInNewContext(code, { exports, console, process, require(name) {
     assert.ok(Object.hasOwn(deps,name), 'Dependência isolada: '+name)
     return deps[name]
   } })
@@ -46,6 +46,8 @@ function fixture() {
   const {GET}=modulo('app/api/financeiro/recibo/route.ts',{
     'next/server':{NextResponse:{json:(json,opts)=>({status:opts?.status||200,json})}},
     'node:crypto':require('node:crypto'),'@/lib/supabaseAdmin':{supabaseAdmin},
+    // A rota passou a criar o próprio cliente sem cache (f0ff3f78); a fixture o substitui.
+    '@supabase/supabase-js':{createClient:()=>supabaseAdmin},
     '@/lib/comprasServer':{autenticarCompras:async()=>({id:uid(9),role:'financeiro',empresa_id:empresa})},
     '@/lib/acessoUsuarioServer':{usuarioPodeAcaoServer:async p=>p.setorId==='financeiro'&&p.acaoId==='financeiro.contas_receber.recibo'},
     '@/lib/financeiroRecibos':modulo('lib/financeiroRecibos.ts',{}),
