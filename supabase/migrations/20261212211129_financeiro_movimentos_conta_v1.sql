@@ -1,7 +1,3 @@
-SET LOCAL lock_timeout = '3s';
-SET LOCAL statement_timeout = '45s';
--- Aditiva. Movimentos avulsos de conta (tarifas, juros, aportes) e transferencias entre contas.
--- Nao tocam Contas a Pagar/Receber nem baixas existentes. Rollback: remover esta tabela.
 CREATE TABLE IF NOT EXISTS public.financeiro_movimentos_conta (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   empresa_id uuid NOT NULL REFERENCES public.empresas(id),
