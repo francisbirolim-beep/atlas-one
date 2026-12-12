@@ -273,3 +273,21 @@ export async function atenderMetas(req:Request,deps:DependenciasHttpMetas):Promi
   }
  }catch{return resposta(500,{erro:'Falha interna'})}
 }
+
+export interface RepositorioAgendaMetas {
+ listarDestinatarios(empresaId:string):Promise<DestinatarioMetas[]>
+ listarAgendas(empresaId:string):Promise<AgendaMetas[]>
+ gravarAgenda(agenda:AgendaMetas):Promise<void>
+}
+export async function salvarAgendaAutorizada(ator:AtorMetas,repo:RepositorioAgendaMetas,entrada:Omit<AgendaMetas,'empresaId'>){
+ validarAtorMetas(ator)
+ if(ator.papel!=='master')throw Error('Acesso negado')
+ const agenda=configurarAgendaMetas(ator,await repo.listarDestinatarios(ator.empresaId),entrada)
+ await repo.gravarAgenda(agenda)
+ return agenda
+}
+export async function consultarAgendasAutorizadas(ator:AtorMetas,repo:RepositorioAgendaMetas){
+ validarAtorMetas(ator)
+ if(ator.papel!=='master')throw Error('Acesso negado')
+ return (await repo.listarAgendas(ator.empresaId)).filter(a=>a.empresaId===ator.empresaId)
+}
