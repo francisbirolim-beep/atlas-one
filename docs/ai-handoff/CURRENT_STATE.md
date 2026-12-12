@@ -1,3 +1,7 @@
+## 2026-12-11 — Metas comerciais #1177
+
+Motor puro inicial em lib/metasComerciais.ts; testes Node 24 aprovados. Sem tela, banco, integração ou envio; não publicado.
+
 ## 2026-11-25 — Contramarcos: comercial independente e identificação da obra (LOCAL, NÃO PUBLICADO)
 
 - Branch isolada feat/contramarco-comercial-20261125 baseada em a4f0e96f (preserva prospecção, Kanban e alertas recentes). Reaproveita os ajustes de identificação da obra, GPS sob ação do usuário, fotos privadas, relatório e múltiplas medições.

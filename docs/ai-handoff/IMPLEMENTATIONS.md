@@ -1,3 +1,7 @@
+## 2026-12-11 — Metas comerciais #1177
+
+Implementação inicial #1177: cálculo, filtros por vendedor, deduplicação, visitas GPS/endereço com foto, conversões e progresso; testes unitários aprovados.
+
 ## 2026-11-25 — Orçamento e registro de venda exclusiva de contramarcos (LOCAL)
 
 Criar/importar posições, reutilizar rascunho ao conferir a medição, receita técnica e consumo líquido, catálogo com fotos, preço unitário informado, proposta A4, aceite, registro comercial e cancelamento motivado; isolamento/versão, testes PGlite e Chromium simulados. Migrations não aplicadas. Integração nativa de financeiro/produção e homologação Supabase real pendentes.
