@@ -604,4 +604,5 @@ Branch feat/wvetro-validacao-por-item-20261016. Cada esquadria importada no Kanb
 ## 2026-12-12 — Prospecção: painel semanal de visitas
 - Módulo de prospecção já existia (Kanban, agenda, mapa, fotos, conversão com vendedor responsável em obra_responsavel_comercial, relatório). Não foi criado CRM paralelo.
 - Adicionado `components/prospeccao/PainelVisitasSemana.tsx` em /prospeccao: visitas válidas da semana do usuário (mesmo motor de /crm/metas: foto + GPS/endereço) vs meta inicial 20. Sem migration. Rollback: reverter o PR.
-- Pendente: meta semanal configurável a partir de /crm/metas; criar orçamento direto a partir da prospecção convertida; separar visita agendada x realizada no painel.
+- Meta semanal lida de metas_comerciais_config (padrão 20); painel mostra visitas agendadas da semana x realizadas; botão 'Criar orçamento' (abre /orcamento-rapido com cliente e obra) na prospecção convertida.
+- Pendente: homologação em aparelhos reais; publicação na Vercel.
