@@ -15,3 +15,6 @@
 - API /api/financeiro/classificar-receita (Master, auditada). Pagamentos reutilizam a classificação existente (lancamentos-manuais, operação classificar).
 - Fluxo de Caixa: seletor "Classificar..." nas baixas realizadas e card "Resultado por grupo (caixa)". Regime de caixa, não competência; estoque, investimento e transferência ficam fora do resultado.
 - Nota: o PR #1186 foi mesclado vazio por falha de push; o conteúdo do PR 2 segue junto com o PR 3 neste PR.
+
+## Inadimplência (consulta)
+- /financeiro/inadimplencia + GET /api/financeiro/inadimplencia: títulos a receber vencidos com saldo, faixas 1-30/31-60/61-90/90+, por cliente. Só Master, só leitura, sem migration.

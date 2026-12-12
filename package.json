@@ -37,6 +37,7 @@
     "test:permissoes-regra-master": "node scripts/test-permissoes-modelo-master-20261024.cjs && node scripts/test-permissoes-hierarquia-20261024.cjs && node scripts/test-permissoes-contextuais.cjs",
     "test:financeiro-contas-bancarias": "node scripts/test-financeiro-contas-bancarias.cjs",
     "test:financeiro-movimentos-conta": "node scripts/test-financeiro-movimentos-conta.cjs",
+    "test:financeiro-inadimplencia": "node scripts/test-financeiro-inadimplencia.cjs",
     "test:cliente360-permissoes": "node scripts/test-cliente360-permissoes.cjs",
     "test:clientes-unificacao": "node scripts/test-clientes-unificacao-segura.cjs",
     "test:ia-relatorios": "node scripts/test-ia-relatorios-permissoes.cjs",
