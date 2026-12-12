@@ -311,3 +311,29 @@ export async function consultarAgendasAutorizadas(ator:AtorMetas,repo:Repositori
  if(ator.papel!=='master')throw Error('Acesso negado')
  return (await repo.listarAgendas(ator.empresaId)).filter(a=>a.empresaId===ator.empresaId)
 }
+
+export interface RepositorioFilaMetas {
+ // Inserção atômica por chave, devolve false se já existir.
+ registrarSeNovo(registro:RegistroEntregaMetas):Promise<boolean>
+}
+export async function executarRelatoriosTeste(ator:AtorMetas,repo:RepositorioMetas&RepositorioAgendaMetas&RepositorioFilaMetas,consultarDados:(empresaId:string,periodo:Periodo)=>Promise<DadosMetasEmpresa>,instante:Date){
+ validarAtorMetas(ator)
+ if(ator.papel!=='master')throw Error('Acesso negado')
+ if(!Number.isFinite(instante.getTime()))throw Error('Data inválida')
+ const partes=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Sao_Paulo',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(instante)
+ const p=(tipo:string)=>partes.find(x=>x.type===tipo)!.value
+ const data=p('year')+'-'+p('month')+'-'+p('day'),hora=p('hour')+':'+p('minute')
+ const agendas=await consultarAgendasAutorizadas(ator,repo)
+ const autorizados=await repo.listarDestinatarios(ator.empresaId)
+ const novos:RegistroEntregaMetas[]=[]
+ for(const agenda of agendas){
+  const entregas=entregasMetas(agenda,autorizados,data,hora,new Set())
+  if(!entregas.length)continue
+  const [membros,configs,dados]=await Promise.all([repo.listarMembros(ator.empresaId),consultarMetasAutorizadas(ator,repo),consultarDados(ator.empresaId,entregas[0].periodo)])
+  const atuais=await repo.listarDestinatarios(ator.empresaId)
+  for(const registro of simularEnvioMetas(ator,agenda,atuais,membros,configs,dados,data,hora,[])){
+   if(await repo.registrarSeNovo(registro))novos.push(registro)
+  }
+ }
+ return novos
+}
