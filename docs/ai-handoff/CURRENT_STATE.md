@@ -1,6 +1,6 @@
 ## 2026-12-12 — Metas comerciais reais (sobre #1178)
 
-Funcionando em código (branch, NÃO publicado): tabelas metas_comerciais_config/auditoria + função de gravação atômica (migration 20261212230000, já aplicada no Supabase; rollback no cabeçalho do arquivo), adaptador lib/metasSupabase.ts com dados reais (prospecções com foto, orçamentos enviado/vendido com valor_estimado, vendas confirmadas), rota /api/comercial/metas e tela /crm/metas. Atribuição de orçamento/venda depende de obra_responsavel_comercial (hoje vazia: aparece sem vendedor). Não implementado: WhatsApp, PDF, agenda real, destinatários, metas gerais da empresa/equipe.
+Funcionando em código (branch, NÃO publicado): tabelas metas_comerciais_config/auditoria + função de gravação atômica (migration 20261212221100, já aplicada no Supabase; rollback no cabeçalho do arquivo), adaptador lib/metasSupabase.ts com dados reais (prospecções com foto, orçamentos enviado/vendido com valor_estimado, vendas confirmadas), rota /api/comercial/metas e tela /crm/metas. Atribuição de orçamento/venda depende de obra_responsavel_comercial (hoje vazia: aparece sem vendedor). Não implementado: WhatsApp, PDF, agenda real, destinatários, metas gerais da empresa/equipe.
 
 ## 2026-12-11 — Metas comerciais #1177
 
