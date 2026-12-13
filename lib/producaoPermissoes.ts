@@ -1,3 +1,4 @@
+import { temAcessoTotal } from './perfilAcesso'
 import type { AcessoUsuarioConfig } from './acessoUsuario'
 import type { NivelPermissao } from './tipos'
 import { moduloDaAcaoPermissao, fallbackAcaoPermissao } from './permissoesBlocos'
@@ -13,7 +14,7 @@ export function nivelEfetivoAcao(
   setorId: string,
   acaoId: string,
 ): NivelPermissao {
-  if (role === 'master') return 'edicao'
+  if (temAcessoTotal(role)) return 'edicao'
   // A administração e configuração estrutural do Atlas são exclusivas do Master.
   if(moduloDaAcaoPermissao(acaoId)?.id==='configuracoes')return 'oculto'
   const setor = setores[setorId] || 'oculto'

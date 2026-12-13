@@ -41,7 +41,7 @@ export default function Cadastro() {
   const [sucessoUsuario, setSucessoUsuario] = useState('')
   const [meuId, setMeuId] = useState<string | null>(null)
   const [editandoUsuarioId, setEditandoUsuarioId] = useState<string | null>(null)
-  const [usuarioEditForm, setUsuarioEditForm] = useState<Record<string, { nome: string; email: string; whatsapp: string; role: 'funcionario' | 'master'; novaSenha: string; confirmarNovaSenha: string }>>({})
+  const [usuarioEditForm, setUsuarioEditForm] = useState<Record<string, { nome: string; email: string; whatsapp: string; role: 'funcionario' | 'master' | 'acesso_total'; novaSenha: string; confirmarNovaSenha: string }>>({})
   const [salvandoEdicaoUsuario, setSalvandoEdicaoUsuario] = useState<string | null>(null)
   const [erroEdicaoUsuario, setErroEdicaoUsuario] = useState('')
   const [sucessoEdicaoUsuario, setSucessoEdicaoUsuario] = useState('')

@@ -1,3 +1,4 @@
+import { temAcessoTotal } from './perfilAcesso'
 import { supabaseAdmin } from './supabaseAdmin'
 import { moduloDaAcaoPermissao, fallbackAcaoPermissao } from './permissoesBlocos'
 
@@ -38,7 +39,7 @@ export async function nivelAcaoUsuarioServer(params:{
   acaoId:string
   empresaId?:string
 }):Promise<NivelAcessoServer> {
-  if(params.role==='master') return 'edicao'
+  if(temAcessoTotal(params.role)) return 'edicao'
   // Nem um setor liberado nem edição de módulo podem delegar configurações globais.
   if(moduloDaAcaoPermissao(params.acaoId)?.id==='configuracoes')return 'oculto'
 
@@ -65,7 +66,7 @@ export async function nivelAcaoUsuarioServer(params:{
  export async function usuarioTemDelegacaoExplicitaServer(params:{
    usuarioId:string; role:string; empresaId:string; setorId:string; acaoId:string
  }):Promise<boolean> {
-   if(params.role==='master')return true
+   if(temAcessoTotal(params.role))return true
    const config=await lerAcessoConfigServer(params.usuarioId,params.empresaId)
    if(!config || config.acoes?.[params.acaoId]!=='edicao')return false
    return (await nivelAcaoUsuarioServer(params))==='edicao'

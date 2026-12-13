@@ -1,3 +1,4 @@
+import { temAcessoTotal } from './perfilAcesso'
 import { nivelAcaoUsuarioServer, lerAcessoConfigServer } from '@/lib/acessoUsuarioServer'
 
 export type AcaoKanbanObra = 'consultar' | 'criar' | 'mover' | 'retirar' | 'restaurar'
@@ -6,7 +7,7 @@ export type PermissoesKanbanObra = Record<AcaoKanbanObra, boolean>
 
 /** Delegações nominais feitas pelo Master, nunca herdadas de um módulo vizinho. */
 export async function permissoesKanbanObra(usuario: {id:string;role:string;empresa_id:string}):Promise<PermissoesKanbanObra> {
-  if(usuario.role==='master')return {consultar:true,criar:true,mover:true,retirar:true,restaurar:true}
+  if(temAcessoTotal(usuario.role))return {consultar:true,criar:true,mover:true,retirar:true,restaurar:true}
   const config=await lerAcessoConfigServer(usuario.id,usuario.empresa_id)
   const resultado={} as PermissoesKanbanObra
   for(const acao of ACOES_KANBAN_OBRA){

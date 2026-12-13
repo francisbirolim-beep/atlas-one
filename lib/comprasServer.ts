@@ -1,3 +1,4 @@
+import { temAcessoTotal } from './perfilAcesso'
 import { NextRequest } from 'next/server'
 import { supabaseAdmin } from '@/lib/supabaseAdmin'
 
@@ -36,7 +37,7 @@ export async function autenticarCompras(req: NextRequest): Promise<UsuarioCompra
     .maybeSingle()
 
   if (!usuario?.empresa_id) return null
-  if (usuario.role === 'master') return usuario as UsuarioCompras
+  if (temAcessoTotal(usuario.role)) return usuario as UsuarioCompras
 
   const setorId = setorDaRota(req)
   const precisaEdicao = req.method !== 'GET' && req.method !== 'HEAD'

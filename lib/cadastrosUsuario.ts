@@ -1,3 +1,4 @@
+import { temAcessoTotal } from './perfilAcesso'
 import { supabase } from './supabase'
 import type { Usuario } from './tipos'
 
@@ -49,7 +50,7 @@ function chaveLegada(usuarioId: string) {
 }
 
 function acoesCompletas(ids: Cadastro360Id[], role: Usuario['role'] = 'funcionario') {
-  return Object.fromEntries(ids.map(id => [id, role === 'master' ? [...TODAS_ACOES] : [...ACOES_LEGADAS]])) as Record<Cadastro360Id, Cadastro360Acao[]>
+  return Object.fromEntries(ids.map(id => [id, temAcessoTotal(role) ? [...TODAS_ACOES] : [...ACOES_LEGADAS]])) as Record<Cadastro360Id, Cadastro360Acao[]>
 }
 
 export function cadastrosConfigPadrao(role: Usuario['role'] = 'funcionario'): CadastrosUsuarioConfig {
@@ -72,7 +73,7 @@ function normalizarAcoes(valor: unknown, visiveis: Cadastro360Id[], legadoSemMat
 }
 
 function normalizar(valor: unknown, role: Usuario['role']): CadastrosUsuarioConfig {
-  if (role === 'master') return cadastrosConfigPadrao('master')
+  if (temAcessoTotal(role)) return cadastrosConfigPadrao('master')
   if (!valor || typeof valor !== 'object') return cadastrosConfigPadrao(role)
   const bruto = valor as Partial<CadastrosUsuarioConfig>
   if (!Array.isArray(bruto.visiveis)) return cadastrosConfigPadrao(role)
@@ -84,7 +85,7 @@ function normalizar(valor: unknown, role: Usuario['role']): CadastrosUsuarioConf
 }
 
 export async function lerCadastrosUsuarioConfig(usuario: Pick<Usuario, 'id' | 'role'>): Promise<CadastrosUsuarioConfig> {
-  if (usuario.role === 'master') return cadastrosConfigPadrao('master')
+  if (temAcessoTotal(usuario.role)) return cadastrosConfigPadrao('master')
 
   const { data: segura, error: erroSegura } = await supabase
     .from('usuario_cadastros_360_permissoes')
@@ -127,7 +128,7 @@ export function temPermissaoCadastro360(
   cadastro: Cadastro360Id,
   acao: Cadastro360Acao = 'ver',
 ) {
-  if (usuario?.role === 'master') return true
+  if (temAcessoTotal(usuario?.role)) return true
   if (!config?.visiveis.includes(cadastro)) return false
   const acoes = config.acoes?.[cadastro]
   if (!acoes) return ACOES_LEGADAS.includes(acao)

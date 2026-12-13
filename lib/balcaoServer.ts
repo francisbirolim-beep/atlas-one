@@ -1,3 +1,4 @@
+import { temAcessoTotal } from './perfilAcesso'
 import { NextRequest } from 'next/server'
 import { supabaseAdmin } from '@/lib/supabaseAdmin'
 import { nivelAcaoUsuarioServer } from '@/lib/acessoUsuarioServer'
@@ -26,7 +27,7 @@ export async function autenticarBalcao(
   if (!usuario?.empresa_id) return null
 
   let nivel: NivelBalcao = 'oculto'
-  if (usuario.role === 'master') nivel = 'edicao'
+  if (temAcessoTotal(usuario.role)) nivel = 'edicao'
   else {
     const { data: permissao } = await supabaseAdmin
       .from('permissoes')
@@ -52,7 +53,7 @@ export async function autenticarBalcao(
 }
 
 export async function nivelBalcaoUsuario(usuarioId: string, role: string, setorId: string): Promise<NivelBalcao> {
-  if (role === 'master') return 'edicao'
+  if (temAcessoTotal(role)) return 'edicao'
 
   const { data: usuario } = await supabaseAdmin
     .from('usuarios')

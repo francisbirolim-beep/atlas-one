@@ -1,3 +1,4 @@
+import { temAcessoTotal } from '@/lib/perfilAcesso'
 'use client'
 
 import { useEffect, useState } from 'react'
@@ -32,7 +33,7 @@ export default function SetorRouteGuard({children}:{children:React.ReactNode}) {
    try{
     const user=await comLimiteConsulta(usuarioAtual())
     if(!user)throw Error('Sem sessão')
-    if(user.role==='master'){
+    if(temAcessoTotal(user.role)){
      if(ativo)setEstado({rota:pathname,nivel:'permitido'})
      return
     }

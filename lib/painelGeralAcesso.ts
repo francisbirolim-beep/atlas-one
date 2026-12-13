@@ -1,3 +1,4 @@
+import { temAcessoTotal } from './perfilAcesso'
 export type NivelKanbanGeral = 'oculto' | 'consulta' | 'edicao'
 export const ACAO_CONSULTAR_KANBAN_GERAL = 'painel_visao_geral_projetos'
 export const ACAO_MOVER_KANBAN_GERAL = 'painel_visao_geral_projetos_mover'
@@ -7,7 +8,7 @@ export function nivelAcessoKanbanGeral(
  role:string,
  config:{acoes?:Record<string,unknown>} | null | undefined,
 ):NivelKanbanGeral {
- if(role==='master')return 'edicao'
+ if(temAcessoTotal(role))return 'edicao'
  if(!permissaoExplicitaPainelGeral(role,config,'visao-geral-projetos'))return 'oculto'
  return config?.acoes?.[ACAO_MOVER_KANBAN_GERAL]==='edicao'?'edicao':'consulta'
 }
@@ -39,7 +40,7 @@ export function permissaoExplicitaPainelGeral(
   config: { acoes?: Record<string, unknown> } | null | undefined,
   painel: PainelConsolidado,
 ): boolean {
-  if (role === 'master') return true
+  if (temAcessoTotal(role)) return true
   const nivel = config?.acoes?.[CHAVES[painel]]
   return nivel === 'consulta' || nivel === 'edicao'
 }

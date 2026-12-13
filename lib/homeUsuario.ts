@@ -1,3 +1,4 @@
+import { temAcessoTotal } from './perfilAcesso'
 import { supabase } from './supabase'
 import type { Usuario } from './tipos'
 import { normalizarAtalhosInicio } from './homeAtalhos'
@@ -57,10 +58,10 @@ function chave(usuarioId: string) {
 
 export function homeConfigPadrao(role: Usuario['role'] = 'funcionario'): HomeUsuarioConfig {
   return {
-    modulos: role === 'master' ? [...MODULOS_MASTER] : [...MODULOS_FUNCIONARIO],
-    assistenciasEscopo: role === 'master' ? 'todas' : 'proprias',
-    dashboards: role === 'master' ? DASHBOARDS.map(d => d.id) : ['comercial', 'pessoal'],
-    dashboardPrincipal: role === 'master' ? 'geral' : 'comercial',
+    modulos: temAcessoTotal(role) ? [...MODULOS_MASTER] : [...MODULOS_FUNCIONARIO],
+    assistenciasEscopo: temAcessoTotal(role) ? 'todas' : 'proprias',
+    dashboards: temAcessoTotal(role) ? DASHBOARDS.map(d => d.id) : ['comercial', 'pessoal'],
+    dashboardPrincipal: temAcessoTotal(role) ? 'geral' : 'comercial',
     paginaInicial: 'padrao',
   }
 }
@@ -81,9 +82,9 @@ function normalizarConfig(valor: unknown, role: Usuario['role']): HomeUsuarioCon
 
   return {
     modulos: Array.from(new Set(modulos)),
-    assistenciasEscopo: role === 'master' ? 'todas' : assistenciasEscopo,
-    dashboards: role === 'master' ? DASHBOARDS.map(d => d.id) : dashboards,
-    dashboardPrincipal: role === 'master' && !dashboardPrincipal ? 'geral' : dashboardPrincipal,
+    assistenciasEscopo: temAcessoTotal(role) ? 'todas' : assistenciasEscopo,
+    dashboards: temAcessoTotal(role) ? DASHBOARDS.map(d => d.id) : dashboards,
+    dashboardPrincipal: temAcessoTotal(role) && !dashboardPrincipal ? 'geral' : dashboardPrincipal,
     paginaInicial: bruto.paginaInicial === 'visao-geral-projetos' || bruto.paginaInicial === 'relatorios-instalacoes' ? bruto.paginaInicial : 'padrao',
     ...(Array.isArray(bruto.atalhosInicio) ? { atalhosInicio: normalizarAtalhosInicio(bruto.atalhosInicio) } : {}),
   }
