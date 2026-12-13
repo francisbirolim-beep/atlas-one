@@ -654,7 +654,8 @@ export default function Cadastro() {
                         className="w-full border border-slate-300 rounded-xl p-3 text-sm"
                       >
                         <option value="funcionario">Funcionário</option>
-                        <option value="master">Master (acesso total)</option>
+                        <option value="acesso_total">Acesso total (gerente, sem excluir)</option>
+                        <option value="master">Master (acesso total + excluir)</option>
                       </select>
 
                       {erroUsuario && <p className="text-red-500 text-sm">{erroUsuario}</p>}
@@ -694,7 +695,7 @@ export default function Cadastro() {
                         {u.whatsapp && <p className="text-slate-400 text-xs">{u.whatsapp}</p>}
                       </div>
                       <span className={`text-xs px-2 py-1 rounded-full ${u.role === 'master' ? 'bg-brand-navyLight text-brand-navyDark' : 'bg-slate-100 text-slate-600'}`}>
-                        {u.role === 'master' ? 'Master' : 'Funcionário'}
+                        {u.role === 'master' ? 'Master' : u.role === 'acesso_total' ? 'Acesso total' : 'Funcionário'}
                       </span>
                     </div>
 
@@ -744,7 +745,8 @@ export default function Cadastro() {
                             className="w-full border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs"
                           >
                             <option value="funcionario">Funcionário</option>
-                            <option value="master">Master (acesso total)</option>
+                            <option value="acesso_total">Acesso total (gerente, sem excluir)</option>
+                            <option value="master">Master (acesso total + excluir)</option>
                           </select>
                         )}
 

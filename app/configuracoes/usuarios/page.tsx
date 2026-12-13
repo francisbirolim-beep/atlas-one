@@ -1,5 +1,6 @@
 'use client'
 
+import { temAcessoTotal } from '@/lib/perfilAcesso'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
 import {
@@ -210,7 +211,7 @@ export default function UsuariosSenhasPage() {
     if (!usuarioSelecionado || !homeConfig) return
     setSalvandoHome(true)
     setMsgHome('')
-    const configFinal: HomeUsuarioConfig = usuarioSelecionado.role === 'master'
+    const configFinal: HomeUsuarioConfig = temAcessoTotal(usuarioSelecionado.role)
       ? { ...homeConfig, assistenciasEscopo: 'todas' }
       : homeConfig
     const ok = await salvarHomeUsuarioConfig(usuarioSelecionado.id, configFinal)
@@ -222,7 +223,7 @@ export default function UsuariosSenhasPage() {
     if (!usuarioSelecionado || !cadastrosConfig) return
     setSalvandoHome(true)
     setMsgCadastros('')
-    const ok = usuarioSelecionado.role === 'master'
+    const ok = temAcessoTotal(usuarioSelecionado.role)
       ? true
       : await salvarCadastrosUsuarioConfig(usuarioSelecionado.id, cadastrosConfig)
     setSalvandoHome(false)
@@ -478,12 +479,12 @@ export default function UsuariosSenhasPage() {
       return
     }
 
-    const configFinal: HomeUsuarioConfig = novoRole === 'master'
+    const configFinal: HomeUsuarioConfig = temAcessoTotal(novoRole)
       ? { ...novaHome, assistenciasEscopo: 'todas' }
       : novaHome
     const [homeOk, cadastrosOk] = await Promise.all([
       salvarHomeUsuarioConfig(json.id, configFinal),
-      novoRole === 'master' ? Promise.resolve(true) : salvarCadastrosUsuarioConfig(json.id, novosCadastros),
+      temAcessoTotal(novoRole) ? Promise.resolve(true) : salvarCadastrosUsuarioConfig(json.id, novosCadastros),
     ])
 
     const { data } = await supabase.from('usuarios').select('*').order('nome', { ascending: true })
@@ -552,7 +553,7 @@ export default function UsuariosSenhasPage() {
                 <input value={novoNome} onChange={e => setNovoNome(e.target.value)} placeholder="Nome *" className="w-full rounded-xl border border-slate-300 p-3 text-sm" />
                 <input type="email" value={novoEmail} onChange={e => setNovoEmail(e.target.value)} placeholder="E-mail (opcional; o Atlas pode gerar)" className="w-full rounded-xl border border-slate-300 p-3 text-sm" />
                 <input value={novoWhatsapp} onChange={e => setNovoWhatsapp(e.target.value)} placeholder="WhatsApp (opcional)" className="w-full rounded-xl border border-slate-300 p-3 text-sm" />
-                <select value={novoRole} onChange={e => mudarRoleNovo(e.target.value as Usuario['role'])} className="w-full rounded-xl border border-slate-300 p-3 text-sm"><option value="funcionario">Funcionário</option><option value="master">Master</option></select>
+                <select value={novoRole} onChange={e => mudarRoleNovo(e.target.value as Usuario['role'])} className="w-full rounded-xl border border-slate-300 p-3 text-sm"><option value="funcionario">Funcionário</option><option value="acesso_total">Acesso total (gerente, sem excluir)</option><option value="master">Master</option></select>
                 <input type="password" value={novoSenha} onChange={e => setNovoSenha(e.target.value)} placeholder="Senha *" autoComplete="new-password" className="w-full rounded-xl border border-slate-300 p-3 text-sm" />
                 <input type="password" value={novoConfirmacao} onChange={e => setNovoConfirmacao(e.target.value)} placeholder="Confirmar senha *" autoComplete="new-password" className="w-full rounded-xl border border-slate-300 p-3 text-sm" />
               </div>
@@ -570,9 +571,9 @@ export default function UsuariosSenhasPage() {
                 <div className="mb-5 rounded-xl border border-violet-200 bg-violet-50 p-3">
                   <p className="text-xs font-semibold uppercase tracking-wide text-violet-700">Dashboards permitidos</p>
                   <div className="mt-2 flex flex-wrap gap-2">
-                    {DASHBOARDS.map(item => <label key={item.id} className="flex items-center gap-2 rounded-lg bg-white px-3 py-2 text-sm"><input type="checkbox" disabled={novoRole === 'master'} checked={novoRole === 'master' || (novaHome.dashboards || []).includes(item.id)} onChange={() => alternarDashboard(novaHome, setNovaHome, item.id)}/>{item.label}</label>)}
+                    {DASHBOARDS.map(item => <label key={item.id} className="flex items-center gap-2 rounded-lg bg-white px-3 py-2 text-sm"><input type="checkbox" disabled={temAcessoTotal(novoRole)} checked={temAcessoTotal(novoRole) || (novaHome.dashboards || []).includes(item.id)} onChange={() => alternarDashboard(novaHome, setNovaHome, item.id)}/>{item.label}</label>)}
                   </div>
-                  {(novoRole === 'master' || (novaHome.dashboards || []).length > 0) && <label className="mt-3 block text-xs font-medium text-violet-800">Dashboard principal<select value={novaHome.dashboardPrincipal || 'geral'} onChange={e => setNovaHome({ ...novaHome, dashboardPrincipal: e.target.value as DashboardId })} className="mt-1 w-full rounded-lg border border-violet-200 bg-white p-2 text-sm text-slate-800">{(novoRole === 'master' ? DASHBOARDS.map(d => d.id) : (novaHome.dashboards || [])).map(id => <option key={id} value={id}>{DASHBOARDS.find(d => d.id === id)?.label}</option>)}</select></label>}
+                  {(temAcessoTotal(novoRole) || (novaHome.dashboards || []).length > 0) && <label className="mt-3 block text-xs font-medium text-violet-800">Dashboard principal<select value={novaHome.dashboardPrincipal || 'geral'} onChange={e => setNovaHome({ ...novaHome, dashboardPrincipal: e.target.value as DashboardId })} className="mt-1 w-full rounded-lg border border-violet-200 bg-white p-2 text-sm text-slate-800">{(temAcessoTotal(novoRole) ? DASHBOARDS.map(d => d.id) : (novaHome.dashboards || [])).map(id => <option key={id} value={id}>{DASHBOARDS.find(d => d.id === id)?.label}</option>)}</select></label>}
                 </div>
                 <div className="grid gap-2 sm:grid-cols-2">
                   {HOME_MODULOS.map(modulo => (
@@ -581,16 +582,16 @@ export default function UsuariosSenhasPage() {
                     </label>
                   ))}
                 </div>
-                <div className="mb-3 mt-5 flex flex-wrap items-center justify-between gap-2"><div className="flex items-center gap-2"><ShieldCheck size={17} className="text-blue-600"/><div><p className="text-sm font-semibold text-slate-800">Cadastros 360</p><p className="text-xs text-slate-500">Marque somente os cadastros que esta pessoa poderá enxergar.</p></div></div>{novoRole !== 'master' && <div className="flex gap-2"><button type="button" onClick={() => setNovosCadastros({ visiveis: CADASTROS_360.map(c => c.id) })} className="text-xs font-medium text-blue-700 hover:underline">Marcar todos</button><span className="text-slate-300">·</span><button type="button" onClick={() => setNovosCadastros({ visiveis: [] })} className="text-xs font-medium text-slate-500 hover:underline">Desmarcar todos</button></div>}</div>
+                <div className="mb-3 mt-5 flex flex-wrap items-center justify-between gap-2"><div className="flex items-center gap-2"><ShieldCheck size={17} className="text-blue-600"/><div><p className="text-sm font-semibold text-slate-800">Cadastros 360</p><p className="text-xs text-slate-500">Marque somente os cadastros que esta pessoa poderá enxergar.</p></div></div>{!temAcessoTotal(novoRole) && <div className="flex gap-2"><button type="button" onClick={() => setNovosCadastros({ visiveis: CADASTROS_360.map(c => c.id) })} className="text-xs font-medium text-blue-700 hover:underline">Marcar todos</button><span className="text-slate-300">·</span><button type="button" onClick={() => setNovosCadastros({ visiveis: [] })} className="text-xs font-medium text-slate-500 hover:underline">Desmarcar todos</button></div>}</div>
                 <div className="grid gap-2 sm:grid-cols-2">
                   {CADASTROS_360.map(cadastro => (
                     <label key={cadastro.id} className={`cursor-pointer rounded-xl border p-3 transition ${novosCadastros.visiveis.includes(cadastro.id) ? 'border-blue-300 bg-blue-50' : 'border-slate-200 hover:border-slate-300'}`}>
-                      <div className="flex items-start gap-2"><input type="checkbox" checked={novosCadastros.visiveis.includes(cadastro.id)} disabled={novoRole === 'master'} onChange={() => alternarCadastro(novosCadastros, setNovosCadastros, cadastro.id)} className="mt-0.5"/><span><span className="block text-sm font-medium text-slate-800">{cadastro.label}</span><span className="mt-0.5 block text-[11px] text-slate-500">{cadastro.grupo}</span></span></div>
+                      <div className="flex items-start gap-2"><input type="checkbox" checked={novosCadastros.visiveis.includes(cadastro.id)} disabled={temAcessoTotal(novoRole)} onChange={() => alternarCadastro(novosCadastros, setNovosCadastros, cadastro.id)} className="mt-0.5"/><span><span className="block text-sm font-medium text-slate-800">{cadastro.label}</span><span className="mt-0.5 block text-[11px] text-slate-500">{cadastro.grupo}</span></span></div>
                     </label>
                   ))}
                 </div>
-                {novoRole === 'master' && <p className="mt-2 text-xs text-blue-700">Usuário Master sempre possui acesso completo.</p>}
-                {novaHome.modulos.includes('assistencias') && novoRole !== 'master' && (
+                {temAcessoTotal(novoRole) && <p className="mt-2 text-xs text-blue-700">Usuário Master sempre possui acesso completo.</p>}
+                {novaHome.modulos.includes('assistencias') && !temAcessoTotal(novoRole) && (
                   <div className="mt-3 rounded-xl border border-amber-200 bg-amber-50 p-3"><p className="text-xs font-semibold text-amber-900">Assistências que o usuário poderá acompanhar</p><div className="mt-2 flex flex-wrap gap-4 text-sm text-amber-900"><label className="flex items-center gap-2"><input type="radio" checked={novaHome.assistenciasEscopo === 'proprias'} onChange={() => setNovaHome({ ...novaHome, assistenciasEscopo: 'proprias' })}/>Somente as que ele abriu</label><label className="flex items-center gap-2"><input type="radio" checked={novaHome.assistenciasEscopo === 'todas'} onChange={() => setNovaHome({ ...novaHome, assistenciasEscopo: 'todas' })}/>Todas as assistências</label></div></div>
                 )}
                 {erroNovo && <p className="mt-3 text-sm text-red-600">{erroNovo}</p>}
@@ -632,7 +633,7 @@ export default function UsuariosSenhasPage() {
                       <label className="block text-xs font-medium text-slate-600">Cargo / função<input value={perfilEdit.cargo} onChange={e=>setPerfilEdit({...perfilEdit,cargo:e.target.value})} placeholder="Ex.: Financeiro, RH, Vendas" className="mt-1 w-full rounded-xl border border-slate-300 p-3 text-sm"/></label>
                       <label className="block text-xs font-medium text-slate-600">Setor principal<select value={perfilEdit.setor_principal_id} onChange={e=>setPerfilEdit({...perfilEdit,setor_principal_id:e.target.value})} className="mt-1 w-full rounded-xl border border-slate-300 bg-white p-3 text-sm"><option value="">Não definido</option>{setores.map(s=><option key={s.id} value={s.id}>{s.nome}</option>)}</select></label>
                     </div>
-                    <label className="block text-xs font-medium text-slate-600">Tipo de acesso<select value={perfilEdit.role} onChange={e=>setPerfilEdit({...perfilEdit,role:e.target.value as Usuario['role']})} className="mt-1 w-full rounded-xl border border-slate-300 bg-white p-3 text-sm"><option value="funcionario">Funcionário — acessos definidos abaixo</option><option value="master">Master — acesso total</option></select></label>
+                    <label className="block text-xs font-medium text-slate-600">Tipo de acesso<select value={perfilEdit.role} onChange={e=>setPerfilEdit({...perfilEdit,role:e.target.value as Usuario['role']})} className="mt-1 w-full rounded-xl border border-slate-300 bg-white p-3 text-sm"><option value="funcionario">Funcionário — acessos definidos abaixo</option><option value="acesso_total">Acesso total — gerente, vê e edita tudo, sem excluir</option><option value="master">Master — acesso total + excluir e configurar</option></select></label>
                     <label className="block text-xs font-medium text-slate-600">Observações do perfil<textarea value={perfilEdit.observacoes_perfil} onChange={e=>setPerfilEdit({...perfilEdit,observacoes_perfil:e.target.value})} rows={2} placeholder="Responsabilidades, observações internas..." className="mt-1 w-full rounded-xl border border-slate-300 p-3 text-sm"/></label>
                     {msgPerfil && <p className="text-xs text-slate-600">{msgPerfil}</p>}
                     <button type="button" onClick={()=>void salvarPerfilUsuario()} disabled={salvandoPerfil} className="flex w-full items-center justify-center gap-2 rounded-xl bg-brand-navy py-3 text-sm font-semibold text-white disabled:opacity-50">{salvandoPerfil?<Loader2 size={17} className="animate-spin"/>:<Save size={17}/>}Salvar perfil</button>
@@ -661,7 +662,7 @@ export default function UsuariosSenhasPage() {
                     </div>
                   </div>
 
-                  {perfilEdit.role === 'master' ? (
+                  {temAcessoTotal(perfilEdit.role) ? (
                     <div className="rounded-xl border border-violet-200 bg-violet-50 p-3 text-xs text-violet-700">Usuário Master tem acesso total a todos os blocos e escopo geral.</div>
                   ) : carregandoPermissoes ? (
                     <div className="grid place-items-center py-8 text-slate-400"><Loader2 className="animate-spin" size={20}/></div>
@@ -842,9 +843,9 @@ export default function UsuariosSenhasPage() {
                       </label>
                       <div className="mb-4 rounded-xl border border-violet-200 bg-violet-50 p-3">
                         <p className="text-xs font-semibold uppercase tracking-wide text-violet-700">Dashboards permitidos</p>
-                        <div className="mt-2 flex flex-wrap gap-2">{DASHBOARDS.map(item => <label key={item.id} className="flex items-center gap-2 rounded-lg bg-white px-2.5 py-2 text-xs"><input type="checkbox" disabled={usuarioSelecionado.role === 'master'} checked={usuarioSelecionado.role === 'master' || (homeConfig.dashboards || []).includes(item.id)} onChange={() => alternarDashboard(homeConfig, setHomeConfig, item.id)}/>{item.label}</label>)}</div>
-                        {(usuarioSelecionado.role === 'master' || (homeConfig.dashboards || []).length > 0) && <label className="mt-3 block text-xs font-medium text-violet-800">Abre primeiro<select value={homeConfig.dashboardPrincipal || ''} onChange={e => setHomeConfig({ ...homeConfig, dashboardPrincipal: e.target.value as DashboardId })} className="mt-1 w-full rounded-lg border border-violet-200 bg-white p-2 text-sm text-slate-800">{(usuarioSelecionado.role === 'master' ? DASHBOARDS.map(d => d.id) : (homeConfig.dashboards || [])).map(id => <option key={id} value={id}>{DASHBOARDS.find(d => d.id === id)?.label}</option>)}</select></label>}
-                        {usuarioSelecionado.role === 'master' && <p className="mt-2 text-xs text-violet-700">Master tem acesso a todos os dashboards.</p>}
+                        <div className="mt-2 flex flex-wrap gap-2">{DASHBOARDS.map(item => <label key={item.id} className="flex items-center gap-2 rounded-lg bg-white px-2.5 py-2 text-xs"><input type="checkbox" disabled={temAcessoTotal(usuarioSelecionado.role)} checked={temAcessoTotal(usuarioSelecionado.role) || (homeConfig.dashboards || []).includes(item.id)} onChange={() => alternarDashboard(homeConfig, setHomeConfig, item.id)}/>{item.label}</label>)}</div>
+                        {(temAcessoTotal(usuarioSelecionado.role) || (homeConfig.dashboards || []).length > 0) && <label className="mt-3 block text-xs font-medium text-violet-800">Abre primeiro<select value={homeConfig.dashboardPrincipal || ''} onChange={e => setHomeConfig({ ...homeConfig, dashboardPrincipal: e.target.value as DashboardId })} className="mt-1 w-full rounded-lg border border-violet-200 bg-white p-2 text-sm text-slate-800">{(temAcessoTotal(usuarioSelecionado.role) ? DASHBOARDS.map(d => d.id) : (homeConfig.dashboards || [])).map(id => <option key={id} value={id}>{DASHBOARDS.find(d => d.id === id)?.label}</option>)}</select></label>}
+                        {temAcessoTotal(usuarioSelecionado.role) && <p className="mt-2 text-xs text-violet-700">Master tem acesso a todos os dashboards.</p>}
                       </div>
                       {HOME_MODULOS.map(modulo => (
                         <label key={modulo.id} className={`block cursor-pointer rounded-xl border p-3 transition ${homeConfig.modulos.includes(modulo.id) ? 'border-emerald-300 bg-emerald-50' : 'border-slate-200 hover:border-slate-300'}`}>
@@ -853,7 +854,7 @@ export default function UsuariosSenhasPage() {
                       ))}
 
                       {homeConfig.modulos.includes('assistencias') && (
-                        <div className="rounded-xl border border-amber-200 bg-amber-50 p-3"><p className="text-xs font-semibold text-amber-900">Assistências visíveis</p>{usuarioSelecionado.role === 'master' ? <p className="mt-1 text-xs text-amber-800">Usuário Master sempre visualiza todas as assistências.</p> : <div className="mt-2 space-y-2 text-sm text-amber-900"><label className="flex items-center gap-2"><input type="radio" checked={homeConfig.assistenciasEscopo === 'proprias'} onChange={() => setHomeConfig({ ...homeConfig, assistenciasEscopo: 'proprias' })}/>Somente as assistências abertas por ele</label><label className="flex items-center gap-2"><input type="radio" checked={homeConfig.assistenciasEscopo === 'todas'} onChange={() => setHomeConfig({ ...homeConfig, assistenciasEscopo: 'todas' })}/>Todas as assistências da empresa</label></div>}</div>
+                        <div className="rounded-xl border border-amber-200 bg-amber-50 p-3"><p className="text-xs font-semibold text-amber-900">Assistências visíveis</p>{temAcessoTotal(usuarioSelecionado.role) ? <p className="mt-1 text-xs text-amber-800">Usuário Master sempre visualiza todas as assistências.</p> : <div className="mt-2 space-y-2 text-sm text-amber-900"><label className="flex items-center gap-2"><input type="radio" checked={homeConfig.assistenciasEscopo === 'proprias'} onChange={() => setHomeConfig({ ...homeConfig, assistenciasEscopo: 'proprias' })}/>Somente as assistências abertas por ele</label><label className="flex items-center gap-2"><input type="radio" checked={homeConfig.assistenciasEscopo === 'todas'} onChange={() => setHomeConfig({ ...homeConfig, assistenciasEscopo: 'todas' })}/>Todas as assistências da empresa</label></div>}</div>
                       )}
 
                       {msgHome && <p className="pt-1 text-xs text-slate-600">{msgHome}</p>}
@@ -863,15 +864,15 @@ export default function UsuariosSenhasPage() {
                 </section>
 
                 <section className="rounded-2xl border border-slate-200 bg-white p-5">
-                  <div className="mb-4 flex flex-wrap items-start justify-between gap-2"><div className="flex items-start gap-2"><ShieldCheck size={18} className="mt-0.5 text-blue-600"/><div><h2 className="font-semibold text-slate-900">Cadastros 360 de {usuarioSelecionado.nome.split(' ')[0]}</h2><p className="text-xs text-slate-500">As opções desmarcadas não aparecem na central deste usuário.</p></div></div>{cadastrosConfig && usuarioSelecionado.role !== 'master' && <div className="flex gap-2"><button type="button" onClick={() => setCadastrosConfig({ visiveis: CADASTROS_360.map(c => c.id) })} className="text-xs font-medium text-blue-700 hover:underline">Marcar todos</button><span className="text-slate-300">·</span><button type="button" onClick={() => setCadastrosConfig({ visiveis: [] })} className="text-xs font-medium text-slate-500 hover:underline">Desmarcar todos</button></div>}</div>
+                  <div className="mb-4 flex flex-wrap items-start justify-between gap-2"><div className="flex items-start gap-2"><ShieldCheck size={18} className="mt-0.5 text-blue-600"/><div><h2 className="font-semibold text-slate-900">Cadastros 360 de {usuarioSelecionado.nome.split(' ')[0]}</h2><p className="text-xs text-slate-500">As opções desmarcadas não aparecem na central deste usuário.</p></div></div>{cadastrosConfig && !temAcessoTotal(usuarioSelecionado.role) && <div className="flex gap-2"><button type="button" onClick={() => setCadastrosConfig({ visiveis: CADASTROS_360.map(c => c.id) })} className="text-xs font-medium text-blue-700 hover:underline">Marcar todos</button><span className="text-slate-300">·</span><button type="button" onClick={() => setCadastrosConfig({ visiveis: [] })} className="text-xs font-medium text-slate-500 hover:underline">Desmarcar todos</button></div>}</div>
                   {!cadastrosConfig ? <div className="grid place-items-center py-8 text-slate-400"><Loader2 size={20} className="animate-spin"/></div> : (
                     <div className="space-y-2">
                       {CADASTROS_360.map(cadastro => (
-                        <label key={cadastro.id} className={`block rounded-xl border p-3 transition ${cadastrosConfig.visiveis.includes(cadastro.id) ? 'border-blue-300 bg-blue-50' : 'border-slate-200'} ${usuarioSelecionado.role === 'master' ? 'cursor-not-allowed opacity-75' : 'cursor-pointer hover:border-slate-300'}`}>
-                          <div className="flex items-start gap-2"><input type="checkbox" checked={cadastrosConfig.visiveis.includes(cadastro.id)} disabled={usuarioSelecionado.role === 'master'} onChange={() => alternarCadastro(cadastrosConfig, setCadastrosConfig, cadastro.id)} className="mt-0.5"/><span><span className="block text-sm font-medium text-slate-800">{cadastro.label}</span><span className="mt-0.5 block text-[11px] text-slate-500">{cadastro.grupo}</span></span></div>
+                        <label key={cadastro.id} className={`block rounded-xl border p-3 transition ${cadastrosConfig.visiveis.includes(cadastro.id) ? 'border-blue-300 bg-blue-50' : 'border-slate-200'} ${temAcessoTotal(usuarioSelecionado.role) ? 'cursor-not-allowed opacity-75' : 'cursor-pointer hover:border-slate-300'}`}>
+                          <div className="flex items-start gap-2"><input type="checkbox" checked={cadastrosConfig.visiveis.includes(cadastro.id)} disabled={temAcessoTotal(usuarioSelecionado.role)} onChange={() => alternarCadastro(cadastrosConfig, setCadastrosConfig, cadastro.id)} className="mt-0.5"/><span><span className="block text-sm font-medium text-slate-800">{cadastro.label}</span><span className="mt-0.5 block text-[11px] text-slate-500">{cadastro.grupo}</span></span></div>
                         </label>
                       ))}
-                      {usuarioSelecionado.role === 'master' ? <p className="pt-1 text-xs text-blue-700">Usuário Master sempre possui acesso completo aos Cadastros 360.</p> : <>
+                      {temAcessoTotal(usuarioSelecionado.role) ? <p className="pt-1 text-xs text-blue-700">Usuário Master sempre possui acesso completo aos Cadastros 360.</p> : <>
                         {msgCadastros && <p className="pt-1 text-xs text-slate-600">{msgCadastros}</p>}
                         <button type="button" onClick={() => void salvarCadastrosUsuario()} disabled={salvandoHome} className="mt-2 flex w-full items-center justify-center gap-2 rounded-xl bg-blue-600 py-3 text-sm font-semibold text-white transition hover:bg-blue-700 disabled:opacity-50">{salvandoHome ? <Loader2 size={17} className="animate-spin"/> : <Save size={17}/>} {salvandoHome ? 'Salvando...' : 'Salvar Cadastros 360'}</button>
                       </>}

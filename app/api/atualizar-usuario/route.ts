@@ -51,7 +51,7 @@ export async function POST(req: NextRequest) {
     const cargoInformado = typeof body.cargo === 'string' ? (body.cargo.trim() || null) : undefined
     const setorPrincipalInformado = typeof body.setor_principal_id === 'string' ? (body.setor_principal_id.trim() || null) : undefined
     const observacoesPerfilInformado = typeof body.observacoes_perfil === 'string' ? (body.observacoes_perfil.trim() || null) : undefined
-    const roleInformado = body.role === 'master' || body.role === 'funcionario' ? body.role : undefined
+    const roleInformado = body.role === 'master' || body.role === 'funcionario' || body.role === 'acesso_total' ? body.role : undefined
     const novaSenha = typeof body.novaSenha === 'string' ? body.novaSenha.trim() : ''
 
     if (nomeInformado !== undefined && !nomeInformado) {
@@ -63,7 +63,7 @@ export async function POST(req: NextRequest) {
     if (novaSenha && novaSenha.length < 6) {
       return NextResponse.json({ error: 'A nova senha precisa ter pelo menos 6 caracteres' }, { status: 400 })
     }
-    if (roleInformado === 'funcionario' && alvo.id === userData.user.id) {
+    if (roleInformado && roleInformado !== 'master' && alvo.id === userData.user.id) {
       return NextResponse.json({ error: 'O usuário Master não pode retirar o próprio acesso Master.' }, { status: 400 })
     }
     if (setorPrincipalInformado) {

@@ -28,7 +28,7 @@ export async function POST(req: NextRequest) {
     const nome = (body.nome || '').trim()
     const emailInformado = (body.email || '').trim().toLowerCase()
     const senha = (body.senha || '').trim()
-    const role = body.role === 'master' ? 'master' : 'funcionario'
+    const role = body.role === 'master' ? 'master' : body.role === 'acesso_total' ? 'acesso_total' : 'funcionario'
     const whatsapp = (body.whatsapp || '').trim() || null
     const cargo = (body.cargo || '').trim() || null
     const setorPrincipalId = (body.setor_principal_id || '').trim() || null
