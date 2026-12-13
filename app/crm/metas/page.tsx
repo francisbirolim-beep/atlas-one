@@ -83,6 +83,7 @@ export default function MetasReal() {
     {(aba === 'individual' || !acesso?.gestor) && <>
     {acesso?.master && <VendedoresMetas chamar={chamar} onMudou={carregar} />}
     {acesso?.master && <ValidacaoVendas chamar={chamar} onMudou={carregar} />}
+    {acesso?.master && painel && <VisitasPeriodo chamar={chamar} inicio={painel.periodo.inicio} fim={painel.periodo.fim} onMudou={carregar} />}
     {acesso?.master && painel && <OrcamentosVendedor chamar={chamar} inicio={painel.periodo.inicio} fim={painel.periodo.fim} onMudou={carregar} />}
     <p className="mb-3 text-xs text-slate-600">Dica: metas de vendas valem para o período Mensal; metas de visitas (prospecção) e orçamentos, para o período Semanal. Troque o período acima para configurar cada um.</p>
     <p className="mb-3 text-xs text-slate-600">Visitas contam prospecções com foto e localização/endereço. Orçamentos contam status enviado/vendido com valor. Vendas sem vínculo de vendedor confirmado ficam sem atribuição (nenhum número é inventado).</p>
@@ -310,5 +311,28 @@ function OrcamentosVendedor({ chamar, inicio, fim, onMudou }: { chamar: (u: stri
       <span>{o.cliente || 'Cliente não informado'} · {(o.valor).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })} · {o.status} · {o.data.split('-').reverse().join('/')}{o.abertoPor ? ` · aberto por ${o.abertoPor}` : ''}</span>
       <select aria-label="Vendedor do orçamento" value={o.vendedorId || ''} onChange={e => mudar(o.id, e.target.value)} className="min-h-11 rounded border p-2"><option value="">Automático (obra/quem abriu)</option>{d.vendedores.map(v => <option key={v.id} value={v.id}>{v.nome}</option>)}</select>
     </div>)}</div>
+  </section>
+}
+
+type VisitaV = { id: string; cliente: string | null; endereco: string | null; data: string; vendedor: string | null; conta: boolean; motivoNaoConta: string | null; rejeitada: boolean; motivoRejeicao: string | null }
+function VisitasPeriodo({ chamar, inicio, fim, onMudou }: { chamar: (u: string, i?: RequestInit) => Promise<any>; inicio: string; fim: string; onMudou: () => void }) { // eslint-disable-line @typescript-eslint/no-explicit-any
+  const [v, setV] = useState<VisitaV[] | null>(null)
+  const [aberto, setAberto] = useState(false)
+  const [aviso, setAviso] = useState('')
+  const carregar = useCallback(async () => { try { setV((await chamar(`/api/comercial/metas/visitas?inicio=${inicio}&fim=${fim}`)).visitas) } catch (e) { setAviso(e instanceof Error ? e.message : 'Falha') } }, [chamar, inicio, fim])
+  useEffect(() => { if (aberto) carregar() }, [aberto, carregar])
+  async function agir(id: string, acao: 'rejeitar' | 'restaurar', motivo: string) {
+    try { await chamar('/api/comercial/metas/visitas', { method: 'POST', body: JSON.stringify({ prospeccaoId: id, acao, motivo }) }); setAviso(acao === 'rejeitar' ? 'Visita rejeitada; sai da meta.' : 'Visita restaurada.'); await carregar(); onMudou() }
+    catch (e) { setAviso(e instanceof Error ? e.message : 'Erro') }
+  }
+  return <section className="mb-4 rounded-2xl bg-white p-4 shadow-sm">
+    <button type="button" aria-expanded={aberto} onClick={() => setAberto(!aberto)} className="flex min-h-11 w-full items-center justify-between text-left"><h2 className="text-lg font-bold">Visitas do período{v ? ` (${v.filter(x => x.conta).length} contam de ${v.length})` : ''}</h2><span>{aberto ? '−' : '+'}</span></button>
+    {aberto && <>
+      <p className="text-sm text-slate-600">Contam automaticamente as visitas com foto e localização/endereço, sem duplicidade (mesmo vendedor, mesmo dia, a menos de 30 m ou mesmo endereço). Você pode rejeitar uma visita com motivo; ela sai da meta e pode ser restaurada.</p>
+      {aviso && <p className="mt-1 text-sm">{aviso}</p>}
+      <div className="mt-2 grid gap-2">{(v || []).length === 0 && <p className="text-sm text-slate-500">Nenhuma visita no período.</p>}{(v || []).map(x => <form key={x.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border p-2 text-sm" onSubmit={e => { e.preventDefault(); const m = String(new FormData(e.currentTarget).get('motivo') || ''); agir(x.id, x.rejeitada ? 'restaurar' : 'rejeitar', m) }}>
+        <span>{x.cliente || 'Sem nome'} · {x.vendedor || '—'} · {x.data.split('-').reverse().join('/')}{x.endereco ? ` · ${x.endereco}` : ''} · <b className={x.conta ? 'text-emerald-700' : 'text-red-700'}>{x.conta ? 'conta' : 'não conta: ' + x.motivoNaoConta}</b>{x.motivoRejeicao ? ` (${x.motivoRejeicao})` : ''}</span>
+        <span className="flex items-center gap-2">{!x.rejeitada && <input name="motivo" required placeholder="Motivo da rejeição" maxLength={200} className="min-h-11 rounded border p-2" />}<button className="min-h-11 rounded-lg border px-3 font-semibold">{x.rejeitada ? 'Restaurar' : 'Rejeitar'}</button></span>
+      </form>)}</div></>}
   </section>
 }
