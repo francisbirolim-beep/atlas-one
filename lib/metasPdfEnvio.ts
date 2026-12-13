@@ -3,8 +3,9 @@ import type { UsuarioTenant } from '@/lib/tenantServer'
 import { painelMetas, periodoMeta, relatorioGeralMetas, type AtorMetas, type IndicadorMeta } from '@/lib/metasComerciais'
 import { consultarDadosMetas, conversaoEmpresa, lerMetaGeral, repositorioMetasSupabase } from '@/lib/metasSupabase'
 import { enviarMidiaWhatsApp, iniciarConversaWhatsApp, normalizarTelefone } from '@/lib/whatsappServer'
-import { agoraSP, executarAgendaMetas } from '@/lib/metasRelatoriosServer'
-import { mesNome, pdfGerencial, pdfIndividual, periodoCurto, type ItemMeta } from '@/lib/metasPdf'
+import { agoraSP, executarAgendaMetas, periodoRelatorio } from '@/lib/metasRelatoriosServer'
+import { relatorioPeriodo } from '@/lib/metasPeriodo'
+import { mesNome, pdfGerencial, pdfIndividual, pdfPeriodo, periodoCurto, type ItemMeta, type LinhaPeriodo } from '@/lib/metasPdf'
 
 const BUCKET = 'whatsapp-midia'
 const fmtData = (d: string) => d.split('-').reverse().join('/')
@@ -63,6 +64,30 @@ export async function gerarPdfsMetas(empresaId: string, instante = new Date()): 
   return saida
 }
 
+// PDFs do relatório quinzenal (dia 1 até hoje) ou do fechamento do mês anterior. Nada é enviado aqui.
+export async function gerarPdfsPeriodo(empresaId: string, modo: 'quinzenal' | 'mensal', instante = new Date()): Promise<PdfMetas[]> {
+  const { data } = agoraSP(instante)
+  const p = periodoRelatorio(modo, data)
+  const rel = await relatorioPeriodo(empresaId, p.inicio, p.fim)
+  const mesRef = periodoMeta(p.fim, 'mensal')
+  const cfgGeral = await lerMetaGeral(empresaId, 'mensal', p.fim)
+  const titulo = modo === 'quinzenal' ? 'Relatório quinzenal' : 'Fechamento do mês'
+  const per = `Período: ${fmtData(p.inicio)} a ${fmtData(p.fim)}`
+  const dataHora = dataHoraSP(instante)
+  const vendasMes = (l: (typeof rel.vendedores)[number] | NonNullable<typeof rel.total>, meta: number | null): ItemMeta => ({ rotulo: 'Vendas', real: l.metaMes.find(m => m.indicador === 'valorVendido')?.real ?? l.valorVendido, meta, dinheiro: true })
+  const linha = (l: (typeof rel.vendedores)[number] | NonNullable<typeof rel.total>, meta: number | null): LinhaPeriodo => ({ nome: l.nome, visitas: l.visitas, orcamentos: l.orcamentos, valorOrcado: l.valorOrcado, vendas: l.vendas, valorVendido: l.valorVendido, conversao: l.conversaoFinanceira, vendasMes: meta === null && !l.metaMes.length ? undefined : vendasMes(l, meta) })
+  const stamp = data.replace(/-/g, '')
+  const saida: PdfMetas[] = []
+  const linhasG = [...(rel.total ? [linha(rel.total, cfgGeral.alvos.valorVendido ?? null)] : []), ...rel.vendedores.map(v => linha(v, v.metaMes.find(m => m.indicador === 'valorVendido')?.meta ?? null))]
+  saida.push({ tipo: 'gerencial', nome: titulo, arquivo: `metas-${modo}-gerencial-${stamp}.pdf`, bytes: pdfPeriodo({ titulo, periodo: per + `  |  Mês de referência: ${mesNome(mesRef.inicio)}`, dataHora, linhas: linhasG, nota: 'Visitas e orçamentos são totais reais do período (as metas desses itens são semanais). Vendas comparam com a meta do mês.' }) })
+  for (const v of rel.vendedores) {
+    if (v.vendedorId === null) continue
+    const meta = v.metaMes.find(m => m.indicador === 'valorVendido')?.meta ?? null
+    saida.push({ tipo: 'individual', usuarioId: v.vendedorId, nome: v.nome, arquivo: `metas-${modo}-${v.nome.toLowerCase().normalize('NFD').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')}-${stamp}.pdf`, bytes: pdfPeriodo({ titulo, periodo: per, dataHora, linhas: [linha(v, meta)], individual: true }) })
+  }
+  return saida
+}
+
 // Envio real, somente quando chamado pelo Master (com confirmação na tela) e só para o WhatsApp do próprio Master.
 export async function enviarPdfsParaMaster(u: UsuarioTenant) {
   if (u.role !== 'master') throw Error('Acesso negado')
@@ -118,13 +143,14 @@ export async function enviarTesteParaContato(u: UsuarioTenant, contatoId: string
 // Reenvio de uma entrega que falhou hoje. Só reenvia linhas em 'falha' (nunca as já enviadas), então não duplica.
 export async function reenviarFalhaMetas(u: UsuarioTenant, chave: string) {
   if (u.role !== 'master') throw Error('Acesso negado')
-  const e = await db.from('metas_relatorios_envios').select('chave,usuario_id,tipo,data,teste,estado').eq('chave', chave).eq('empresa_id', u.empresa_id).maybeSingle()
+  const e = await db.from('metas_relatorios_envios').select('chave,usuario_id,tipo,data,teste,estado,modo').eq('chave', chave).eq('empresa_id', u.empresa_id).maybeSingle()
   if (e.error || !e.data) throw Error('Envio não encontrado')
   if (e.data.estado !== 'falha' || e.data.teste) throw Error('Só é possível reenviar envios que falharam.')
   if (e.data.data !== agoraSP().data) throw Error('Só é possível reenviar falhas de hoje; o PDF usa os números de agora.')
   const canal = await db.from('atendimento_whatsapp_canais').select('id').eq('empresa_id', u.empresa_id).eq('ativo', true).eq('gateway_status', 'connected').limit(2)
   if (canal.error || (canal.data || []).length !== 1) throw Error('É preciso exatamente um número WhatsApp conectado.')
-  const pdfs = await gerarPdfsMetas(u.empresa_id)
+  const modo = (e.data.modo as string) || 'semanal'
+  const pdfs = modo === 'semanal' ? await gerarPdfsMetas(u.empresa_id) : await gerarPdfsPeriodo(u.empresa_id, modo as 'quinzenal' | 'mensal')
   const pdf = e.data.tipo === 'gerencial' ? pdfs.find(x => x.tipo === 'gerencial') : pdfs.find(x => x.tipo === 'individual' && x.usuarioId === e.data!.usuario_id)
   if (!pdf) throw Error('PDF indisponível')
   const claim = await db.from('metas_relatorios_envios').update({ estado: 'pendente_canal' }).eq('chave', chave).eq('estado', 'falha').select('chave')
@@ -147,14 +173,17 @@ export async function executarEntregaAutomaticaMetas(instante = new Date()) {
       if (!ator || ator.role !== 'master') { resumo[empresaId] = 'sem Master responsável'; continue }
       const canal = await db.from('atendimento_whatsapp_canais').select('id').eq('empresa_id', empresaId).eq('ativo', true).eq('gateway_status', 'connected').limit(2)
       if (canal.error || (canal.data || []).length !== 1) { resumo[empresaId] = 'canal WhatsApp indisponível'; continue }
-      const pend = await db.from('metas_relatorios_envios').select('chave,usuario_id,tipo').eq('empresa_id', empresaId).eq('data', data).eq('teste', false).eq('estado', 'pendente_canal')
+      const pend = await db.from('metas_relatorios_envios').select('chave,usuario_id,tipo,modo').eq('empresa_id', empresaId).eq('data', data).eq('teste', false).eq('estado', 'pendente_canal')
       if (pend.error) throw Error()
-      const pdfs = await gerarPdfsMetas(empresaId, instante)
+      const pdfsPor: Record<string, PdfMetas[]> = {}
       let enviados = 0, falhas = 0
       for (const r of pend.data || []) {
-        const pdf = r.tipo === 'gerencial' ? pdfs.find(x => x.tipo === 'gerencial') : pdfs.find(x => x.tipo === 'individual' && x.usuarioId === r.usuario_id)
         let estado = 'enviado'
-        try { if (!pdf) throw Error('PDF indisponível'); await enviarPdfParaUsuario(ator, canal.data![0].id as string, r.usuario_id as string, pdf) } catch { estado = 'falha' }
+        try {
+          const modo = (r.modo as string) || 'semanal'
+          pdfsPor[modo] ??= modo === 'semanal' ? await gerarPdfsMetas(empresaId, instante) : await gerarPdfsPeriodo(empresaId, modo as 'quinzenal' | 'mensal', instante)
+          const pdf = r.tipo === 'gerencial' ? pdfsPor[modo].find(x => x.tipo === 'gerencial') : pdfsPor[modo].find(x => x.tipo === 'individual' && x.usuarioId === r.usuario_id)
+          if (!pdf) throw Error('PDF indisponível'); await enviarPdfParaUsuario(ator, canal.data![0].id as string, r.usuario_id as string, pdf) } catch { estado = 'falha' }
         await db.from('metas_relatorios_envios').update({ estado }).eq('chave', r.chave)
         if (estado === 'enviado') enviados++; else falhas++
       }

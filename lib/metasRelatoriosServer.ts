@@ -1,6 +1,7 @@
 import { supabaseAdmin as db } from '@/lib/supabaseAdmin'
 import { painelMetas, periodoMeta, relatorioGeralMetas, type AtorMetas, type FrequenciaMeta, type IndicadorMeta } from '@/lib/metasComerciais'
 import { consultarDadosMetas, repositorioMetasSupabase } from '@/lib/metasSupabase'
+import { relatorioPeriodo } from '@/lib/metasPeriodo'
 
 // Relatórios de metas: gera o conteúdo e registra no outbox (chave única = sem duplicidade).
 // Nenhuma mensagem real é enviada aqui: o estado fica 'pendente_canal' até o canal ser homologado.
@@ -56,14 +57,54 @@ async function gerar(empresaId: string, data: string, teste: boolean) {
   return { gerados: novos, total: registros.length }
 }
 
+export type ModoRelatorio = 'semanal' | 'quinzenal' | 'mensal'
+const somaMes = (d: string, n: number) => { const x = new Date(Date.UTC(Number(d.slice(0, 4)), Number(d.slice(5, 7)) - 1 + n, 1)); return x.toISOString().slice(0, 10) }
+// Período do relatório: quinzenal = dia 1 até hoje (dia 15); mensal = fechamento do mês anterior.
+export function periodoRelatorio(modo: Exclude<ModoRelatorio, 'semanal'>, data: string) {
+  if (modo === 'quinzenal') return { inicio: data.slice(0, 8) + '01', fim: data }
+  const ini = somaMes(data.slice(0, 8) + '01', -1), fimD = new Date(Date.parse(data.slice(0, 8) + '01') - 86400_000).toISOString().slice(0, 10)
+  return { inicio: ini, fim: fimD }
+}
+// Enfileira (sem duplicar) os relatórios quinzenal/mensal: gerencial para destinatários e individual para cada vendedor.
+async function gerarPeriodico(empresaId: string, data: string, modo: Exclude<ModoRelatorio, 'semanal'>, teste: boolean) {
+  const p = periodoRelatorio(modo, data)
+  const rel = await relatorioPeriodo(empresaId, p.inicio, p.fim)
+  const [dest, avulsos, membros] = await Promise.all([
+    db.from('metas_relatorios_destinatarios').select('usuario_id').eq('empresa_id', empresaId).eq('ativo', true),
+    db.from('metas_relatorios_contatos').select('id').eq('empresa_id', empresaId).eq('ativo', true),
+    repositorioMetasSupabase.listarMembros(empresaId),
+  ])
+  if (dest.error || avulsos.error) throw Error('Destinatários indisponíveis')
+  const titulo = modo === 'quinzenal' ? 'Relatório quinzenal' : 'Fechamento do mês'
+  const per = `${fmtData(p.inicio)} a ${fmtData(p.fim)}`
+  const resumo = (l: { visitas: number; orcamentos: number; vendas: number; valorVendido: number }) => `Visitas: ${l.visitas} · Orçamentos: ${l.orcamentos} · Vendas: ${l.vendas} (${brl(l.valorVendido)})`
+  const registros: { usuario: string; tipo: 'vendedor' | 'gerencial'; texto: string }[] = []
+  for (const id of [...(dest.data || []).map(x => x.usuario_id as string), ...(avulsos.data || []).map(x => x.id as string)]) registros.push({ usuario: id, tipo: 'gerencial', texto: `${teste ? '[TESTE] ' : ''}Atlas One · ${titulo} · ${per}\n${rel.total ? resumo(rel.total) : ''}` })
+  for (const m of membros) { const l = rel.vendedores.find(x => x.vendedorId === m.vendedorId); if (l) registros.push({ usuario: m.vendedorId, tipo: 'vendedor', texto: `${teste ? '[TESTE] ' : ''}Atlas One · ${titulo} · ${per}\n${resumo(l)}` }) }
+  let novos = 0
+  for (const r of registros) {
+    const chave = [empresaId, modo, r.tipo, r.usuario, data, teste ? 'teste' : 'agenda'].join('|')
+    const ins = await db.from('metas_relatorios_envios').upsert({ chave, empresa_id: empresaId, usuario_id: r.usuario, tipo: r.tipo, teste, data, conteudo: r.texto, modo }, { onConflict: 'chave', ignoreDuplicates: true }).select('chave')
+    if (ins.error) throw Error('Fila indisponível')
+    novos += (ins.data || []).length
+  }
+  return { gerados: novos, total: registros.length }
+}
+
 export async function executarAgendaMetas(instante = new Date()) {
   const { data, diaSemana, hora } = agoraSP(instante)
-  const cfgs = await db.from('metas_relatorios_config').select('empresa_id,dias_semana,hora').eq('ativo', true)
+  const cfgs = await db.from('metas_relatorios_config').select('empresa_id,dias_semana,hora,quinzenal_ativo,quinzenal_hora,mensal_ativo,mensal_hora').eq('ativo', true)
   if (cfgs.error) throw Error('Agenda indisponível')
   const out: Record<string, { gerados: number; total: number } | string> = {}
   for (const c of cfgs.data || []) {
-    if (!(c.dias_semana as number[]).includes(diaSemana) || Number(c.hora) !== hora) continue
-    try { out[c.empresa_id as string] = await gerar(c.empresa_id as string, data, false) } catch { out[c.empresa_id as string] = 'falha' }
+    const empresa = c.empresa_id as string
+    let rodou = false
+    try {
+      if ((c.dias_semana as number[]).includes(diaSemana) && Number(c.hora) === hora) { out[empresa] = await gerar(empresa, data, false); rodou = true }
+      if (c.quinzenal_ativo && data.endsWith('-15') && Number(c.quinzenal_hora) === hora) { await gerarPeriodico(empresa, data, 'quinzenal', false); rodou = true; out[empresa] = out[empresa] ?? { gerados: 0, total: 0 } }
+      if (c.mensal_ativo && data.endsWith('-01') && Number(c.mensal_hora) === hora) { await gerarPeriodico(empresa, data, 'mensal', false); rodou = true; out[empresa] = out[empresa] ?? { gerados: 0, total: 0 } }
+    } catch { out[empresa] = 'falha' }
+    void rodou
   }
   return out
 }

@@ -109,7 +109,7 @@ export default function MetasReal() {
   </main>
 }
 
-type Cfg = { diasSemana: number[]; ativo: boolean; hora: number; destinatarios: string[]; usuarios: { id: string; nome: string }[]; contatos: { id: string; nome: string; telefone: string }[]; envios: { chave: string; usuario_id: string; tipo: string; teste: boolean; data: string; conteudo: string; estado: string }[] }
+type Cfg = { diasSemana: number[]; ativo: boolean; hora: number; quinzenalAtivo: boolean; quinzenalHora: number; mensalAtivo: boolean; mensalHora: number; destinatarios: string[]; usuarios: { id: string; nome: string }[]; contatos: { id: string; nome: string; telefone: string }[]; envios: { chave: string; usuario_id: string; tipo: string; teste: boolean; data: string; conteudo: string; estado: string }[] }
 const dias = [[1, 'Seg'], [2, 'Ter'], [3, 'Qua'], [4, 'Qui'], [5, 'Sex'], [6, 'Sáb'], [7, 'Dom']] as const
 function RelatoriosAgenda({ chamar }: { chamar: (u: string, i?: RequestInit) => Promise<any> }) { // eslint-disable-line @typescript-eslint/no-explicit-any
   const [cfg, setCfg] = useState<Cfg | null>(null)
@@ -136,7 +136,7 @@ function RelatoriosAgenda({ chamar }: { chamar: (u: string, i?: RequestInit) => 
   const mascara = (t: string) => t.replace(/^55(\d{2})(\d{4,5})(\d{4})$/, '($1) $2-$3')
   async function salvar(f: FormData) {
     try {
-      await chamar('/api/comercial/metas/relatorios/config', { method: 'POST', body: JSON.stringify({ acao: 'salvar', diasSemana: f.getAll('dia').map(Number), ativo: f.get('ativo') === 'on', hora: Number(f.get('hora')), destinatarios: f.getAll('dest').map(String) }) })
+      await chamar('/api/comercial/metas/relatorios/config', { method: 'POST', body: JSON.stringify({ acao: 'salvar', diasSemana: f.getAll('dia').map(Number), ativo: f.get('ativo') === 'on', hora: Number(f.get('hora')), quinzenalAtivo: f.get('qAtivo') === 'on', quinzenalHora: Number(f.get('qHora')), mensalAtivo: f.get('mAtivo') === 'on', mensalHora: Number(f.get('mHora')), destinatarios: f.getAll('dest').map(String) }) })
       setAviso('Programação salva.'); carregar()
     } catch (e) { setAviso(e instanceof Error ? e.message : 'Erro ao salvar') }
   }
@@ -144,9 +144,9 @@ function RelatoriosAgenda({ chamar }: { chamar: (u: string, i?: RequestInit) => 
     try { const r = await chamar('/api/comercial/metas/relatorios/config', { method: 'POST', body: JSON.stringify({ acao: 'teste' }) }); setAviso(`Prévia gerada (${r.gerados} novas). Nada foi enviado.`); carregar() }
     catch (e) { setAviso(e instanceof Error ? e.message : 'Erro') }
   }
-  async function verPdfs() {
+  async function verPdfs(modo = '') {
     try {
-      const r = await chamar('/api/comercial/metas/relatorios/config', { method: 'PUT' })
+      const r = await chamar('/api/comercial/metas/relatorios/config' + (modo ? `?modo=${modo}` : ''), { method: 'PUT' })
       for (const p of r.pdfs as { arquivo: string; base64: string }[]) {
         const bin = atob(p.base64), bytes = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i)
         const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' })); a.download = p.arquivo; a.click()
@@ -162,9 +162,13 @@ function RelatoriosAgenda({ chamar }: { chamar: (u: string, i?: RequestInit) => 
   return <section className="mb-4 rounded-2xl bg-white p-4 shadow-sm">
     <h2 className="text-lg font-bold">Relatórios automáticos (Master)</h2>
     <p className="text-sm text-slate-600">Cada vendedor com meta recebe o PDF dele; os destinatários escolhidos recebem o gerencial. Com a programação ATIVA, o Atlas envia os PDFs por WhatsApp nos dias marcados, em seu nome (a conversa fica com você). Use a prévia e o envio para o seu número antes de ativar.</p>
-    <form key={JSON.stringify([cfg.diasSemana, cfg.hora, cfg.ativo, cfg.destinatarios])} className="mt-3 grid gap-3" onSubmit={e => { e.preventDefault(); salvar(new FormData(e.currentTarget)) }}>
+    <form key={JSON.stringify([cfg.diasSemana, cfg.hora, cfg.quinzenalAtivo, cfg.quinzenalHora, cfg.mensalAtivo, cfg.mensalHora, cfg.ativo, cfg.destinatarios])} className="mt-3 grid gap-3" onSubmit={e => { e.preventDefault(); salvar(new FormData(e.currentTarget)) }}>
       <fieldset className="flex flex-wrap gap-3"><legend className="text-sm font-semibold">Dias e horário do envio (horário de São Paulo)</legend>{dias.map(([n, r]) => <label key={n} className="inline-flex min-h-11 items-center gap-1"><input type="checkbox" name="dia" value={n} defaultChecked={cfg.diasSemana.includes(n)} />{r}</label>)}</fieldset>
       <label className="grid max-w-xs gap-1 text-sm">Horário do envio<select name="hora" defaultValue={cfg.hora} className="min-h-11 rounded border p-2">{Array.from({ length: 24 }, (_, h) => <option key={h} value={h}>{String(h).padStart(2, '0')}h</option>)}</select></label>
+      <fieldset className="grid gap-2 rounded-xl border p-3"><legend className="px-1 text-sm font-semibold">Relatórios por período (mesmos destinatários)</legend>
+        <div className="flex flex-wrap items-center gap-3"><label className="inline-flex min-h-11 items-center gap-2"><input type="checkbox" name="qAtivo" defaultChecked={cfg.quinzenalAtivo} /> Quinzenal, todo dia 15, às</label><select name="qHora" defaultValue={cfg.quinzenalHora} className="min-h-11 rounded border p-2">{Array.from({ length: 24 }, (_, h) => <option key={h} value={h}>{String(h).padStart(2, '0')}h</option>)}</select></div>
+        <div className="flex flex-wrap items-center gap-3"><label className="inline-flex min-h-11 items-center gap-2"><input type="checkbox" name="mAtivo" defaultChecked={cfg.mensalAtivo} /> Fechamento do mês anterior, todo dia 1º, às</label><select name="mHora" defaultValue={cfg.mensalHora} className="min-h-11 rounded border p-2">{Array.from({ length: 24 }, (_, h) => <option key={h} value={h}>{String(h).padStart(2, '0')}h</option>)}</select></div>
+      </fieldset>
       <SeletorPessoas legenda="Quem recebe o relatório geral (WhatsApp cadastrado no usuário)" name="dest" usuarios={cfg.usuarios} inicial={cfg.destinatarios} />
       <label className="inline-flex min-h-11 items-center gap-2"><input type="checkbox" name="ativo" defaultChecked={cfg.ativo} /> Programação ativa (envia de verdade por WhatsApp)</label>
       <div className="flex flex-wrap gap-2"><button className="min-h-11 rounded-lg bg-teal-700 px-4 py-2 font-semibold text-white">Salvar programação</button><button type="button" onClick={teste} className="min-h-11 rounded-lg border px-4 py-2 font-semibold">Gerar prévia agora (sem enviar)</button></div>
@@ -179,7 +183,7 @@ function RelatoriosAgenda({ chamar }: { chamar: (u: string, i?: RequestInit) => 
       </form>
     </div>
     <div className="mt-3 flex flex-wrap items-center gap-2 border-t pt-3">
-      <button type="button" onClick={verPdfs} className="min-h-11 rounded-lg border px-4 py-2 font-semibold">Baixar PDFs (prévia com dados reais)</button>
+      <button type="button" onClick={() => verPdfs()} className="min-h-11 rounded-lg border px-4 py-2 font-semibold">Baixar PDFs (prévia com dados reais)</button><button type="button" onClick={() => verPdfs('quinzenal')} className="min-h-11 rounded-lg border px-4 py-2 font-semibold">Prévia quinzenal</button><button type="button" onClick={() => verPdfs('mensal')} className="min-h-11 rounded-lg border px-4 py-2 font-semibold">Prévia fechamento do mês</button>
       {!confirmar ? <button type="button" onClick={() => setConfirmar(true)} className="min-h-11 rounded-lg bg-slate-800 px-4 py-2 font-semibold text-white">Enviar PDFs para o meu WhatsApp</button>
         : <><span className="text-sm">Envia o gerencial e o de cada vendedor para o SEU número cadastrado. Confirmar?</span><button type="button" onClick={enviarMaster} className="min-h-11 rounded-lg bg-red-700 px-4 py-2 font-semibold text-white">Sim, enviar agora</button><button type="button" onClick={() => setConfirmar(false)} className="min-h-11 rounded-lg border px-4 py-2">Cancelar</button></>}
     </div>
