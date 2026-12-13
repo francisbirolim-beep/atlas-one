@@ -46,4 +46,4 @@ Thumbs.db
 *.tmp
 *.temp
 *.swp
-.pw/
+pw-tmp/

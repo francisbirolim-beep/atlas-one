@@ -126,10 +126,10 @@ jobs:
       - name: Telas principais abrem sem erro (master, acesso_total, funcionario)
         # Supabase é simulado no navegador: nenhum dado real é lido ou gravado.
         env:
-          NODE_PATH: ${{ github.workspace }}/.pw/node_modules
+          NODE_PATH: ${{ github.workspace }}/pw-tmp/node_modules
           BASE_URL: http://localhost:3100
         run: |
-          mkdir -p .pw && (cd .pw && npm init -y >/dev/null && npm i --no-audit --no-fund playwright@1.49.1 >/dev/null)
+          mkdir -p pw-tmp && (cd pw-tmp && npm init -y >/dev/null && npm i --no-audit --no-fund playwright@1.49.1 >/dev/null)
           npx next start -p 3100 > /tmp/next.log 2>&1 &
           npx -y wait-on http://localhost:3100/login --timeout 60000
           npm run test:telas-principais
