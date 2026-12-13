@@ -1,5 +1,6 @@
 'use client'
 
+import { temAcessoTotal } from '@/lib/perfilAcesso'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
 import { Search, X, ArrowUpRight, LayoutGrid } from 'lucide-react'
@@ -102,7 +103,7 @@ export default function SidebarQuickSearch() {
     if (!usuario) return []
 
     const telas = GUIAS
-      .filter((guia) => (!guia.masterOnly || usuario.role === 'master') && (guia.href !== '/cadastros' || podeVerCadastros))
+      .filter((guia) => (!guia.gerenteOnly || temAcessoTotal(usuario.role)) && (!guia.masterOnly || usuario.role === 'master') && (guia.href !== '/cadastros' || podeVerCadastros))
       .map((guia) => ({
         id: `guia:${guia.href}`,
         titulo: guia.label,
