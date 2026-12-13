@@ -1,6 +1,7 @@
 export type CepEnderecoViaCep = {
   cep?: string
   logradouro?: string
+  complemento?: string
   bairro?: string
   localidade?: string
   uf?: string
@@ -47,6 +48,7 @@ export function selecionarComplementoViaCep(
   bairro: string,
   cidade: string,
   uf: string,
+  numero = '',
 ) {
   const candidatos = respostas.filter(item =>
     !item.erro && formatarCep(item.cep || '') && Boolean(item.logradouro) &&
@@ -57,12 +59,44 @@ export function selecionarComplementoViaCep(
   const selecionados = comBairro.length ? comBairro : candidatos
   const ceps = [...new Set(selecionados.map(item => formatarCep(item.cep || '')).filter(Boolean))]
   const bairros = [...new Set(selecionados.map(item => (item.bairro || '').trim()).filter(Boolean))]
+  const opcoes = selecionados.map(item => ({
+    cep: formatarCep(item.cep || ''), bairro: (item.bairro || '').trim(), complemento: (item.complemento || '').trim(),
+  }))
+  // Vários CEPs na mesma rua: só escolhe sozinho se a faixa de numeração (ViaCEP) apontar um único CEP.
+  const porFaixa = ceps.length > 1 ? escolherCepPorFaixa(opcoes, numero) : ''
+  const cep = ceps.length === 1 ? ceps[0] : porFaixa
   return {
-    cep: ceps.length === 1 ? ceps[0] : '',
-    bairro: bairros.length === 1 ? bairros[0] : '',
+    cep,
+    bairro: cep ? (opcoes.find(o => o.cep === cep)?.bairro || '') : (bairros.length === 1 ? bairros[0] : ''),
     correspondencias: selecionados.length,
-    ambiguo: ceps.length > 1,
+    ambiguo: ceps.length > 1 && !cep,
+    opcoes: ceps.length > 1 ? opcoes : [],
   }
+}
+
+export type OpcaoCep = { cep: string; bairro: string; complemento: string }
+
+/** Interpreta o complemento da ViaCEP ("até 798/799", "de 800/801 ao fim", "de 1 a 99 - lado ímpar").
+ * Devolve o CEP só quando exatamente uma opção contém o número informado. */
+export function escolherCepPorFaixa(opcoes: OpcaoCep[], numero: string) {
+  const n = parseInt(numero.replace(/\D/g, ''), 10)
+  if (!Number.isFinite(n) || n <= 0) return ''
+  const contem = (complemento: string) => {
+    const c = normalizarTextoEndereco(complemento)
+    if (!c) return false
+    const lado = /lado (par|impar)/.exec(c)?.[1]
+    if (lado === 'par' && n % 2 !== 0) return false
+    if (lado === 'impar' && n % 2 === 0) return false
+    const ate = /^ate (\d+)/.exec(c)
+    if (ate) return n <= Number(ate[1]) + 1
+    const aoFim = /^de (\d+).* ao fim/.exec(c)
+    if (aoFim) return n >= Number(aoFim[1])
+    const faixa = /^de (\d+)(?: \d+)? a (\d+)/.exec(c)
+    if (faixa) return n >= Number(faixa[1]) && n <= Number(faixa[2]) + 1
+    return false
+  }
+  const ok = [...new Set(opcoes.filter(o => contem(o.complemento)).map(o => o.cep))]
+  return ok.length === 1 ? ok[0] : ''
 }
 
 export function selecionarCepViaCep(respostas: CepEnderecoViaCep[], rua: string, bairro: string, cidade: string, uf: string) {

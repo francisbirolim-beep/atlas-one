@@ -50,9 +50,9 @@ async function consultarCep(cep: string): Promise<CepEnderecoViaCep | null> {
   } catch { return null }
 }
 
-async function pesquisarEndereco(uf: string, cidade: string, rua: string, bairro: string) {
+async function pesquisarEndereco(uf: string, cidade: string, rua: string, bairro: string, numero = '') {
   if (!uf || cidade.trim().length < 3 || rua.trim().length < 3) {
-    return { cep: '', bairro: '', ambiguo: false }
+    return { cep: '', bairro: '', ambiguo: false, opcoes: [] as { cep: string; bairro: string; complemento: string }[] }
   }
   try {
     const url = 'https://viacep.com.br/ws/' +
@@ -62,11 +62,11 @@ async function pesquisarEndereco(uf: string, cidade: string, rua: string, bairro
       signal: AbortSignal.timeout(5500),
       next: { revalidate: 3600 },
     })
-    if (!response.ok) return { cep: '', bairro: '', ambiguo: false }
+    if (!response.ok) return { cep: '', bairro: '', ambiguo: false, opcoes: [] as { cep: string; bairro: string; complemento: string }[] }
     const data: unknown = await response.json()
-    if (!Array.isArray(data)) return { cep: '', bairro: '', ambiguo: false }
-    return selecionarComplementoViaCep(data as CepEnderecoViaCep[], rua, bairro, cidade, uf)
-  } catch { return { cep: '', bairro: '', ambiguo: false } }
+    if (!Array.isArray(data)) return { cep: '', bairro: '', ambiguo: false, opcoes: [] as { cep: string; bairro: string; complemento: string }[] }
+    return selecionarComplementoViaCep(data as CepEnderecoViaCep[], rua, bairro, cidade, uf, numero)
+  } catch { return { cep: '', bairro: '', ambiguo: false, opcoes: [] as { cep: string; bairro: string; complemento: string }[] } }
 }
 
 export async function GET(request: NextRequest) {
@@ -104,6 +104,7 @@ export async function GET(request: NextRequest) {
     let cep = ''
     let cepOrigem: 'viacep-validado' | 'viacep-endereco' | null = null
     let cepAmbiguo = false
+    let cepOpcoes: { cep: string; bairro: string; complemento: string }[] = []
 
     if (address.country_code === 'br' && cidade && rua && uf) {
       const registroCep = cepMapa ? await consultarCep(cepMapa) : null
@@ -112,20 +113,21 @@ export async function GET(request: NextRequest) {
         cepOrigem = 'viacep-validado'
         if (registroCep?.bairro) bairro = registroCep.bairro
       } else {
-        const encontrado = await pesquisarEndereco(uf, cidade, rua, bairro)
+        const encontrado = await pesquisarEndereco(uf, cidade, rua, bairro, address.house_number || '')
         // Em caso de CEPs múltiplos, não escolhe um CEP por aproximação de GPS.
         cep = encontrado.cep
         cepOrigem = cep ? 'viacep-endereco' : null
         cepAmbiguo = encontrado.ambiguo
+        cepOpcoes = encontrado.opcoes
         if (encontrado.bairro && (!bairro || cep)) bairro = encontrado.bairro
       }
     }
 
     return NextResponse.json({
-      cidade, bairro, rua, uf, cep, cepOrigem, cepAmbiguo,
+      cidade, bairro, rua, uf, cep, cepOrigem, cepAmbiguo, cepOpcoes,
       cepPrecisaConferencia: Boolean(cep),
       cepAviso: cep ? 'CEP sugerido pela base postal. Confira o número do imóvel.' :
-        cepAmbiguo ? 'Esta rua pode ter mais de um CEP. Confirme pelo número do imóvel.' :
+        cepAmbiguo ? 'Esta rua tem mais de um CEP. Informe o número do imóvel ou escolha o CEP abaixo.' :
           'CEP não confirmado. Digite o CEP conhecido e consulte a base postal.',
       // Nunca inferir o número a partir de um CEP ou do GPS.
       numero: address.house_number || '',
