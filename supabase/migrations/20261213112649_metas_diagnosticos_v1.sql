@@ -1,0 +1,3 @@
+create table if not exists public.metas_diagnosticos (empresa_id uuid not null, data date not null, tipo text not null check (tipo in ('comercial','tecnico')), itens jsonb not null default '[]'::jsonb, criado_em timestamptz not null default now(), primary key (empresa_id, data, tipo));
+alter table public.metas_diagnosticos enable row level security;
+revoke all on public.metas_diagnosticos from anon, authenticated
