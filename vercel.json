@@ -13,6 +13,10 @@
       "schedule": "0 5 * * *"
     },
     {
+      "path": "/api/comercial/metas/diagnostico",
+      "schedule": "0 10 * * *"
+    },
+    {
       "path": "/api/comercial/metas/relatorios",
       "schedule": "5 * * * *"
     }
