@@ -24,6 +24,7 @@ export default function MetasReal() {
   const [erro, setErro] = useState('')
   const [carregando, setCarregando] = useState(true)
   const [msg, setMsg] = useState('')
+  const [acesso, setAcesso] = useState<{ master: boolean; gestor: boolean; gerentes?: string[]; usuarios?: { id: string; nome: string }[] } | null>(null)
 
   const chamar = useCallback(async (url: string, init?: RequestInit) => {
     const { data } = await supabase.auth.getSession()
@@ -46,6 +47,7 @@ export default function MetasReal() {
     finally { setCarregando(false) }
   }, [chamar, frequencia, referencia])
   useEffect(() => { carregar() }, [carregar])
+  useEffect(() => { chamar('/api/comercial/metas/acesso').then(setAcesso).catch(() => setAcesso({ master: false, gestor: false })) }, [chamar])
 
   async function salvar(l: Linha, form: FormData) {
     if (!painel) return
@@ -61,7 +63,7 @@ export default function MetasReal() {
     <header className="mb-4 rounded-2xl bg-slate-900 p-5 text-white">
       <Link href="/crm/comercial" className="text-xs text-teal-300">← Central Comercial</Link>
       <h1 className="mt-1 text-2xl font-bold">Metas comerciais</h1>
-      <p className="mt-1 text-sm text-slate-300">Dados reais do Atlas. Relatórios por WhatsApp/PDF ainda não ativados.</p>
+      <p className="mt-1 text-sm text-slate-300">Dados reais do Atlas. Você vê {acesso?.gestor ? 'as metas de toda a equipe' : 'somente as suas metas'}.</p>
     </header>
     <div className="mb-4 flex flex-wrap items-end gap-3 rounded-xl bg-white p-3 shadow-sm">
       <label className="grid gap-1 text-sm">Período<select className="rounded border p-2" value={frequencia} onChange={e => setFrequencia(e.target.value as FrequenciaMeta)}><option value="semanal">Semanal</option><option value="mensal">Mensal</option></select></label>
@@ -71,7 +73,8 @@ export default function MetasReal() {
     {erro && <p role="alert" className="mb-3 rounded bg-red-50 p-3 text-red-700">{erro}</p>}
     {msg && <p className="mb-3 rounded bg-emerald-50 p-3 text-emerald-800">{msg}</p>}
     {carregando && <p>Carregando…</p>}
-    {painel && <MetaGeral chamar={chamar} frequencia={frequencia} referencia={referencia} />}
+    {acesso?.master && <GerentesMetas chamar={chamar} acesso={acesso} />}
+    {acesso?.gestor && painel && <MetaGeral chamar={chamar} frequencia={frequencia} referencia={referencia} />}
     <p className="mb-3 text-xs text-slate-600">Dica: metas de vendas valem para o período Mensal; metas de visitas (prospecção) e orçamentos, para o período Semanal. Troque o período acima para configurar cada um.</p>
     <p className="mb-3 text-xs text-slate-600">Visitas contam prospecções com foto e localização/endereço. Orçamentos contam status enviado/vendido com valor. Vendas sem vínculo de vendedor confirmado ficam sem atribuição (nenhum número é inventado).</p>
     {painel?.linhas.map(l => <section key={l.vendedorId} className="mb-4 rounded-2xl bg-white p-4 shadow-sm">
@@ -85,14 +88,14 @@ export default function MetasReal() {
         {i.faltante !== null && i.faltante > 0 && <p className="text-xs text-slate-600">Faltam {fmt(i.indicador, i.faltante)}</p>}
         {i.superado !== null && i.superado > 0 && <p className="text-xs text-emerald-700">Superada em {fmt(i.indicador, i.superado)}</p>}
       </article>)}</div>
-      <form key={frequencia + painel.periodo.inicio + (l.configuracao?.revisao ?? 0)} className="mt-3" onSubmit={e => { e.preventDefault(); salvar(l, new FormData(e.currentTarget)) }}>
+      {acesso?.gestor && <form key={frequencia + painel.periodo.inicio + (l.configuracao?.revisao ?? 0)} className="mt-3" onSubmit={e => { e.preventDefault(); salvar(l, new FormData(e.currentTarget)) }}>
         <h3 className="text-sm font-semibold">Definir metas (vazio = sem meta)</h3>
         <div className="my-2 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-5">{chaves.map(k => <label key={k} className="grid gap-1 text-sm">{rotulos[k]}{moeda(k) ? ' (R$)' : ''}
           <input className="rounded border p-2" name={k} type="number" inputMode={moeda(k) ? 'decimal' : 'numeric'} min="0" step={moeda(k) ? '0.01' : '1'} defaultValue={l.configuracao?.alvos[k] === undefined ? '' : l.configuracao.alvos[k]! / (moeda(k) ? 100 : 1)} /></label>)}</div>
         <button className="min-h-11 rounded-lg bg-teal-700 px-4 py-2 font-semibold text-white">Salvar meta</button>
-      </form>
+      </form>}
     </section>)}
-    <RelatoriosAgenda chamar={chamar} />
+    {acesso?.master && <RelatoriosAgenda chamar={chamar} />}
   </main>
 }
 
@@ -170,6 +173,21 @@ function MetaGeral({ chamar, frequencia, referencia }: { chamar: (u: string, i?:
         <input className="rounded border p-2" name={k} type="number" inputMode={moeda(k) ? 'decimal' : 'numeric'} min="0" step={moeda(k) ? '0.01' : '1'} defaultValue={g.alvos[k] === undefined ? '' : g.alvos[k]! / (moeda(k) ? 100 : 1)} /></label>)}</div>
       <button className="mt-3 min-h-11 rounded-lg bg-teal-700 px-4 py-2 font-semibold text-white">Salvar meta geral</button>
       {aviso && <span className="ml-3 text-sm">{aviso}</span>}
+    </form>
+  </section>
+}
+
+function GerentesMetas({ chamar, acesso }: { chamar: (u: string, i?: RequestInit) => Promise<any>; acesso: { gerentes?: string[]; usuarios?: { id: string; nome: string }[] } }) { // eslint-disable-line @typescript-eslint/no-explicit-any
+  const [aviso, setAviso] = useState('')
+  async function salvar(f: FormData) {
+    try { await chamar('/api/comercial/metas/acesso', { method: 'POST', body: JSON.stringify({ gerentes: f.getAll('g').map(String) }) }); setAviso('Acesso salvo.') } catch (e) { setAviso(e instanceof Error ? e.message : 'Erro') }
+  }
+  return <section className="mb-4 rounded-2xl bg-white p-4 shadow-sm">
+    <h2 className="text-lg font-bold">Quem pode ver e editar todas as metas</h2>
+    <p className="text-sm text-slate-600">Além de você (Master), marque quem terá acesso gerencial (ex.: gerente de vendas). Os demais vendedores veem só as próprias metas.</p>
+    <form className="mt-2 flex flex-wrap items-center gap-3" onSubmit={e => { e.preventDefault(); salvar(new FormData(e.currentTarget)) }}>
+      {(acesso.usuarios || []).map(u => <label key={u.id} className="inline-flex min-h-11 items-center gap-1"><input type="checkbox" name="g" value={u.id} defaultChecked={acesso.gerentes?.includes(u.id)} />{u.nome}</label>)}
+      <button className="min-h-11 rounded-lg bg-teal-700 px-4 py-2 font-semibold text-white">Salvar acesso</button>{aviso && <span className="text-sm">{aviso}</span>}
     </form>
   </section>
 }
