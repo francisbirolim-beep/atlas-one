@@ -11,6 +11,7 @@ mod.require=id=>{
   lerCadastrosUsuarioConfig:async ()=>config,
   temPermissaoCadastro360:(user,cfg,id,action)=>cfg.visiveis.includes(id)&&((cfg.acoes?.[id]||['ver','criar','editar','excluir','aprovar']).includes(action)),
  }
+ if(id==='./perfilAcesso')return {temAcessoTotal:v=>{const r=v&&typeof v==='object'?v.role:v;return r==='master'||r==='acesso_total'}}
  throw Error('Unexpected dependency '+id)
 }
 mod._compile(js,filename)

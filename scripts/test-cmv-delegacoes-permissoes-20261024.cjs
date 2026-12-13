@@ -30,6 +30,7 @@ new Function('require','module','exports',script)(
   new Function('module','exports',js)(mod,mod.exports)
   return mod.exports
  }
+ if(name==='./perfilAcesso')return {temAcessoTotal:v=>{const r=v&&typeof v==='object'?v.role:v;return r==='master'||r==='acesso_total'}}
  throw Error('Unknown import '+name)},
  moduleFake,moduleFake.exports
 )
