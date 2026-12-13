@@ -1,7 +1,7 @@
 import { supabaseAdmin as db } from '@/lib/supabaseAdmin'
 import type { UsuarioTenant } from '@/lib/tenantServer'
 import { painelMetas, periodoMeta, relatorioGeralMetas, type AtorMetas, type IndicadorMeta } from '@/lib/metasComerciais'
-import { consultarDadosMetas, lerMetaGeral, repositorioMetasSupabase } from '@/lib/metasSupabase'
+import { consultarDadosMetas, conversaoEmpresa, lerMetaGeral, repositorioMetasSupabase } from '@/lib/metasSupabase'
 import { enviarMidiaWhatsApp, iniciarConversaWhatsApp, normalizarTelefone } from '@/lib/whatsappServer'
 import { agoraSP, executarAgendaMetas } from '@/lib/metasRelatoriosServer'
 import { mesNome, pdfGerencial, pdfIndividual, periodoCurto, type ItemMeta } from '@/lib/metasPdf'
@@ -48,11 +48,12 @@ export async function gerarPdfsMetas(empresaId: string, instante = new Date()): 
   const vendedores = ativos.map(m => ({ nome: nomes.get(m.vendedorId) || 'Vendedor', itens: [item(pm, m.vendedorId, 'valorVendido', 'Vendas do mês', '')!, item(ps, m.vendedorId, 'visitas', 'Visitas da semana', 'visitas')!, item(ps, m.vendedorId, 'orcamentos', 'Orçamentos da semana', 'orçamentos')!].filter(Boolean) }))
   for (const v of vendedores) { const baixo = v.itens.some(i => i.meta && i.real / i.meta < 0.5); if (baixo) acoes.push(`${v.nome}: revisar obstáculos e combinar plano de ação.`) }
   if (aValidar > 0) acoes.push('Validar vendas sem vendedor confirmado antes de contabilizar na meta.')
+  const conv = await conversaoEmpresa(empresaId, 'mensal', data)
   const stamp = data.replace(/-/g, '')
   saida.push({ tipo: 'gerencial', nome: 'Relatório gerencial', arquivo: `metas-gerencial-${stamp}.pdf`, bytes: pdfGerencial({
     dataHora, mes: mesTxt, semana: semTxt, vendas: total(gm, 'valorVendido', 'Vendas', '', gerMes), aValidarCentavos: aValidar,
     visitas: total(gs, 'visitas', 'Visitas', 'visitas', gerSem), orcamentos: total(gs, 'orcamentos', 'Orçamentos', 'orçamentos', gerSem), vendedores, acoes,
-    notaMeta: usouSoma ? 'Onde a meta geral não foi cadastrada, usa a soma das metas individuais.' : '' }) })
+    conversaoMes: conv.percentual, notaMeta: usouSoma ? 'Onde a meta geral não foi cadastrada, usa a soma das metas individuais.' : '' }) })
   for (const m of ativos) {
     const nome = nomes.get(m.vendedorId) || 'Vendedor'
     saida.push({ tipo: 'individual', usuarioId: m.vendedorId, nome, arquivo: `metas-${nome.toLowerCase().normalize('NFD').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')}-${stamp}.pdf`, bytes: pdfIndividual({
@@ -111,6 +112,26 @@ export async function enviarTesteParaContato(u: UsuarioTenant, contatoId: string
   const pdf = (await gerarPdfsMetas(u.empresa_id)).find(x => x.tipo === 'gerencial')
   if (!pdf) throw Error('Relatório gerencial indisponível')
   await enviarPdfParaUsuario(u, canal.data![0].id as string, contatoId, pdf)
+  return { enviados: 1 }
+}
+
+// Reenvio de uma entrega que falhou hoje. Só reenvia linhas em 'falha' (nunca as já enviadas), então não duplica.
+export async function reenviarFalhaMetas(u: UsuarioTenant, chave: string) {
+  if (u.role !== 'master') throw Error('Acesso negado')
+  const e = await db.from('metas_relatorios_envios').select('chave,usuario_id,tipo,data,teste,estado').eq('chave', chave).eq('empresa_id', u.empresa_id).maybeSingle()
+  if (e.error || !e.data) throw Error('Envio não encontrado')
+  if (e.data.estado !== 'falha' || e.data.teste) throw Error('Só é possível reenviar envios que falharam.')
+  if (e.data.data !== agoraSP().data) throw Error('Só é possível reenviar falhas de hoje; o PDF usa os números de agora.')
+  const canal = await db.from('atendimento_whatsapp_canais').select('id').eq('empresa_id', u.empresa_id).eq('ativo', true).eq('gateway_status', 'connected').limit(2)
+  if (canal.error || (canal.data || []).length !== 1) throw Error('É preciso exatamente um número WhatsApp conectado.')
+  const pdfs = await gerarPdfsMetas(u.empresa_id)
+  const pdf = e.data.tipo === 'gerencial' ? pdfs.find(x => x.tipo === 'gerencial') : pdfs.find(x => x.tipo === 'individual' && x.usuarioId === e.data!.usuario_id)
+  if (!pdf) throw Error('PDF indisponível')
+  const claim = await db.from('metas_relatorios_envios').update({ estado: 'pendente_canal' }).eq('chave', chave).eq('estado', 'falha').select('chave')
+  if (claim.error || (claim.data || []).length !== 1) throw Error('Outro envio já está em andamento.')
+  try { await enviarPdfParaUsuario(u, canal.data![0].id as string, e.data.usuario_id as string, pdf) }
+  catch (err) { await db.from('metas_relatorios_envios').update({ estado: 'falha' }).eq('chave', chave); throw err }
+  await db.from('metas_relatorios_envios').update({ estado: 'enviado' }).eq('chave', chave)
   return { enviados: 1 }
 }
 

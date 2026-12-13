@@ -14,7 +14,7 @@
     },
     {
       "path": "/api/comercial/metas/relatorios",
-      "schedule": "35 20 * * 1,3,5"
+      "schedule": "5 * * * *"
     }
   ],
   "git": {

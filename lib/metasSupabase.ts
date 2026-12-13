@@ -1,5 +1,5 @@
 import { supabaseAdmin as db } from '@/lib/supabaseAdmin'
-import { periodoMeta, type AlvosMeta, type FrequenciaMeta, type IndicadorMeta } from '@/lib/metasComerciais'
+import { consolidarMetas, periodoMeta, type AlvosMeta, type FrequenciaMeta, type IndicadorMeta } from '@/lib/metasComerciais'
 import type { ConfigMeta, DadosMetasEmpresa, MembroMetas, Periodo, RepositorioMetas, VinculoVendedorMetas } from '@/lib/metasComerciais'
 
 // vendedorId = id do usuário (usuarios.id). Dados reais; falha de consulta nunca vira zero.
@@ -93,4 +93,12 @@ export async function consultarDadosMetas(empresaId: string, vendedorId: string 
     orcamentos: orc.map(x => ({ empresaId, id: x.id as string, vendedorId: vendedorDoOrc(x.id as string), data: diaSP(x.created_at as string), centavos: Number(x.valor_estimado) > 0 ? centavos(x.valor_estimado) : 0, valido: Number(x.valor_estimado) > 0 })).filter(so),
     vendas: vendas.map(x => ({ empresaId, id: x.id as string, orcamentoId: x.orcamento_id as string, vendedorId: vendedorDoOrc(x.orcamento_id as string), data: x.data_comercial as string, centavos: centavos(x.valor_venda), confirmada: true })).filter(so),
   }
+}
+
+// Taxa de conversão financeira (valor das vendas confirmadas de orçamentos do período / valor orçado), com dados reais.
+export async function conversaoEmpresa(empresaId: string, frequencia: FrequenciaMeta, referencia: string) {
+  const p = periodoMeta(referencia, frequencia)
+  const d = await consultarDadosMetas(empresaId, undefined, p)
+  const c = consolidarMetas(p, d.visitas, d.orcamentos, d.vendas)
+  return { percentual: c.conversaoFinanceira, valorOrcado: c.valorOrcado, quantidade: c.conversaoQuantidade }
 }
