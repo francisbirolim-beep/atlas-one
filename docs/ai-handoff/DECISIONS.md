@@ -173,3 +173,7 @@ A aba **Instalação da venda** acompanha exatamente as tipologias do snapshot d
 - Em instalação pode iniciar com zero peças instaladas; registrar quantidade física continua exigindo disponibilidade de produção.
 - Instalação fisicamente completa não equivale a serviço finalizado enquanto houver pendência. Nunca mudar automaticamente para Finalizadas.
 - Alterar apenas os pontos necessários; preservar fluxos e registros operacionais existentes, com testes e publicação sem indisponibilizar o ambiente.
+
+
+## Publicacao segura (13/12/2026)
+- Regra permanente (ver CLAUDE.md): nao mexer no que funciona; toda publicacao tem backup antes (deployment anterior anotado + backup do banco se tocar nele) e rollback ao anterior se falhar; migration sempre commitada no mesmo PR. Pedido do usuario; vale para todos os agentes.
