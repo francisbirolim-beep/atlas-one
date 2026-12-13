@@ -83,6 +83,7 @@ export default function MetasReal() {
     {(aba === 'individual' || !acesso?.gestor) && <>
     {acesso?.master && <VendedoresMetas chamar={chamar} onMudou={carregar} />}
     {acesso?.master && <ValidacaoVendas chamar={chamar} onMudou={carregar} />}
+    {acesso?.master && painel && <OrcamentosVendedor chamar={chamar} inicio={painel.periodo.inicio} fim={painel.periodo.fim} onMudou={carregar} />}
     <p className="mb-3 text-xs text-slate-600">Dica: metas de vendas valem para o período Mensal; metas de visitas (prospecção) e orçamentos, para o período Semanal. Troque o período acima para configurar cada um.</p>
     <p className="mb-3 text-xs text-slate-600">Visitas contam prospecções com foto e localização/endereço. Orçamentos contam status enviado/vendido com valor. Vendas sem vínculo de vendedor confirmado ficam sem atribuição (nenhum número é inventado).</p>
     {painel?.linhas.map(l => <section key={l.vendedorId} className="mb-4 rounded-2xl bg-white p-4 shadow-sm">
@@ -284,5 +285,26 @@ function ValidacaoVendas({ chamar, onMudou }: { chamar: (u: string, i?: RequestI
         <label className="grid gap-1 text-sm">Vendedor<select name="vendedor" required defaultValue={v.validacao?.vendedorId || ''} className="min-h-11 rounded border p-2"><option value="" disabled>Escolha…</option>{d.usuarios.map(u => <option key={u.id} value={u.id}>{u.nome}</option>)}</select></label>
         <button className="min-h-11 rounded-lg bg-teal-700 px-4 py-2 font-semibold text-white">{v.validacao ? 'Corrigir' : 'Validar'}</button>
       </div></form>)}</div>
+  </section>
+}
+
+function OrcamentosVendedor({ chamar, inicio, fim, onMudou }: { chamar: (u: string, i?: RequestInit) => Promise<any>; inicio: string; fim: string; onMudou: () => void }) { // eslint-disable-line @typescript-eslint/no-explicit-any
+  const [d, setD] = useState<{ vendedores: { id: string; nome: string }[]; orcamentos: { id: string; cliente: string | null; valor: number; status: string; data: string; vendedorId: string | null; abertoPor: string | null }[] } | null>(null)
+  const [aviso, setAviso] = useState('')
+  const carregar = useCallback(async () => { try { setD(await chamar(`/api/comercial/metas/orcamentos?inicio=${inicio}&fim=${fim}`)) } catch (e) { setAviso(e instanceof Error ? e.message : 'Falha') } }, [chamar, inicio, fim])
+  useEffect(() => { carregar() }, [carregar])
+  if (!d) return aviso ? <p className="mb-3 text-sm text-red-700">{aviso}</p> : null
+  async function mudar(id: string, vendedorId: string) {
+    try { await chamar('/api/comercial/metas/orcamentos', { method: 'POST', body: JSON.stringify({ orcamentoId: id, vendedorId: vendedorId || null }) }); setAviso('Vendedor atualizado; a meta acompanha.'); await carregar(); onMudou() }
+    catch (e) { setAviso(e instanceof Error ? e.message : 'Erro') }
+  }
+  return <section className="mb-4 rounded-2xl bg-white p-4 shadow-sm">
+    <h2 className="text-lg font-bold">Vendedor dos orçamentos ({d.orcamentos.length})</h2>
+    <p className="text-sm text-slate-600">Orçamentos enviados ou vendidos no período. Por padrão vale o vendedor da obra (ou quem abriu o orçamento, se for vendedor com meta). Escolha aqui para fixar ou transferir: a meta passa para o vendedor escolhido.</p>
+    {aviso && <p className="mt-1 text-sm">{aviso}</p>}
+    <div className="mt-2 grid gap-2">{d.orcamentos.length === 0 && <p className="text-sm text-slate-500">Nenhum orçamento no período.</p>}{d.orcamentos.map(o => <div key={o.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border p-2 text-sm">
+      <span>{o.cliente || 'Cliente não informado'} · {(o.valor).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })} · {o.status} · {o.data.split('-').reverse().join('/')}{o.abertoPor ? ` · aberto por ${o.abertoPor}` : ''}</span>
+      <select aria-label="Vendedor do orçamento" value={o.vendedorId || ''} onChange={e => mudar(o.id, e.target.value)} className="min-h-11 rounded border p-2"><option value="">Automático (obra/quem abriu)</option>{d.vendedores.map(v => <option key={v.id} value={v.id}>{v.nome}</option>)}</select>
+    </div>)}</div>
   </section>
 }

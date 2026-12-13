@@ -58,7 +58,7 @@ export async function consultarDadosMetas(empresaId: string, vendedorId: string 
   const de = periodo.inicio + 'T00:00:00-03:00', ate = periodo.fim + 'T23:59:59.999-03:00'
   const [p, o, v] = await Promise.all([
     db.from('prospeccoes').select('id,responsavel_id,created_at,latitude,endereco').eq('empresa_id', empresaId).gte('created_at', de).lte('created_at', ate).limit(5001),
-    db.from('orcamentos').select('id,obra_id,created_at,valor_estimado,status').eq('empresa_id', empresaId).in('status', ['enviado', 'vendido']).or('eh_assistencia.is.null,eh_assistencia.eq.false').or('modo_entrada.is.null,modo_entrada.not.in.(assistencia,balcao)').gte('created_at', de).lte('created_at', ate).limit(5001),
+    db.from('orcamentos').select('id,obra_id,created_at,valor_estimado,status,vendedor_id,criado_por_id').eq('empresa_id', empresaId).in('status', ['enviado', 'vendido']).or('eh_assistencia.is.null,eh_assistencia.eq.false').or('modo_entrada.is.null,modo_entrada.not.in.(assistencia,balcao)').gte('created_at', de).lte('created_at', ate).limit(5001),
     db.from('vendas_obras_data_comercial').select('id,orcamento_id,data_comercial,valor_venda').eq('empresa_id', empresaId).is('excluida_em', null).not('confirmado_em', 'is', null).eq('status', 'ativa').gte('data_comercial', periodo.inicio).limit(5001),
   ])
   if (p.error || o.error || v.error) throw Error('Consulta incompleta')
@@ -73,11 +73,12 @@ export async function consultarDadosMetas(empresaId: string, vendedorId: string 
   }
   // Orçamento de origem das vendas (pode ser de período anterior) para atribuir o vendedor.
   const obraDoOrc = new Map<string, string | null>(orc.map(x => [x.id as string, (x.obra_id as string | null) ?? null]))
+  const explicito = new Map<string, { vendedor: string | null; criador: string | null }>(orc.map(x => [x.id as string, { vendedor: (x.vendedor_id as string | null) ?? null, criador: (x.criado_por_id as string | null) ?? null }]))
   const faltam = [...new Set(vendas.map(x => x.orcamento_id as string).filter(id => !obraDoOrc.has(id)))]
   for (let i = 0; i < faltam.length; i += 100) {
-    const r = await db.from('orcamentos').select('id,obra_id').eq('empresa_id', empresaId).in('id', faltam.slice(i, i + 100))
+    const r = await db.from('orcamentos').select('id,obra_id,vendedor_id,criado_por_id').eq('empresa_id', empresaId).in('id', faltam.slice(i, i + 100))
     if (r.error) throw Error('Orçamentos indisponíveis')
-    for (const x of r.data || []) obraDoOrc.set(x.id as string, (x.obra_id as string | null) ?? null)
+    for (const x of r.data || []) { obraDoOrc.set(x.id as string, (x.obra_id as string | null) ?? null); explicito.set(x.id as string, { vendedor: (x.vendedor_id as string | null) ?? null, criador: (x.criado_por_id as string | null) ?? null }) }
   }
   const obraIds = [...new Set([...obraDoOrc.values()].filter((x): x is string => !!x))]
   const resp = new Map<string, string | null>()
@@ -94,7 +95,17 @@ export async function consultarDadosMetas(empresaId: string, vendedorId: string 
     if (r.error) throw Error('Validações indisponíveis')
     for (const x of r.data || []) valid.set(x.venda_id as string, { vendedorId: x.vendedor_id as string, centavos: Number(x.valor_centavos) })
   }
-  const vendedorDoOrc = (id: string) => { const o = obraDoOrc.get(id); return o ? resp.get(o) ?? null : null }
+  // Vendedor do orçamento: escolhido pelo Master > vínculo da obra > quem abriu o orçamento (se for vendedor com meta).
+  const ativos = await repositorioMetasSupabase.listarMembros(empresaId)
+  const ehVendedor = new Set(ativos.map(m => m.vendedorId))
+  const vendedorDoOrc = (id: string) => {
+    const e = explicito.get(id)
+    if (e?.vendedor) return e.vendedor
+    const o = obraDoOrc.get(id)
+    const daObra = o ? resp.get(o) ?? null : null
+    if (daObra) return daObra
+    return e?.criador && ehVendedor.has(e.criador) ? e.criador : null
+  }
   const so = (x: { vendedorId: string | null }) => vendedorId === undefined || x.vendedorId === vendedorId
   return {
     visitas: prosp.map(x => ({ empresaId, id: x.id as string, vendedorId: x.responsavel_id as string, data: diaSP(x.created_at as string), salva: true, foto: fotos.has(x.id as string), gps: x.latitude !== null, endereco: (x.endereco as string) || '' })).filter(so),
