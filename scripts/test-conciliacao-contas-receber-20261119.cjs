@@ -1,6 +1,6 @@
 const assert=require('node:assert/strict')
 const fs=require('node:fs')
-const sql=fs.readFileSync('supabase/migrations/20261119084000_financeiro_conciliar_titulo_venda_auditavel.sql','utf8')
+const sql=fs.readFileSync('supabase/migrations/20261212203617_financeiro_conciliar_titulo_venda_auditavel.sql','utf8')
 const api=fs.readFileSync('app/api/vendas/financeiro/conciliar-titulo/route.ts','utf8')
 const tela=fs.readFileSync('components/clientes/VendaConferenciaImportacao.tsx','utf8')
 for(const regra of [

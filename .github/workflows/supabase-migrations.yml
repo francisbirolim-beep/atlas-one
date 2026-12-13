@@ -18,6 +18,7 @@ on:
           - audit
           - dry-run
           - security-test
+          - migration-dump
           - apply
       confirmation:
         description: "Para apply em producao, digite APPLY_PRODUCTION"
@@ -122,6 +123,17 @@ jobs:
             -c "SELECT version || '|' || md5(array_to_string(statements, E'\\n')) FROM supabase_migrations.schema_migrations ORDER BY version" \
             > "$RUNNER_TEMP/atlas-applied-migration-hashes.txt"
           node scripts/test-supabase-remote-hashes.cjs "$RUNNER_TEMP/atlas-applied-migration-hashes.txt"
+
+      - name: Exportar SQL aplicado de migrations divergentes (somente leitura)
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.mode == 'migration-dump' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/dump"
+          for v in 20261208015209 20261212203617 20261212235819 20261212222921 20261212230901; do
+            psql "$SUPABASE_DB_URL" -X -q -v ON_ERROR_STOP=1 -A -t -c "SET default_transaction_read_only=on; SELECT name FROM supabase_migrations.schema_migrations WHERE version='$v'" | sed "s/^/NAME $v: /"
+            psql "$SUPABASE_DB_URL" -X -q -v ON_ERROR_STOP=1 -A -t -c "SET default_transaction_read_only=on; SELECT encode(convert_to(array_to_string(statements, E'\\n'),'UTF8'),'base64') FROM supabase_migrations.schema_migrations WHERE version='$v'" | sed "s/^/B64 $v: /"
+          done
 
       - name: Dry-run pending migrations
         if: ${{ github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && (inputs.mode == 'dry-run' || inputs.mode == 'apply')) }}
