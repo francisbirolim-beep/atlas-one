@@ -25,6 +25,6 @@ for(const page of [pagar,receber]) for(const token of ['BarraFiltrosPeriodo','Fo
 }
 for(const token of ['Tipo','Quantidade de parcelas','Vencimentos e valores','Nova categoria','Novo ',"Simular lançamento",'disabled={salvando',"aria-modal=\"true\""]) assert(form.includes(token),'Formulário incompleto: '+token);
 for(const token of ['financeiro_recebimento_alocacoes',".eq('cliente_id',rec.cliente_id)",".in('obra_id',idsObras)","status!=='pago'",'saldo:Math.max']) assert(recibo.includes(token),'Recibo inseguro: '+token);
-for(const token of ['Saldo atual em aberto','Valor original do título / obra','Valor recebido neste pagamento','Recibo de quitação parcial','window.print']) assert(recForm.includes(token),'Recibo incompleto: '+token);
+for(const token of ['Saldo atual em aberto','Valor original do título','Valor recebido nesta obra','Não representa quitação integral','window.print']) assert(recForm.includes(token),'Recibo incompleto: '+token);
 assert(csvFinanceiro([['=2+2','@SUM(A1)']]).includes("'@SUM(A1)"),'Proteção Excel contra fórmula ausente');
 console.log('PASS: DRE, segurança multiempresa, permissões, lote idempotente, colisões, simulação sem gravar, recibo parcial por obra e relatórios.');
