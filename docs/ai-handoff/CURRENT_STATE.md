@@ -1,5 +1,7 @@
 ## 2026-12-12 — Metas no menu e acesso gerencial
 
+- 13/12: Metas: destinatários avulsos do relatório geral (nome + WhatsApp, tabela metas_relatorios_contatos, sem precisar ser usuário) com botão "Enviar teste" pelo canal principal conectado.
+
 - 13/12: Metas dividido em abas "Meta geral" (meta geral, destinatários/dias do relatório, acesso gerencial) e "Meta individual" (só vendedores adicionados pelo Master na tabela metas_comerciais_vendedores; inativar não exclui usuário).
 
 "Metas" na seção Comercial do menu (lib/guias.ts), para todos; a API decide o escopo: Master e usuários marcados em metas_comerciais_gerentes (configurado na tela) veem/editam tudo; os demais veem só as próprias metas. Config de relatórios/WhatsApp segue só Master.

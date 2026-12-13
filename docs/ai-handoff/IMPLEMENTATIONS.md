@@ -1,5 +1,7 @@
 ## 2026-12-12 — Meta geral
 
+- 13/12: Metas: destinatários avulsos do relatório geral (nome + WhatsApp, tabela metas_relatorios_contatos, sem precisar ser usuário) com botão "Enviar teste" pelo canal principal conectado.
+
 - 13/12: Metas dividido em abas "Meta geral" (meta geral, destinatários/dias do relatório, acesso gerencial) e "Meta individual" (só vendedores adicionados pelo Master na tabela metas_comerciais_vendedores; inativar não exclui usuário).
 
 lerMetaGeral/salvarMetaGeral em lib/metasSupabase.ts, rota /api/comercial/metas/geral e bloco "Meta geral da empresa" na tela.

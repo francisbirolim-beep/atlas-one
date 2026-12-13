@@ -86,7 +86,11 @@ export async function enviarPdfsParaMaster(u: UsuarioTenant) {
 
 // Envio de um PDF a um usuário pelo canal conectado, em nome do Master que ativou a programação.
 async function enviarPdfParaUsuario(ator: UsuarioTenant, canalId: string, destinoId: string, p: PdfMetas) {
-  const d = await db.from('usuarios').select('whatsapp,nome').eq('id', destinoId).eq('empresa_id', ator.empresa_id).maybeSingle()
+  let d = await db.from('usuarios').select('whatsapp,nome').eq('id', destinoId).eq('empresa_id', ator.empresa_id).maybeSingle()
+  if (!d.error && !d.data) {
+    const c = await db.from('metas_relatorios_contatos').select('telefone,nome').eq('id', destinoId).eq('empresa_id', ator.empresa_id).eq('ativo', true).maybeSingle()
+    d = { ...c, data: c.data ? { whatsapp: c.data.telefone, nome: c.data.nome } : null } as typeof d
+  }
   const telefone = normalizarTelefone(d.data?.whatsapp)
   if (d.error || telefone.length < 12) throw Error('Destinatário sem WhatsApp cadastrado')
   const conversa = await iniciarConversaWhatsApp(ator, { canalId, tipo: 'contato', jid: `${telefone}@s.whatsapp.net`, telefone, nome: d.data?.nome || undefined })
@@ -94,6 +98,20 @@ async function enviarPdfParaUsuario(ator: UsuarioTenant, canalId: string, destin
   const up = await db.storage.from(BUCKET).upload(caminho, p.bytes, { contentType: 'application/pdf', upsert: false })
   if (up.error) throw Error('Falha ao preparar o PDF')
   await enviarMidiaWhatsApp((conversa as { id: string }).id, { mediaPath: caminho, mimeType: 'application/pdf', fileName: p.arquivo, tamanho: p.bytes.length, legenda: p.tipo === 'gerencial' ? 'Relatório gerencial de metas' : `Suas metas · ${p.nome}` }, ator)
+}
+
+// Teste: envia o relatório gerencial a um destinatário avulso, pelo canal principal conectado, em nome do Master.
+export async function enviarTesteParaContato(u: UsuarioTenant, contatoId: string) {
+  if (u.role !== 'master') throw Error('Acesso negado')
+  const c = await db.from('metas_relatorios_contatos').select('telefone').eq('id', contatoId).eq('empresa_id', u.empresa_id).eq('ativo', true).maybeSingle()
+  if (c.error || !c.data) throw Error('Destinatário não encontrado')
+  const canal = await db.from('atendimento_whatsapp_canais').select('id,numero_declarado').eq('empresa_id', u.empresa_id).eq('ativo', true).eq('gateway_status', 'connected').limit(2)
+  if (canal.error || (canal.data || []).length !== 1) throw Error('É preciso exatamente um número WhatsApp conectado.')
+  if (normalizarTelefone(canal.data![0].numero_declarado as string) === normalizarTelefone(c.data.telefone as string)) throw Error('Esse número é o próprio número conectado do Atlas; não dá para enviar para ele.')
+  const pdf = (await gerarPdfsMetas(u.empresa_id)).find(x => x.tipo === 'gerencial')
+  if (!pdf) throw Error('Relatório gerencial indisponível')
+  await enviarPdfParaUsuario(u, canal.data![0].id as string, contatoId, pdf)
+  return { enviados: 1 }
 }
 
 // Cron (seg/qua/sex): gera a fila do dia e entrega os PDFs. Só roda para empresas com a programação ativada pelo Master.
