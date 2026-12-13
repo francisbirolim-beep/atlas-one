@@ -105,3 +105,24 @@ export function pdfGerencial(a: { dataHora: string; mes: string; semana: string;
   return saida(doc)
 }
 export { AMBAR }
+
+export type LinhaPeriodo = { nome: string; visitas: number; orcamentos: number; valorOrcado: number; vendas: number; valorVendido: number; conversao: number | null; vendasMes?: ItemMeta }
+// Relatório por período (quinzenal / fechamento do mês). Individual quando houver uma única linha.
+export function pdfPeriodo(a: { titulo: string; periodo: string; dataHora: string; linhas: LinhaPeriodo[]; nota?: string; individual?: boolean }) {
+  const doc = new jsPDF({ unit: 'mm', format: 'a4' })
+  let y = cabecalho(doc, a.titulo, `${a.individual ? a.linhas[0]?.nome + '  •  ' : ''}${a.dataHora}`, a.periodo)
+  for (const l of a.linhas) {
+    const h = l.vendasMes ? 70 : 40
+    if (y + h > 280) { doc.addPage(); y = 14 }
+    doc.setFillColor(...PAINEL); doc.roundedRect(10, y, 190, h, 2.5, 2.5, 'F')
+    doc.setTextColor(...NAVY); doc.setFont('helvetica', 'bold'); doc.setFontSize(13); doc.text(l.nome, 14, y + 8)
+    doc.setFontSize(9); doc.setTextColor(...TEXTO); doc.setFont('helvetica', 'normal')
+    const col: [string, string][] = [['Visitas', String(l.visitas)], ['Orçamentos', String(l.orcamentos)], ['Valor orçado', reais(l.valorOrcado)], ['Vendas', String(l.vendas)], ['Valor vendido', reais(l.valorVendido)], ['Conversão', l.conversao === null ? '—' : pct(l.conversao)]]
+    col.forEach(([t, v], k) => { const x = 14 + (k % 3) * 62, yy = y + 16 + Math.floor(k / 3) * 11; doc.setFont('helvetica', 'normal'); doc.text(t, x, yy); doc.setFont('helvetica', 'bold'); doc.text(v, x, yy + 5) })
+    if (l.vendasMes) cartao(doc, 14, y + 38, 182, 'VENDAS VALIDADAS / META MENSAL', l.vendasMes)
+    y += h + 4
+  }
+  if (a.nota) { if (y > 270) { doc.addPage(); y = 14 } doc.setFont('helvetica', 'normal'); doc.setFontSize(8); doc.setTextColor(...TEXTO); doc.text(a.nota, 11, y + 4, { maxWidth: 188 }) }
+  rodape(doc, 'Uso restrito. Dados reais do Atlas; vendas com vendedor confirmado entram nas metas individuais.', 290)
+  return saida(doc)
+}
