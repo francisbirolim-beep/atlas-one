@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { autenticarCompras } from '@/lib/comprasServer'
 import { supabaseAdmin } from '@/lib/supabaseAdmin'
+import { ACOES_FINANCEIRO_TELAS, podeFinanceiroTela } from '@/lib/financeiroTelasPermissao'
 
 export const runtime='nodejs'
 export const dynamic='force-dynamic'
@@ -26,7 +27,7 @@ async function todos(f:(a:number,b:number)=>PromiseLike<{data:any[]|null;error:a
 export async function GET(req:NextRequest){
  const u=await autenticarCompras(req)
  if(!u)return erro('Sessão inválida.',401)
- if(u.role!=='master')return erro('Restrito ao Master.',403)
+ if(!(await podeFinanceiroTela(u,ACOES_FINANCEIRO_TELAS.relatorio)))return NextResponse.json({error:'Sem permissão para consultar relatórios financeiros.'},{status:403,headers:{'Cache-Control':'private, no-store'}})
  const inicio=req.nextUrl.searchParams.get('inicio')||'',fim=req.nextUrl.searchParams.get('fim')||''
  if(!iso.test(inicio)||!iso.test(fim)||inicio>fim)return erro('Informe um período válido.')
  const e=u.empresa_id

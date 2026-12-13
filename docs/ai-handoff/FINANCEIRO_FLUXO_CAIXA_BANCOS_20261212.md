@@ -26,3 +26,6 @@
 ## DRE por competência (consulta)
 - /financeiro/dre + GET /api/financeiro/dre: competência pela data de emissão (fallback vencimento). Receita = títulos a receber não cancelados menos descontos; despesas por grupo do plano de contas via financeiro_conta_classificacoes; manuais por categoria. Sem classificação ficam fora do resultado e aparecem como pendência. Só Master, só leitura, sem migration.
 - Limite conhecido: receitas não têm classificação por título (só por recebimento, no regime de caixa), então toda venda entra como receita de vendas.
+
+## Permissões das telas novas (13/12)
+- As telas/APIs novas deixaram de ser só Master. lib/financeiroTelasPermissao.ts reutiliza ações já existentes: leitura de Fluxo/contas/centros = financeiro.geral.consultar; DRE e Inadimplência = financeiro.relatorios.relatorio; lançar/estornar/vincular = financeiro.contas_pagar.editar (edição); classificar receita = financeiro.contas_receber.editar (edição). Master continua com tudo; falha ao conferir nunca concede acesso. Nenhuma ação nova no catálogo e nenhum acesso removido; sem migration.

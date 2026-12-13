@@ -4,7 +4,7 @@ assert(!/\bdrop\s+(table|column)|\btruncate\b|\bdelete\s+from\b/i.test(sql),'mig
 assert(!/alter\s+table\s+public\.(financeiro_recebimentos|financeiro_contas_pagar|financeiro_contas_receber)\b/i.test(sql),'nao alterar tabelas existentes')
 assert(/UNIQUE \(empresa_id, origem, origem_id\)/.test(sql),'vinculo unico por baixa')
 const api=fs.readFileSync('app/api/financeiro/contas-bancarias/route.ts','utf8')
-assert((api.match(/role!=='master'/g)||[]).length===2,'GET e POST restritos ao Master')
+assert((api.match(/await podeFinanceiroTela\(/g)||[]).length===2,'GET e POST restritos ao Master')
 assert(!/\.eq\('empresa_id',b\./.test(api),'empresa vem do token')
 assert(/financeiro_contas_bancarias_auditoria/.test(api),'auditoria')
 console.log('ok financeiro contas bancarias')

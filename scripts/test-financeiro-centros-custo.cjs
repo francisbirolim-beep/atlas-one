@@ -3,6 +3,6 @@ const sql=fs.readFileSync('supabase/migrations/20261212214741_financeiro_centros
 assert(!/\bdrop\s+(table|column)|\btruncate\b|\bdelete\s+from\b/i.test(sql),'aditiva')
 assert(/UNIQUE \(empresa_id, origem, origem_id\)/.test(sql),'um centro por lancamento')
 const api=fs.readFileSync('app/api/financeiro/centros-custo/route.ts','utf8')
-assert((api.match(/role!=='master'/g)||[]).length===2,'GET/POST Master')
+assert((api.match(/await podeFinanceiroTela\(/g)||[]).length===2,'GET/POST Master')
 assert(/eq\('empresa_id',e\)/.test(api)&&/auditar\('vincular_centro_custo'/.test(api),'empresa e auditoria')
 console.log('ok centros de custo')

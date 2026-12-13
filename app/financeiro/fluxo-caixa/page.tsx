@@ -104,7 +104,7 @@ export default function FluxoCaixaPage(){
    </div>
   </header>
   <section className="rounded-xl border border-blue-200 bg-blue-50 p-4 text-sm text-blue-900">
-    <div className="flex items-start gap-2"><ShieldCheck className="shrink-0" size={19}/><div><b>Consulta integrada em homologação — exclusiva do Master.</b>
+    <div className="flex items-start gap-2"><ShieldCheck className="shrink-0" size={19}/><div><b>Fluxo de Caixa integrado — acesso conforme a permissão do financeiro.</b>
      <p className="mt-1">Os números vêm das contas existentes. Esta tela não cria pagamentos, altera o banco nem calcula saldo bancário oficial.
        A vinculação com bancos, conciliação diária e DRE por competência ainda exige validação contábil e técnica.</p></div></div>
   </section>

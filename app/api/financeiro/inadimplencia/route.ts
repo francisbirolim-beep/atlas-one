@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { autenticarCompras } from '@/lib/comprasServer'
 import { supabaseAdmin } from '@/lib/supabaseAdmin'
+import { ACOES_FINANCEIRO_TELAS, podeFinanceiroTela } from '@/lib/financeiroTelasPermissao'
 
 export const runtime='nodejs'
 export const dynamic='force-dynamic'
@@ -14,7 +15,7 @@ const iso=/^\d{4}-\d{2}-\d{2}$/
 export async function GET(req:NextRequest){
  const u=await autenticarCompras(req)
  if(!u)return NextResponse.json({error:'Sessão inválida.'},{status:401,headers:H})
- if(u.role!=='master')return NextResponse.json({error:'Restrito ao Master.'},{status:403,headers:H})
+ if(!(await podeFinanceiroTela(u,ACOES_FINANCEIRO_TELAS.relatorio)))return NextResponse.json({error:'Sem permissão para consultar relatórios financeiros.'},{status:403,headers:{'Cache-Control':'private, no-store'}})
  const ref=req.nextUrl.searchParams.get('hoje')
  const hoje=ref&&iso.test(ref)?ref:new Date(Date.now()-3*3600*1000).toISOString().slice(0,10)
  try{

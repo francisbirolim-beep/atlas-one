@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { autenticarCompras } from '@/lib/comprasServer'
 import { supabaseAdmin } from '@/lib/supabaseAdmin'
+import { ACOES_FINANCEIRO_TELAS, podeFinanceiroTela } from '@/lib/financeiroTelasPermissao'
 
 export const runtime='nodejs'
 export const dynamic='force-dynamic'
@@ -27,7 +28,7 @@ async function auditar(u:{id:string;nome:string;empresa_id:string},acao:string,c
 export async function GET(req:NextRequest){
  const u=await autenticarCompras(req)
  if(!u)return erro('Sessão inválida.',401)
- if(u.role!=='master')return erro('Restrito ao Master.',403)
+ if(!(await podeFinanceiroTela(u,ACOES_FINANCEIRO_TELAS.consultaFluxo)))return NextResponse.json({error:'Sem permissão para consultar o financeiro.'},{status:403,headers:{'Cache-Control':'private, no-store'}})
  try{
   const e=u.empresa_id
   const [contas,vinc,movs]=await Promise.all([
@@ -73,7 +74,7 @@ export async function GET(req:NextRequest){
 export async function POST(req:NextRequest){
  const u=await autenticarCompras(req)
  if(!u)return erro('Sessão inválida.',401)
- if(u.role!=='master')return erro('Restrito ao Master.',403)
+ if(!(await podeFinanceiroTela(u,ACOES_FINANCEIRO_TELAS.editarLancamento)))return NextResponse.json({error:'Sem permissão para editar o financeiro.'},{status:403,headers:{'Cache-Control':'private, no-store'}})
  const b:any=await req.json().catch(()=>null)
  if(!b)return erro('Dados inválidos.')
  const e=u.empresa_id
