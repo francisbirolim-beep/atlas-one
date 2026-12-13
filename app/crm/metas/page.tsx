@@ -24,6 +24,7 @@ export default function MetasReal() {
   const [erro, setErro] = useState('')
   const [carregando, setCarregando] = useState(true)
   const [msg, setMsg] = useState('')
+  const [aba, setAba] = useState<'geral' | 'individual'>('geral')
   const [acesso, setAcesso] = useState<{ master: boolean; gestor: boolean; gerentes?: string[]; usuarios?: { id: string; nome: string }[] } | null>(null)
 
   const chamar = useCallback(async (url: string, init?: RequestInit) => {
@@ -73,8 +74,14 @@ export default function MetasReal() {
     {erro && <p role="alert" className="mb-3 rounded bg-red-50 p-3 text-red-700">{erro}</p>}
     {msg && <p className="mb-3 rounded bg-emerald-50 p-3 text-emerald-800">{msg}</p>}
     {carregando && <p>Carregando…</p>}
-    {acesso?.master && <GerentesMetas chamar={chamar} acesso={acesso} />}
-    {acesso?.gestor && painel && <MetaGeral chamar={chamar} frequencia={frequencia} referencia={referencia} />}
+    {acesso?.gestor && <div role="tablist" className="mb-4 flex gap-2">{([['geral', 'Meta geral'], ['individual', 'Meta individual']] as const).map(([k, t]) => <button key={k} type="button" role="tab" aria-selected={aba === k} onClick={() => setAba(k)} className={`min-h-11 flex-1 rounded-lg px-4 py-2 font-semibold sm:flex-none ${aba === k ? 'bg-slate-900 text-white' : 'border bg-white'}`}>{t}</button>)}</div>}
+    {acesso?.gestor && aba === 'geral' && <>
+      {painel && <MetaGeral chamar={chamar} frequencia={frequencia} referencia={referencia} />}
+      {acesso.master && <RelatoriosAgenda chamar={chamar} />}
+      {acesso.master && <GerentesMetas chamar={chamar} acesso={acesso} />}
+    </>}
+    {(aba === 'individual' || !acesso?.gestor) && <>
+    {acesso?.master && <VendedoresMetas chamar={chamar} onMudou={carregar} />}
     <p className="mb-3 text-xs text-slate-600">Dica: metas de vendas valem para o período Mensal; metas de visitas (prospecção) e orçamentos, para o período Semanal. Troque o período acima para configurar cada um.</p>
     <p className="mb-3 text-xs text-slate-600">Visitas contam prospecções com foto e localização/endereço. Orçamentos contam status enviado/vendido com valor. Vendas sem vínculo de vendedor confirmado ficam sem atribuição (nenhum número é inventado).</p>
     {painel?.linhas.map(l => <section key={l.vendedorId} className="mb-4 rounded-2xl bg-white p-4 shadow-sm">
@@ -95,7 +102,8 @@ export default function MetasReal() {
         <button className="min-h-11 rounded-lg bg-teal-700 px-4 py-2 font-semibold text-white">Salvar meta</button>
       </form>}
     </section>)}
-    {acesso?.master && <RelatoriosAgenda chamar={chamar} />}
+    {painel && painel.linhas.length === 0 && <p className="rounded-xl bg-white p-4 text-sm text-slate-600">Nenhum vendedor com meta ainda.{acesso?.master ? ' Adicione um colaborador acima.' : ''}</p>}
+    </>}
   </main>
 }
 
@@ -139,7 +147,7 @@ function RelatoriosAgenda({ chamar }: { chamar: (u: string, i?: RequestInit) => 
     <p className="text-sm text-slate-600">Cada vendedor com meta recebe o PDF dele; os destinatários escolhidos recebem o gerencial. Com a programação ATIVA, o Atlas envia os PDFs por WhatsApp nos dias marcados, em seu nome (a conversa fica com você). Use a prévia e o envio para o seu número antes de ativar.</p>
     <form key={JSON.stringify([cfg.diasSemana, cfg.ativo, cfg.destinatarios])} className="mt-3 grid gap-3" onSubmit={e => { e.preventDefault(); salvar(new FormData(e.currentTarget)) }}>
       <fieldset className="flex flex-wrap gap-3"><legend className="text-sm font-semibold">Dias (17h30, horário de São Paulo)</legend>{dias.map(([n, r]) => <label key={n} className="inline-flex min-h-11 items-center gap-1"><input type="checkbox" name="dia" value={n} defaultChecked={cfg.diasSemana.includes(n)} />{r}</label>)}</fieldset>
-      <fieldset className="flex flex-wrap gap-3"><legend className="text-sm font-semibold">Destinatários do relatório gerencial</legend>{cfg.usuarios.map(u => <label key={u.id} className="inline-flex min-h-11 items-center gap-1"><input type="checkbox" name="dest" value={u.id} defaultChecked={cfg.destinatarios.includes(u.id)} />{u.nome}</label>)}</fieldset>
+      <SeletorPessoas legenda="Quem recebe o relatório geral (WhatsApp cadastrado no usuário)" name="dest" usuarios={cfg.usuarios} inicial={cfg.destinatarios} />
       <label className="inline-flex min-h-11 items-center gap-2"><input type="checkbox" name="ativo" defaultChecked={cfg.ativo} /> Programação ativa (envia de verdade por WhatsApp)</label>
       <div className="flex flex-wrap gap-2"><button className="min-h-11 rounded-lg bg-teal-700 px-4 py-2 font-semibold text-white">Salvar programação</button><button type="button" onClick={teste} className="min-h-11 rounded-lg border px-4 py-2 font-semibold">Gerar prévia agora (sem enviar)</button></div>
     </form>
@@ -185,9 +193,40 @@ function GerentesMetas({ chamar, acesso }: { chamar: (u: string, i?: RequestInit
   return <section className="mb-4 rounded-2xl bg-white p-4 shadow-sm">
     <h2 className="text-lg font-bold">Quem pode ver e editar todas as metas</h2>
     <p className="text-sm text-slate-600">Além de você (Master), marque quem terá acesso gerencial (ex.: gerente de vendas). Os demais vendedores veem só as próprias metas.</p>
-    <form className="mt-2 flex flex-wrap items-center gap-3" onSubmit={e => { e.preventDefault(); salvar(new FormData(e.currentTarget)) }}>
-      {(acesso.usuarios || []).map(u => <label key={u.id} className="inline-flex min-h-11 items-center gap-1"><input type="checkbox" name="g" value={u.id} defaultChecked={acesso.gerentes?.includes(u.id)} />{u.nome}</label>)}
-      <button className="min-h-11 rounded-lg bg-teal-700 px-4 py-2 font-semibold text-white">Salvar acesso</button>{aviso && <span className="text-sm">{aviso}</span>}
+    <form className="mt-2 grid gap-3" onSubmit={e => { e.preventDefault(); salvar(new FormData(e.currentTarget)) }}>
+      <SeletorPessoas legenda="Acesso gerencial" name="g" usuarios={acesso.usuarios || []} inicial={acesso.gerentes || []} />
+      <div className="flex flex-wrap items-center gap-3"><button className="min-h-11 rounded-lg bg-teal-700 px-4 py-2 font-semibold text-white">Salvar acesso</button>{aviso && <span className="text-sm">{aviso}</span>}</div>
     </form>
+  </section>
+}
+
+function SeletorPessoas({ legenda, name, usuarios, inicial }: { legenda: string; name: string; usuarios: { id: string; nome: string }[]; inicial: string[] }) {
+  const [ids, setIds] = useState<string[]>(inicial)
+  const nome = (id: string) => usuarios.find(u => u.id === id)?.nome || id
+  const livres = usuarios.filter(u => !ids.includes(u.id))
+  return <fieldset className="grid gap-2"><legend className="text-sm font-semibold">{legenda}</legend>
+    <div className="flex flex-wrap gap-2">{ids.length === 0 && <span className="text-sm text-slate-500">Ninguém adicionado.</span>}{ids.map(id => <span key={id} className="inline-flex min-h-9 items-center gap-2 rounded-full bg-slate-100 px-3 text-sm">{nome(id)}<input type="hidden" name={name} value={id} /><button type="button" aria-label={`Remover ${nome(id)}`} onClick={() => setIds(ids.filter(x => x !== id))} className="font-bold text-slate-500">×</button></span>)}</div>
+    {livres.length > 0 && <select aria-label="Adicionar pessoa" className="min-h-11 max-w-xs rounded border p-2" value="" onChange={e => e.target.value && setIds([...ids, e.target.value])}><option value="">+ Adicionar pessoa…</option>{livres.map(u => <option key={u.id} value={u.id}>{u.nome}</option>)}</select>}
+  </fieldset>
+}
+
+function VendedoresMetas({ chamar, onMudou }: { chamar: (u: string, i?: RequestInit) => Promise<any>; onMudou: () => void }) { // eslint-disable-line @typescript-eslint/no-explicit-any
+  const [d, setD] = useState<{ vendedores: string[]; usuarios: { id: string; nome: string }[] } | null>(null)
+  const [aviso, setAviso] = useState('')
+  const carregar = useCallback(async () => { try { setD(await chamar('/api/comercial/metas/vendedores')) } catch (e) { setAviso(e instanceof Error ? e.message : 'Falha') } }, [chamar])
+  useEffect(() => { carregar() }, [carregar])
+  if (!d) return aviso ? <p className="mb-3 text-sm text-red-700">{aviso}</p> : null
+  async function mudar(acao: 'adicionar' | 'inativar', usuarioId: string) {
+    try { await chamar('/api/comercial/metas/vendedores', { method: 'POST', body: JSON.stringify({ acao, usuarioId }) }); setAviso(''); await carregar(); onMudou() }
+    catch (e) { setAviso(e instanceof Error ? e.message : 'Erro') }
+  }
+  const nome = (id: string) => d.usuarios.find(u => u.id === id)?.nome || id
+  const livres = d.usuarios.filter(u => !d.vendedores.includes(u.id))
+  return <section className="mb-4 rounded-2xl bg-white p-4 shadow-sm">
+    <h2 className="text-lg font-bold">Vendedores com meta</h2>
+    <p className="text-sm text-slate-600">Só quem estiver aqui aparece nas metas e recebe o relatório individual. Inativar não exclui o usuário.</p>
+    <div className="mt-2 flex flex-wrap gap-2">{d.vendedores.length === 0 && <span className="text-sm text-slate-500">Ninguém adicionado.</span>}{d.vendedores.map(id => <span key={id} className="inline-flex min-h-9 items-center gap-2 rounded-full bg-slate-100 px-3 text-sm">{nome(id)}<button type="button" aria-label={`Inativar ${nome(id)}`} onClick={() => mudar('inativar', id)} className="font-bold text-slate-500">×</button></span>)}</div>
+    {livres.length > 0 && <select aria-label="Adicionar vendedor" className="mt-2 min-h-11 max-w-xs rounded border p-2" value="" onChange={e => e.target.value && mudar('adicionar', e.target.value)}><option value="">+ Adicionar vendedor…</option>{livres.map(u => <option key={u.id} value={u.id}>{u.nome}</option>)}</select>}
+    {aviso && <p className="mt-2 text-sm text-red-700">{aviso}</p>}
   </section>
 }

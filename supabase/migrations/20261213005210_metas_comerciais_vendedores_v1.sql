@@ -1,0 +1,4 @@
+create table if not exists public.metas_comerciais_vendedores (empresa_id uuid not null, usuario_id uuid not null, ativo boolean not null default true, updated_by uuid, updated_at timestamptz not null default now(), primary key (empresa_id, usuario_id));
+alter table public.metas_comerciais_vendedores enable row level security;
+revoke all on public.metas_comerciais_vendedores from anon, authenticated;
+insert into public.metas_comerciais_vendedores (empresa_id, usuario_id) select distinct empresa_id, vendedor_id from public.metas_comerciais_config where vendedor_id <> '00000000-0000-0000-0000-000000000000' on conflict do nothing

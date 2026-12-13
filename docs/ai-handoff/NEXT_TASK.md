@@ -1,5 +1,7 @@
 ## 2026-12-12 — Metas: automático e meta geral
 
+- 13/12: Metas dividido em abas "Meta geral" (meta geral, destinatários/dias do relatório, acesso gerencial) e "Meta individual" (só vendedores adicionados pelo Master na tabela metas_comerciais_vendedores; inativar não exclui usuário).
+
 Validar envio real ao Master, depois ligar o cron para vendedores (outbox metas_relatorios_envios → PDF → WhatsApp) e cadastrar a meta geral da empresa.
 
 ## 2026-12-12 — Envio dos relatórios de metas
