@@ -1,5 +1,3 @@
--- Comissões de vendedores v1 (aditiva). Nenhuma política é criada nem ativada por esta migration.
--- ROLLBACK (só se as tabelas estiverem vazias): drop table public.comercial_comissao_auditoria, public.comercial_apuracoes_comissao, public.comercial_politicas_comissao;
 create table if not exists public.comercial_politicas_comissao (
   id uuid primary key default gen_random_uuid(),
   empresa_id uuid not null,

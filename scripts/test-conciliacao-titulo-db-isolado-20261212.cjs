@@ -1,4 +1,4 @@
-// Teste da migration 20261119084000 em PostgreSQL isolado (PGlite, esquema mínimo sintético).
+// Teste da migration 20261212203617 em PostgreSQL isolado (PGlite, esquema mínimo sintético).
 // Não toca Supabase. Uso: ATLAS_PGLITE_MODULE=/caminho/@electric-sql/pglite node scripts/test-conciliacao-titulo-db-isolado-20261212.cjs
 const fs=require('node:fs'),assert=require('node:assert/strict');
 const {PGlite}=require(process.env.ATLAS_PGLITE_MODULE||'@electric-sql/pglite');
@@ -19,9 +19,9 @@ async function main(){
    create table public.financeiro_contas_receber(id uuid primary key,empresa_id uuid not null,venda_obra_id uuid,valor numeric not null,valor_pago numeric default 0,valor_desconto numeric default 0,status text not null default 'aberto',data_pagamento date,updated_at timestamptz);
    create table public.financeiro_recebimento_alocacoes(id uuid primary key default gen_random_uuid(),empresa_id uuid not null,conta_receber_id uuid not null);
   `);
-  await db.exec(fs.readFileSync('supabase/migrations/20261119084000_financeiro_conciliar_titulo_venda_auditavel.sql','utf8'));
+  await db.exec(fs.readFileSync('supabase/migrations/20261212203617_financeiro_conciliar_titulo_venda_auditavel.sql','utf8'));
   // reaplicar não pode falhar nem duplicar (idempotência da migration)
-  await db.exec(fs.readFileSync('supabase/migrations/20261119084000_financeiro_conciliar_titulo_venda_auditavel.sql','utf8'));
+  await db.exec(fs.readFileSync('supabase/migrations/20261212203617_financeiro_conciliar_titulo_venda_auditavel.sql','utf8'));
   await db.query('insert into public.usuarios values($1,$2,true),($3,$4,true),($5,$2,false)',[U1,E1,U2,E2,U3]);
   let n=100;
   const venda=async(emp,valor,{revisao=true,titulos=[[1000,{}]],status='confirmada'}={})=>{

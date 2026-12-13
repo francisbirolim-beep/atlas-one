@@ -1,4 +1,3 @@
--- ROLLBACK (se vazias): drop table public.comercial_comissao_acessos; alter table public.obra_responsavel_comercial drop column retroativo;
 create table if not exists public.comercial_comissao_acessos (
   empresa_id uuid not null,
   usuario_id uuid not null,
