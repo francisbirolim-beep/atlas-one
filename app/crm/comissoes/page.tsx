@@ -97,10 +97,11 @@ function Politicas({ painel, acao, nomeVend }: any) {
         {sel('beneficiarioId', 'Vendedor', painel.vendedores.filter((v: any) => v.ativo).map((v: any) => [v.id, v.nome]))}
         <label className="grid gap-1 text-sm">Vigência: início<input required type="date" className="rounded border p-2" value={f.inicio} onChange={e => setF({ ...f, inicio: e.target.value })} /></label>
         <label className="grid gap-1 text-sm">Vigência: fim (opcional)<input type="date" className="rounded border p-2" value={f.fim} onChange={e => setF({ ...f, fim: e.target.value })} /></label>
-        {sel('base', 'Base de cálculo', [['valor_venda', 'Valor da venda'], ['margem', 'Margem'], ['valor_recebido', 'Valor recebido']], ['margem', 'valor_recebido'])}
-        {sel('gatilho', 'Comissão devida na', [['venda', 'Venda'], ['recebimento', 'Recebimento']], ['recebimento'])}
+        {sel('base', 'Base de cálculo', [['valor_venda', 'Valor da venda'], ['margem', 'Margem'], ['valor_recebido', 'Valor recebido']], ['margem'])}
+        {sel('gatilho', 'Comissão devida na', [['venda', 'Venda'], ['recebimento', 'Recebimento']])}
         {sel('modo', 'Como aplicar as faixas', [['faixa_total', 'Percentual da faixa atingida sobre o total do mês'], ['marginal', 'Percentual de cada faixa só sobre a parte dentro dela']])}
       </div>
+      <p className="mb-2 text-xs text-slate-600">Combinações disponíveis: <b>valor da venda na venda</b> ou <b>valor recebido no recebimento</b> (soma recebimentos do mês, sem descontos e sem cancelados, ligados à obra do vendedor).</p>
       <p className="mb-1 text-sm font-semibold">Faixas de faturamento mensal (a última não tem teto)</p>
       {faixas.map((x, i) => <div key={i} className="mb-2 grid grid-cols-3 gap-2">
         <label className="grid gap-1 text-xs">De (R$)<input readOnly={i === 0} inputMode="decimal" className="rounded border p-2" value={x.de} onChange={e => setFaixas(faixas.map((y, j) => j === i ? { ...y, de: e.target.value } : y))} /></label>

@@ -14,3 +14,7 @@ Faixas de faturamento, base (venda/margem/recebido), gatilho, modo; preencher `o
 - Cálculo automático suporta apenas base `valor_venda` + momento `venda`. Margem/valor recebido podem ser cadastrados mas não calculam ("base não suportada").
 - Migration `20261212230901_comissoes_acessos_retroativo_v1` (tabela de acessos + coluna `retroativo`). Rollback no cabeçalho do arquivo. `desempenhoVendedores` agora aceita vínculo `retroativo`.
 - Não testado em aparelhos reais (ver regra de responsividade do CLAUDE.md).
+
+## Atualização 13/12: valor recebido
+- Combinações que calculam: (valor da venda, na venda) e (valor recebido, no recebimento). Margem segue bloqueada (falta definir qual custo conta).
+- Valor recebido = alocações `tipo='conta'` de recebimentos não cancelados, pela `data_recebimento` na competência, ligadas ao vendedor pela obra (`obra_responsavel_comercial`: retroativo ou registrado até o dia do recebimento). Descontos/créditos não contam. Recebimento cancelado depois gera estorno/complemento por diferença.

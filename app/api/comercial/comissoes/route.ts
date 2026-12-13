@@ -1,8 +1,8 @@
 import {NextRequest,NextResponse} from 'next/server'
 import {autenticarTenant} from '@/lib/tenantServer'
 import {supabaseAdmin as db} from '@/lib/supabaseAdmin'
-import {apurarCompetencia,ajusteSobreApurado,validarFaixas,type Faixa} from '@/lib/comissaoMotor'
-import {acessoComissao,politicaDoBanco,vendasDaCompetencia,itensPorBeneficiario} from '@/lib/comissaoServer'
+import {apurarCompetencia,selecionarPolitica,ajusteSobreApurado,validarFaixas,type Faixa} from '@/lib/comissaoMotor'
+import {acessoComissao,politicaDoBanco,vendasDaCompetencia,itensPorBeneficiario,recebidoDaCompetencia,combinacaoSuportada} from '@/lib/comissaoServer'
 export const runtime='nodejs'
 export const dynamic='force-dynamic'
 const resp=(body:unknown,status=200)=>NextResponse.json(body,{status,headers:{'Cache-Control':'private, no-store'}})
@@ -10,7 +10,7 @@ const uuid=(v:unknown):v is string=>typeof v==='string'&&/^[a-f0-9]{8}-[a-f0-9]{
 const dia=(s:unknown):s is string=>typeof s==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(s)&&new Date(s).toISOString().slice(0,10)===s
 const comp=(s:unknown):s is string=>typeof s==='string'&&/^\d{4}-(0[1-9]|1[0-2])$/.test(s)
 const auditar=(empresa:string,entidade:string,id:string,acao:string,dados:unknown,usuario:string)=>db.from('comercial_comissao_auditoria').insert({empresa_id:empresa,entidade,entidade_id:id,acao,dados:dados??null,usuario_id:usuario})
-const SEM_SUPORTE='Esta política usa base ou momento que o cálculo automático ainda não suporta (hoje: valor da venda, na venda). Nada foi calculado.'
+const SEM_SUPORTE='Esta política usa base ou momento que o cálculo automático ainda não suporta (hoje: valor da venda na venda, ou valor recebido no recebimento). Nada foi calculado.'
 
 async function calcular(empresaId:string,benefId:string,competencia:string){
  const [bn,po]=await Promise.all([
@@ -21,11 +21,13 @@ async function calcular(empresaId:string,benefId:string,competencia:string){
  const b=(bn.data||[]).find(x=>x.id===benefId&&x.ativo)
  if(!b)throw Error('Vendedor inválido ou inativo.')
  const porUsuario=new Map((bn.data||[]).filter(x=>x.usuario_id).map(x=>[x.usuario_id as string,x.id as string]))
- const {itens,semVinculo}=itensPorBeneficiario(await vendasDaCompetencia(empresaId,competencia),porUsuario)
  const politicas=(po.data||[]).map(politicaDoBanco)
+ const sel=selecionarPolitica(politicas,empresaId,benefId,competencia+'-01').politica
+ const usaRecebido=sel?.base==='valor_recebido'&&sel.gatilho==='recebimento'
+ const {itens,semVinculo}=usaRecebido?await recebidoDaCompetencia(empresaId,competencia,porUsuario):itensPorBeneficiario(await vendasDaCompetencia(empresaId,competencia),porUsuario)
  const r=apurarCompetencia(politicas,empresaId,benefId,competencia,itens)
  const pol=politicas.find(p=>p.id===r.politicaId)||null
- const suportada=!pol||(pol.base==='valor_venda'&&pol.gatilho==='venda')
+ const suportada=!pol||combinacaoSuportada(pol.base,pol.gatilho)
  return {benef:b,calc:suportada?r:{...r,estado:'base_nao_suportada' as const,comissaoCentavos:null},politica:pol,semVinculo,suportada}
 }
 
@@ -111,7 +113,7 @@ export async function POST(req:NextRequest){
    if(!ac.configurar)return resp({error:'Sem autorização para configurar.'},403)
    if(!uuid(b.beneficiarioId)||!dia(b.inicio)||(b.fim!=null&&!dia(b.fim))||(b.fim&&b.fim<=b.inicio))return resp({error:'Vendedor ou vigência inválidos.'},422)
    if(!['valor_venda','margem','valor_recebido'].includes(b.base)||!['venda','recebimento'].includes(b.gatilho)||!['faixa_total','marginal'].includes(b.modo))return resp({error:'Escolha base, momento e modo de faixa.'},422)
-   if(b.base!=='valor_venda'||b.gatilho!=='venda')return resp({error:'Por enquanto só é possível cadastrar base "valor da venda" devida na venda. Margem, valor recebido e recebimento chegam em atualização seguinte.'},422)
+   if(!combinacaoSuportada(b.base,b.gatilho))return resp({error:'Combinações disponíveis: valor da venda devida na venda, ou valor recebido devido no recebimento. Margem chega em atualização seguinte.'},422)
    const err=validarFaixas(b.faixas as Faixa[]);if(err)return resp({error:err},422)
    const p=await db.from('comercial_beneficiarios').select('tipo').eq('empresa_id',u.empresa_id).eq('id',b.beneficiarioId).eq('ativo',true).maybeSingle()
    if(p.error)throw Error('x')
@@ -127,7 +129,7 @@ export async function POST(req:NextRequest){
    if(!ac.aprovar)return resp({error:'Sem autorização para aprovar.'},403)
    if(!uuid(b.id)||b.confirmo!==true)return resp({error:'Confirme a aprovação.'},422)
    const pc=await db.from('comercial_politicas_comissao').select('base,gatilho').eq('empresa_id',u.empresa_id).eq('id',b.id).maybeSingle()
-   if(pc.data&&(pc.data.base!=='valor_venda'||pc.data.gatilho!=='venda'))return resp({error:SEM_SUPORTE},422)
+   if(pc.data&&!combinacaoSuportada(pc.data.base,pc.data.gatilho))return resp({error:SEM_SUPORTE},422)
    const r=await db.from('comercial_politicas_comissao').update({estado:'aprovada',aprovado_por:u.id,aprovado_em:new Date().toISOString()}).eq('empresa_id',u.empresa_id).eq('id',b.id).eq('estado','rascunho').select('id').maybeSingle()
    if(r.error)throw Error('x')
    if(!r.data)return resp({error:'Política não encontrada em rascunho.'},404)

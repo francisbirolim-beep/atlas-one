@@ -56,3 +56,44 @@ export function itensPorBeneficiario(fila:Array<{id:string;valorVenda:number;ven
  }
  return {itens,semVinculo}
 }
+
+export const combinacaoSuportada=(base:string,gatilho:string)=>(base==='valor_venda'&&gatilho==='venda')||(base==='valor_recebido'&&gatilho==='recebimento')
+
+/** Valor recebido na competência: alocações tipo 'conta' de recebimentos não cancelados, pela data do recebimento.
+ * Descontos e créditos não contam. Vendedor = vínculo da obra da alocação (retroativo ou registrado até o dia do recebimento). */
+export async function recebidoDaCompetencia(empresaId:string,competencia:string,beneficiarioPorUsuario:Map<string,string>):Promise<{itens:ItemApuracao[];semVinculo:number}>{
+ const inicio=competencia+'-01',fim=fimDoMes(competencia)
+ const rec:any[]=[]
+ for(let p=0;;p+=1000){
+  const r=await db.from('financeiro_recebimentos').select('id,obra_id,data_recebimento,status').eq('empresa_id',empresaId).neq('status','cancelado').gte('data_recebimento',inicio).lte('data_recebimento',fim).order('id').range(p,p+999)
+  if(r.error)throw Error('Recebimentos indisponíveis')
+  rec.push(...r.data||[]);if((r.data||[]).length<1000)break
+  if(rec.length>20000)throw Error('Competência com registros demais.')
+ }
+ const aloc:any[]=[]
+ for(let i=0;i<rec.length;i+=100){
+  const r=await db.from('financeiro_recebimento_alocacoes').select('id,recebimento_id,obra_id,valor').eq('empresa_id',empresaId).eq('tipo','conta').in('recebimento_id',rec.slice(i,i+100).map(x=>x.id)).limit(5000)
+  if(r.error)throw Error('Recebimentos indisponíveis')
+  aloc.push(...r.data||[])
+ }
+ const porRec=new Map(rec.map(x=>[x.id,x]))
+ const obraIds=[...new Set(aloc.map(a=>a.obra_id||porRec.get(a.recebimento_id)?.obra_id).filter((x:any):x is string=>!!x))]
+ const vinc=new Map<string,any>()
+ for(let i=0;i<obraIds.length;i+=100){
+  const r=await db.from('obra_responsavel_comercial').select('obra_id,vendedor_id,registrado_em,retroativo').eq('empresa_id',empresaId).in('obra_id',obraIds.slice(i,i+100))
+  if(r.error)throw Error('Vínculos indisponíveis')
+  for(const v of r.data||[])vinc.set(v.obra_id,v)
+ }
+ const itens:ItemApuracao[]=[];let semVinculo=0
+ for(const a of aloc){
+  const re=porRec.get(a.recebimento_id);const obra=a.obra_id||re?.obra_id
+  const v=obra?vinc.get(obra):undefined
+  const limite=Date.parse(re.data_recebimento+'T23:59:59-03:00')
+  const b=v?.vendedor_id?beneficiarioPorUsuario.get(v.vendedor_id):undefined
+  if(!b||!(v.retroativo||Date.parse(v.registrado_em)<=limite)){semVinculo++;continue}
+  const centavos=Math.round(Number(a.valor)*100)
+  if(!Number.isSafeInteger(centavos)||centavos<0)throw Error('Valor recebido inválido.')
+  itens.push({vendaId:a.id,vendedorId:b,baseCentavos:centavos,estado:'ativo'})
+ }
+ return {itens,semVinculo}
+}
