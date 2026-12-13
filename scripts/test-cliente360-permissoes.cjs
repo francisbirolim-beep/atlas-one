@@ -5,7 +5,7 @@ const ts=require('typescript')
 function carregar(path,imports={}){
   const modulo={exports:{}}
   const js=ts.transpileModule(fs.readFileSync(path,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText
-  vm.runInNewContext(js,{exports:modulo.exports,module:modulo,require:n=>{if(n in imports)return imports[n];throw Error('Import inesperado: '+n)},process:{env:{NEXT_PUBLIC_SUPABASE_URL:'https://test.invalid',NEXT_PUBLIC_SUPABASE_ANON_KEY:'public-test'}},console})
+  vm.runInNewContext(js,{exports:modulo.exports,module:modulo,require:n=>{if(n in imports)return imports[n];if(n==='./perfilAcesso')return {temAcessoTotal:v=>{const r=v&&typeof v==='object'?v.role:v;return r==='master'||r==='acesso_total'},ehMaster:v=>(v&&typeof v==='object'?v.role:v)==='master'};throw Error('Import inesperado: '+n)},process:{env:{NEXT_PUBLIC_SUPABASE_URL:'https://test.invalid',NEXT_PUBLIC_SUPABASE_ANON_KEY:'public-test'}},console})
   return modulo.exports
 }
 const blocos=carregar('lib/permissoesBlocos.ts')

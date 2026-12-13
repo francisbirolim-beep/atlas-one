@@ -1,3 +1,4 @@
+import { temAcessoTotal } from './perfilAcesso'
 import { lerAcessoConfigServer } from '@/lib/acessoUsuarioServer'
 import { supabaseAdmin } from '@/lib/supabaseAdmin'
 
@@ -53,7 +54,7 @@ function nivel(valor: unknown): Nivel {
  */
 export async function obterComprasAcessos(usuario: { id: string; empresa_id: string; role?: string | null }): Promise<ComprasAcessos> {
   const chaves = Object.keys(ACOES) as (keyof ComprasAcessos)[]
-  if (usuario.role === 'master') {
+  if (temAcessoTotal(usuario.role)) {
     return Object.fromEntries(chaves.map(k => [k, true])) as ComprasAcessos
   }
   const [{ data: setores, error: erroSetor }, configuracao] = await Promise.all([

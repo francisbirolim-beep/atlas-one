@@ -1,3 +1,4 @@
+import { temAcessoTotal } from './perfilAcesso'
 import { supabase } from './supabase'
 import { normalizarMatrizCliente360, type MatrizCliente360 } from './cliente360Permissoes'
 import type { NivelPermissao, Usuario } from './tipos'
@@ -17,7 +18,7 @@ function chave(usuarioId: string) {
 
 export function acessoUsuarioPadrao(role: Usuario['role'] = 'funcionario'): AcessoUsuarioConfig {
   return {
-    crmEscopo: role === 'master' ? 'todos' : 'proprios',
+    crmEscopo: temAcessoTotal(role) ? 'todos' : 'proprios',
     acoes: {},
     modulos: {},
   }
@@ -28,7 +29,7 @@ function nivelValido(valor: unknown): valor is NivelPermissao {
 }
 
 function normalizarConfig(valor: unknown, role: Usuario['role']): AcessoUsuarioConfig {
-  if (role === 'master') return acessoUsuarioPadrao(role)
+  if (temAcessoTotal(role)) return acessoUsuarioPadrao(role)
   if (!valor || typeof valor !== 'object') return acessoUsuarioPadrao(role)
   const bruto = valor as Partial<AcessoUsuarioConfig>
   const acoes: Record<string, NivelPermissao> = {}
@@ -52,7 +53,7 @@ function normalizarConfig(valor: unknown, role: Usuario['role']): AcessoUsuarioC
 }
 
 export async function lerAcessoUsuarioConfig(usuario: Pick<Usuario, 'id' | 'role'>): Promise<AcessoUsuarioConfig> {
-  if(usuario.role==='master')return acessoUsuarioPadrao('master')
+  if(temAcessoTotal(usuario.role))return acessoUsuarioPadrao('master')
   try {
     const segura = await supabase.from('usuario_acessos_etapas').select('config').eq('usuario_id', usuario.id).maybeSingle()
     if (!segura.error && segura.data) return normalizarConfig(segura.data.config, usuario.role)

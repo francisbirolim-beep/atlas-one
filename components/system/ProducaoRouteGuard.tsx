@@ -1,5 +1,6 @@
 'use client'
 
+import { temAcessoTotal } from '@/lib/perfilAcesso'
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
@@ -30,7 +31,7 @@ export default function ProducaoRouteGuard({ children }: { children: React.React
       try {
         const usuario = await usuarioAtual()
         if (!usuario) throw new Error('Sessão inválida')
-        if (usuario.role === 'master') {
+        if (temAcessoTotal(usuario.role)) {
           if (ativo) setVerificacao({ rota: pathname, estado: 'liberado' })
           return
         }

@@ -1,5 +1,6 @@
 'use client'
 
+import { temAcessoTotal } from '@/lib/perfilAcesso'
 import { useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
@@ -159,11 +160,11 @@ export default function MobileNavigationControls() {
   }
 
   const guiasPermitidas = useMemo(() => {
-    if (!usuario) return GUIAS.filter(guia => !guia.masterOnly && guia.href !== '/cadastros' && !permissaoDaRotaProducao(guia.href))
+    if (!usuario) return GUIAS.filter(guia => !guia.masterOnly && !guia.gerenteOnly && guia.href !== '/cadastros' && !permissaoDaRotaProducao(guia.href))
     if (usuario.role === 'master') return GUIAS
 
     return GUIAS.filter(guia => {
-      if ((guia.masterOnly && guia.grupo !== 'RH') || (guia.href === '/cadastros' && !podeVerCadastros)) return false
+      if ((guia.gerenteOnly && !temAcessoTotal(usuario.role)) || (guia.masterOnly && guia.grupo !== 'RH') || (guia.href === '/cadastros' && !podeVerCadastros)) return false
       if (guia.href === '/') return true
       const producao = permissaoDaRotaProducao(guia.href)
       if (producao) return acessoProducao !== null &&

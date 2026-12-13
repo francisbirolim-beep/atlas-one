@@ -1,4 +1,5 @@
 import {
+  History,
   Building2,
   Columns3,
   Factory,
@@ -27,6 +28,7 @@ export type Guia = {
   label: string
   icon: typeof Home
   masterOnly?: boolean
+  gerenteOnly?: boolean
   grupo: string
 }
 
@@ -39,6 +41,7 @@ export const GUIAS: Guia[] = [
   { href: '/relatorios/esquadrifacio', label: 'Esquadrifácio', icon: BookOpen, grupo: 'Geral', masterOnly: true },
   // Nova rota documental isolada. Somente Master enquanto não existir autorização no backend.
   { href: '/processos', label: 'Processos da Empresa', icon: ClipboardList, grupo: 'Geral', masterOnly: true },
+  { href: '/historico', label: 'Histórico de alterações', icon: History, grupo: 'Geral', gerenteOnly: true },
 
   { href: '/clientes', label: 'Clientes', icon: Users, grupo: 'Comercial' },
   { href: '/obras', label: 'Obras', icon: Building2, grupo: 'Comercial' },

@@ -1,3 +1,4 @@
+import { temAcessoTotal } from './perfilAcesso'
 import type { NivelPermissao } from './tipos'
 import { moduloDaAcaoPermissao } from './permissoesBlocos'
 
@@ -39,7 +40,7 @@ export function normalizarMatrizCliente360(v: unknown): MatrizCliente360 | undef
   }))
 }
 export function nivelCliente360(ctx: ContextoCliente360, recurso: RecursoCliente360): NivelPermissao {
-  if (ctx.role==='master') return 'edicao'
+  if (temAcessoTotal(ctx.role)) return 'edicao'
   // O setor Portal do Cliente explicitamente oculto bloqueia TODO o
   // Cliente 360, inclusive financeiro, documentos, compras e subrotas.
   // Usuários legados sem registro neste setor mantêm sua regra anterior.

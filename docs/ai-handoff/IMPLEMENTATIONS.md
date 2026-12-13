@@ -1,3 +1,4 @@
+- 13/12/2026: Perfil Acesso total (gerente, sem excluir) + historico de alteracoes por setor (/historico). Ver docs/ai-handoff/ACESSO_TOTAL.md.
 ## 2026-12-12 — Meta geral
 
 - 13/12: Metas: controle de visitas — contam automaticamente (foto + localização/endereço), duplicadas (mesmo vendedor/dia, <30 m ou mesmo endereço) são ignoradas, e o Master pode rejeitar/restaurar com motivo (metas_visitas_validacao + hist). Lista em Metas › Meta individual › Visitas do período.

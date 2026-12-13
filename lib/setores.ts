@@ -1,3 +1,4 @@
+import { temAcessoTotal } from './perfilAcesso'
 import { supabase } from './supabase'
 import { Setor, Permissao, NivelPermissao, Usuario } from './tipos'
 
@@ -64,7 +65,7 @@ export function nivelEfetivo(
   setorId: string,
   permissoes: Record<string, NivelPermissao>
 ): NivelPermissao {
-  if (usuario?.role === 'master') return 'edicao'
+  if (temAcessoTotal(usuario?.role)) return 'edicao'
   return permissoes[setorId] || 'oculto'
 }
 

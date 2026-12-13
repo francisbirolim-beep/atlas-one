@@ -29,7 +29,7 @@ export type OrigemCliente =
 | 'instagram' | 'facebook' | 'google' | 'whatsapp'
 | 'cliente_antigo' | 'passou_na_frente' | 'prospeccao_campo' | 'outros'
 
-export type RoleUsuario = 'master' | 'funcionario'
+export type RoleUsuario = 'master' | 'funcionario' | 'acesso_total'
 
 export type TemperaturaLead = 'quente' | 'morno' | 'frio'
 

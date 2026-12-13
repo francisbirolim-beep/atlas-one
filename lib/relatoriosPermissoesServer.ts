@@ -1,3 +1,4 @@
+import { temAcessoTotal } from './perfilAcesso'
 import { NextResponse, type NextRequest } from 'next/server'
 import { supabaseAdmin } from './supabaseAdmin'
 import { lerAcessoConfigServer } from './acessoUsuarioServer'
@@ -19,7 +20,7 @@ const explicitos=new Set<RelatorioId>(['obras','financeiro','esquadrifacio','pla
 const peso=(v:unknown)=>v==='edicao'?2:v==='consulta'?1:0
 export async function carregarPermissoesRelatorios(u:UsuarioTenant):Promise<MapaRelatorios>{
  const resultado={} as MapaRelatorios
- if(u.role==='master'){
+ if(temAcessoTotal(u.role)){
   for(const [id] of RELATORIOS_PERMISSOES)resultado[id]={consultar:true,editar:true,exportar:true,proprios:false}
   return resultado
  }

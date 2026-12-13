@@ -1,26 +1,143 @@
 'use client'
 
-import { useState, useEffect, useMemo } from 'react'
-import { ArrowLeft, FileText, Camera, Clock } from 'lucide-react'
-import Link from 'next/link'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { supabase } from '@/lib/supabase'
-import { formatarMoeda } from '@/lib/formatacao'
-import BuscaAtlasInput from '@/components/system/BuscaAtlasInput'
-import { correspondeBuscaAtlas } from '@/lib/buscaAtlas'
+import { usuarioAtual } from '@/lib/auth'
+import { temAcessoTotal } from '@/lib/perfilAcesso'
 
-interface OrcamentoResumo{id:string;created_at:string;cliente_nome:string;tipo_esquadria:string;valor_estimado:number|null;status:string;modo_entrada:string;orcamento_iniciado_em:string|null;orcamento_finalizado_em:string|null}
-function formatarDuracao(inicioIso:string,fimIso:string){const ms=Math.max(0,new Date(fimIso).getTime()-new Date(inicioIso).getTime()),totalMin=Math.floor(ms/60000),h=Math.floor(totalMin/60),m=totalMin%60;return h===0?`${m}min`:`${h}h${m>0?` ${m}min`:''}`}
-const statusLabels:Record<string,string>={rascunho:'Rascunho',enviado:'Enviado',aprovado:'Aprovado',recusado:'Recusado',convertido:'Convertido'}
-const statusColors:Record<string,string>={rascunho:'bg-slate-100 text-slate-600',enviado:'bg-brand-navyLight text-brand-navy',aprovado:'bg-brand-tealLight text-brand-teal',recusado:'bg-red-100 text-red-600',convertido:'bg-purple-100 text-purple-600'}
-const tipoLabels:Record<string,string>={porta_correr:'Porta de Correr',porta_pivotante:'Porta Pivotante',janela_correr:'Janela de Correr',janela_maximiar:'Janela Maximiar',vitro:'Vitrô',fachada:'Fachada',box:'Box'}
+// Histórico de alterações por setor: quem criou, alterou ou excluiu, com o perfil (Master / Acesso total / Funcionário).
+// Somente leitura. O banco só libera a consulta para Master e Acesso total da empresa (RLS).
+type Registro = {
+  id: string
+  criado_em: string
+  usuario_id: string | null
+  usuario_nome: string | null
+  perfil: string
+  setor: string
+  tabela: string
+  registro_id: string | null
+  acao: 'criou' | 'alterou' | 'excluiu'
+  campos_alterados: string[] | null
+  antes: Record<string, unknown> | null
+  depois: Record<string, unknown> | null
+}
 
-export default function Historico(){
- const[orcamentos,setOrcamentos]=useState<OrcamentoResumo[]>([]),[busca,setBusca]=useState(''),[filtroStatus,setFiltroStatus]=useState('todos'),[carregando,setCarregando]=useState(true)
- useEffect(()=>{carregar()},[])
- async function carregar(){setCarregando(true);const{data}=await supabase.from('orcamentos').select('id, created_at, cliente_nome, tipo_esquadria, valor_estimado, status, modo_entrada, orcamento_iniciado_em, orcamento_finalizado_em').order('created_at',{ascending:false}).limit(300);if(data)setOrcamentos(data as OrcamentoResumo[]);setCarregando(false)}
- const filtrados=useMemo(()=>orcamentos.filter(o=>(filtroStatus==='todos'||o.status===filtroStatus)&&(!busca.trim()||correspondeBuscaAtlas(busca,o.cliente_nome,o.tipo_esquadria,tipoLabels[o.tipo_esquadria],o.status,statusLabels[o.status],o.modo_entrada,o.created_at))),[orcamentos,busca,filtroStatus])
- return <div className="min-h-screen bg-gradient-to-br from-slate-50 to-brand-navyLight"><header className="bg-white border-b border-slate-200"><div className="max-w-5xl mx-auto px-4 py-4 flex items-center gap-4"><Link href="/" className="p-2 hover:bg-slate-100 rounded-lg transition"><ArrowLeft size={20}/></Link><img src="/icons/icon-mark.png" alt="" className="w-8 h-8"/><div><h1 className="text-lg font-bold text-slate-800">Histórico de Orçamentos</h1><p className="text-sm text-slate-500">{orcamentos.length} orçamentos registrados</p></div></div></header>
- <main className="max-w-5xl mx-auto px-4 py-6"><div className="flex gap-3 mb-6"><BuscaAtlasInput value={busca} onValueChange={setBusca} placeholder="Buscar cliente, tipologia, status ou modo de entrada..." containerClassName="flex-1" inputClassName="w-full pr-4 py-2.5 border border-slate-300 rounded-xl text-sm"/><select value={filtroStatus} onChange={e=>setFiltroStatus(e.target.value)} className="border border-slate-300 rounded-xl px-4 py-2.5 text-sm"><option value="todos">Todos os status</option><option value="rascunho">Rascunho</option><option value="enviado">Enviado</option><option value="aprovado">Aprovado</option><option value="recusado">Recusado</option><option value="convertido">Convertido</option></select></div>
- {carregando?<div className="text-center py-12 text-slate-400">Carregando...</div>:filtrados.length===0?<div className="text-center py-12 text-slate-400">Nenhum orçamento encontrado</div>:<div className="space-y-2">{filtrados.map(o=><div key={o.id} className="bg-white rounded-xl border border-slate-200 p-4 flex items-center justify-between hover:shadow-sm transition"><div className="flex items-center gap-4"><div className={`p-2 rounded-lg ${o.modo_entrada==='detalhado'?'bg-brand-tealLight':'bg-brand-navyLight'}`}>{o.modo_entrada==='detalhado'?<Camera size={18} className="text-brand-teal"/>:<FileText size={18} className="text-brand-navy"/>}</div><div><p className="font-medium text-slate-800">{o.cliente_nome}</p><p className="text-sm text-slate-500">{tipoLabels[o.tipo_esquadria]||o.tipo_esquadria} — {new Date(o.created_at).toLocaleDateString('pt-BR')}</p></div></div><div className="flex items-center gap-4"><div className="text-right"><p className="font-bold text-slate-800">{o.valor_estimado!=null?formatarMoeda(o.valor_estimado):'Aguardando orçamento'}</p><span className={`text-xs px-2 py-0.5 rounded-full ${statusColors[o.status]}`}>{statusLabels[o.status]}</span>{o.orcamento_iniciado_em&&o.orcamento_finalizado_em&&<p className="text-xs text-slate-400 flex items-center justify-end gap-1 mt-1"><Clock size={11}/>Levou {formatarDuracao(o.orcamento_iniciado_em,o.orcamento_finalizado_em)}</p>}</div></div></div>)}</div>}
- </main></div>
+const PERFIS: Record<string, string> = { master: 'Master', acesso_total: 'Acesso total', funcionario: 'Funcionário', servidor: 'Sistema/servidor', desconhecido: 'Desconhecido' }
+const ACOES: Record<string, string> = { criou: 'Criou', alterou: 'Alterou', excluiu: 'Excluiu' }
+const COR_ACAO: Record<string, string> = { criou: 'bg-emerald-100 text-emerald-800', alterou: 'bg-amber-100 text-amber-800', excluiu: 'bg-red-100 text-red-800' }
+const LIMITE = 100
+
+function valor(v: unknown) {
+  if (v === null || v === undefined) return '—'
+  const s = typeof v === 'string' ? v : JSON.stringify(v)
+  return s.length > 160 ? s.slice(0, 160) + '…' : s
+}
+
+export default function HistoricoPage() {
+  const [permitido, setPermitido] = useState<boolean | null>(null)
+  const [itens, setItens] = useState<Registro[]>([])
+  const [carregando, setCarregando] = useState(false)
+  const [erro, setErro] = useState('')
+  const [fim, setFim] = useState(false)
+  const [aberto, setAberto] = useState<string | null>(null)
+  const [setor, setSetor] = useState('')
+  const [perfil, setPerfil] = useState('')
+  const [acao, setAcao] = useState('')
+  const [de, setDe] = useState('')
+  const [ate, setAte] = useState('')
+  const [busca, setBusca] = useState('')
+  const [setores, setSetores] = useState<string[]>([])
+
+  useEffect(() => {
+    usuarioAtual().then(u => setPermitido(temAcessoTotal(u?.role))).catch(() => setPermitido(false))
+  }, [])
+
+  const buscar = useCallback(async (inicio: number, anexar: boolean) => {
+    setCarregando(true); setErro('')
+    let q = supabase.from('atlas_auditoria').select('*').order('criado_em', { ascending: false }).range(inicio, inicio + LIMITE - 1)
+    if (setor) q = q.eq('setor', setor)
+    if (perfil) q = q.eq('perfil', perfil)
+    if (acao) q = q.eq('acao', acao)
+    if (de) q = q.gte('criado_em', new Date(de + 'T00:00:00-03:00').toISOString())
+    if (ate) q = q.lte('criado_em', new Date(ate + 'T23:59:59-03:00').toISOString())
+    const { data, error } = await q
+    setCarregando(false)
+    if (error) { setErro('Não foi possível carregar o histórico.'); return }
+    const lista = (data || []) as Registro[]
+    setFim(lista.length < LIMITE)
+    setItens(prev => anexar ? [...prev, ...lista] : lista)
+  }, [setor, perfil, acao, de, ate])
+
+  useEffect(() => { if (permitido) void buscar(0, false) }, [permitido, buscar])
+  useEffect(() => {
+    if (!permitido) return
+    supabase.from('atlas_auditoria').select('setor').order('criado_em', { ascending: false }).limit(1000)
+      .then(({ data }) => setSetores(Array.from(new Set((data || []).map((r: { setor: string }) => r.setor))).sort()))
+  }, [permitido])
+
+  const visiveis = useMemo(() => {
+    const t = busca.trim().toLowerCase()
+    if (!t) return itens
+    return itens.filter(i => [i.usuario_nome, i.tabela, i.registro_id, i.setor].some(v => (v || '').toLowerCase().includes(t)))
+  }, [itens, busca])
+
+  if (permitido === null) return <main className="p-4 text-sm text-slate-500">Carregando…</main>
+  if (!permitido) return <main className="p-4"><div className="rounded-2xl border border-slate-200 bg-white p-6 text-sm text-slate-600">O histórico de alterações é visível apenas para Master e Acesso total.</div></main>
+
+  const campo = 'w-full min-w-0 rounded-xl border border-slate-300 bg-white p-3 text-sm'
+  return (
+    <main className="mx-auto w-full max-w-5xl overflow-x-hidden p-3 sm:p-6">
+      <h1 className="text-xl font-semibold text-slate-900">Histórico de alterações</h1>
+      <p className="mt-1 text-sm text-slate-600">Quem criou, alterou ou excluiu, em cada setor. Somente leitura: ninguém edita ou apaga este histórico. Vale a partir de 13/12/2026.</p>
+
+      <section className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
+        <select className={campo} value={setor} onChange={e => setSetor(e.target.value)} aria-label="Setor">
+          <option value="">Todos os setores</option>{setores.map(s => <option key={s} value={s}>{s}</option>)}
+        </select>
+        <select className={campo} value={perfil} onChange={e => setPerfil(e.target.value)} aria-label="Perfil">
+          <option value="">Todos os perfis</option>{Object.entries(PERFIS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+        </select>
+        <select className={campo} value={acao} onChange={e => setAcao(e.target.value)} aria-label="Ação">
+          <option value="">Todas as ações</option>{Object.entries(ACOES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+        </select>
+        <label className="text-xs text-slate-600">De<input type="date" className={campo} value={de} onChange={e => setDe(e.target.value)} /></label>
+        <label className="text-xs text-slate-600">Até<input type="date" className={campo} value={ate} onChange={e => setAte(e.target.value)} /></label>
+        <label className="text-xs text-slate-600">Buscar nesta lista<input className={campo} value={busca} onChange={e => setBusca(e.target.value)} placeholder="Usuário, tabela ou código" /></label>
+      </section>
+
+      {erro && <p className="mt-3 rounded-xl bg-red-50 p-3 text-sm text-red-700">{erro}</p>}
+      <ul className="mt-4 space-y-2">
+        {visiveis.map(i => (
+          <li key={i.id} className="rounded-2xl border border-slate-200 bg-white p-3">
+            <button type="button" className="flex w-full min-h-[44px] flex-col gap-1 text-left" onClick={() => setAberto(aberto === i.id ? null : i.id)}>
+              <span className="flex flex-wrap items-center gap-2">
+                <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${COR_ACAO[i.acao]}`}>{ACOES[i.acao]}</span>
+                <span className="text-sm font-semibold text-slate-900">{i.setor}</span>
+                <span className="text-xs text-slate-500">{i.tabela}{i.registro_id ? ` · ${i.registro_id.slice(0, 8)}` : ''}</span>
+              </span>
+              <span className="text-xs text-slate-600">
+                {i.usuario_nome || 'Sistema'} · {PERFIS[i.perfil] || i.perfil} · {new Date(i.criado_em).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' })}
+                {i.campos_alterados?.length ? ` · ${i.campos_alterados.join(', ')}` : ''}
+              </span>
+            </button>
+            {aberto === i.id && (
+              <div className="mt-2 grid grid-cols-1 gap-2 text-xs sm:grid-cols-2">
+                {[['Antes', i.antes], ['Depois', i.depois]].map(([t, o]) => (
+                  <div key={String(t)} className="min-w-0 rounded-xl bg-slate-50 p-2">
+                    <p className="mb-1 font-semibold text-slate-700">{String(t)}</p>
+                    {o ? Object.entries(o as Record<string, unknown>).map(([k, v]) => <p key={k} className="break-words"><span className="text-slate-500">{k}:</span> {valor(v)}</p>) : <p className="text-slate-400">—</p>}
+                  </div>
+                ))}
+              </div>
+            )}
+          </li>
+        ))}
+      </ul>
+      {!carregando && visiveis.length === 0 && !erro && <p className="mt-6 text-center text-sm text-slate-500">Nenhuma alteração registrada para esse filtro.</p>}
+      {carregando && <p className="mt-4 text-center text-sm text-slate-500">Carregando…</p>}
+      {!fim && !carregando && itens.length > 0 && (
+        <button type="button" className="mt-4 min-h-[44px] w-full rounded-xl border border-slate-300 bg-white p-3 text-sm font-medium text-slate-800" onClick={() => void buscar(itens.length, true)}>Carregar mais</button>
+      )}
+    </main>
+  )
 }

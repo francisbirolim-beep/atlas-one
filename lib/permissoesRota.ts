@@ -1,3 +1,4 @@
+import { temAcessoTotal } from './perfilAcesso'
 import type { NivelPermissao, Setor } from './tipos'
 import type { AcessoUsuarioConfig } from './acessoUsuario'
 import { montarBlocosPermissao } from './permissoesBlocos'
@@ -17,7 +18,7 @@ export function podeAcessarRotaCatalogada(
  pathname:string, role:string, setores:Record<string,NivelPermissao>,
  config:Pick<AcessoUsuarioConfig,'acoes'|'modulos'>, catalogo:Setor[],
 ):boolean|null {
- if(role==='master')return true
+ if(temAcessoTotal(role))return true
  if(pathname==='/consultoria/documentos'||pathname.startsWith('/consultoria/documentos/'))return false
  if(pathname==='/consultoria/implantacao'||pathname.startsWith('/consultoria/implantacao/'))return false
  if(pathname==='/consultoria/prazos'||pathname.startsWith('/consultoria/prazos/'))return false

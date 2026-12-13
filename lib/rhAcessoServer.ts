@@ -1,3 +1,4 @@
+import { temAcessoTotal } from './perfilAcesso'
 import { usuarioPodeAcaoServer } from '@/lib/acessoUsuarioServer'
 import type { UsuarioCompras } from '@/lib/comprasServer'
 
@@ -11,7 +12,7 @@ const ACOES:Record<ModuloRH,{consultar:string;editar:string}>={
 // Nao aceita permissao herdada do setor RH: as seis acoes exigem concessao
 // explicita do Master (regra em permissoesBlocos.ts).
 export async function acessoRHServer(usuario:UsuarioCompras, modulo:ModuloRH){
- if(usuario.role==='master')return {consultar:true,editar:true}
+ if(temAcessoTotal(usuario.role))return {consultar:true,editar:true}
  const base={usuarioId:usuario.id,empresaId:usuario.empresa_id,role:usuario.role,setorId:'rh'}
  const [ler,escrever]=await Promise.all([
   usuarioPodeAcaoServer({...base,acaoId:ACOES[modulo].consultar,minimo:'consulta'}),

@@ -28,7 +28,7 @@ const backend=ts.transpileModule(fs.readFileSync(require.resolve('../lib/acessoU
 }).outputText
 new Function('require','module','exports',backend)(
  n=>n==='./supabaseAdmin'?{supabaseAdmin:client}:n==='./permissoesBlocos'
-   ?require('../lib/permissoesBlocos.ts'):require(n),
+   ?require('../lib/permissoesBlocos.ts'):n==='./perfilAcesso'?require('../lib/perfilAcesso.ts'):require(n),
  moduleFake,moduleFake.exports,
 )
 const {nivelAcaoUsuarioServer}=moduleFake.exports

@@ -1,3 +1,4 @@
+import { temAcessoTotal } from './perfilAcesso'
 import { usuarioPodeAcaoServer } from '@/lib/acessoUsuarioServer'
 
 // Permissões das telas novas do Financeiro. Reutilizam ações que já existem no catálogo
@@ -11,7 +12,7 @@ export const ACOES_FINANCEIRO_TELAS={
 } as const
 
 export async function podeFinanceiroTela(u:{id:string;role:string;empresa_id:string},regra:{acaoId:string;minimo:'consulta'|'edicao'}):Promise<boolean>{
- if(u.role==='master')return true
+ if(temAcessoTotal(u.role))return true
  try{
   return await usuarioPodeAcaoServer({usuarioId:u.id,role:u.role,empresaId:u.empresa_id,setorId:'financeiro',acaoId:regra.acaoId,minimo:regra.minimo})
  }catch{return false} // falha ao conferir nunca concede acesso

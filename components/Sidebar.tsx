@@ -1,5 +1,6 @@
 'use client'
 
+import { temAcessoTotal } from '@/lib/perfilAcesso'
 import { useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
@@ -61,7 +62,7 @@ export default function Sidebar() {
   useEffect(() => {
     let ativo = true
     setAcessoCarregado(false)
-    if (!usuario?.id || usuario.role === 'master') {
+    if (!usuario?.id || temAcessoTotal(usuario.role)) {
       setAcessoCarregado(true)
       return () => { ativo = false }
     }
@@ -80,7 +81,7 @@ export default function Sidebar() {
   // O acesso ao CRM no menu respeita o setor autorizado; nunca exibir a um funcionário oculto.
   useEffect(() => {
     if (!usuario?.id) { setPodeAcessarCRM(false); return }
-    if (usuario.role === 'master') { setPodeAcessarCRM(true); return }
+    if (temAcessoTotal(usuario.role)) { setPodeAcessarCRM(true); return }
     let ativo = true
     void listarPermissoesUsuario(usuario.id)
       .then(setores => { if (ativo) setPodeAcessarCRM(setores.crm === 'consulta' || setores.crm === 'edicao') })
@@ -94,7 +95,7 @@ export default function Sidebar() {
     if (!usuario?.id) { setPodeVerCadastros(false); return }
     let ativo = true
     void carregarAcessoCadastro(usuario).then(acesso => {
-      if (ativo) setPodeVerCadastros(acesso.usuario?.role === 'master' || (acesso.nivel !== 'oculto' &&
+      if (ativo) setPodeVerCadastros(temAcessoTotal(acesso.usuario?.role) || (acesso.nivel !== 'oculto' &&
         (['clientes','produtos','linhas','materiais','fornecedores','catalogo_tecnico','historico','produtos_linha','precificacao','unidades','receitas','formulas','campos'] as const).some(id => podeAcaoCadastro(acesso,id))))
     }).catch(() => { if (ativo) setPodeVerCadastros(false) })
     return () => { ativo = false }
@@ -116,7 +117,7 @@ export default function Sidebar() {
   // Não muda a autorização existente da entrada de NF.
   useEffect(() => {
     if (!usuario?.id) { setPodeReceberManual(false); return }
-    if (usuario.role === 'master') { setPodeReceberManual(true); return }
+    if (temAcessoTotal(usuario.role)) { setPodeReceberManual(true); return }
     let ativo = true
     void Promise.all([listarPermissoesUsuario(usuario.id), lerAcessoUsuarioConfig(usuario)])
       .then(([setores, acesso]) => {
@@ -176,7 +177,7 @@ export default function Sidebar() {
 
   const termo = normalizar(busca)
   function guiaLiberada(href: string) {
-    if (usuario?.role === 'master') return true
+    if (temAcessoTotal(usuario?.role)) return true
     // Evita exibir módulos da Produção durante a consulta e após uma negativa.
     const producao = permissaoDaRotaProducao(href)
     if (producao) {
@@ -193,7 +194,7 @@ export default function Sidebar() {
     return !setor || nivelEfetivo(usuario, setor.id, permissoesAcesso) !== 'oculto'
   }
   const gruposVisiveis = useMemo(() => {
-    const permitidas = GUIAS.filter(guia => (!guia.masterOnly || usuario?.role === 'master' || guia.grupo === 'RH') && (guia.href !== '/cadastros' || podeVerCadastros) && (guia.href !== '/crm/comercial' || podeAcessarCRM) && (guia.href !== '/compras/entrada-manual' || podeReceberManual) && guiaLiberada(guia.href))
+    const permitidas = GUIAS.filter(guia => (!guia.gerenteOnly || temAcessoTotal(usuario?.role)) && (!guia.masterOnly || usuario?.role === 'master' || guia.grupo === 'RH') && (guia.href !== '/cadastros' || podeVerCadastros) && (guia.href !== '/crm/comercial' || podeAcessarCRM) && (guia.href !== '/compras/entrada-manual' || podeReceberManual) && guiaLiberada(guia.href))
     const filtradas = (termo
       ? permitidas.filter(guia => correspondePesquisaAtlas(termo, guia.label, guia.grupo, guia.href))
       : permitidas

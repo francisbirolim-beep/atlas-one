@@ -1,5 +1,6 @@
 'use client'
 
+import { temAcessoTotal } from '@/lib/perfilAcesso'
 import { useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import { Boxes, FilePlus2, FileText, LayoutGrid, Settings, Star, X } from 'lucide-react'
@@ -46,7 +47,7 @@ export default function MobileFavorites({ mostrarAcessoRapido = false }: { mostr
 
   const isMaster = usuario?.role === 'master'
   const guiasDisponiveis = useMemo(
-    () => GUIAS.filter(guia => (!guia.masterOnly || isMaster) && (guia.href!=='/cadastros'||podeVerCadastros)),
+    () => GUIAS.filter(guia => (!guia.gerenteOnly || temAcessoTotal(usuario?.role)) && (!guia.masterOnly || isMaster) && (guia.href!=='/cadastros'||podeVerCadastros)),
     [isMaster,podeVerCadastros],
   )
   const favoritos = useMemo(
