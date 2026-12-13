@@ -18,6 +18,7 @@ on:
           - audit
           - dry-run
           - security-test
+          - rls-audit
           - migration-dump
           - apply
       confirmation:
@@ -134,6 +135,14 @@ jobs:
             psql "$SUPABASE_DB_URL" -X -q -v ON_ERROR_STOP=1 -A -t -c "SET default_transaction_read_only=on; SELECT name FROM supabase_migrations.schema_migrations WHERE version='$v'" | sed "s/^/NAME $v: /"
             psql "$SUPABASE_DB_URL" -X -q -v ON_ERROR_STOP=1 -A -t -c "SET default_transaction_read_only=on; SELECT encode(convert_to(array_to_string(statements, E'\\n'),'UTF8'),'base64') FROM supabase_migrations.schema_migrations WHERE version='$v'" | sed "s/^/B64 $v: /"
           done
+
+      - name: Auditoria de funcoes executaveis por anon/public (somente leitura)
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.mode == 'rls-audit' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "== FUNCOES public/private/extensions executaveis por anon ou PUBLIC =="
+          psql "$SUPABASE_DB_URL" -X -q -v ON_ERROR_STOP=1 -A -t -c "SET default_transaction_read_only=on; SELECT n.nspname||'.'||p.proname||'('||pg_get_function_identity_arguments(p.oid)||') | secdef='||p.prosecdef||' | anon='||has_function_privilege('anon',p.oid,'EXECUTE')||' | auth='||has_function_privilege('authenticated',p.oid,'EXECUTE')||' | searchpath='||coalesce((SELECT option_value FROM pg_options_to_table(p.proconfig) WHERE option_name='search_path'),'-') FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname='public' AND p.prokind='f' AND has_function_privilege('anon',p.oid,'EXECUTE') AND NOT EXISTS (SELECT 1 FROM pg_depend d WHERE d.objid=p.oid AND d.deptype='e') ORDER BY p.prosecdef DESC, 1"
 
       - name: Dry-run pending migrations
         if: ${{ github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && (inputs.mode == 'dry-run' || inputs.mode == 'apply')) }}
