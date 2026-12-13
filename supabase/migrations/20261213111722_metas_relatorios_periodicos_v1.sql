@@ -1,0 +1,2 @@
+alter table public.metas_relatorios_config add column if not exists quinzenal_ativo boolean not null default false, add column if not exists quinzenal_hora smallint not null default 8 check (quinzenal_hora between 0 and 23), add column if not exists mensal_ativo boolean not null default false, add column if not exists mensal_hora smallint not null default 8 check (mensal_hora between 0 and 23);
+alter table public.metas_relatorios_envios add column if not exists modo text not null default 'semanal' check (modo in ('semanal','quinzenal','mensal'))

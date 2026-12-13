@@ -1,5 +1,7 @@
 ## 2026-12-12 — Metas: automático e meta geral
 
+- 13/12: Metas: relatórios quinzenal (dia 15) e fechamento do mês anterior (dia 1º), com dia/hora editáveis e liga/desliga próprios (colunas em metas_relatorios_config; modo em metas_relatorios_envios), PDFs por período (pdfPeriodo) para destinatários e vendedores, prévia no painel. Só rodam com a "Programação ativa" ligada.
+
 - 13/12: Metas: vendedor do orçamento (orcamentos.vendedor_id + histórico; precedência: escolhido pelo Master > vínculo da obra > quem abriu, se for vendedor com meta; transferir move a meta) e nova tela /crm/relatorios (Comercial › Relatórios) com período livre, visitas/orçamentos/vendas/conversão/meta do mês por vendedor, CSV e impressão.
 
 - 13/12: Metas: validação de vendas pelo Master (tabelas metas_vendas_validacao e _hist, RPC metas_vendas_validar com histórico). Venda validada passa a contar com o vendedor e o valor final informados; sem validação, vale o vínculo da obra como antes.
