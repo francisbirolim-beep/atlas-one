@@ -3,7 +3,7 @@ const fs=require('node:fs'),vm=require('node:vm'),ts=require('typescript')
 function load(file,imports={},extra=''){
  const module={exports:{}}
  const code=ts.transpileModule(fs.readFileSync(file,'utf8')+extra,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText
- vm.runInNewContext(code,{module,exports:module.exports,require:n=>{if(n in imports)return imports[n];if(n.startsWith('node:'))return require(n);throw Error('Import inesperado '+n+' em '+file)},console,Set,Map,Date,URL,URLSearchParams,process:{env:{}}})
+ vm.runInNewContext(code,{module,exports:module.exports,require:n=>{if(n in imports)return imports[n];if(n==='./perfilAcesso')return {temAcessoTotal:v=>{const r=v&&typeof v==='object'?v.role:v;return r==='master'||r==='acesso_total'},ehMaster:v=>(v&&typeof v==='object'?v.role:v)==='master'};if(n.startsWith('node:'))return require(n);throw Error('Import inesperado '+n+' em '+file)},console,Set,Map,Date,URL,URLSearchParams,process:{env:{}}})
  return module.exports
 }
 let config={crmEscopo:'proprios',acoes:{}},tables={},calls=[],failure=null
