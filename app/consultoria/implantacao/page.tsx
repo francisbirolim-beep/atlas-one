@@ -6,17 +6,10 @@ import {requisitosFiscais,type RevisaoFiscal,type SugestaoFiscal} from '@/lib/co
 import {complementos} from '@/lib/contabilidade/fontes'
 import type {CompetenciaFiscal} from '@/lib/contabilidade/cenarios'
 import {dataBrasilia} from '@/lib/contabilidade/prazos'
+import {documentos,listaPendencias} from '@/lib/contabilidade/pendencias'
 type Fiscal={registros:RevisaoFiscal[];sugestoes:SugestaoFiscal[];erroCadastro:boolean}
 type Competencia={registro:CompetenciaFiscal;automaticos:{notas:{quantidade:number;valor:number|null}|null;folha:{quantidade:number;proventos:number|null}|null}}
 type Monitor={ativado:boolean;rodadas:{data:string;resultados:{situacao:string}[]}[]}
-const documentos=[
- ['Certificado digital A1 (.pfx ou .p12)','Representante legal','Habilitar configuração segura, validação do titular, validade, cadeia ICP-Brasil e teste de conexão antes de ativar consulta.'],
- ['Autorização e credencial CBS','Representante legal / contador','Autorizar somente consultas; verificar escopo e revogação no portal oficial.'],
- ['XMLs de entrada e saída anteriores','Contador / emissor','Recuperar documentos que não estão disponíveis na distribuição oficial.'],
- ['Notas de serviços e transporte','Contador / fiscal','Conferir municípios, modelos e serviços de distribuição aplicáveis.'],
- ['Conciliação de faturamento, CMV e despesas','Contador / financeiro','Fornecer informações por competência, sem duplicar compras, estoque ou fluxo de caixa.'],
- ['Folha, encargos e convenção coletiva','RH / contador','Informar totais, enquadramento sindical e obrigações aplicáveis.']
-] as const
 export default function ImplantacaoConsultoria(){
  const [master,setMaster]=useState<boolean|null>(null),[mes,setMes]=useState(()=>dataBrasilia().slice(0,7))
  const [fiscal,setFiscal]=useState<Fiscal|null>(null),[comp,setComp]=useState<Competencia|null>(null),[monitor,setMonitor]=useState<Monitor|null>(null),[erros,setErros]=useState<string[]>([]),[ocupado,setOcupado]=useState(false)
@@ -40,10 +33,18 @@ export default function ImplantacaoConsultoria(){
   }
   void carregar();return()=>ctrl.abort()
  },[master,mes])
+ function baixarLista(){
+  const texto=listaPendencias(mes,fiscal,comp?.registro||null)
+  const url=URL.createObjectURL(new Blob([texto],{type:'text/plain;charset=utf-8'}))
+  const link=document.createElement('a')
+  link.href=url;link.download='pendencias-contabeis-'+mes+'.txt'
+  document.body.appendChild(link);link.click();link.remove()
+  setTimeout(()=>URL.revokeObjectURL(url),1000)
+ }
  if(master!==true)return <main className="p-4">{master===null?'Verificando acesso...':'Acesso reservado ao Master nesta fase.'}</main>
  return <main className="mx-auto max-w-6xl space-y-4 p-3 md:p-6 text-slate-900">
  <header className="rounded-xl border bg-white p-4"><h1 className="text-xl font-bold">Implantação e pendências · Consultoria</h1><p className="text-sm">Informações automáticas, documentos necessários e próximos passos. Nenhum valor fiscal é estimado quando falta a fonte.</p><Link href="/consultoria/central" className="text-sm text-blue-700 underline">Central de Consultoria</Link></header>
- <div className="flex flex-wrap items-center gap-3 rounded-xl border bg-white p-4"><label className="text-sm">Competência <input type="month" className="rounded border p-2" value={mes} disabled={ocupado} onChange={e=>setMes(e.target.value)}/></label>{ocupado&&<p role="status" className="text-sm">Consultando pendências...</p>}</div>
+ <div className="flex flex-wrap items-center gap-3 rounded-xl border bg-white p-4"><label className="text-sm">Competência <input type="month" className="rounded border p-2" value={mes} disabled={ocupado} onChange={e=>{setComp(null);setMes(e.target.value)}}/></label><button type="button" disabled={ocupado||!/^\d{4}-(0[1-9]|1[0-2])$/.test(mes)} onClick={baixarLista} className="rounded-lg border px-3 py-2 text-sm font-semibold text-blue-700 disabled:opacity-50">Baixar lista para o contador</button>{ocupado&&<p role="status" className="text-sm">Consultando pendências...</p>}</div>
  {erros.map(e=><p key={e} role="alert" className="rounded border border-amber-300 bg-amber-50 p-2 text-sm">{e}</p>)}
  <section className="rounded-xl border bg-white p-4"><h2 className="font-bold">Validação fiscal · {fiscal?fiscal.registros.filter(r=>r.situacao==='Validado').length+' de '+requisitosFiscais.length+' validados':'Não consultado'}</h2><div className="mt-3 grid gap-2 md:grid-cols-2">{requisitosFiscais.map(([id,n,e])=>{const r=fiscal?.registros.find(x=>x.campo===id);return <article className="rounded border p-3 text-sm" key={id}><strong>{n}</strong><p>{!fiscal?'Não consultado':r?.situacao||(fiscal.sugestoes.some(s=>s.campo===id)?'Sugestão a conferir':'Pendente')}</p><p className="text-xs text-slate-600">Documento: {e}</p></article>})}</div><Link href="/consultoria/validacao" className="mt-3 block text-sm text-blue-700 underline">Preencher e revisar cadastro fiscal</Link></section>
  <section className="rounded-xl border bg-white p-4"><h2 className="font-bold">Dados do Atlas e complementos da competência</h2><p className="text-sm">Notas confirmadas: {comp?.automaticos.notas?comp.automaticos.notas.quantidade+' registros':'Não apurado'} · Holerites emitidos: {comp?.automaticos.folha?comp.automaticos.folha.quantidade+' registros':'Não apurado'}</p><div className="mt-2 grid gap-2 md:grid-cols-2">{complementos.map(([k,n])=><div className="rounded border p-2 text-sm" key={k}>{n}<p className="text-xs text-slate-600">{!comp?'Não consultado':comp.registro.complementos[k]?.valor&&comp.registro.complementos[k]?.fonte?'Informado com fonte; a conferir':'Pendente de informação ou fonte'}</p></div>)}</div><Link href="/contabilidade/simulador" className="mt-3 block text-sm text-blue-700 underline">Complementar dados e comparar regimes</Link></section>
