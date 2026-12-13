@@ -19,6 +19,7 @@ on:
           - dry-run
           - security-test
           - migration-dump
+          - rls-audit
           - apply
       confirmation:
         description: "Para apply em producao, digite APPLY_PRODUCTION"
@@ -134,6 +135,25 @@ jobs:
             psql "$SUPABASE_DB_URL" -X -q -v ON_ERROR_STOP=1 -A -t -c "SET default_transaction_read_only=on; SELECT name FROM supabase_migrations.schema_migrations WHERE version='$v'" | sed "s/^/NAME $v: /"
             psql "$SUPABASE_DB_URL" -X -q -v ON_ERROR_STOP=1 -A -t -c "SET default_transaction_read_only=on; SELECT encode(convert_to(array_to_string(statements, E'\\n'),'UTF8'),'base64') FROM supabase_migrations.schema_migrations WHERE version='$v'" | sed "s/^/B64 $v: /"
           done
+
+      - name: Auditoria RLS somente leitura (sem dados de clientes)
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.mode == 'rls-audit' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "== Tabelas public SEM RLS =="
+          psql "$SUPABASE_DB_URL" -X -q -v ON_ERROR_STOP=1 -A -t -c "SET default_transaction_read_only=on; SELECT c.relname FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='public' AND c.relkind='r' AND NOT c.relrowsecurity ORDER BY 1"
+          echo "== Policies permissivas (qual/with_check = true) para anon/public/authenticated =="
+          psql "$SUPABASE_DB_URL" -X -q -v ON_ERROR_STOP=1 -A -t -c "SET default_transaction_read_only=on; SELECT tablename||' | '||policyname||' | '||cmd||' | '||array_to_string(roles,',')||' | using='||coalesce(qual,'-')||' | check='||coalesce(with_check,'-') FROM pg_policies WHERE schemaname='public' AND (coalesce(qual,'true') IN ('true','(true)') OR with_check IN ('true','(true)')) ORDER BY tablename, policyname"
+          echo "== Grants para anon em tabelas public =="
+          psql "$SUPABASE_DB_URL" -X -q -v ON_ERROR_STOP=1 -A -t -c "SET default_transaction_read_only=on; SELECT table_name||' | '||string_agg(privilege_type,',' ORDER BY privilege_type) FROM information_schema.role_table_grants WHERE table_schema='public' AND grantee='anon' GROUP BY table_name ORDER BY 1"
+
+      - name: Auditoria de funcoes executaveis por anon (somente leitura)
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.mode == 'rls-audit' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          psql "$SUPABASE_DB_URL" -X -q -v ON_ERROR_STOP=1 -A -t -c "SET default_transaction_read_only=on; SELECT n.nspname||'.'||p.proname||'('||pg_get_function_identity_arguments(p.oid)||') | secdef='||p.prosecdef FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname='public' AND p.prokind='f' AND has_function_privilege('anon',p.oid,'EXECUTE') AND NOT EXISTS (SELECT 1 FROM pg_depend d WHERE d.objid=p.oid AND d.deptype='e') ORDER BY p.prosecdef DESC, 1"
 
       - name: Dry-run pending migrations
         if: ${{ github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && (inputs.mode == 'dry-run' || inputs.mode == 'apply')) }}
