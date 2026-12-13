@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { autenticarCompras } from '@/lib/comprasServer'
 import { supabaseAdmin } from '@/lib/supabaseAdmin'
+import { ACOES_FINANCEIRO_TELAS, podeFinanceiroTela } from '@/lib/financeiroTelasPermissao'
 
 export const runtime='nodejs'
 export const dynamic='force-dynamic'
@@ -13,7 +14,7 @@ const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 export async function POST(req:NextRequest){
  const u=await autenticarCompras(req)
  if(!u)return erro('Sessão inválida.',401)
- if(u.role!=='master')return erro('Restrito ao Master.',403)
+ if(!(await podeFinanceiroTela(u,ACOES_FINANCEIRO_TELAS.editarReceita)))return NextResponse.json({error:'Sem permissão para classificar receitas.'},{status:403,headers:{'Cache-Control':'private, no-store'}})
  const b:any=await req.json().catch(()=>null)
  if(!b||!uuid.test(String(b.recebimento_id))||!uuid.test(String(b.plano_conta_id)))return erro('Recebimento ou categoria inválida.')
  const e=u.empresa_id
