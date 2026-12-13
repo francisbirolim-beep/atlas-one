@@ -82,6 +82,7 @@ export default function MetasReal() {
     </>}
     {(aba === 'individual' || !acesso?.gestor) && <>
     {acesso?.master && <VendedoresMetas chamar={chamar} onMudou={carregar} />}
+    {acesso?.master && <ValidacaoVendas chamar={chamar} onMudou={carregar} />}
     <p className="mb-3 text-xs text-slate-600">Dica: metas de vendas valem para o período Mensal; metas de visitas (prospecção) e orçamentos, para o período Semanal. Troque o período acima para configurar cada um.</p>
     <p className="mb-3 text-xs text-slate-600">Visitas contam prospecções com foto e localização/endereço. Orçamentos contam status enviado/vendido com valor. Vendas sem vínculo de vendedor confirmado ficam sem atribuição (nenhum número é inventado).</p>
     {painel?.linhas.map(l => <section key={l.vendedorId} className="mb-4 rounded-2xl bg-white p-4 shadow-sm">
@@ -254,5 +255,34 @@ function VendedoresMetas({ chamar, onMudou }: { chamar: (u: string, i?: RequestI
     <div className="mt-2 flex flex-wrap gap-2">{d.vendedores.length === 0 && <span className="text-sm text-slate-500">Ninguém adicionado.</span>}{d.vendedores.map(id => <span key={id} className="inline-flex min-h-9 items-center gap-2 rounded-full bg-slate-100 px-3 text-sm">{nome(id)}<button type="button" aria-label={`Inativar ${nome(id)}`} onClick={() => mudar('inativar', id)} className="font-bold text-slate-500">×</button></span>)}</div>
     {livres.length > 0 && <select aria-label="Adicionar vendedor" className="mt-2 min-h-11 max-w-xs rounded border p-2" value="" onChange={e => e.target.value && mudar('adicionar', e.target.value)}><option value="">+ Adicionar vendedor…</option>{livres.map(u => <option key={u.id} value={u.id}>{u.nome}</option>)}</select>}
     {aviso && <p className="mt-2 text-sm text-red-700">{aviso}</p>}
+  </section>
+}
+
+type VendaVal = { id: string; numero: number | null; cliente: string | null; data: string; valorConfirmado: number; validacao: { vendedorId: string; valorCentavos: number; revisao: number } | null }
+function ValidacaoVendas({ chamar, onMudou }: { chamar: (u: string, i?: RequestInit) => Promise<any>; onMudou: () => void }) { // eslint-disable-line @typescript-eslint/no-explicit-any
+  const [d, setD] = useState<{ vendas: VendaVal[]; usuarios: { id: string; nome: string }[] } | null>(null)
+  const [todas, setTodas] = useState(false)
+  const [aviso, setAviso] = useState('')
+  const carregar = useCallback(async () => { try { setD(await chamar('/api/comercial/metas/vendas')) } catch (e) { setAviso(e instanceof Error ? e.message : 'Falha') } }, [chamar])
+  useEffect(() => { carregar() }, [carregar])
+  if (!d) return aviso ? <p className="mb-3 text-sm text-red-700">{aviso}</p> : null
+  const pend = d.vendas.filter(v => !v.validacao), lista = todas ? d.vendas : pend
+  async function validar(v: VendaVal, f: FormData) {
+    try { await chamar('/api/comercial/metas/vendas', { method: 'POST', body: JSON.stringify({ vendaId: v.id, vendedorId: f.get('vendedor'), valor: Number(f.get('valor')) }) }); setAviso(`Venda ${v.numero ?? ''} validada.`); await carregar(); onMudou() }
+    catch (e) { setAviso(e instanceof Error ? e.message : 'Erro ao validar') }
+  }
+  return <section className="mb-4 rounded-2xl bg-white p-4 shadow-sm">
+    <h2 className="text-lg font-bold">Vendas aguardando validação ({pend.length})</h2>
+    <p className="text-sm text-slate-600">Confirme o valor final (com descontos) e o vendedor. A venda passa a contar na meta desse vendedor e na meta geral. Cada alteração fica no histórico. Últimos 120 dias.</p>
+    <label className="mt-2 inline-flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" checked={todas} onChange={e => setTodas(e.target.checked)} /> Mostrar também as já validadas</label>
+    {aviso && <p className="text-sm">{aviso}</p>}
+    <div className="mt-2 grid gap-3">{lista.length === 0 && <p className="text-sm text-slate-500">Nenhuma venda pendente.</p>}{lista.map(v => <form key={v.id + (v.validacao?.revisao ?? 0)} className="rounded-xl border p-3" onSubmit={e => { e.preventDefault(); validar(v, new FormData(e.currentTarget)) }}>
+      <p className="text-sm font-semibold">Venda {v.numero ?? '—'} · {v.cliente || 'cliente não informado'} · {v.data.split('-').reverse().join('/')} {v.validacao && <span className="ml-1 rounded bg-emerald-100 px-2 text-emerald-800">validada (rev. {v.validacao.revisao})</span>}</p>
+      <p className="text-xs text-slate-600">Valor confirmado na venda: {(v.valorConfirmado / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</p>
+      <div className="mt-2 flex flex-wrap items-end gap-2">
+        <label className="grid gap-1 text-sm">Valor final (R$)<input name="valor" type="number" inputMode="decimal" min="0" step="0.01" required defaultValue={((v.validacao?.valorCentavos ?? v.valorConfirmado) / 100).toFixed(2)} className="min-h-11 rounded border p-2" /></label>
+        <label className="grid gap-1 text-sm">Vendedor<select name="vendedor" required defaultValue={v.validacao?.vendedorId || ''} className="min-h-11 rounded border p-2"><option value="" disabled>Escolha…</option>{d.usuarios.map(u => <option key={u.id} value={u.id}>{u.nome}</option>)}</select></label>
+        <button className="min-h-11 rounded-lg bg-teal-700 px-4 py-2 font-semibold text-white">{v.validacao ? 'Corrigir' : 'Validar'}</button>
+      </div></form>)}</div>
   </section>
 }
