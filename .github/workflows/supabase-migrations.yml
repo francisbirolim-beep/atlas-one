@@ -18,6 +18,7 @@ on:
           - audit
           - dry-run
           - security-test
+          - apply-funcoes-anon
           - migration-dump
           - apply
       confirmation:
@@ -134,6 +135,19 @@ jobs:
             psql "$SUPABASE_DB_URL" -X -q -v ON_ERROR_STOP=1 -A -t -c "SET default_transaction_read_only=on; SELECT name FROM supabase_migrations.schema_migrations WHERE version='$v'" | sed "s/^/NAME $v: /"
             psql "$SUPABASE_DB_URL" -X -q -v ON_ERROR_STOP=1 -A -t -c "SET default_transaction_read_only=on; SELECT encode(convert_to(array_to_string(statements, E'\\n'),'UTF8'),'base64') FROM supabase_migrations.schema_migrations WHERE version='$v'" | sed "s/^/B64 $v: /"
           done
+
+      - name: Aplicar revogacao de anon em 19 funcoes (autorizada pelo usuario em 13/12)
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.mode == 'apply-funcoes-anon' && inputs.confirmation == 'APPLY_PRODUCTION' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          F=docs/migracoes-propostas/funcoes-revogar-anon-v1.sql
+          V=$(date -u +%Y%m%d%H%M%S)
+          echo "VERSAO_APLICADA=$V"
+          psql "$SUPABASE_DB_URL" -X -q -v ON_ERROR_STOP=1 -1 -f "$F"
+          psql "$SUPABASE_DB_URL" -X -q -v ON_ERROR_STOP=1 -v v="$V" -v body="$(cat $F)" -c "insert into supabase_migrations.schema_migrations(version,name,statements) values (:'v','funcoes_revogar_anon_v1',array[:'body'])"
+          echo "== Verificacao: funcoes ainda executaveis por anon (nao extensao) =="
+          psql "$SUPABASE_DB_URL" -X -q -v ON_ERROR_STOP=1 -A -t -c "SELECT count(*) FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname='public' AND p.prokind='f' AND has_function_privilege('anon',p.oid,'EXECUTE') AND NOT EXISTS (SELECT 1 FROM pg_depend d WHERE d.objid=p.oid AND d.deptype='e')"
 
       - name: Dry-run pending migrations
         if: ${{ github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && (inputs.mode == 'dry-run' || inputs.mode == 'apply')) }}
