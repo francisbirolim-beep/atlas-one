@@ -1,4 +1,5 @@
 import { supabaseAdmin as db } from '@/lib/supabaseAdmin'
+import { visitasDuplicadas } from '@/lib/metasVisitas'
 import { consolidarMetas, periodoMeta, type AlvosMeta, type FrequenciaMeta, type IndicadorMeta } from '@/lib/metasComerciais'
 import type { ConfigMeta, DadosMetasEmpresa, MembroMetas, Periodo, RepositorioMetas, VinculoVendedorMetas } from '@/lib/metasComerciais'
 
@@ -57,7 +58,7 @@ export async function consultarDadosMetas(empresaId: string, vendedorId: string 
   // Vendas podem ser posteriores ao período (coorte): buscamos até hoje a partir do início.
   const de = periodo.inicio + 'T00:00:00-03:00', ate = periodo.fim + 'T23:59:59.999-03:00'
   const [p, o, v] = await Promise.all([
-    db.from('prospeccoes').select('id,responsavel_id,created_at,latitude,endereco').eq('empresa_id', empresaId).gte('created_at', de).lte('created_at', ate).limit(5001),
+    db.from('prospeccoes').select('id,responsavel_id,created_at,latitude,longitude,endereco').eq('empresa_id', empresaId).gte('created_at', de).lte('created_at', ate).limit(5001),
     db.from('orcamentos').select('id,obra_id,created_at,valor_estimado,status,vendedor_id,criado_por_id').eq('empresa_id', empresaId).in('status', ['enviado', 'vendido']).or('eh_assistencia.is.null,eh_assistencia.eq.false').or('modo_entrada.is.null,modo_entrada.not.in.(assistencia,balcao)').gte('created_at', de).lte('created_at', ate).limit(5001),
     db.from('vendas_obras_data_comercial').select('id,orcamento_id,data_comercial,valor_venda').eq('empresa_id', empresaId).is('excluida_em', null).not('confirmado_em', 'is', null).eq('status', 'ativa').gte('data_comercial', periodo.inicio).limit(5001),
   ])
@@ -87,6 +88,14 @@ export async function consultarDadosMetas(empresaId: string, vendedorId: string 
     if (r.error) throw Error('Vínculos indisponíveis')
     for (const x of r.data || []) resp.set(x.obra_id as string, x.vendedor_id as string | null)
   }
+  // Visitas duplicadas ou rejeitadas pelo Master não contam na meta.
+  const duplicadas = visitasDuplicadas(prosp.map(x => ({ id: x.id as string, vendedor: x.responsavel_id as string, dia: diaSP(x.created_at as string), criado: x.created_at as string, lat: x.latitude === null ? null : Number(x.latitude), lon: x.longitude === null ? null : Number(x.longitude), endereco: (x.endereco as string) || '' })))
+  const rejeitadas = new Set<string>()
+  for (let i = 0; i < ids.length; i += 100) {
+    const rj = await db.from('metas_visitas_validacao').select('prospeccao_id').eq('empresa_id', empresaId).eq('status', 'rejeitada').in('prospeccao_id', ids.slice(i, i + 100))
+    if (rj.error) throw Error('Validação de visitas indisponível')
+    for (const x of rj.data || []) rejeitadas.add(x.prospeccao_id as string)
+  }
   // Validação do Master (vendedor e valor final) prevalece sobre o vínculo da obra.
   const valid = new Map<string, { vendedorId: string; centavos: number }>()
   const vids = vendas.map(x => x.id as string)
@@ -108,7 +117,7 @@ export async function consultarDadosMetas(empresaId: string, vendedorId: string 
   }
   const so = (x: { vendedorId: string | null }) => vendedorId === undefined || x.vendedorId === vendedorId
   return {
-    visitas: prosp.map(x => ({ empresaId, id: x.id as string, vendedorId: x.responsavel_id as string, data: diaSP(x.created_at as string), salva: true, foto: fotos.has(x.id as string), gps: x.latitude !== null, endereco: (x.endereco as string) || '' })).filter(so),
+    visitas: prosp.map(x => ({ empresaId, id: x.id as string, vendedorId: x.responsavel_id as string, data: diaSP(x.created_at as string), salva: !duplicadas.has(x.id as string) && !rejeitadas.has(x.id as string), foto: fotos.has(x.id as string), gps: x.latitude !== null, endereco: (x.endereco as string) || '' })).filter(so),
     orcamentos: orc.map(x => ({ empresaId, id: x.id as string, vendedorId: vendedorDoOrc(x.id as string), data: diaSP(x.created_at as string), centavos: Number(x.valor_estimado) > 0 ? centavos(x.valor_estimado) : 0, valido: Number(x.valor_estimado) > 0 })).filter(so),
     vendas: vendas.map(x => { const va = valid.get(x.id as string); return { empresaId, id: x.id as string, orcamentoId: x.orcamento_id as string, vendedorId: va ? va.vendedorId : vendedorDoOrc(x.orcamento_id as string), data: x.data_comercial as string, centavos: va ? va.centavos : centavos(x.valor_venda), confirmada: true } }).filter(so),
   }

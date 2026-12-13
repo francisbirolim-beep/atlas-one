@@ -1,5 +1,7 @@
 ## 2026-12-12 — Meta geral
 
+- 13/12: Metas: controle de visitas — contam automaticamente (foto + localização/endereço), duplicadas (mesmo vendedor/dia, <30 m ou mesmo endereço) são ignoradas, e o Master pode rejeitar/restaurar com motivo (metas_visitas_validacao + hist). Lista em Metas › Meta individual › Visitas do período.
+
 - 13/12: Metas: relatórios quinzenal (dia 15) e fechamento do mês anterior (dia 1º), com dia/hora editáveis e liga/desliga próprios (colunas em metas_relatorios_config; modo em metas_relatorios_envios), PDFs por período (pdfPeriodo) para destinatários e vendedores, prévia no painel. Só rodam com a "Programação ativa" ligada.
 
 - 13/12: Metas: vendedor do orçamento (orcamentos.vendedor_id + histórico; precedência: escolhido pelo Master > vínculo da obra > quem abriu, se for vendedor com meta; transferir move a meta) e nova tela /crm/relatorios (Comercial › Relatórios) com período livre, visitas/orçamentos/vendas/conversão/meta do mês por vendedor, CSV e impressão.
