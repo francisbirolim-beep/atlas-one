@@ -1,3 +1,28 @@
+## 2026-12-12 — Metas: automático e meta geral
+
+- 13/12: Metas: vendedor do orçamento (orcamentos.vendedor_id + histórico; precedência: escolhido pelo Master > vínculo da obra > quem abriu, se for vendedor com meta; transferir move a meta) e nova tela /crm/relatorios (Comercial › Relatórios) com período livre, visitas/orçamentos/vendas/conversão/meta do mês por vendedor, CSV e impressão.
+
+- 13/12: Metas: validação de vendas pelo Master (tabelas metas_vendas_validacao e _hist, RPC metas_vendas_validar com histórico). Venda validada passa a contar com o vendedor e o valor final informados; sem validação, vale o vínculo da obra como antes.
+- 13/12: Metas: horário do envio editável (config.hora, padrão 08h; cron roda de hora em hora e só envia na hora configurada), taxa de conversão financeira na tela e no PDF gerencial, reenvio de falhas do dia.
+
+- 13/12: Metas: destinatários avulsos do relatório geral (nome + WhatsApp, tabela metas_relatorios_contatos, sem precisar ser usuário) com botão "Enviar teste" pelo canal principal conectado.
+
+- 13/12: Metas dividido em abas "Meta geral" (meta geral, destinatários/dias do relatório, acesso gerencial) e "Meta individual" (só vendedores adicionados pelo Master na tabela metas_comerciais_vendedores; inativar não exclui usuário).
+
+Validar envio real ao Master, depois ligar o cron para vendedores (outbox metas_relatorios_envios → PDF → WhatsApp) e cadastrar a meta geral da empresa.
+
+## 2026-12-12 — Envio dos relatórios de metas
+
+Ligar o outbox ao WhatsApp existente (lib/whatsappServer.ts: canal conectado + telefone em usuarios.whatsapp), com confirmação explícita no primeiro envio; marcar estado enviado/falha.
+
+## 2026-12-12 — Metas comerciais
+
+Próximo: meta geral da empresa e por equipe, atribuição de vendedor no pedido de orçamento (hoje só via obra_responsavel_comercial), PDF, destinatários/agenda e gateway WhatsApp (somente após homologação). Link no menu da Central Comercial ainda não adicionado.
+
+## 2026-12-11 — Metas comerciais #1177
+
+Integrar fontes autorizadas, cadastro de metas e destinatários, agenda, PDF e gateway; homologar e executar release:check antes de PR/publicação. Não enviar WhatsApp real automaticamente.
+
 ## 2026-11-25 — Validar e integrar comercial exclusivo de contramarcos
 
 1. Branch feat/contramarco-comercial-20261125: atualizar com main, revisar diff e executar release check; homologação PostgreSQL local e interface Chromium simulada já executadas. Criar/recuperar ambiente Supabase completo para validar migrations, API, storage, permissões e catálogo real sem escrever na produção.

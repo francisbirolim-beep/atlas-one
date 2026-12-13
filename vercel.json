@@ -11,6 +11,10 @@
     {
       "path": "/api/consultoria/monitoramento",
       "schedule": "0 5 * * *"
+    },
+    {
+      "path": "/api/comercial/metas/relatorios",
+      "schedule": "5 * * * *"
     }
   ],
   "git": {

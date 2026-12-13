@@ -1,4 +1,4 @@
-export type VinculoComercial={obra_id:string;vendedor_id:string|null;vendedor_nome:string;registrado_em:string}
+export type VinculoComercial={obra_id:string;vendedor_id:string|null;vendedor_nome:string;registrado_em:string;retroativo?:boolean}
 export type ObraComercial={id:string;cliente_id:string}
 type Prospec={id:string;responsavel_id:string;responsavel_nome:string}
 type Proposta={id:string;obra_id:string|null;cliente_id:string|null;created_at:string}
@@ -18,7 +18,7 @@ export function consolidarDesempenhoVendedores(prospeccoes:Prospec[],orcamentos:
   const v=obraId?mapaVinculos.get(obraId):null
   if(!obra||!clienteId||obra.cliente_id!==clienteId||!v?.vendedor_id)return {id:null,nome:'',motivo:'Obra ou vendedor sem vínculo confirmado'}
   const instante=Date.parse(data),registro=Date.parse(v.registrado_em)
-  if(!Number.isFinite(instante)||!Number.isFinite(registro)||registro>instante)return {id:null,nome:'',motivo:'Vínculo cadastrado após o evento; revisão histórica necessária'}
+  if(!Number.isFinite(instante)||!Number.isFinite(registro)||(registro>instante&&!v.retroativo))return {id:null,nome:'',motivo:'Vínculo cadastrado após o evento; revisão histórica necessária'}
   return {id:v.vendedor_id,nome:v.vendedor_nome,motivo:''}
  }
  for(const p of prospeccoes)linha(p.responsavel_id,p.responsavel_nome).prospeccoes++

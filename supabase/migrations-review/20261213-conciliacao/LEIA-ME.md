@@ -1,0 +1,1 @@
+Versões originais (com comentários e notas de rollback) das migrations cujo texto aplicado no Supabase difere só por comentários/fim de linha. Os arquivos em supabase/migrations passam a ter exatamente o texto aplicado (hash do histórico). 20261119084000 era duplicata de 20261212203617 (aplicada com este número).
