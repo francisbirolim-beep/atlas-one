@@ -1,6 +1,7 @@
 ## 2026-12-12 — Metas no menu e acesso gerencial
 
 - 13/12: Metas: diagnóstico comercial e técnico diário por regras sobre dados reais (cron 07h SP em /api/comercial/metas/diagnostico; tabela metas_diagnosticos; painel em Metas › Meta geral › Diagnóstico diário, com "Gerar agora"). Achado: tabela backups sem registro desde 16/10.
+- 13/12: Backup automático diário corrigido (parou em 05/09: leitura de orcamentos estourava statement_timeout de 8s do Supabase). Leitura paginada em páginas pequenas e maxDuration=300 em /api/backup. Confirmar novo registro tipo=automatico após o cron das 06:00 UTC.
 
 - 13/12: Metas: controle de visitas — contam automaticamente (foto + localização/endereço), duplicadas (mesmo vendedor/dia, <30 m ou mesmo endereço) são ignoradas, e o Master pode rejeitar/restaurar com motivo (metas_visitas_validacao + hist). Lista em Metas › Meta individual › Visitas do período.
 

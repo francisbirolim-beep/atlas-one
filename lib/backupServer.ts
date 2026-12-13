@@ -6,11 +6,14 @@ import { TABELAS_BACKUP } from './backup'
 async function buscarTodasLinhas(tabela: string): Promise<any[]> {
     const linhas: any[] = []
         let from = 0
-    const tamanhoPagina = 1000
+    // Paginas pequenas nas tabelas largas (orcamentos tem ~20KB/linha): o Supabase
+    // aplica statement_timeout de 8s e ler tudo de uma vez estourava o limite.
+    const tamanhoPagina = tabela === 'orcamentos' ? 40 : 500
     while (true) {
           const { data, error } = await supabaseAdmin
             .from(tabela)
             .select('*')
+            .order('id', { ascending: true })
             .range(from, from + tamanhoPagina - 1)
           if (error) throw new Error(`Erro ao ler ${tabela}: ${error.message}`)
           if (!data || data.length === 0) break
