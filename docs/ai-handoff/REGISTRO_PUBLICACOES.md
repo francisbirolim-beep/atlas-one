@@ -9,6 +9,7 @@ Deploys são manuais pela CLI. Para saber qual versão está no ar, **cada publi
 | 2026-12-12 | af418aa | prod | Claude (conector Vercel) | atlas-hg7nbge5s-francisbirolim-beeps-projects.vercel.app (dpl_GUBRUgPY2gyJ3Li8ScWwVoVz4mhw) | Inclui #1183 (segurança APIs), #1185 e #1187 (Fluxo de Caixa; migrations 20261212210541, 20261212211129, 20261212212330, aditivas). Rollback: promover o deploy anterior (d660c65); remover as 3 tabelas novas se necessário. |
 | 2026-12-12 | 2950413 | prod | Claude (conector Vercel) | atlas-8hi0ashs8-francisbirolim-beeps-projects.vercel.app (dpl_9DSyoudJZzTY8194R6QYYb4My2NC) | Inclui #1190 (inadimplência), #1191 (centros de custo, migration 20261212214741 aditiva) e #1192 (DRE por competência). Rollback: promover dpl_GUBRUgPY2gyJ3Li8ScWwVoVz4mhw (af418aa). |
 | 2026-12-13 | f2fe61c | prod | Claude (conector Vercel) | atlas-4ccd88u4r-francisbirolim-beeps-projects.vercel.app (dpl_3eBA7y3q3HFjenNSWmgyQr3zVyTX) | Inclui #1196 (comissões; migrations 20261212222921 e 20261212230901 aditivas, já aplicadas). Rollback: promover dpl_D595faNDRWNNdbCWofQG15BYJ2mm ou reverter #1196 e, se vazias, apagar as 4 tabelas comercial_*_comissao*. |
+| 2026-12-13 | dddc614 | prod | Claude (conector Vercel) | atlas-ezti3vuax-francisbirolim-beeps-projects.vercel.app (dpl_5T2We7hv2P1H5NwLqDADH93nUAJ7) | Inclui #1207 (comissão por valor recebido; sem migration). Rollback: promover dpl_3eBA7y3q3HFjenNSWmgyQr3zVyTX. |
 
 Rollback: `vercel rollback <url-do-deploy-anterior>` ou promover o deploy anterior no painel.
 
