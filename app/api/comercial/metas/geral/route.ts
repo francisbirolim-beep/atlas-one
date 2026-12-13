@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { autenticarTenant } from '@/lib/tenantServer'
 import { acessoMetas } from '@/lib/metasAcesso'
-import { lerMetaGeral, salvarMetaGeral } from '@/lib/metasSupabase'
+import { conversaoEmpresa, lerMetaGeral, salvarMetaGeral } from '@/lib/metasSupabase'
 
 export const dynamic = 'force-dynamic'
 const r = (b: unknown, s = 200) => NextResponse.json(b, { status: s, headers: { 'Cache-Control': 'private, no-store' } })
@@ -14,7 +14,7 @@ export async function GET(req: NextRequest) {
   if (!(await acessoMetas(u).catch(() => ({ gestor: false }))).gestor) return r({ erro: 'Acesso negado' }, 403)
   const f = req.nextUrl.searchParams.get('frequencia'), ref = req.nextUrl.searchParams.get('referencia')
   if ((f !== 'semanal' && f !== 'mensal') || !dataOk(ref)) return r({ erro: 'Período inválido' }, 400)
-  try { return r(await lerMetaGeral(u.empresa_id, f, ref)) } catch { return r({ erro: 'Meta geral indisponível' }, 503) }
+  try { const [g, conversao] = await Promise.all([lerMetaGeral(u.empresa_id, f, ref), conversaoEmpresa(u.empresa_id, f, ref)]); return r({ ...g, conversao }) } catch { return r({ erro: 'Meta geral indisponível' }, 503) }
 }
 export async function POST(req: NextRequest) {
   const u = await autenticarTenant(req)
