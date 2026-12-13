@@ -145,7 +145,7 @@ jobs:
           V=$(date -u +%Y%m%d%H%M%S)
           echo "VERSAO_APLICADA=$V"
           psql "$SUPABASE_DB_URL" -X -q -v ON_ERROR_STOP=1 -1 -f "$F"
-          psql "$SUPABASE_DB_URL" -X -q -v ON_ERROR_STOP=1 -v v="$V" -v body="$(cat $F)" -c "insert into supabase_migrations.schema_migrations(version,name,statements) values (:'v','funcoes_revogar_anon_v1',array[:'body'])"
+          echo "insert into supabase_migrations.schema_migrations(version,name,statements) values (:'v','funcoes_revogar_anon_v1',array[:'body']);" | psql "$SUPABASE_DB_URL" -X -q -v ON_ERROR_STOP=1 -v v="$V" -v body="$(cat $F)" -f -
           echo "== Verificacao: funcoes ainda executaveis por anon (nao extensao) =="
           psql "$SUPABASE_DB_URL" -X -q -v ON_ERROR_STOP=1 -A -t -c "SELECT count(*) FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname='public' AND p.prokind='f' AND has_function_privilege('anon',p.oid,'EXECUTE') AND NOT EXISTS (SELECT 1 FROM pg_depend d WHERE d.objid=p.oid AND d.deptype='e')"
 
