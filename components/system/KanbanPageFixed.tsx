@@ -634,6 +634,7 @@ try {
     if (criterio !== 'nulas' && !colunaIds.length) return [] as OrcamentoRapido[]
     const todos:OrcamentoRapido[]=[]
     for (let ini=0;ini<15000;ini+=750) {
+      if (idCarga !== cargaId.current) return [] as OrcamentoRapido[]
       let q = base().order('created_at',{ascending:false}).range(ini,ini+749)
       q = criterio === 'nulas' ? q.is('coluna_id',null) : q.in('coluna_id',colunaIds)
       if ((criterio==='historico' || criterio==='historico_sem_data' || criterio==='vendidos') && modoHistorico!=='todos' && modoHistorico!=='periodo') {
@@ -667,6 +668,7 @@ try {
         }
       }
       const {data,error} = await q
+      if (idCarga !== cargaId.current) return [] as OrcamentoRapido[]
       if (error) throw error
       todos.push(...((data || []) as OrcamentoRapido[]))
       if ((data || []).length < 750) break

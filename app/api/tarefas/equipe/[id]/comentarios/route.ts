@@ -15,6 +15,7 @@ export async function POST(req:NextRequest,{params}:{params:{id:string}}) {
     .select('id,autor_id,texto,created_at').single()
   if(error||!comentario) return NextResponse.json({error:'Não foi possível salvar o comentário.'},{status:500})
   await registrarHistorico(usuario.empresa_id,tarefa.id,usuario.id,'comentario','Comentou a tarefa')
-  await notificarEnvolvidos(tarefa,usuario.id,'Novo comentário na tarefa',tarefa.titulo)
+  await notificarEnvolvidos(tarefa,usuario.id,'Novo comentário na tarefa',tarefa.titulo,
+    `comentario:${comentario.id}`)
   return NextResponse.json({ok:true,comentario:{...comentario,autor_nome:usuario.nome}},{status:201})
 }

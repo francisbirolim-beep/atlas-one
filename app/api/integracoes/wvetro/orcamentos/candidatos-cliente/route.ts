@@ -264,6 +264,7 @@ async function listarCandidatos(usuario: any, cliente: any) {
     .select('id,wvetro_fluxo,cliente_id')
     .eq('empresa_id', usuario.empresa_id)
     .eq('cliente_id', cliente.id)
+    .eq('revisao_atual', true)
     .contains('wvetro_fluxo', { origem: 'wvetro_api' })
     .neq('modo_entrada', 'wvetro_api_vinculado')
   if (opError) throw opError
@@ -325,6 +326,7 @@ async function garantirOrcamentoFallback(usuario: any, cliente: any, h: Historic
     .from('orcamentos')
     .select('id,cliente_id,wvetro_fluxo')
     .eq('empresa_id', usuario.empresa_id)
+    .eq('revisao_atual', true)
     .contains('wvetro_fluxo', { numero })
     .neq('modo_entrada', 'wvetro_api_vinculado')
     .limit(10)
@@ -337,16 +339,23 @@ async function garantirOrcamentoFallback(usuario: any, cliente: any, h: Historic
     }
     if (!existente.cliente_id) {
       const fluxo = { ...(existente.wvetro_fluxo || {}), validacao_manual_cliente: true, historico_id: h.id }
-      const { error } = await supabaseAdmin
+      const { data: salvo, error } = await supabaseAdmin
         .from('orcamentos')
         .update({ cliente_id: cliente.id, cliente_nome: cliente.nome, wvetro_fluxo: fluxo, updated_at: new Date().toISOString() })
         .eq('id', existente.id)
-        .eq('empresa_id', usuario.empresa_id)
+        .eq('revisao_atual', true)
+        .eq('empresa_id', usuario.empresa_id).select('id').maybeSingle()
       if (error) throw error
+      if (!salvo) throw new Error('Revisão alterada durante a sincronização.')
     }
     return existente.id
   }
 
+  const { data: arquivados, error: erroArquivados } = await supabaseAdmin.from('orcamentos')
+    .select('id').eq('empresa_id', usuario.empresa_id).eq('revisao_atual', false)
+    .contains('wvetro_fluxo', { numero }).limit(1)
+  if (erroArquivados) throw erroArquivados
+  if (arquivados?.length) throw new Error('Orçamento possui revisão histórica. Confira a revisão atual antes de criar outro.')
   const itens = (Array.isArray(h.itens) ? h.itens : []).map((x: any, i: number) => itemAtlasHistorico(x || {}, i))
   const id = randomUUID()
   const { data: colunas } = await supabaseAdmin
