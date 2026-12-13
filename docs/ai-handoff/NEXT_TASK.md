@@ -1,5 +1,7 @@
 ## 2026-12-12 — Metas: automático e meta geral
 
+- 13/12: Metas: validação de vendas pelo Master (tabelas metas_vendas_validacao e _hist, RPC metas_vendas_validar com histórico). Venda validada passa a contar com o vendedor e o valor final informados; sem validação, vale o vínculo da obra como antes.
+
 - 13/12: Metas: destinatários avulsos do relatório geral (nome + WhatsApp, tabela metas_relatorios_contatos, sem precisar ser usuário) com botão "Enviar teste" pelo canal principal conectado.
 
 - 13/12: Metas dividido em abas "Meta geral" (meta geral, destinatários/dias do relatório, acesso gerencial) e "Meta individual" (só vendedores adicionados pelo Master na tabela metas_comerciais_vendedores; inativar não exclui usuário).

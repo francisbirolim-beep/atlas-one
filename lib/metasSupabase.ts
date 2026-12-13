@@ -86,11 +86,19 @@ export async function consultarDadosMetas(empresaId: string, vendedorId: string 
     if (r.error) throw Error('Vínculos indisponíveis')
     for (const x of r.data || []) resp.set(x.obra_id as string, x.vendedor_id as string | null)
   }
+  // Validação do Master (vendedor e valor final) prevalece sobre o vínculo da obra.
+  const valid = new Map<string, { vendedorId: string; centavos: number }>()
+  const vids = vendas.map(x => x.id as string)
+  for (let i = 0; i < vids.length; i += 100) {
+    const r = await db.from('metas_vendas_validacao').select('venda_id,vendedor_id,valor_centavos').eq('empresa_id', empresaId).in('venda_id', vids.slice(i, i + 100))
+    if (r.error) throw Error('Validações indisponíveis')
+    for (const x of r.data || []) valid.set(x.venda_id as string, { vendedorId: x.vendedor_id as string, centavos: Number(x.valor_centavos) })
+  }
   const vendedorDoOrc = (id: string) => { const o = obraDoOrc.get(id); return o ? resp.get(o) ?? null : null }
   const so = (x: { vendedorId: string | null }) => vendedorId === undefined || x.vendedorId === vendedorId
   return {
     visitas: prosp.map(x => ({ empresaId, id: x.id as string, vendedorId: x.responsavel_id as string, data: diaSP(x.created_at as string), salva: true, foto: fotos.has(x.id as string), gps: x.latitude !== null, endereco: (x.endereco as string) || '' })).filter(so),
     orcamentos: orc.map(x => ({ empresaId, id: x.id as string, vendedorId: vendedorDoOrc(x.id as string), data: diaSP(x.created_at as string), centavos: Number(x.valor_estimado) > 0 ? centavos(x.valor_estimado) : 0, valido: Number(x.valor_estimado) > 0 })).filter(so),
-    vendas: vendas.map(x => ({ empresaId, id: x.id as string, orcamentoId: x.orcamento_id as string, vendedorId: vendedorDoOrc(x.orcamento_id as string), data: x.data_comercial as string, centavos: centavos(x.valor_venda), confirmada: true })).filter(so),
+    vendas: vendas.map(x => { const va = valid.get(x.id as string); return { empresaId, id: x.id as string, orcamentoId: x.orcamento_id as string, vendedorId: va ? va.vendedorId : vendedorDoOrc(x.orcamento_id as string), data: x.data_comercial as string, centavos: va ? va.centavos : centavos(x.valor_venda), confirmada: true } }).filter(so),
   }
 }
