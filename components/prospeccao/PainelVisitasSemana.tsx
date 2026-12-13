@@ -2,8 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
-import { consolidarMetas, periodoMeta } from '@/lib/metasComerciais'
-import { consultarDadosMetas, repositorioMetasSupabase } from '@/lib/metasSupabase'
+import { supabase } from '@/lib/supabase'
 
 const META_SEMANAL_PADRAO = 20
 
@@ -15,16 +14,22 @@ export default function PainelVisitasSemana({ empresaId, usuarioId, agendadas = 
 
   useEffect(() => {
     if (!empresaId) return
+    let ativo = true
     const hoje = new Date(Date.now() - 3 * 3600_000).toISOString().slice(0, 10)
-    const p = periodoMeta(hoje, 'semanal')
-    setPeriodo(p)
-    // Meta configurada em /crm/metas (visitas, semanal); sem configuração usa o padrão inicial.
-    repositorioMetasSupabase.listarConfigs(empresaId, usuarioId)
-      .then(cs => { const c = cs.find(x => x.frequencia === 'semanal' && x.alvos.visitas); if (c?.alvos.visitas) setMeta(c.alvos.visitas) })
-      .catch(() => undefined)
-    consultarDadosMetas(empresaId, usuarioId, p)
-      .then(d => setVisitas(consolidarMetas(p, d.visitas, [], [], usuarioId).visitas))
-      .catch(() => setVisitas(null))
+    // Dados vêm da API de metas (servidor); o navegador não usa chave administrativa.
+    ;(async () => {
+      const { data } = await supabase.auth.getSession()
+      const token = data.session?.access_token
+      if (!token) return
+      const r = await fetch(`/api/comercial/metas?modo=painel&frequencia=semanal&referencia=${hoje}`, { headers: { Authorization: 'Bearer ' + token } })
+      if (!r.ok) throw Error('x')
+      const j = await r.json() as { periodo: { inicio: string; fim: string }; linhas: { vendedorId: string; indicadores: { indicador: string; real: number; meta: number | null }[] }[] }
+      const l = j.linhas.find(x => x.vendedorId === usuarioId)
+      const v = l?.indicadores.find(i => i.indicador === 'visitas')
+      if (!ativo || !l || !v) return
+      setPeriodo(j.periodo); setMeta(v.meta || META_SEMANAL_PADRAO); setVisitas(v.real)
+    })().catch(() => { if (ativo) setVisitas(null) })
+    return () => { ativo = false }
   }, [empresaId, usuarioId])
 
   if (visitas === null || !periodo) return null
