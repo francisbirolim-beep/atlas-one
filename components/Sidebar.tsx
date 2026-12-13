@@ -1,6 +1,6 @@
-import { temAcessoTotal } from '@/lib/perfilAcesso'
 'use client'
 
+import { temAcessoTotal } from '@/lib/perfilAcesso'
 import { useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
