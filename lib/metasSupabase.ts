@@ -29,9 +29,9 @@ export async function salvarMetaGeral(empresaId: string, usuarioId: string, e: {
 
 export const repositorioMetasSupabase: RepositorioMetas = {
   async listarMembros(empresaId): Promise<MembroMetas[]> {
-    const r = await db.from('usuarios').select('id').eq('empresa_id', empresaId)
+    const r = await db.from('metas_comerciais_vendedores').select('usuario_id').eq('empresa_id', empresaId).eq('ativo', true)
     if (r.error) throw Error('Equipe indisponível')
-    return (r.data || []).map(u => ({ empresaId, vendedorId: u.id as string, ativo: true }))
+    return (r.data || []).map(u => ({ empresaId, vendedorId: u.usuario_id as string, ativo: true }))
   },
   async listarConfigs(empresaId, vendedorId): Promise<ConfigMeta[]> {
     let q = db.from('metas_comerciais_config').select('*').eq('empresa_id', empresaId).neq('vendedor_id', GERAL_ID)
@@ -48,9 +48,9 @@ export const repositorioMetasSupabase: RepositorioMetas = {
 }
 
 export async function listarVinculosMetas(empresaId: string, usuarioId: string): Promise<VinculoVendedorMetas[]> {
-  const r = await db.from('usuarios').select('id').eq('empresa_id', empresaId).eq('id', usuarioId)
+  const r = await db.from('metas_comerciais_vendedores').select('usuario_id').eq('empresa_id', empresaId).eq('usuario_id', usuarioId).eq('ativo', true)
   if (r.error) throw Error('Vínculo indisponível')
-  return (r.data || []).map(u => ({ empresaId, usuarioId, vendedorId: u.id as string, ativo: true }))
+  return (r.data || []).map(u => ({ empresaId, usuarioId, vendedorId: u.usuario_id as string, ativo: true }))
 }
 
 export async function consultarDadosMetas(empresaId: string, vendedorId: string | undefined, periodo: Periodo): Promise<DadosMetasEmpresa> {
