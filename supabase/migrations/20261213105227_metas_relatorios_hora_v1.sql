@@ -1,0 +1,1 @@
+alter table public.metas_relatorios_config add column if not exists hora smallint not null default 8 check (hora between 0 and 23)

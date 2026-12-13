@@ -108,7 +108,7 @@ export default function MetasReal() {
   </main>
 }
 
-type Cfg = { diasSemana: number[]; ativo: boolean; destinatarios: string[]; usuarios: { id: string; nome: string }[]; contatos: { id: string; nome: string; telefone: string }[]; envios: { chave: string; usuario_id: string; tipo: string; teste: boolean; data: string; conteudo: string; estado: string }[] }
+type Cfg = { diasSemana: number[]; ativo: boolean; hora: number; destinatarios: string[]; usuarios: { id: string; nome: string }[]; contatos: { id: string; nome: string; telefone: string }[]; envios: { chave: string; usuario_id: string; tipo: string; teste: boolean; data: string; conteudo: string; estado: string }[] }
 const dias = [[1, 'Seg'], [2, 'Ter'], [3, 'Qua'], [4, 'Qui'], [5, 'Sex'], [6, 'Sáb'], [7, 'Dom']] as const
 function RelatoriosAgenda({ chamar }: { chamar: (u: string, i?: RequestInit) => Promise<any> }) { // eslint-disable-line @typescript-eslint/no-explicit-any
   const [cfg, setCfg] = useState<Cfg | null>(null)
@@ -123,6 +123,10 @@ function RelatoriosAgenda({ chamar }: { chamar: (u: string, i?: RequestInit) => 
     try { await chamar('/api/comercial/metas/relatorios/config', { method: 'POST', body: JSON.stringify(corpo) }); f?.reset(); setAviso(corpo.acao === 'contato_adicionar' ? 'Destinatário adicionado.' : 'Destinatário removido.'); carregar() }
     catch (e) { setAviso(e instanceof Error ? e.message : 'Erro') }
   }
+  async function reenviar(chave: string) {
+    try { await chamar('/api/comercial/metas/relatorios/config', { method: 'POST', body: JSON.stringify({ acao: 'reenviar', chave, confirmar: true }) }); setAviso('Reenviado.'); carregar() }
+    catch (e) { setAviso(e instanceof Error ? e.message : 'Erro no reenvio'); carregar() }
+  }
   async function testar(id: string) {
     try { await chamar('/api/comercial/metas/relatorios/config', { method: 'POST', body: JSON.stringify({ acao: 'contato_testar', id, confirmar: true }) }); setAviso('Teste enviado pelo número principal do Atlas.') }
     catch (e) { setAviso(e instanceof Error ? e.message : 'Erro no teste') }
@@ -131,7 +135,7 @@ function RelatoriosAgenda({ chamar }: { chamar: (u: string, i?: RequestInit) => 
   const mascara = (t: string) => t.replace(/^55(\d{2})(\d{4,5})(\d{4})$/, '($1) $2-$3')
   async function salvar(f: FormData) {
     try {
-      await chamar('/api/comercial/metas/relatorios/config', { method: 'POST', body: JSON.stringify({ acao: 'salvar', diasSemana: f.getAll('dia').map(Number), ativo: f.get('ativo') === 'on', destinatarios: f.getAll('dest').map(String) }) })
+      await chamar('/api/comercial/metas/relatorios/config', { method: 'POST', body: JSON.stringify({ acao: 'salvar', diasSemana: f.getAll('dia').map(Number), ativo: f.get('ativo') === 'on', hora: Number(f.get('hora')), destinatarios: f.getAll('dest').map(String) }) })
       setAviso('Programação salva.'); carregar()
     } catch (e) { setAviso(e instanceof Error ? e.message : 'Erro ao salvar') }
   }
@@ -157,8 +161,9 @@ function RelatoriosAgenda({ chamar }: { chamar: (u: string, i?: RequestInit) => 
   return <section className="mb-4 rounded-2xl bg-white p-4 shadow-sm">
     <h2 className="text-lg font-bold">Relatórios automáticos (Master)</h2>
     <p className="text-sm text-slate-600">Cada vendedor com meta recebe o PDF dele; os destinatários escolhidos recebem o gerencial. Com a programação ATIVA, o Atlas envia os PDFs por WhatsApp nos dias marcados, em seu nome (a conversa fica com você). Use a prévia e o envio para o seu número antes de ativar.</p>
-    <form key={JSON.stringify([cfg.diasSemana, cfg.ativo, cfg.destinatarios])} className="mt-3 grid gap-3" onSubmit={e => { e.preventDefault(); salvar(new FormData(e.currentTarget)) }}>
-      <fieldset className="flex flex-wrap gap-3"><legend className="text-sm font-semibold">Dias (17h30, horário de São Paulo)</legend>{dias.map(([n, r]) => <label key={n} className="inline-flex min-h-11 items-center gap-1"><input type="checkbox" name="dia" value={n} defaultChecked={cfg.diasSemana.includes(n)} />{r}</label>)}</fieldset>
+    <form key={JSON.stringify([cfg.diasSemana, cfg.hora, cfg.ativo, cfg.destinatarios])} className="mt-3 grid gap-3" onSubmit={e => { e.preventDefault(); salvar(new FormData(e.currentTarget)) }}>
+      <fieldset className="flex flex-wrap gap-3"><legend className="text-sm font-semibold">Dias e horário do envio (horário de São Paulo)</legend>{dias.map(([n, r]) => <label key={n} className="inline-flex min-h-11 items-center gap-1"><input type="checkbox" name="dia" value={n} defaultChecked={cfg.diasSemana.includes(n)} />{r}</label>)}</fieldset>
+      <label className="grid max-w-xs gap-1 text-sm">Horário do envio<select name="hora" defaultValue={cfg.hora} className="min-h-11 rounded border p-2">{Array.from({ length: 24 }, (_, h) => <option key={h} value={h}>{String(h).padStart(2, '0')}h</option>)}</select></label>
       <SeletorPessoas legenda="Quem recebe o relatório geral (WhatsApp cadastrado no usuário)" name="dest" usuarios={cfg.usuarios} inicial={cfg.destinatarios} />
       <label className="inline-flex min-h-11 items-center gap-2"><input type="checkbox" name="ativo" defaultChecked={cfg.ativo} /> Programação ativa (envia de verdade por WhatsApp)</label>
       <div className="flex flex-wrap gap-2"><button className="min-h-11 rounded-lg bg-teal-700 px-4 py-2 font-semibold text-white">Salvar programação</button><button type="button" onClick={teste} className="min-h-11 rounded-lg border px-4 py-2 font-semibold">Gerar prévia agora (sem enviar)</button></div>
@@ -178,12 +183,12 @@ function RelatoriosAgenda({ chamar }: { chamar: (u: string, i?: RequestInit) => 
         : <><span className="text-sm">Envia o gerencial e o de cada vendedor para o SEU número cadastrado. Confirmar?</span><button type="button" onClick={enviarMaster} className="min-h-11 rounded-lg bg-red-700 px-4 py-2 font-semibold text-white">Sim, enviar agora</button><button type="button" onClick={() => setConfirmar(false)} className="min-h-11 rounded-lg border px-4 py-2">Cancelar</button></>}
     </div>
     {aviso && <p className="mt-2 text-sm">{aviso}</p>}
-    {cfg.envios.length > 0 && <div className="mt-3"><h3 className="text-sm font-semibold">Últimas mensagens geradas</h3>{cfg.envios.map(x => <details key={x.chave} className="mt-1 rounded border p-2"><summary className="text-sm">{nome(x.usuario_id)} · {x.tipo}{x.teste ? ' · teste' : ''} · {x.data} · {x.estado === 'pendente_canal' ? 'não enviada' : x.estado}</summary><pre className="whitespace-pre-wrap text-xs">{x.conteudo}</pre></details>)}</div>}
+    {cfg.envios.length > 0 && <div className="mt-3"><h3 className="text-sm font-semibold">Últimas mensagens geradas</h3>{cfg.envios.map(x => <details key={x.chave} className="mt-1 rounded border p-2"><summary className="text-sm">{nome(x.usuario_id)} · {x.tipo}{x.teste ? ' · teste' : ''} · {x.data} · {x.estado === 'pendente_canal' ? 'não enviada' : x.estado === 'falha' ? 'FALHOU' : x.estado}</summary>{x.estado === 'falha' && !x.teste && <button type="button" onClick={() => reenviar(x.chave)} className="my-1 min-h-9 rounded border px-3 text-sm font-semibold">Reenviar (só falhas de hoje)</button>}<pre className="whitespace-pre-wrap text-xs">{x.conteudo}</pre></details>)}</div>}
   </section>
 }
 
 function MetaGeral({ chamar, frequencia, referencia }: { chamar: (u: string, i?: RequestInit) => Promise<any>; frequencia: FrequenciaMeta; referencia: string }) { // eslint-disable-line @typescript-eslint/no-explicit-any
-  const [g, setG] = useState<{ inicio: string; alvos: AlvosMeta; revisao: number } | null>(null)
+  const [g, setG] = useState<{ inicio: string; alvos: AlvosMeta; revisao: number; conversao?: { percentual: number | null; valorOrcado: number } } | null>(null)
   const [aviso, setAviso] = useState('')
   const carregar = useCallback(async () => { try { setG(await chamar(`/api/comercial/metas/geral?frequencia=${frequencia}&referencia=${referencia}`)) } catch (e) { setAviso(e instanceof Error ? e.message : 'Falha') } }, [chamar, frequencia, referencia])
   useEffect(() => { carregar() }, [carregar])
@@ -197,6 +202,7 @@ function MetaGeral({ chamar, frequencia, referencia }: { chamar: (u: string, i?:
   return <section className="mb-4 rounded-2xl bg-white p-4 shadow-sm">
     <h2 className="text-lg font-bold">Meta geral da empresa · {frequencia === 'mensal' ? 'mensal' : 'semanal'}</h2>
     <p className="text-sm text-slate-600">Independente da soma das metas por vendedor. O relatório gerencial usa esta meta.</p>
+    <p className="mt-1 text-sm font-semibold">Taxa de conversão financeira ({frequencia === 'mensal' ? 'mês' : 'semana'}): {g.conversao?.percentual == null ? 'sem orçamentos no período' : g.conversao.percentual.toFixed(1).replace('.', ',') + '%'}</p>
     <form key={frequencia + g.inicio + g.revisao} className="mt-3" onSubmit={e => { e.preventDefault(); salvar(new FormData(e.currentTarget)) }}>
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-5">{chaves.map(k => <label key={k} className="grid gap-1 text-sm">{rotulos[k]}{moeda(k) ? ' (R$)' : ''}
         <input className="rounded border p-2" name={k} type="number" inputMode={moeda(k) ? 'decimal' : 'numeric'} min="0" step={moeda(k) ? '0.01' : '1'} defaultValue={g.alvos[k] === undefined ? '' : g.alvos[k]! / (moeda(k) ? 100 : 1)} /></label>)}</div>

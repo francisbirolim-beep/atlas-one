@@ -73,13 +73,14 @@ export function pdfIndividual(a: { nome: string; dataHora: string; vendas?: Item
   return saida(doc)
 }
 
-export function pdfGerencial(a: { dataHora: string; mes: string; semana: string; vendas: ItemMeta; aValidarCentavos: number; visitas: ItemMeta; orcamentos: ItemMeta; vendedores: BlocoVendedor[]; acoes: string[]; notaMeta: string }) {
+export function pdfGerencial(a: { dataHora: string; mes: string; semana: string; vendas: ItemMeta; aValidarCentavos: number; visitas: ItemMeta; orcamentos: ItemMeta; vendedores: BlocoVendedor[]; acoes: string[]; notaMeta: string; conversaoMes?: number | null }) {
   const doc = new jsPDF({ unit: 'mm', format: 'a4' })
   let y = cabecalho(doc, 'Relatório comercial de metas', `Gerencial  •  ${a.dataHora}`)
   secao(doc, y, `01  META GERAL DA EMPRESA  |  ${a.mes}`); cartao(doc, 10, y + 4, 190, 'VENDAS VALIDADAS / META MENSAL', a.vendas)
   doc.setTextColor(...TEXTO); doc.setFont('helvetica', 'normal'); doc.setFontSize(8)
   doc.text(`A validar: ${reais(a.aValidarCentavos)} (sem vendedor confirmado; não incluídos nas vendas validadas). ${a.notaMeta}`, 11, y + 38, { maxWidth: 188 })
-  y += 48
+  doc.text(`Taxa de conversão financeira do mês (vendas de orçamentos do período ÷ valor orçado): ${a.conversaoMes == null ? 'sem orçamentos no período' : a.conversaoMes.toFixed(1).replace('.', ',') + '%'}`, 11, y + 44, { maxWidth: 188 })
+  y += 50
   secao(doc, y, `02  ATIVIDADES DA SEMANA  |  ${a.semana}`)
   cartao(doc, 10, y + 4, 93, 'VISITAS REALIZADAS', a.visitas); cartao(doc, 107, y + 4, 93, 'ORÇAMENTOS REALIZADOS', a.orcamentos)
   y += 42

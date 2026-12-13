@@ -12,10 +12,10 @@ const linha = (i: { indicador: IndicadorMeta; real: number; meta: number | null;
 const fmtData = (d: string) => d.split('-').reverse().join('/')
 
 export function agoraSP(instante = new Date()) {
-  const p = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit', weekday: 'short' }).formatToParts(instante)
+  const p = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit', weekday: 'short', hour: '2-digit', hourCycle: 'h23' }).formatToParts(instante)
   const g = (t: string) => p.find(x => x.type === t)!.value
   const dow = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].indexOf(g('weekday')) + 1
-  return { data: `${g('year')}-${g('month')}-${g('day')}`, diaSemana: dow }
+  return { data: `${g('year')}-${g('month')}-${g('day')}`, diaSemana: dow, hora: Number(g('hour')) }
 }
 
 async function gerar(empresaId: string, data: string, teste: boolean) {
@@ -57,12 +57,12 @@ async function gerar(empresaId: string, data: string, teste: boolean) {
 }
 
 export async function executarAgendaMetas(instante = new Date()) {
-  const { data, diaSemana } = agoraSP(instante)
-  const cfgs = await db.from('metas_relatorios_config').select('empresa_id,dias_semana').eq('ativo', true)
+  const { data, diaSemana, hora } = agoraSP(instante)
+  const cfgs = await db.from('metas_relatorios_config').select('empresa_id,dias_semana,hora').eq('ativo', true)
   if (cfgs.error) throw Error('Agenda indisponível')
   const out: Record<string, { gerados: number; total: number } | string> = {}
   for (const c of cfgs.data || []) {
-    if (!(c.dias_semana as number[]).includes(diaSemana)) continue
+    if (!(c.dias_semana as number[]).includes(diaSemana) || Number(c.hora) !== hora) continue
     try { out[c.empresa_id as string] = await gerar(c.empresa_id as string, data, false) } catch { out[c.empresa_id as string] = 'falha' }
   }
   return out
