@@ -34,6 +34,12 @@ async function gerar(empresaId: string, data: string, teste: boolean) {
     const partes = paineis.map(x => `${x.f === 'semanal' ? 'Semana' : 'Mês'} (${fmtData(x.p.periodo.inicio)} a ${fmtData(x.p.periodo.fim)})\n` + x.g.totais.map(linha).join('\n'))
     registros.push({ usuario: d.usuario_id as string, tipo: 'gerencial', texto: `${cab('Relatório gerencial de metas')}\n\n${partes.join('\n\n')}\n\nOs números mostram só vendas e orçamentos com vendedor confirmado.` })
   }
+  const avulsos = await db.from('metas_relatorios_contatos').select('id').eq('empresa_id', empresaId).eq('ativo', true)
+  if (avulsos.error) throw Error('Destinatários indisponíveis')
+  for (const d of avulsos.data || []) {
+    const partes = paineis.map(x => `${x.f === 'semanal' ? 'Semana' : 'Mês'} (${fmtData(x.p.periodo.inicio)} a ${fmtData(x.p.periodo.fim)})\n` + x.g.totais.map(linha).join('\n'))
+    registros.push({ usuario: d.id as string, tipo: 'gerencial', texto: `${cab('Relatório gerencial de metas')}\n\n${partes.join('\n\n')}\n\nOs números mostram só vendas e orçamentos com vendedor confirmado.` })
+  }
   for (const m of membros) {
     const blocos = paineis.map(x => ({ x, l: x.p.linhas.find(l => l.vendedorId === m.vendedorId) })).filter(b => b.l && b.l.indicadores.some(i => i.meta !== null))
     if (!blocos.length) continue // sem meta = não aplicável

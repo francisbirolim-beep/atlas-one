@@ -107,16 +107,27 @@ export default function MetasReal() {
   </main>
 }
 
-type Cfg = { diasSemana: number[]; ativo: boolean; destinatarios: string[]; usuarios: { id: string; nome: string }[]; envios: { chave: string; usuario_id: string; tipo: string; teste: boolean; data: string; conteudo: string; estado: string }[] }
+type Cfg = { diasSemana: number[]; ativo: boolean; destinatarios: string[]; usuarios: { id: string; nome: string }[]; contatos: { id: string; nome: string; telefone: string }[]; envios: { chave: string; usuario_id: string; tipo: string; teste: boolean; data: string; conteudo: string; estado: string }[] }
 const dias = [[1, 'Seg'], [2, 'Ter'], [3, 'Qua'], [4, 'Qui'], [5, 'Sex'], [6, 'Sáb'], [7, 'Dom']] as const
 function RelatoriosAgenda({ chamar }: { chamar: (u: string, i?: RequestInit) => Promise<any> }) { // eslint-disable-line @typescript-eslint/no-explicit-any
   const [cfg, setCfg] = useState<Cfg | null>(null)
   const [aviso, setAviso] = useState('')
   const [confirmar, setConfirmar] = useState(false)
+  const [testando, setTestando] = useState('')
   const carregar = useCallback(async () => { try { setCfg(await chamar('/api/comercial/metas/relatorios/config')) } catch (e) { setAviso(e instanceof Error ? e.message : 'Falha') } }, [chamar])
   useEffect(() => { carregar() }, [carregar])
   if (!cfg) return aviso ? <p className="text-sm text-slate-600">{aviso}</p> : null
-  const nome = (id: string) => cfg.usuarios.find(u => u.id === id)?.nome || id
+  const nome = (id: string) => cfg.usuarios.find(u => u.id === id)?.nome || cfg.contatos.find(c => c.id === id)?.nome || id
+  async function contato(corpo: Record<string, unknown>, f?: HTMLFormElement) {
+    try { await chamar('/api/comercial/metas/relatorios/config', { method: 'POST', body: JSON.stringify(corpo) }); f?.reset(); setAviso(corpo.acao === 'contato_adicionar' ? 'Destinatário adicionado.' : 'Destinatário removido.'); carregar() }
+    catch (e) { setAviso(e instanceof Error ? e.message : 'Erro') }
+  }
+  async function testar(id: string) {
+    try { await chamar('/api/comercial/metas/relatorios/config', { method: 'POST', body: JSON.stringify({ acao: 'contato_testar', id, confirmar: true }) }); setAviso('Teste enviado pelo número principal do Atlas.') }
+    catch (e) { setAviso(e instanceof Error ? e.message : 'Erro no teste') }
+    finally { setTestando('') }
+  }
+  const mascara = (t: string) => t.replace(/^55(\d{2})(\d{4,5})(\d{4})$/, '($1) $2-$3')
   async function salvar(f: FormData) {
     try {
       await chamar('/api/comercial/metas/relatorios/config', { method: 'POST', body: JSON.stringify({ acao: 'salvar', diasSemana: f.getAll('dia').map(Number), ativo: f.get('ativo') === 'on', destinatarios: f.getAll('dest').map(String) }) })
@@ -151,6 +162,15 @@ function RelatoriosAgenda({ chamar }: { chamar: (u: string, i?: RequestInit) => 
       <label className="inline-flex min-h-11 items-center gap-2"><input type="checkbox" name="ativo" defaultChecked={cfg.ativo} /> Programação ativa (envia de verdade por WhatsApp)</label>
       <div className="flex flex-wrap gap-2"><button className="min-h-11 rounded-lg bg-teal-700 px-4 py-2 font-semibold text-white">Salvar programação</button><button type="button" onClick={teste} className="min-h-11 rounded-lg border px-4 py-2 font-semibold">Gerar prévia agora (sem enviar)</button></div>
     </form>
+    <div className="mt-3 border-t pt-3">
+      <h3 className="text-sm font-semibold">Outros destinatários do relatório geral (não precisam ser usuários do Atlas)</h3>
+      <ul className="mt-2 grid gap-1">{cfg.contatos.length === 0 && <li className="text-sm text-slate-500">Nenhum cadastrado.</li>}{cfg.contatos.map(c => <li key={c.id} className="flex items-center justify-between gap-2 rounded bg-slate-50 px-3 py-2 text-sm"><span>{c.nome} · {mascara(c.telefone)}</span><span className="flex items-center gap-1">{testando === c.id ? <><button type="button" onClick={() => testar(c.id)} className="min-h-9 rounded bg-red-700 px-2 text-white">Confirmar envio</button><button type="button" onClick={() => setTestando('')} className="min-h-9 px-2">Cancelar</button></> : <button type="button" onClick={() => setTestando(c.id)} className="min-h-9 rounded border px-2 font-semibold">Enviar teste</button>}<button type="button" aria-label={`Remover ${c.nome}`} onClick={() => contato({ acao: 'contato_remover', id: c.id })} className="min-h-9 px-2 font-bold text-slate-500">×</button></span></li>)}</ul>
+      <form className="mt-2 flex flex-wrap items-end gap-2" onSubmit={e => { e.preventDefault(); const f = new FormData(e.currentTarget); contato({ acao: 'contato_adicionar', nome: f.get('nome'), whatsapp: f.get('whatsapp') }, e.currentTarget) }}>
+        <label className="grid gap-1 text-sm">Nome<input name="nome" required maxLength={80} className="min-h-11 rounded border p-2" /></label>
+        <label className="grid gap-1 text-sm">WhatsApp (com DDD)<input name="whatsapp" required type="tel" inputMode="tel" placeholder="(11) 91234-5678" className="min-h-11 rounded border p-2" /></label>
+        <button className="min-h-11 rounded-lg bg-teal-700 px-4 py-2 font-semibold text-white">Adicionar</button>
+      </form>
+    </div>
     <div className="mt-3 flex flex-wrap items-center gap-2 border-t pt-3">
       <button type="button" onClick={verPdfs} className="min-h-11 rounded-lg border px-4 py-2 font-semibold">Baixar PDFs (prévia com dados reais)</button>
       {!confirmar ? <button type="button" onClick={() => setConfirmar(true)} className="min-h-11 rounded-lg bg-slate-800 px-4 py-2 font-semibold text-white">Enviar PDFs para o meu WhatsApp</button>

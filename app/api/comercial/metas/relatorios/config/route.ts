@@ -1,8 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { autenticarTenant } from '@/lib/tenantServer'
 import { supabaseAdmin as db } from '@/lib/supabaseAdmin'
+import { normalizarTelefone } from '@/lib/whatsappServer'
 import { gerarTesteMetas } from '@/lib/metasRelatoriosServer'
-import { enviarPdfsParaMaster, gerarPdfsMetas } from '@/lib/metasPdfEnvio'
+import { enviarTesteParaContato, enviarPdfsParaMaster, gerarPdfsMetas } from '@/lib/metasPdfEnvio'
 
 export const dynamic = 'force-dynamic'
 const r = (b: unknown, s = 200) => NextResponse.json(b, { status: s, headers: { 'Cache-Control': 'private, no-store' } })
@@ -11,14 +12,15 @@ export async function GET(req: NextRequest) {
   const u = await autenticarTenant(req)
   if (!u) return r({ erro: 'Sessão inválida' }, 401)
   if (u.role !== 'master') return r({ erro: 'Acesso negado' }, 403)
-  const [c, d, e, us] = await Promise.all([
+  const [c, d, e, us, ct] = await Promise.all([
     db.from('metas_relatorios_config').select('dias_semana,ativo').eq('empresa_id', u.empresa_id).maybeSingle(),
     db.from('metas_relatorios_destinatarios').select('usuario_id,ativo').eq('empresa_id', u.empresa_id),
     db.from('metas_relatorios_envios').select('chave,usuario_id,tipo,teste,data,conteudo,estado').eq('empresa_id', u.empresa_id).order('criado_em', { ascending: false }).limit(20),
     db.from('usuarios').select('id,nome').eq('empresa_id', u.empresa_id).order('nome'),
+    db.from('metas_relatorios_contatos').select('id,nome,telefone').eq('empresa_id', u.empresa_id).eq('ativo', true).order('nome'),
   ])
-  if (c.error || d.error || e.error || us.error) return r({ erro: 'Consulta indisponível' }, 503)
-  return r({ diasSemana: c.data?.dias_semana ?? [1, 3, 5], ativo: c.data?.ativo ?? false, destinatarios: (d.data || []).filter(x => x.ativo).map(x => x.usuario_id), usuarios: us.data, envios: e.data })
+  if (c.error || d.error || e.error || us.error || ct.error) return r({ erro: 'Consulta indisponível' }, 503)
+  return r({ diasSemana: c.data?.dias_semana ?? [1, 3, 5], ativo: c.data?.ativo ?? false, destinatarios: (d.data || []).filter(x => x.ativo).map(x => x.usuario_id), usuarios: us.data, contatos: ct.data, envios: e.data })
 }
 
 export async function PUT(req: NextRequest) {
@@ -36,12 +38,31 @@ export async function POST(req: NextRequest) {
   const u = await autenticarTenant(req)
   if (!u) return r({ erro: 'Sessão inválida' }, 401)
   if (u.role !== 'master') return r({ erro: 'Acesso negado' }, 403)
-  let b: { confirmar?: unknown; acao?: string; diasSemana?: unknown; ativo?: unknown; destinatarios?: unknown }
+  let b: { confirmar?: unknown; acao?: string; diasSemana?: unknown; ativo?: unknown; destinatarios?: unknown; nome?: unknown; whatsapp?: unknown; id?: unknown }
   try { b = await req.json() } catch { return r({ erro: 'JSON inválido' }, 400) }
   try {
     if (b.acao === 'enviar_pdf_master') {
       if (b.confirmar !== true) return r({ erro: 'Confirmação necessária' }, 400)
       try { return r(await enviarPdfsParaMaster(u)) } catch (e) { return r({ erro: e instanceof Error ? e.message : 'Falha no envio' }, 422) }
+    }
+    if (b.acao === 'contato_adicionar') {
+      const nome = typeof b.nome === 'string' ? b.nome.trim() : ''
+      const tel = normalizarTelefone(typeof b.whatsapp === 'string' ? b.whatsapp : '')
+      if (!nome || nome.length > 80) return r({ erro: 'Informe o nome.' }, 400)
+      if (!/^55\d{10,11}$/.test(tel)) return r({ erro: 'WhatsApp inválido. Use DDD + número, ex.: (11) 91234-5678.' }, 400)
+      const ins = await db.from('metas_relatorios_contatos').insert({ empresa_id: u.empresa_id, nome, telefone: tel, updated_by: u.id })
+      if (ins.error) return r({ erro: ins.error.code === '23505' ? 'Esse WhatsApp já está na lista.' : 'Não foi possível salvar' }, ins.error.code === '23505' ? 409 : 500)
+      return r({ ok: true })
+    }
+    if (b.acao === 'contato_testar') {
+      if (b.confirmar !== true || typeof b.id !== 'string') return r({ erro: 'Confirmação necessária' }, 400)
+      try { return r(await enviarTesteParaContato(u, b.id)) } catch (e) { return r({ erro: e instanceof Error ? e.message : 'Falha no envio' }, 422) }
+    }
+    if (b.acao === 'contato_remover') {
+      if (typeof b.id !== 'string') return r({ erro: 'Entrada inválida' }, 400)
+      const off = await db.from('metas_relatorios_contatos').update({ ativo: false, updated_by: u.id, updated_at: new Date().toISOString() }).eq('empresa_id', u.empresa_id).eq('id', b.id)
+      if (off.error) throw Error()
+      return r({ ok: true })
     }
     if (b.acao === 'teste') return r(await gerarTesteMetas(u.empresa_id))
     if (b.acao !== 'salvar') return r({ erro: 'Ação inválida' }, 400)
