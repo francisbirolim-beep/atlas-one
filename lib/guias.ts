@@ -46,6 +46,8 @@ export const GUIAS: Guia[] = [
   { href: '/prospeccao', label: 'Prospecção', icon: MapPinned, grupo: 'Comercial' },
   // Metas: Master e gestores autorizados veem tudo; vendedor vê só as próprias (controlado pela API).
   { href: '/crm/metas', label: 'Metas', icon: Target, grupo: 'Comercial' },
+  // Comissões: o acesso é decidido pela própria tela/API (Master e autorizados).
+  { href: '/crm/comissoes', label: 'Comissões', icon: WalletCards, grupo: 'Comercial' },
   // Visão integrada por área: inicialmente visível só para o Master.
   { href: '/mapa-geral', label: 'Mapa Geral', icon: MapPinned, grupo: 'Comercial', masterOnly: true },
   { href: '/orcamento/pesquisar', label: 'Orçamentos', icon: FileText, grupo: 'Comercial' },
