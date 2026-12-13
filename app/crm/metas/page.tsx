@@ -77,6 +77,7 @@ export default function MetasReal() {
     {acesso?.gestor && <div role="tablist" className="mb-4 flex gap-2">{([['geral', 'Meta geral'], ['individual', 'Meta individual']] as const).map(([k, t]) => <button key={k} type="button" role="tab" aria-selected={aba === k} onClick={() => setAba(k)} className={`min-h-11 flex-1 rounded-lg px-4 py-2 font-semibold sm:flex-none ${aba === k ? 'bg-slate-900 text-white' : 'border bg-white'}`}>{t}</button>)}</div>}
     {acesso?.gestor && aba === 'geral' && <>
       {painel && <MetaGeral chamar={chamar} frequencia={frequencia} referencia={referencia} />}
+      {acesso.master && <DiagnosticoDiario chamar={chamar} />}
       {acesso.master && <RelatoriosAgenda chamar={chamar} />}
       {acesso.master && <GerentesMetas chamar={chamar} acesso={acesso} />}
     </>}
@@ -334,5 +335,24 @@ function VisitasPeriodo({ chamar, inicio, fim, onMudou }: { chamar: (u: string, 
         <span>{x.cliente || 'Sem nome'} · {x.vendedor || '—'} · {x.data.split('-').reverse().join('/')}{x.endereco ? ` · ${x.endereco}` : ''} · <b className={x.conta ? 'text-emerald-700' : 'text-red-700'}>{x.conta ? 'conta' : 'não conta: ' + x.motivoNaoConta}</b>{x.motivoRejeicao ? ` (${x.motivoRejeicao})` : ''}</span>
         <span className="flex items-center gap-2">{!x.rejeitada && <input name="motivo" required placeholder="Motivo da rejeição" maxLength={200} className="min-h-11 rounded border p-2" />}<button className="min-h-11 rounded-lg border px-3 font-semibold">{x.rejeitada ? 'Restaurar' : 'Rejeitar'}</button></span>
       </form>)}</div></>}
+  </section>
+}
+
+type ItemDiag = { severidade: 'alta' | 'media' | 'info'; titulo: string; evidencia: string; causas: string; acao: string }
+function DiagnosticoDiario({ chamar }: { chamar: (u: string, i?: RequestInit) => Promise<any> }) { // eslint-disable-line @typescript-eslint/no-explicit-any
+  const [d, setD] = useState<{ data: string; tipo: 'comercial' | 'tecnico'; itens: ItemDiag[]; criado_em: string }[] | null>(null)
+  const [aviso, setAviso] = useState('')
+  const [rodando, setRodando] = useState(false)
+  const carregar = useCallback(async () => { try { setD((await chamar('/api/comercial/metas/diagnostico')).diagnosticos) } catch (e) { setAviso(e instanceof Error ? e.message : 'Falha') } }, [chamar])
+  useEffect(() => { carregar() }, [carregar])
+  async function gerar() { setRodando(true); try { await chamar('/api/comercial/metas/diagnostico', { method: 'POST' }); setAviso('Diagnóstico gerado agora.'); await carregar() } catch (e) { setAviso(e instanceof Error ? e.message : 'Erro') } finally { setRodando(false) } }
+  const cor = { alta: 'border-red-300 bg-red-50', media: 'border-amber-300 bg-amber-50', info: 'border-slate-200 bg-slate-50' }
+  return <section className="mb-4 rounded-2xl bg-white p-4 shadow-sm">
+    <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-lg font-bold">Diagnóstico diário</h2><button type="button" onClick={gerar} disabled={rodando} className="min-h-11 rounded-lg border px-4 font-semibold disabled:opacity-50">{rodando ? 'Gerando…' : 'Gerar agora'}</button></div>
+    <p className="text-sm text-slate-600">Gerado todo dia às 07h (São Paulo) com dados reais: problemas, evidências, possíveis causas e ações recomendadas. Somente leitura; nada é enviado.</p>
+    {aviso && <p className="mt-1 text-sm">{aviso}</p>}
+    {(d || []).length === 0 && <p className="mt-2 text-sm text-slate-500">Ainda não há diagnóstico. Clique em "Gerar agora".</p>}
+    {(d || []).map(x => <div key={x.tipo + x.data} className="mt-3"><h3 className="text-sm font-semibold">{x.tipo === 'comercial' ? 'Comercial' : 'Técnico'} · {x.data.split('-').reverse().join('/')}</h3>
+      <div className="mt-1 grid gap-2">{x.itens.map((i, k) => <article key={k} className={`rounded-xl border p-3 text-sm ${cor[i.severidade]}`}><p className="font-semibold">{i.titulo}</p><p>{i.evidencia}</p><p className="text-slate-600">Possíveis causas: {i.causas}</p><p>Ação: {i.acao}</p></article>)}</div></div>)}
   </section>
 }
