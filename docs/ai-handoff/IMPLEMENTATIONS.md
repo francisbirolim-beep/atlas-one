@@ -1,4 +1,8 @@
 - 13/12/2026: Perfil Acesso total (gerente, sem excluir) + historico de alteracoes por setor (/historico). Ver docs/ai-handoff/ACESSO_TOTAL.md.
+
+## 2026-12-13 — Teste automático das telas principais
+- `scripts/test-telas-principais.cjs` (`npm run test:telas-principais`): abre login, Obras, Orçamentos, Kanban, Prospecção, Metas, Comissões, Contas a pagar, Fluxo de caixa, DRE e Histórico como master, acesso_total e funcionario; falha se a tela ficar em branco, mostrar erro do Next ou gerar erro de JavaScript.
+- Supabase e /api são simulados no navegador (nada real é lido/gravado). Roda no CI (build-validation.yml) depois do build. Para nova tela principal, adicionar em TELAS.
 ## 2026-12-12 — Meta geral
 
 - 13/12: Metas: controle de visitas — contam automaticamente (foto + localização/endereço), duplicadas (mesmo vendedor/dia, <30 m ou mesmo endereço) são ignoradas, e o Master pode rejeitar/restaurar com motivo (metas_visitas_validacao + hist). Lista em Metas › Meta individual › Visitas do período.
