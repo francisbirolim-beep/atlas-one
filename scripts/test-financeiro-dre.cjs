@@ -1,5 +1,5 @@
 const fs=require('fs'),assert=require('assert')
-const api=fs.readFileSync('app/api/financeiro/dre/route.ts','utf8')
+const api=fs.readFileSync('app/api/financeiro/dre/route.ts','utf8')+fs.readFileSync('lib/financeiroDre.ts','utf8')
 assert(/podeFinanceiroTela/.test(api)&&/eq\('empresa_id',e\)/.test(api),'master e empresa')
 assert(!/\.(insert|update|delete|upsert)\(/.test(api),'somente leitura')
 assert(/data_emissao/.test(api)&&!/data_pagamento/.test(api),'competencia, nao caixa')
