@@ -22,6 +22,7 @@ export type Premissas = {
   ibsPct: number           // referência 2027: 0,1
   pisCofinsPresumidoPct: number // 3,65 (cumulativo)
   pisCofinsRealPct: number // 9,25 (não cumulativo)
+  avisoWhatsapp: number    // 1 = enviar o resumo diário ao WhatsApp do Master (opt-in)
   parcelaPisCofinsNoDas: number // fração da alíquota efetiva do DAS que é PIS/Cofins (aprox., a confirmar)
 }
 export type Dre = { receita: number; cmv: number; despesasOp: number; despesasFin: number; tributosPagos: number }
@@ -35,7 +36,7 @@ export const PREMISSAS_PADRAO: Premissas = {
   ano: 2027, atividade: 'industria', anexo: 'II', rbt12: 0, folha12: 0, folhaMes: 0, proLaboreMes: 0,
   ratPct: 3, terceirosPct: 5.8, inssPatronalPct: 20, icmsPct: 18, issPct: 3, creditoComprasPct: 100,
   presuncaoIrpjPct: 8, presuncaoCsllPct: 12, cbsPct: 8.8, ibsPct: 0.1,
-  pisCofinsPresumidoPct: 3.65, pisCofinsRealPct: 9.25, parcelaPisCofinsNoDas: 0.15
+  pisCofinsPresumidoPct: 3.65, pisCofinsRealPct: 9.25, parcelaPisCofinsNoDas: 0.15, avisoWhatsapp: 0
 }
 
 // Simples Nacional — LC 123/2006 (anexos vigentes): [limite RBT12, alíquota nominal %, parcela a deduzir]

@@ -77,6 +77,7 @@ export default function Tributario() {
         <label className="text-sm">Anexo do Simples<select className={campo} value={p.anexo} onChange={e => set('anexo', e.target.value)}>{['I', 'II', 'III', 'IV', 'V'].map(a => <option key={a}>{a}</option>)}</select></label>
         {NUM.map(([k, n]) => <label key={k} className="text-sm">{n}<input inputMode="decimal" className={campo} value={String(p[k])} onChange={e => set(k, e.target.value)} /></label>)}
       </div>
+      <label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" className="h-5 w-5" checked={p.avisoWhatsapp === 1} onChange={e => setP(x => ({ ...x, avisoWhatsapp: e.target.checked ? 1 : 0 }))} /> Enviar o resumo diário no meu WhatsApp (precisa do WhatsApp no seu usuário e do canal conectado)</label>
       <div className="flex flex-wrap gap-2"><button disabled={ocupado} onClick={salvar} className="min-h-11 rounded-lg bg-slate-900 px-4 text-white">Salvar premissas</button>
         <button disabled={ocupado} onClick={consultarRfb} className="min-h-11 rounded-lg border px-4">Calcular CBS/IBS na calculadora da Receita</button></div>
       {rfb && <p className="text-xs">Fonte CBS/IBS: calculadora oficial da Receita Federal (CBS {moeda(rfb.cbs)} · IBS {moeda(rfb.ibs)} · créditos {moeda(rfb.creditoCbs + rfb.creditoIbs)}). IRPJ, CSLL, INSS e Lucro Real: tabelas próprias.</p>}

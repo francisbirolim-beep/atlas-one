@@ -1,6 +1,7 @@
 // Fase 3: diagnóstico diário do setor Tributário (estimativa; não substitui o contador).
 import { supabaseAdmin } from '@/lib/supabaseAdmin'
 import { calcularDre } from '@/lib/financeiroDre'
+import { enviarResumoTributarioMaster, montarResumo } from './whatsapp'
 import { LIMITE_SIMPLES, PREMISSAS_PADRAO, compararRegimes, type Dre, type Premissas, type Resultado } from './motor'
 
 export type Alerta = { nivel: 'info' | 'atencao' | 'critico'; texto: string }
@@ -38,11 +39,15 @@ export async function diagnosticoEmpresa(empresaId: string, premissasSalvas: Par
 }
 
 export async function executarDiagnosticoDiario() {
-  const { data, error } = await supabaseAdmin.from('tributario_premissas').select('empresa_id,dados')
+  const { data, error } = await supabaseAdmin.from('tributario_premissas').select('empresa_id,dados,atualizado_por')
   if (error) throw error
-  const out: { empresa_id: string; ok: boolean; alertas?: number }[] = []
+  const out: { empresa_id: string; ok: boolean; alertas?: number; whatsapp?: string }[] = []
   for (const r of data || []) {
-    try { const d = await diagnosticoEmpresa(r.empresa_id, (r.dados || {}) as Partial<Premissas>); out.push({ empresa_id: r.empresa_id, ok: true, alertas: d.alertas.length }) }
+    try { const d = await diagnosticoEmpresa(r.empresa_id, (r.dados || {}) as Partial<Premissas>); let whatsapp: string | undefined
+      if (Number((r.dados as any)?.avisoWhatsapp) === 1 && r.atualizado_por) {
+        try { whatsapp = await enviarResumoTributarioMaster(r.empresa_id, r.atualizado_por as string, montarResumo(d.resultado, d.alertas)) } catch (e) { console.error('tributario whatsapp: falha', e); whatsapp = 'falha no envio' }
+      }
+      out.push({ empresa_id: r.empresa_id, ok: true, alertas: d.alertas.length, whatsapp }) }
     catch (e) { console.error('tributario diario: falha', r.empresa_id, e); out.push({ empresa_id: r.empresa_id, ok: false }) }
   }
   return { empresas: out.length, resultados: out }
