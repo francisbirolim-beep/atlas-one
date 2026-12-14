@@ -344,6 +344,7 @@ export default function Sidebar() {
           )}
 
           {contabilCombina && <Link href="/contabilidade" className="flex items-center gap-2 rounded-lg px-3 py-2 text-[13px] font-semibold text-slate-600 hover:bg-slate-100"><BarChart3 size={16}/> Contabilidade</Link>}
+          {contabilCombina && <Link href="/tributario" className="flex items-center gap-2 rounded-lg px-3 py-2 text-[13px] font-semibold text-slate-600 hover:bg-slate-100"><BarChart3 size={16}/> Tributário</Link>}
           {especialistasCombina && <Link href="/consultoria/especialistas" className="flex items-center gap-2 rounded-lg px-3 py-2 text-[13px] font-semibold text-slate-600 hover:bg-slate-100"><BookOpen size={16}/> Consultoria especializada</Link>}
 
           {(iaCombina || supervisaoIaCombina) && (
