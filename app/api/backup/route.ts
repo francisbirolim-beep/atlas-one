@@ -38,6 +38,7 @@ export async function GET(req: NextRequest) {
       const registro = await salvarBackup('manual', perfil.nome || 'Master')
           return NextResponse.json({ ok: true, backup: registro })
     } catch (e: any) {
+          console.error('[backup] falha:', e?.message || e)
           return NextResponse.json({ error: e?.message || 'Erro inesperado' }, { status: 500 })
     }
 }

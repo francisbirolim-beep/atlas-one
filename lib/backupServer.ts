@@ -1,4 +1,5 @@
 import { supabaseAdmin } from './supabaseAdmin'
+import { gzipSync, gunzipSync } from 'zlib'
 import { TABELAS_BACKUP } from './backup'
 
 // Codigo de servidor (usa a chave admin, nunca importar em componentes 'use client').
@@ -75,4 +76,12 @@ export async function restaurarSnapshot(tabelas: Record<string, any[]>) {
                 if (error) throw new Error(`Erro ao restaurar ${tabela}: ${error.message}`)
         }
   }
+}
+
+// Le o snapshot de um registro de backup (formato novo gzip ou antigo jsonb).
+export function lerTabelasDoBackup(backup: { tabelas?: any; tabelas_gz?: string | null }): Record<string, any[]> {
+    if (backup.tabelas_gz) {
+          return JSON.parse(gunzipSync(Buffer.from(backup.tabelas_gz, 'base64')).toString('utf-8'))
+    }
+    return (backup.tabelas || {}) as Record<string, any[]>
 }

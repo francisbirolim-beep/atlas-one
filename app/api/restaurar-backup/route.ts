@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { supabaseAdmin } from '@/lib/supabaseAdmin'
-import { salvarBackup, restaurarSnapshot } from '@/lib/backupServer'
+import { salvarBackup, restaurarSnapshot, lerTabelasDoBackup } from '@/lib/backupServer'
 
 export async function POST(req: NextRequest) {
     try {
@@ -33,7 +33,7 @@ export async function POST(req: NextRequest) {
 
       const { data: backup, error: backupErr } = await supabaseAdmin
             .from('backups')
-            .select('id, tabelas')
+            .select('id, tabelas, tabelas_gz')
             .eq('id', backupId)
             .maybeSingle()
 
@@ -45,7 +45,7 @@ export async function POST(req: NextRequest) {
       // para permitir desfazer a restauracao se algo der errado.
       await salvarBackup('pre_restauracao', perfil.nome || 'Master')
 
-      await restaurarSnapshot(backup.tabelas as Record<string, any[]>)
+      await restaurarSnapshot(lerTabelasDoBackup(backup))
 
       return NextResponse.json({ ok: true })
     } catch (e: any) {
