@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { ArrowUpRight, Building2, CircleDollarSign, ClipboardCheck, Cog, Factory, Hammer } from 'lucide-react'
 import { supabase } from '@/lib/supabase'
+import { tokenAtual } from '@/lib/auth'
 import type { DashboardId } from '@/lib/homeUsuario'
 
 type Props = { dashboard: DashboardId }
@@ -12,6 +13,7 @@ type Dados = { obras: number; medicoes: number; producao: number; receber: numbe
 export default function HomeSectorOverview({ dashboard }: Props) {
   const [dados, setDados] = useState<Dados>({ obras: 0, medicoes: 0, producao: 0, receber: 0, vencido: 0, contasAbertas: 0, etapasProducao: [], etapasEngenharia: [], etapasInstalacao: [] })
   const [carregando, setCarregando] = useState(true)
+  const [podeVerReceber, setPodeVerReceber] = useState(false)
 
   useEffect(() => {
     let ativo = true
@@ -19,7 +21,8 @@ export default function HomeSectorOverview({ dashboard }: Props) {
       supabase.from('obras').select('id,status'),
       supabase.from('medicoes_finais').select('id,status_operacional'),
       supabase.from('producao_itens').select('id,coluna_id'),
-      supabase.from('financeiro_contas_receber').select('valor,valor_pago,valor_desconto,status,vencimento'),
+      // Valores a receber só chegam a quem pode consultar Contas a Receber (conferido no servidor).
+      (async()=>{try{const token=await tokenAtual();if(!token)return null;const r=await fetch('/api/financeiro/saldo-obras',{headers:{Authorization:'Bearer '+token},cache:'no-store'});if(!r.ok)return null;const j=await r.json();return j.permitido?j:null}catch{return null}})(),
       supabase.from('producao_colunas').select('id,nome,ordem').order('ordem',{ascending:true}),
       supabase.from('setor_kanban_colunas').select('id,nome,ordem').eq('setor_id','engenharia-projeto').order('ordem',{ascending:true}),
       supabase.from('setor_kanban_itens').select('id,coluna_id').eq('setor_id','engenharia-projeto'),
@@ -28,11 +31,10 @@ export default function HomeSectorOverview({ dashboard }: Props) {
     ]).then(([obras, medicoes, producao, contas, colunas, colunasEng, itensEng, colunasInst, itensInst]) => {
       if (!ativo) return
       const statusObra = dashboard === 'engenharia' ? 'engenharia' : dashboard === 'producao' ? 'producao' : dashboard === 'instalacao' ? 'instalacao' : ''
-      const abertas = (contas.data || []).filter(c => !['cancelado','pago'].includes(c.status || ''))
-      const receber = abertas.reduce((s,c) => s + Math.max(0, Number(c.valor || 0) - Number(c.valor_pago || 0) - Number(c.valor_desconto || 0)), 0)
-      const hoje = new Date().toISOString().slice(0,10)
-      const vencidas = abertas.filter(c => c.status === 'vencido' || (!!c.vencimento && c.vencimento < hoje))
-      const vencido = vencidas.reduce((s,c) => s + Math.max(0, Number(c.valor || 0) - Number(c.valor_pago || 0) - Number(c.valor_desconto || 0)), 0)
+      const receber = contas?.receber || 0
+      const vencido = contas?.vencido || 0
+      const abertas = { length: contas?.abertas || 0 }
+      setPodeVerReceber(!!contas)
       setDados({
         obras: statusObra ? (obras.data || []).filter(o => o.status === statusObra).length : (obras.data || []).length,
         medicoes: (medicoes.data || []).filter(m => m.status_operacional !== 'aprovado').length,
@@ -66,9 +68,11 @@ export default function HomeSectorOverview({ dashboard }: Props) {
             { label:'Medições pendentes', value:dados.medicoes, href:'/producao/medicao-final', icon:ClipboardCheck },
           ]
         : [
-            { label:'A receber', value:moeda(dados.receber), href:'/obras', icon:CircleDollarSign },
-            { label:'Vencido', value:moeda(dados.vencido), href:'/obras', icon:CircleDollarSign },
-            { label:'Contas em aberto', value:dados.contasAbertas, href:'/obras', icon:Building2 },
+            ...(podeVerReceber ? [
+              { label:'A receber', value:moeda(dados.receber), href:'/obras', icon:CircleDollarSign },
+              { label:'Vencido', value:moeda(dados.vencido), href:'/obras', icon:CircleDollarSign },
+              { label:'Contas em aberto', value:dados.contasAbertas, href:'/obras', icon:Building2 },
+            ] : []),
             { label:'Obras acompanhadas', value:dados.obras, href:'/obras', icon:Building2 },
           ]
 
