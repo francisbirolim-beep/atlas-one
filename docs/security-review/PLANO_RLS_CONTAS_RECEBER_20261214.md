@@ -35,3 +35,9 @@ Estimativa: ~5 PRs pequenos. Risco: bloquear telas que ainda leiam direto; por i
 
 ## Decisão pedida
 Aprovar a Fase A (aplicar a política por empresa) e, separadamente, se quer que eu comece a Fase B.
+
+## Fase A aplicada (14/12/2026, aprovada pelo usuário)
+- Aplicada com `alter policy ... using (empresa_id = (select private.current_empresa_id()))` (mesmo efeito do drop+create, sem remover a política). Versão 20261214170000, arquivo em supabase/migrations com o texto exato.
+- Verificação: política nova ativa; os 8 usuários (4 masters, 4 funcionários) continuam vendo os 100 títulos da empresa.
+- Rollback: `alter policy financeiro_contas_receber_authenticated_select on public.financeiro_contas_receber using ((select auth.uid()) is not null);`
+- Fase B (limitar por perfil) continua pendente e não aprovada.
