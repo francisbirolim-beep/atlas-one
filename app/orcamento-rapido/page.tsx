@@ -14,6 +14,7 @@ import { obterRascunho, removerRascunho, salvarPendente, salvarRascunho } from '
 import { supabase } from '@/lib/supabase'
 import { usuarioAtual, usuarioCacheLocal } from '@/lib/auth'
 import { chaveRascunhoOrcamentoValida, PREFIXO_RASCUNHO_ORCAMENTO } from '@/lib/rascunhosOrcamento'
+import { escolherCepPorFaixa, type OpcaoCep } from '@/lib/geocodificacaoCep'
 import { formatarEnderecoObra, coordenadasDaObra, coordenadasEmTexto, decomporEnderecoObra, linkRotaObra, localizacaoRegistradaNaObra } from '@/lib/enderecoObra'
 
 
@@ -355,6 +356,7 @@ export default function OrcamentoRapido() {
   const [obraNumero, setObraNumero] = useState('')
   const [obraBairro, setObraBairro] = useState('')
   const [obraCep, setObraCep] = useState('')
+  const [obraCepOpcoes, setObraCepOpcoes] = useState<OpcaoCep[]>([])
   const [consultandoCepObra,setConsultandoCepObra]=useState(false)
   const [obraLocalizacao, setObraLocalizacao] = useState('')
   const [obraLocalizacaoConfirmada, setObraLocalizacaoConfirmada] = useState<'sim'|'nao'|''>('')
@@ -688,11 +690,12 @@ export default function OrcamentoRapido() {
           + encodeURIComponent(pos.coords.latitude) + '&lon='
           + encodeURIComponent(pos.coords.longitude), { cache: 'no-store' })
         if (!resp.ok) throw new Error('Endereço não localizado.')
-        const dados = await resp.json() as { rua?: string; bairro?: string; cidade?: string; cep?: string; numero?: string; numeroOrigem?: string | null; cepAviso?: string }
+        const dados = await resp.json() as { rua?: string; bairro?: string; cidade?: string; cep?: string; numero?: string; numeroOrigem?: string | null; cepAviso?: string; cepOpcoes?: OpcaoCep[] }
         if (dados.rua) setObraRua(dados.rua)
         if (dados.bairro) setObraBairro(dados.bairro)
         if (dados.cidade) setCidade(dados.cidade)
         setObraCep(dados.cep || '')
+        setObraCepOpcoes(dados.cep ? [] : (dados.cepOpcoes || []))
         if (dados.numero) setObraNumero(atual => atual.trim() ? atual : dados.numero || '')
         setAvisoLocalizacao(dados.cepAviso || (dados.rua ? 'Endereço sugerido. Confira bairro, número e CEP.' : 'GPS salvo. Complete o endereço manualmente.'))
       } catch {
@@ -1125,7 +1128,7 @@ export default function OrcamentoRapido() {
                   <input data-preserve-case="true" value={obraRua} onChange={e=>{limparErroValidacaoAoEditar();setObraRua(e.target.value)}} placeholder="Rua, avenida ou estrada" className={campo + ' mt-1'}/>
                 </label>
                 <label className="block text-xs font-medium text-slate-600 lg:col-span-2">Número
-                  <input data-preserve-case="true" value={obraNumero} onChange={e=>{limparErroValidacaoAoEditar();setObraNumero(e.target.value)}} placeholder="123 / S/N" className={campo + ' mt-1'}/>
+                  <input data-preserve-case="true" value={obraNumero} onChange={e=>{limparErroValidacaoAoEditar();setObraNumero(e.target.value);if(obraCepOpcoes.length&&!obraCep){const c=escolherCepPorFaixa(obraCepOpcoes,e.target.value);if(c){setObraCep(c);setObraCepOpcoes([])}}}} placeholder="123 / S/N" className={campo + ' mt-1'}/>
                 </label>
                 <label className="block text-xs font-medium text-slate-600 lg:col-span-3">Bairro
                   <input data-preserve-case="true" value={obraBairro} onChange={e=>setObraBairro(e.target.value)} placeholder="Bairro da obra" className={campo + ' mt-1'}/>
@@ -1134,6 +1137,7 @@ export default function OrcamentoRapido() {
                   <input data-preserve-case="true" value={obraCep} maxLength={9} inputMode="numeric" onChange={e=>{limparErroValidacaoAoEditar();setObraCep(e.target.value)}} placeholder="00000-000" className={campo + ' mt-1'}/>
                 </label>
               </div>
+              {obraCepOpcoes.length>0&&!obraCep&&<div className="grid gap-2" role="group" aria-label="CEPs desta rua"><p className="text-xs font-semibold text-slate-600">Esta rua tem mais de um CEP. Digite o número ou toque no CEP certo:</p>{obraCepOpcoes.map(o=><button key={o.cep} type="button" onClick={()=>{setObraCep(o.cep);setObraCepOpcoes([])}} className="min-h-11 rounded-lg border border-slate-200 bg-white px-3 py-2 text-left text-xs"><b>{o.cep}</b>{o.complemento?' · '+o.complemento:''}{o.bairro?' · '+o.bairro:''}</button>)}</div>}
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <p className="text-[11px] text-slate-500">Informe rua e número (ou S/N), ou confirme o GPS no mapa.</p>
                 <button type="button" disabled={consultandoCepObra||obraCep.replace(/\D/g,'').length!==8} onClick={()=>void consultarCepDaObra()} className="rounded-lg border border-blue-200 bg-white px-3 py-2 text-xs font-semibold text-blue-700 disabled:opacity-40">{consultandoCepObra?'Consultando CEP...':'Consultar CEP e completar endereço'}</button>

@@ -22,6 +22,20 @@ export function formatarCep(valor: string) {
   return /^\d{8}$/.test(digitos) ? digitos.replace(/^(\d{5})(\d{3})$/, '$1-$2') : ''
 }
 
+const ROMANOS: Record<string, string> = { i: '1', ii: '2', iii: '3', iv: '4', v: '5', vi: '6', vii: '7', viii: '8', ix: '9', x: '10' }
+
+/** Normaliza bairro para comparar OSM x ViaCEP ("Parra I" = "Parra 1", "Jd." = "Jardim"). */
+export function normalizarBairro(valor: string) {
+  return normalizarTextoEndereco(valor)
+    .split(' ').map(t => ROMANOS[t] || (t === 'jd' ? 'jardim' : t === 'vl' ? 'vila' : t === 'pq' ? 'parque' : t === 'res' ? 'residencial' : t))
+    .join(' ')
+}
+
+function bairroCorresponde(a: string, b: string) {
+  const x = normalizarBairro(a), y = normalizarBairro(b)
+  return Boolean(x && y) && (x === y || x.includes(y) || y.includes(x))
+}
+
 function mesmaCidadeUf(item: CepEnderecoViaCep, cidade: string, uf: string) {
   return normalizarTextoEndereco(item.localidade || '') === normalizarTextoEndereco(cidade) &&
     normalizarTextoEndereco(item.uf || '') === normalizarTextoEndereco(uf)
@@ -55,7 +69,7 @@ export function selecionarComplementoViaCep(
     normalizarRua(item.logradouro || '') === normalizarRua(rua) &&
     mesmaCidadeUf(item, cidade, uf))
   const comBairro = bairro ? candidatos.filter(item =>
-    normalizarTextoEndereco(item.bairro || '') === normalizarTextoEndereco(bairro)) : candidatos
+    bairroCorresponde(item.bairro || '', bairro)) : candidatos
   const selecionados = comBairro.length ? comBairro : candidatos
   const ceps = [...new Set(selecionados.map(item => formatarCep(item.cep || '')).filter(Boolean))]
   const bairros = [...new Set(selecionados.map(item => (item.bairro || '').trim()).filter(Boolean))]
