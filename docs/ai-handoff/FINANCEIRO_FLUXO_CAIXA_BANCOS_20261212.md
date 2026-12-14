@@ -29,3 +29,8 @@
 
 ## Permissões das telas novas (13/12)
 - As telas/APIs novas deixaram de ser só Master. lib/financeiroTelasPermissao.ts reutiliza ações já existentes: leitura de Fluxo/contas/centros = financeiro.geral.consultar; DRE e Inadimplência = financeiro.relatorios.relatorio; lançar/estornar/vincular = financeiro.contas_pagar.editar (edição); classificar receita = financeiro.contas_receber.editar (edição). Master continua com tudo; falha ao conferir nunca concede acesso. Nenhuma ação nova no catálogo e nenhum acesso removido; sem migration.
+
+## Menu e saldo das obras (14/12)
+- Menu: Fluxo de Caixa deixou de ser masterOnly e DRE e Inadimplência entraram no grupo Financeiro (lib/guias.ts) e na pesquisa. Quem não é Master vê conforme a liberação do setor financeiro; as APIs conferem as ações.
+- Saldo a receber das obras: /obras (card e valor por obra) e o painel inicial deixaram de ler financeiro_contas_receber direto do navegador. Passam por GET /api/financeiro/saldo-obras, que só devolve números a Master, gerência (acesso_total) e a quem tem financeiro.contas_receber.consultar (Financeiro ou Balcão); os demais veem a tela sem esses valores.
+- Limite conhecido: a política RLS "acesso_total_temporario" da tabela ainda permite leitura direta por quem montar a consulta; fechar isso é mudança de RLS e fica para decisão (pode bloquear telas que leem a tabela direto, como o detalhe da obra e o Cliente 360).

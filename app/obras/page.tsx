@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { Building2, Filter, MapPin, Search, UserRound } from 'lucide-react'
 import { supabase } from '@/lib/supabase'
 import { correspondeBuscaAtlas } from '@/lib/buscaAtlas'
+import { tokenAtual } from '@/lib/auth'
 
 type ObraLista = {
   id: string
@@ -45,25 +46,41 @@ export default function ObrasPage() {
 
   useEffect(() => { void carregar() }, [])
 
+  // Saldos vêm de uma API que confere a permissão de Contas a Receber; sem permissão, nenhum valor é carregado.
+  async function carregarSaldos(): Promise<Record<string, number> | null> {
+    try {
+      const token = await tokenAtual()
+      if (!token) return null
+      const r = await fetch('/api/financeiro/saldo-obras', { headers: { Authorization: 'Bearer ' + token }, cache: 'no-store' })
+      if (!r.ok) return null
+      const j = await r.json()
+      return j.permitido ? (j.porObra || {}) : null
+    } catch { return null }
+  }
+
   async function carregar() {
     setCarregando(true)
-    const [obrasResp, contasResp] = await Promise.all([
+    const [obrasResp, saldosResp] = await Promise.all([
       supabase.from('obras').select('*,clientes(id,nome,cidade,whatsapp,telefone)').order('updated_at', { ascending: false }),
-      supabase.from('financeiro_contas_receber').select('obra_id,valor,valor_pago,valor_desconto,status').not('obra_id', 'is', null),
+      carregarSaldos(),
     ])
     setObras((obrasResp.data || []) as ObraLista[])
-    setContas((contasResp.data || []) as ContaObra[])
+    setSaldosApi(saldosResp)
     setCarregando(false)
   }
 
+  const [saldosApi, setSaldosApi] = useState<Record<string, number> | null>(null)
+  const podeVerSaldo = saldosApi !== null
+
   const saldoPorObra = useMemo(() => {
+    if (saldosApi) return saldosApi
     const mapa: Record<string, number> = {}
     for (const c of contas) {
       if (!c.obra_id || c.status === 'cancelado') continue
       mapa[c.obra_id] = (mapa[c.obra_id] || 0) + Math.max(0, Number(c.valor || 0) - Number(c.valor_pago || 0) - Number(c.valor_desconto || 0))
     }
     return mapa
-  }, [contas])
+  }, [contas, saldosApi])
 
   const filtradas = useMemo(() => obras.filter(o => {
     if (status && o.status !== status) return false
@@ -79,10 +96,10 @@ export default function ObrasPage() {
     </header>
 
     <main className="mx-auto max-w-7xl px-4 py-5">
-      <div className="grid gap-3 sm:grid-cols-3">
+      <div className={`grid gap-3 ${podeVerSaldo ? 'sm:grid-cols-3' : 'sm:grid-cols-2'}`}>
         <div className="rounded-2xl border bg-white p-4"><p className="text-xs uppercase text-slate-400">Total de obras</p><p className="mt-1 text-2xl font-bold">{obras.length}</p></div>
         <div className="rounded-2xl border bg-white p-4"><p className="text-xs uppercase text-slate-400">Em andamento</p><p className="mt-1 text-2xl font-bold">{obras.filter(o => !['concluida','pausada'].includes(o.status)).length}</p></div>
-        <div className="rounded-2xl border bg-white p-4"><p className="text-xs uppercase text-slate-400">A receber nas obras</p><p className="mt-1 text-2xl font-bold text-brand-teal">{moeda(Object.values(saldoPorObra).reduce((s,v)=>s+v,0))}</p></div>
+        {podeVerSaldo && (<div className="rounded-2xl border bg-white p-4"><p className="text-xs uppercase text-slate-400">A receber nas obras</p><p className="mt-1 text-2xl font-bold text-brand-teal">{moeda(Object.values(saldoPorObra).reduce((s,v)=>s+v,0))}</p></div>)}
       </div>
 
       <div className="mt-5 flex flex-col gap-2 rounded-2xl border bg-white p-3 sm:flex-row">
@@ -95,7 +112,7 @@ export default function ObrasPage() {
         {filtradas.map(o => <Link key={o.id} href={`/obras/${o.id}`} className="group rounded-2xl border border-slate-200 bg-white p-4 shadow-sm transition hover:border-brand-navy/40 hover:shadow-md">
           <div className="flex items-start justify-between gap-3"><div className="min-w-0"><p className="truncate text-base font-bold text-slate-800 group-hover:text-brand-navy">{o.nome}</p><p className="mt-1 text-xs text-slate-400">Obra #{o.numero}</p></div><span className={`rounded-full px-2 py-1 text-[11px] font-semibold ${STATUS[o.status]?.cls || 'bg-slate-100 text-slate-600'}`}>{STATUS[o.status]?.label || o.status}</span></div>
           <div className="mt-4 space-y-2 text-sm text-slate-500"><p className="flex items-center gap-2"><UserRound size={14}/><span className="truncate">{o.clientes?.nome || 'Cliente não identificado'}</span></p>{(o.bairro || o.cidade) && <p className="flex items-center gap-2"><MapPin size={14}/><span className="truncate">{[o.bairro,o.cidade].filter(Boolean).join(' · ')}</span></p>}</div>
-          <div className="mt-4 grid grid-cols-2 gap-2 border-t pt-3"><div><p className="text-[10px] uppercase text-slate-400">A receber</p><p className="text-sm font-bold text-brand-teal">{moeda(saldoPorObra[o.id] || 0)}</p></div><div className="text-right"><p className="text-[10px] uppercase text-slate-400">Previsão</p><p className="text-sm font-semibold text-slate-700">{dataBR(o.previsao_entrega)}</p></div></div>
+          <div className="mt-4 grid grid-cols-2 gap-2 border-t pt-3">{podeVerSaldo ? <div><p className="text-[10px] uppercase text-slate-400">A receber</p><p className="text-sm font-bold text-brand-teal">{moeda(saldoPorObra[o.id] || 0)}</p></div> : <div/>}<div className="text-right"><p className="text-[10px] uppercase text-slate-400">Previsão</p><p className="text-sm font-semibold text-slate-700">{dataBR(o.previsao_entrega)}</p></div></div>
         </Link>)}
       </div>}
     </main>
