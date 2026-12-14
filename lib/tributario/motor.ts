@@ -135,3 +135,13 @@ export function compararRegimes(p: Premissas, d: Dre, rfb?: Retorno): Resultado[
   return [simplesNacional(p, d, rfb), simplesHibrido(p, d, rfb), lucroPresumido(p, d, rfb), lucroReal(p, d, rfb)]
 }
 export const AVISO_ESTIMATIVA = 'Estimativa gerencial: não substitui o contador, não gera guias, créditos ou recomendação de troca de regime. Confirme premissas e elegibilidade com o contador.'
+
+// Fase 2: custo mensal de um colaborador por regime (CLT). Provisões: 13º (1/12) + férias com 1/3 (1/12 × 4/3).
+export type CustoColaborador = { salario: number; provisoes: number; fgts: number; inssPatronal: number; rat: number; terceiros: number; totalSimples: number; totalRegular: number; diferenca: number; difPct: number }
+export function custoColaborador(p: Premissas, salario: number): CustoColaborador {
+  const prov = salario * (1 / 12 + (1 / 12) * (4 / 3)), base = salario + prov, fgts = base * 0.08
+  const inss = base * p.inssPatronalPct / 100, rat = base * p.ratPct / 100, terc = base * p.terceirosPct / 100
+  const totalSimples = base + fgts + (anexoEfetivo(p) === 'IV' ? inss + rat + terc : 0), totalRegular = base + fgts + inss + rat + terc
+  return { salario: r2(salario), provisoes: r2(prov), fgts: r2(fgts), inssPatronal: r2(inss), rat: r2(rat), terceiros: r2(terc), totalSimples: r2(totalSimples), totalRegular: r2(totalRegular),
+    diferenca: r2(totalRegular - totalSimples), difPct: totalSimples > 0 ? r2((totalRegular - totalSimples) / totalSimples * 100) : 0 }
+}

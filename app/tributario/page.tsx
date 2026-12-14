@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import { tokenAtual, usuarioAtual } from '@/lib/auth'
-import { AVISO_ESTIMATIVA, PREMISSAS_PADRAO, compararRegimes, type Dre, type Premissas, type Retorno } from '@/lib/tributario/motor'
+import { AVISO_ESTIMATIVA, PREMISSAS_PADRAO, compararRegimes, custoColaborador, type Dre, type Premissas, type Retorno } from '@/lib/tributario/motor'
 
 const moeda = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
 const campo = 'w-full rounded-lg border p-3 text-base'
@@ -22,6 +22,8 @@ export default function Tributario() {
   const [rfb, setRfb] = useState<Retorno | undefined>()
   const [msg, setMsg] = useState<string[]>([])
   const [ocupado, setOcupado] = useState(false)
+  const [salario, setSalario] = useState('3000')
+  const [diag, setDiag] = useState<any[]>([])
   useEffect(() => { let a = true; void usuarioAtual().then(u => { if (a) setMaster(u?.role === 'master') }).catch(() => { if (a) setMaster(false) }); return () => { a = false } }, [])
   async function api(url: string, init?: RequestInit) {
     const t = await tokenAtual(); if (!t) throw Error('Sessão inválida')
@@ -38,9 +40,13 @@ export default function Tributario() {
       setMsg([...(m.pendencias.pagar_sem_classificacao > 0 ? ['Há ' + moeda(m.pendencias.pagar_sem_classificacao) + ' em despesas sem classificação, fora do DRE.'] : []), 'Folha e RBT12: informe/confirme em Premissas; o DRE não separa salários.'])
     } catch (e) { setMsg([e instanceof Error ? e.message : 'Falha ao carregar']) } finally { setOcupado(false) }
   }
+  async function lerDiag() { try { const j = await api('/api/tributario/diagnostico'); setDiag(j.diagnosticos || []) } catch { /* sem histórico ainda */ } }
+  async function rodarDiag() { setOcupado(true); try { await api('/api/tributario/diagnostico', { method: 'POST', body: '{}' }); await lerDiag() } catch (e) { setMsg([e instanceof Error ? e.message : 'Falha no diagnóstico']) } finally { setOcupado(false) } }
+  useEffect(() => { if (master) void lerDiag() }, [master]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (master) void carregar() }, [master, mes]) // eslint-disable-line react-hooks/exhaustive-deps
   const base: Dre = useMemo(() => { const s = Number(simular.replace(',', '.')); return s > 0 ? { ...dre, receita: s, cmv: dre.receita > 0 ? dre.cmv * s / dre.receita : 0, despesasOp: dre.despesasOp } : dre }, [dre, simular])
   const res = useMemo(() => compararRegimes(p, base, rfb), [p, base, rfb])
+  const col = useMemo(() => custoColaborador(p, Number(salario.replace(',', '.')) || 0), [p, salario])
   const melhor = Math.min(...res.map(r => r.total))
   async function consultarRfb() {
     setOcupado(true)
@@ -75,5 +81,16 @@ export default function Tributario() {
         <button disabled={ocupado} onClick={consultarRfb} className="min-h-11 rounded-lg border px-4">Calcular CBS/IBS na calculadora da Receita</button></div>
       {rfb && <p className="text-xs">Fonte CBS/IBS: calculadora oficial da Receita Federal (CBS {moeda(rfb.cbs)} · IBS {moeda(rfb.ibs)} · créditos {moeda(rfb.creditoCbs + rfb.creditoIbs)}). IRPJ, CSLL, INSS e Lucro Real: tabelas próprias.</p>}
       {msg.map(m => <p key={m} role="status" className="text-sm text-amber-800">{m}</p>)}</section>
+    <section className="space-y-2 rounded-xl border bg-white p-4"><h2 className="font-bold">Custo do colaborador por regime</h2>
+      <label className="block text-sm sm:max-w-xs">Salário bruto (R$)<input inputMode="decimal" className={campo} value={salario} onChange={e => setSalario(e.target.value)} /></label>
+      <div className="grid gap-3 sm:grid-cols-3 text-sm"><div className="rounded border p-3"><p>Simples (sem INSS patronal)</p><strong>{moeda(col.totalSimples)}</strong></div>
+        <div className="rounded border p-3"><p>Lucro Presumido / Real</p><strong>{moeda(col.totalRegular)}</strong></div>
+        <div className="rounded border p-3"><p>Diferença por colaborador</p><strong>{moeda(col.diferenca)} (+{col.difPct.toFixed(1)}%)</strong></div></div>
+      <p className="text-xs">Inclui 13º e férias com 1/3 provisionados, FGTS 8%; fora do Simples soma INSS patronal {moeda(col.inssPatronal)}, RAT {moeda(col.rat)} e terceiros {moeda(col.terceiros)} por mês. Vale-transporte, alimentação e outros benefícios não entram.</p></section>
+    <section className="space-y-2 rounded-xl border bg-white p-4"><div className="flex flex-wrap items-center justify-between gap-2"><h2 className="font-bold">Agente tributário · diagnóstico diário</h2>
+      <button disabled={ocupado} onClick={rodarDiag} className="min-h-11 rounded-lg border px-4">Rodar agora</button></div>
+      <p className="text-xs">Roda todo dia às 6h (Brasília) sobre o último mês fechado, só se as Premissas estiverem salvas. Não substitui o contador.</p>
+      {diag.length === 0 ? <p className="text-sm">Nenhum diagnóstico ainda. Salve as Premissas e use Rodar agora.</p> : diag.slice(0, 5).map((d: any) => <article key={d.data} className="rounded border p-3 text-sm"><p className="font-semibold">{d.data} · competência {d.resultado?.mes}</p>
+        {(d.alertas || []).length === 0 ? <p>Sem alertas.</p> : <ul className="list-disc pl-4">{d.alertas.map((a: any) => <li key={a.texto} className={a.nivel === 'critico' ? 'text-red-700' : a.nivel === 'atencao' ? 'text-amber-800' : ''}>{a.texto}</li>)}</ul>}</article>)}</section>
   </main>
 }

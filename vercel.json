@@ -19,6 +19,10 @@
     {
       "path": "/api/comercial/metas/relatorios",
       "schedule": "5 * * * *"
+    },
+    {
+      "path": "/api/tributario/diario",
+      "schedule": "10 9 * * *"
     }
   ],
   "git": {
