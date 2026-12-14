@@ -1,0 +1,1 @@
+alter policy financeiro_contas_receber_authenticated_select on public.financeiro_contas_receber using (empresa_id = (select private.current_empresa_id()));
