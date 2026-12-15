@@ -44,9 +44,12 @@ export async function salvarBackup(
     criadoPorNome: string | null
   ) {
     const { tabelas, resumo } = await capturarSnapshot()
+    // Snapshot compactado (gzip+base64) em tabelas_gz; tabelas fica '{}' (coluna NOT NULL).
+    // Evita estourar o statement_timeout ao gravar jsonb grande.
+    const tabelas_gz = gzipSync(Buffer.from(JSON.stringify(tabelas), 'utf-8')).toString('base64')
     const { data, error } = await supabaseAdmin
       .from('backups')
-      .insert({ empresa_id: null, tipo, criado_por_nome: criadoPorNome, tabelas, resumo })
+      .insert({ empresa_id: null, tipo, criado_por_nome: criadoPorNome, tabelas: {}, tabelas_gz, resumo })
       .select('id, created_at, tipo, resumo')
       .single()
     if (error) throw new Error(`Erro ao salvar backup: ${error.message}`)
