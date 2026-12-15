@@ -103,7 +103,7 @@ export async function conferirValorVendaImportadoWVetro(usuario: UsuarioTenant, 
   const dinheiro = (n: number | null) => n == null ? 'Não informado'
     : n.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
   const hist = await db.from('historico').insert({
-    orcamento_id: alvo.id, usuario_id: usuario.id, usuario_nome: usuario.nome || 'Usuário',
+    empresa_id: usuario.empresa_id, orcamento_id: alvo.id, usuario_id: usuario.id, usuario_nome: usuario.nome || 'Usuário',
     acao: modo === 'corrigir' ? 'Corrigiu valor de venda W.Vetro' : 'Validou valor de venda W.Vetro',
     detalhes: 'W.Vetro #' + numero + ' · ' + dinheiro(antes) + ' → ' + dinheiro(valorFinal) +
       (modo === 'corrigir' ? ' · Motivo: ' + justificativa : ' · Valor conferido sem alteração'),
