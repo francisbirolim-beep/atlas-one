@@ -4,12 +4,10 @@ import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { supabase } from '@/lib/supabase'
 
-const META_SEMANAL_PADRAO = 20
-
 // Painel individual: visitas válidas da semana (mesma regra do motor de metas: foto + GPS/endereço).
 export default function PainelVisitasSemana({ empresaId, usuarioId, agendadas = 0 }: { empresaId?: string; usuarioId: string; agendadas?: number }) {
   const [visitas, setVisitas] = useState<number | null>(null)
-  const [meta, setMeta] = useState(META_SEMANAL_PADRAO)
+  const [meta, setMeta] = useState<number | null>(null)
   const [periodo, setPeriodo] = useState<{ inicio: string; fim: string } | null>(null)
 
   useEffect(() => {
@@ -27,24 +25,25 @@ export default function PainelVisitasSemana({ empresaId, usuarioId, agendadas = 
       const l = j.linhas.find(x => x.vendedorId === usuarioId)
       const v = l?.indicadores.find(i => i.indicador === 'visitas')
       if (!ativo || !l || !v) return
-      setPeriodo(j.periodo); setMeta(v.meta || META_SEMANAL_PADRAO); setVisitas(v.real)
+      setPeriodo(j.periodo); setMeta(v.meta && v.meta > 0 ? v.meta : null); setVisitas(v.real)
     })().catch(() => { if (ativo) setVisitas(null) })
     return () => { ativo = false }
   }, [empresaId, usuarioId])
 
   if (visitas === null || !periodo) return null
-  const pct = Math.min(100, Math.round((visitas / meta) * 100))
+  // Sem meta definida pelo Master: não inventa meta padrão.
+  const pct = meta ? Math.min(100, Math.round((visitas / meta) * 100)) : 0
   return (
     <section className="rounded-2xl border bg-white p-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <p className="text-xs text-slate-500">Minhas visitas válidas na semana</p>
-          <p className="mt-1 text-2xl font-bold text-emerald-700">{visitas} <span className="text-sm font-semibold text-slate-400">/ {meta}</span></p>
+          <p className="mt-1 text-2xl font-bold text-emerald-700">{visitas} <span className="text-sm font-semibold text-slate-400">/ {meta ?? 'sem meta'}</span></p>
         </div>
         <Link href="/crm/metas" className="text-xs font-bold text-blue-700">Ver metas</Link>
       </div>
       <div className="mt-2 h-2 overflow-hidden rounded-full bg-slate-100"><div className="h-full bg-emerald-500" style={{ width: pct + '%' }} /></div>
-      <p className="mt-1 text-[11px] text-slate-400">Conta prospecção com foto e localização/endereço. Meta semanal: {meta}. Visitas agendadas na semana (ainda não realizadas): {agendadas}.</p>
+      <p className="mt-1 text-[11px] text-slate-400">Conta prospecção com foto e localização/endereço. Meta semanal: {meta ?? 'não definida pelo Master'}. Visitas agendadas na semana (ainda não realizadas): {agendadas}.</p>
     </section>
   )
 }
