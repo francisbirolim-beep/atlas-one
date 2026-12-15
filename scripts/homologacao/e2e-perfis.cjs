@@ -8,7 +8,7 @@ const fs = require('fs')
 const BASE = process.env.BASE_URL || 'http://localhost:3100'
 const cred = JSON.parse(fs.readFileSync(process.env.CREDENCIAIS, 'utf8'))
 const SAIDA = process.env.RELATORIO || '/tmp/relatorio-e2e.json'
-const NEGADO = /setor ou tela sem permiss|sem permiss[ãa]o para|acesso negado|n[ãa]o autorizad/i
+const NEGADO = /setor ou tela sem permiss|acesso negado/i
 
 // MATRIZ OFICIAL aprovada pelo Francis em 15/12/2026: [nome, rota, quem DEVE ter acesso]
 // Vendedor ve so as proprias metas/comissoes; Gerente abre Configuracoes so para consulta;
@@ -57,9 +57,15 @@ async function entrar(page, u) {
         let r = { nome, rota, ok: true }
         try {
           await page.goto(BASE + rota, { waitUntil: 'domcontentloaded', timeout: 45000 })
-          await page.waitForTimeout(2500)
+          // A guarda de permissao e assincrona: espera ate 12s por "sem permissao" ou por conteudo real da tela.
+          let texto = ''
+          for (let t = 0; t < 24; t++) {
+            await page.waitForTimeout(500)
+            texto = (await page.locator('body').innerText()).slice(0, 4000)
+            const semChrome = texto.replace(/WhatsApp Atlas[^\n]*/g, '').trim()
+            if (NEGADO.test(texto) || semChrome.length > 700) break
+          }
           const url = new URL(page.url())
-          const texto = (await page.locator('body').innerText()).slice(0, 4000)
           const negado = NEGADO.test(texto) || url.pathname !== rota
           const deveter = quem.includes('*') || quem.includes(u.perfil)
           const overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 2)
