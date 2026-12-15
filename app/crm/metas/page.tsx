@@ -83,9 +83,6 @@ export default function MetasReal() {
     </>}
     {(aba === 'individual' || !acesso?.gestor) && <>
     {acesso?.master && <VendedoresMetas chamar={chamar} onMudou={carregar} />}
-    {acesso?.master && <ValidacaoVendas chamar={chamar} onMudou={carregar} />}
-    {acesso?.master && painel && <VisitasPeriodo chamar={chamar} inicio={painel.periodo.inicio} fim={painel.periodo.fim} onMudou={carregar} />}
-    {acesso?.master && painel && <OrcamentosVendedor chamar={chamar} inicio={painel.periodo.inicio} fim={painel.periodo.fim} onMudou={carregar} />}
     <p className="mb-3 text-xs text-slate-600">Dica: metas de vendas valem para o período Mensal; metas de visitas (prospecção) e orçamentos, para o período Semanal. Troque o período acima para configurar cada um.</p>
     <p className="mb-3 text-xs text-slate-600">Visitas contam prospecções com foto e localização/endereço. Orçamentos contam status enviado/vendido com valor. Vendas sem vínculo de vendedor confirmado ficam sem atribuição (nenhum número é inventado).</p>
     {painel?.linhas.map(l => <section key={l.vendedorId} className="mb-4 rounded-2xl bg-white p-4 shadow-sm">
@@ -107,6 +104,9 @@ export default function MetasReal() {
       </form>}
     </section>)}
     {painel && painel.linhas.length === 0 && <p className="rounded-xl bg-white p-4 text-sm text-slate-600">Nenhum vendedor com meta ainda.{acesso?.master ? ' Adicione um colaborador acima.' : ''}</p>}
+    {acesso?.master && <ValidacaoVendas chamar={chamar} onMudou={carregar} />}
+    {acesso?.master && painel && <VisitasPeriodo chamar={chamar} inicio={painel.periodo.inicio} fim={painel.periodo.fim} onMudou={carregar} />}
+    {acesso?.master && painel && <OrcamentosVendedor chamar={chamar} inicio={painel.periodo.inicio} fim={painel.periodo.fim} onMudou={carregar} />}
     </>}
   </main>
 }
