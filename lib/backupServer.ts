@@ -53,7 +53,25 @@ export async function salvarBackup(
       .select('id, created_at, tipo, resumo')
       .single()
     if (error) throw new Error(`Erro ao salvar backup: ${error.message}`)
+    if (tipo === 'automatico') await podarBackupsAutomaticos(30)
     return data
+}
+
+// Retencao: mantem os N backups automaticos mais recentes. Manuais, de
+// pre-restauracao e de recuperacao nunca sao apagados. Falha aqui nao invalida o backup.
+async function podarBackupsAutomaticos(manter: number) {
+    try {
+          const { data } = await supabaseAdmin
+            .from('backups')
+            .select('id')
+            .eq('tipo', 'automatico')
+            .order('created_at', { ascending: false })
+            .range(manter, manter + 200)
+          const ids = (data || []).map((b: any) => b.id)
+          if (ids.length) await supabaseAdmin.from('backups').delete().in('id', ids)
+    } catch (e: any) {
+          console.error('[backup] falha ao podar antigos:', e?.message || e)
+    }
 }
 
 // Restaura os dados de um backup: apaga as linhas atuais (na ordem inversa,
