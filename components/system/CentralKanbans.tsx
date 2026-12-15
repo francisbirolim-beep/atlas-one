@@ -278,7 +278,8 @@ export default function CentralKanbans(){
   </div>
   {erro&&<div role="alert" className="my-3 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-800">{erro}</div>}
   {carregando&&!dados?<p className="mt-6 rounded-xl bg-white p-5 text-sm text-slate-600">Carregando os Kanbans autorizados...</p>:null}
-  {dados&&<>
+  {dados&&!dados.usuarioMaster&&dados.quadros.length<=1&&<div role="alert" className="mt-6 rounded-2xl border border-amber-200 bg-amber-50 p-5 text-sm text-amber-900"><p className="font-bold">Setor ou tela sem permissão</p><p className="mt-1">A Central de Kanbans é para quem acompanha mais de um setor. Abra a tela do seu setor pelo menu.</p></div>}
+  {dados&&(dados.usuarioMaster||dados.quadros.length>1)&&<>
    <div className="mt-5 flex flex-wrap gap-2">
     <button onClick={irGeral} className={'rounded-xl px-4 py-3 text-sm font-bold '+(modo==='geral'?'bg-slate-950 text-white':'border bg-white text-slate-800')}>Visão Geral</button>
     {dados.quadros.map(q=><button key={q.id} onClick={()=>selecionarQuadro(q.id)} className={'rounded-xl px-4 py-3 text-sm font-bold '+(setor===q.id&&modo==='setor'?'bg-blue-700 text-white':'border bg-white text-slate-700')}>{q.nome} {(q.id==='comercial'||q.id==='assistencia')?'↗':''}</button>)}
