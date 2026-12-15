@@ -45,7 +45,7 @@ export default function MetasReal() {
       setPainel(j)
       const { data } = await supabase.from('usuarios').select('id,nome')
       setNomes(Object.fromEntries((data || []).map(u => [u.id as string, u.nome as string])))
-    } catch (e) { setPainel(null); setErro(e instanceof Error ? e.message : 'Falha ao carregar') }
+    } catch (e) { setPainel(null); const m = e instanceof Error ? e.message : 'Falha ao carregar'; setErro(m === 'Acesso negado' ? 'Você ainda não foi incluído nas metas comerciais. Peça ao Master para adicionar você.' : m) }
     finally { setCarregando(false) }
   }, [chamar, frequencia, referencia])
   useEffect(() => { carregar() }, [carregar])
