@@ -105,6 +105,19 @@ jobs:
           grep ERROR /tmp/restore.log | sort | uniq -c | sort -rn | head -15 || true
           psql "$TARGET" -Atc "select count(*) || ' tabelas em public' from information_schema.tables where table_schema='public'"
 
+      - name: Copiar catalogo de setores (referencia de configuracao, sem dados de clientes)
+        if: ${{ inputs.acao != 'desligar' }}
+        run: |
+          set -euo pipefail
+          PASS=$(python3 -c 'import os,urllib.parse;print(urllib.parse.quote(os.environ["SUPABASE_DB_PASSWORD"],safe=""))')
+          PROD_URL="postgresql://postgres.${PROD_REF}:${PASS}@aws-0-sa-east-1.pooler.supabase.com:5432/postgres"
+          set -a; . /tmp/branch.env; set +a
+          TARGET="${POSTGRES_URL:-$POSTGRES_URL_NON_POOLING}"
+          case "$TARGET" in *"$PROD_REF"*) echo "ERRO: destino e a producao. Abortado."; exit 1;; esac
+          psql "$PROD_URL" -X -c "\\copy (select * from public.setores) to '/tmp/setores.csv' csv"
+          psql "$TARGET" -X -v ON_ERROR_STOP=1 -c "truncate public.setores cascade" -c "\\copy public.setores from '/tmp/setores.csv' csv"
+          psql "$TARGET" -X -Atc "select count(*) || ' setores copiados' from public.setores"
+
       - name: Dados ficticios e usuarios de teste (8 perfis)
         if: ${{ inputs.acao != 'desligar' }}
         run: |
