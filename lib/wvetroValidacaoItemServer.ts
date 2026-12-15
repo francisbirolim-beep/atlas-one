@@ -106,7 +106,7 @@ export async function validarItemImportadoWVetro(req:NextRequest,usuario:Usuario
     if(salvarErro)throw salvarErro
     return erro('Outro usuário atualizou este orçamento. Reabra o card para preservar as alterações.',409)
   }
-  const historico=await db.from('historico').insert({orcamento_id:alvo.id,usuario_id:usuario.id,usuario_nome:usuario.nome||'Usuário',acao:corrigindo?'Corrigiu esquadria W.Vetro e ensinou a IA':'Validou esquadria importada do W.Vetro',detalhes:'Item '+(indice+1)+' · '+(final.ambiente||'Sem ambiente')+' · Campos: '+(Object.keys(diffs).join(', ')||'conferidos sem alterações')})
+  const historico=await db.from('historico').insert({empresa_id:usuario.empresa_id,orcamento_id:alvo.id,usuario_id:usuario.id,usuario_nome:usuario.nome||'Usuário',acao:corrigindo?'Corrigiu esquadria W.Vetro e ensinou a IA':'Validou esquadria importada do W.Vetro',detalhes:'Item '+(indice+1)+' · '+(final.ambiente||'Sem ambiente')+' · Campos: '+(Object.keys(diffs).join(', ')||'conferidos sem alterações')})
   if(historico.error)console.error('[wvetro item] Histórico complementar não registrado')
   // Manter a geração técnica existente somente após todas as esquadrias conferidas.
   const pacoteTecnico=todos?await materializarPacoteTecnicoWVetro(alvo.id,usuario).catch(()=>({ok:false,error:'Materiais pendentes de sincronização.'})):null
