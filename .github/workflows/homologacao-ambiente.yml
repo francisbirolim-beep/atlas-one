@@ -6,10 +6,10 @@ on:
   workflow_dispatch:
     inputs:
       acao:
-        description: "subir = cria branch e copia a ESTRUTURA (sem dados) da producao; desligar = apaga o branch"
+        description: "subir = cria branch, copia a ESTRUTURA (sem dados) da producao e semeia dados ficticios; popular = so refaz usuarios/dados ficticios; desligar = apaga o branch"
         type: choice
         default: subir
-        options: [subir, desligar]
+        options: [subir, popular, desligar]
 
 permissions:
   contents: read
@@ -58,7 +58,7 @@ jobs:
           fi
 
       - name: Obter credenciais do branch (mascaradas)
-        if: ${{ inputs.acao == 'subir' }}
+        if: ${{ inputs.acao != 'desligar' }}
         run: |
           set -euo pipefail
           supabase branches get "$BRANCH_NAME" --project-ref "$PROD_REF" -o env > /tmp/branch.env
@@ -70,7 +70,7 @@ jobs:
           cut -d= -f1 /tmp/branch.env
 
       - name: Trava de seguranca (destino nao pode ser a producao)
-        if: ${{ inputs.acao == 'subir' }}
+        if: ${{ inputs.acao != 'desligar' }}
         run: |
           set -euo pipefail
           if grep -q "$PROD_REF" /tmp/branch.env; then echo "ERRO: credenciais do branch apontam para a producao. Abortado."; exit 1; fi
@@ -104,3 +104,18 @@ jobs:
           echo "Erros no restore: $(grep -c ERROR /tmp/restore.log || true)"
           grep ERROR /tmp/restore.log | sort | uniq -c | sort -rn | head -15 || true
           psql "$TARGET" -Atc "select count(*) || ' tabelas em public' from information_schema.tables where table_schema='public'"
+
+      - name: Dados ficticios e usuarios de teste (8 perfis)
+        if: ${{ inputs.acao != 'desligar' }}
+        run: |
+          set -euo pipefail
+          set -a; . /tmp/branch.env; set +a
+          PROD_REF="$PROD_REF" node scripts/homologacao/seed.mjs /tmp/credenciais-homologacao.json
+
+      - name: Credenciais (artefato privado, 1 dia)
+        if: ${{ inputs.acao != 'desligar' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: credenciais-homologacao
+          path: /tmp/credenciais-homologacao.json
+          retention-days: 1
