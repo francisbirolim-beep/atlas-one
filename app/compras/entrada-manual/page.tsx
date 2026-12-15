@@ -1,4 +1,5 @@
 'use client'
+import CampoMoeda from '@/components/CampoMoeda'
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
@@ -397,8 +398,7 @@ export default function EntradaManualPage() {
                 onChange={e=>alterarParcela(indice,{forma:e.target.value as FormaPrevista})}>
                 <option value="boleto">Boleto</option><option value="pix">Pix</option><option value="cheque">Cheque</option>
               </select></Campo>
-              <Campo titulo="Valor (R$) *"><input className={input} inputMode="decimal" value={parcela.valor}
-                onChange={e=>alterarParcela(indice,{valor:e.target.value})}/></Campo>
+              <Campo titulo="Valor (R$) *"><CampoMoeda className={input} value={parcela.valor} onValue={v=>alterarParcela(indice,{valor:v})}/></Campo>
             </div>)}
             <p className={`text-sm ${parcelasConferem?'text-slate-600':'font-semibold text-red-700'}`}>
               Soma das parcelas: <strong>{real(somaParcelas)}</strong> · Total do romaneio: <strong>{real(total)}</strong>
@@ -449,8 +449,7 @@ export default function EntradaManualPage() {
               </select></Campo>
               <Campo titulo="Unidade *"><input className={input} value={novoProduto.unidade}
                 onChange={e=>setNovoProduto(v=>({...v,unidade:e.target.value}))} placeholder="unidade, metro, barra..."/></Campo>
-              <Campo titulo="Custo técnico (R$)"><input className={input} inputMode="decimal" value={novoProduto.custo}
-                onChange={e=>setNovoProduto(v=>({...v,custo:e.target.value}))} placeholder="Pode informar no romaneio"/></Campo>
+              <Campo titulo="Custo técnico (R$)"><CampoMoeda className={input} value={novoProduto.custo} onValue={t=>setNovoProduto(v=>({...v,custo:t}))} placeholder="Pode informar no romaneio"/></Campo>
               <Campo titulo="Imagem do produto (obrigatória para perfil/acessório)">
                 <input type="file" accept="image/*" className={input} onChange={e=>setFotoNovoProduto(e.target.files?.[0]||null)}/>
               </Campo>
@@ -481,7 +480,7 @@ export default function EntradaManualPage() {
                   <div className="min-w-[150px] flex-1"><strong className="block text-sm">{i.produto.nome}</strong>
                     <span className="text-xs text-slate-500">{i.produto.codigo||'Sem código'} · {i.produto.unidade||'UN'}</span></div>
                   <label className="text-xs text-slate-600">Quantidade recebida *<input className={input+' mt-1 w-36'} inputMode="decimal" value={i.quantidade} onChange={e=>atualizarItem(index,{quantidade:e.target.value})}/></label>
-                  <label className="text-xs text-slate-600">Custo unitário (R$) *<input className={input+' mt-1 w-36'} inputMode="decimal" value={i.custoUnitario} onChange={e=>atualizarItem(index,{custoUnitario:e.target.value})}/></label>
+                  <label className="text-xs text-slate-600">Custo unitário (R$) *<CampoMoeda className={input+' mt-1 w-36'} value={i.custoUnitario} onValue={t=>atualizarItem(index,{custoUnitario:t})}/></label>
                   <button type="button" title="Remover produto" onClick={()=>setItens(lista=>lista.filter((_,n)=>n!==index))} className="mt-4 rounded-lg p-2 text-red-700 hover:bg-red-50"><Trash2 size={18}/></button>
                 </div>
                 <div className="grid gap-4 sm:grid-cols-2">
