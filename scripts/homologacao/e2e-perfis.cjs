@@ -59,7 +59,7 @@ async function entrar(page, u) {
           const negado = NEGADO.test(texto) || url.pathname !== rota
           const deveter = quem.includes('*') || quem.includes(u.perfil)
           const overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 2)
-          r = { nome, rota, urlFinal: url.pathname, negado, deveter, overflowHorizontal: overflow, vazia: texto.trim().length < 20, errosJs: erros.length - antes }
+          r = { nome, rota, urlFinal: url.pathname, inicio: texto.replace(/\s+/g, ' ').slice(0, 110), negado, deveter, overflowHorizontal: overflow, vazia: texto.trim().length < 20, errosJs: erros.length - antes }
           r.ok = (deveter ? !negado : negado) && !r.vazia && !r.errosJs
         } catch (e) { r.ok = false; r.erro = String(e).slice(0, 140) }
         if (!r.ok) falhas++
@@ -76,6 +76,8 @@ async function entrar(page, u) {
     const ruins = p.telas.filter(t => !t.ok)
     console.log(`${p.perfil.padEnd(13)} login=${p.logou ? 'ok' : 'FALHOU'} telas ok=${p.telas.length - ruins.length}/${p.telas.length}` + (ruins.length ? ' | divergencias: ' + ruins.map(t => `${t.nome}(${t.erro ? 'erro' : t.deveter ? 'bloqueada' : 'liberada indevidamente'}${t.errosJs ? '+js' : ''}${t.vazia ? '+vazia' : ''})`).join(', ') : ''))
   }
+  for (const p of rel) for (const t of p.telas.filter(x => !x.ok)) console.log(`  [${p.perfil}] ${t.nome} -> ${t.urlFinal} negado=${t.negado} deveter=${t.deveter} overflow=${t.overflowHorizontal} :: ${t.inicio || t.erro}`)
+  console.log('Telas com overflow horizontal (390px):', rel.flatMap(p => p.telas.filter(t => t.overflowHorizontal).map(t => p.perfil + ':' + t.nome)).join(', ') || 'nenhuma')
   console.log('Total de divergencias:', falhas)
   process.exit(0) // descoberta: relatorio nao quebra o job ainda
 })()
