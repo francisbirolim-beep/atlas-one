@@ -278,7 +278,6 @@ export default function CentralKanbans(){
   </div>
   {erro&&<div role="alert" className="my-3 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-800">{erro}</div>}
   {carregando&&!dados?<p className="mt-6 rounded-xl bg-white p-5 text-sm text-slate-600">Carregando os Kanbans autorizados...</p>:null}
-  {dados&&dados.quadros.length===0&&<div role="alert" className="mt-6 rounded-2xl border border-amber-200 bg-amber-50 p-5 text-sm text-amber-900"><p className="font-bold">Setor ou tela sem permissão</p><p className="mt-1">Você não tem nenhum Kanban liberado. O Master precisa liberar o setor.</p></div>}
   {dados&&<>
    <div className="mt-5 flex flex-wrap gap-2">
     <button onClick={irGeral} className={'rounded-xl px-4 py-3 text-sm font-bold '+(modo==='geral'?'bg-slate-950 text-white':'border bg-white text-slate-800')}>Visão Geral</button>
