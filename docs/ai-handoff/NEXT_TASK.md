@@ -1,3 +1,9 @@
+## 2026-12-15 — Atlas Academy: próximos passos
+
+1. Master revisar e publicar os 2 processos de exemplo do Comercial; cadastrar os processos dos outros setores.
+2. Gravar vídeos curtos (link https) por processo.
+3. Depois: painel do gestor com progresso por pessoa, trilha obrigatória por colaborador novo, fotos/anexos por passo (Storage privado) e ligação opcional com os fluxogramas de /processos.
+
 ## 2026-12-12 — Metas: automático e meta geral
 
 - 13/12: Metas: controle de visitas — contam automaticamente (foto + localização/endereço), duplicadas (mesmo vendedor/dia, <30 m ou mesmo endereço) são ignoradas, e o Master pode rejeitar/restaurar com motivo (metas_visitas_validacao + hist). Lista em Metas › Meta individual › Visitas do período.
