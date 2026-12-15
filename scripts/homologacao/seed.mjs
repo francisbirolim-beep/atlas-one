@@ -45,6 +45,7 @@ const empresa_id = emp.id
 const setoresTodos = [...new Set((await api('/rest/v1/permissoes?select=setor_id', 'GET')).map(x => x.setor_id))]
 
 const cred = []
+let masterId = null
 for (const p of PERFIS) {
   const email = `${p.chave}@${D}`
   const pw = senha()
@@ -62,9 +63,15 @@ for (const p of PERFIS) {
   await api('/rest/v1/usuarios?on_conflict=id', 'POST', { id: uid, nome: p.nome, email, role: p.role, cargo: p.cargo, empresa_id, whatsapp: null },
     { Prefer: 'resolution=merge-duplicates,return=minimal' })
   await api(`/rest/v1/permissoes?usuario_id=eq.${uid}`, 'DELETE')
+  if (p.chave === 'master') masterId = uid
   const alvo = p.role === 'funcionario' ? p.setores : []
   if (alvo.length) {
     await api('/rest/v1/permissoes', 'POST', alvo.map(s => ({ usuario_id: uid, setor_id: s, nivel: p.nivel || 'edicao', empresa_id })), { Prefer: 'return=minimal' })
+  }
+  // Comissoes: acesso nominal concedido pelo Master (tela /crm/comissoes > Acessos). Financeiro consulta; vendedor ve so as proprias sem concessao.
+  if (p.chave === 'financeiro') {
+    await api(`/rest/v1/comercial_comissao_acessos?on_conflict=empresa_id,usuario_id`, 'POST', { empresa_id, usuario_id: uid, consultar: true, configurar: false, aprovar: false, concedido_por: masterId },
+      { Prefer: 'resolution=merge-duplicates,return=minimal' })
   }
   cred.push({ perfil: p.chave, email, senha: pw, role: p.role, setores: alvo })
 }
