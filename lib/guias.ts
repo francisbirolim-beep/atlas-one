@@ -4,6 +4,7 @@ import {
   Columns3,
   Factory,
   FileText,
+  GraduationCap,
   Home,
   Landmark,
   MapPinned,
@@ -41,6 +42,8 @@ export const GUIAS: Guia[] = [
   { href: '/relatorios/esquadrifacio', label: 'Esquadrifácio', icon: BookOpen, grupo: 'Geral', masterOnly: true },
   // Nova rota documental isolada. Somente Master enquanto não existir autorização no backend.
   { href: '/processos', label: 'Processos da Empresa', icon: ClipboardList, grupo: 'Geral', masterOnly: true },
+  // Atlas Academy: aberta a todos; o que cada um vê é decidido pelo RLS (setor, restrito, rascunho).
+  { href: '/academy', label: 'Atlas Academy', icon: GraduationCap, grupo: 'Academy' },
   { href: '/historico', label: 'Histórico de alterações', icon: History, grupo: 'Geral', gerenteOnly: true },
 
   { href: '/clientes', label: 'Clientes', icon: Users, grupo: 'Comercial' },
@@ -103,6 +106,7 @@ export const GUIAS: Guia[] = [
 
 export const GRUPOS_ORDEM_GUIAS = [
   'Geral',
+  'Academy',
   'Comercial',
   'Produção',
   'Engenharia',

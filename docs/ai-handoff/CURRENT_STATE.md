@@ -1,3 +1,10 @@
+## 2026-12-15 — Atlas Academy v1
+
+- Nova tela /academy (menu › Academy) com trilhas por setor (Comercial, Financeiro, RH, Estoque e Compras, Produção) e processos passo a passo (passos com responsável e decisão Sim/Não), link de vídeo, PDF gerado no navegador (jsPDF) e "Marcar como aprendido".
+- Tabelas academy_setores, academy_processos, academy_progresso (migration 20261215110000, aditiva). RLS: master/acesso_total veem tudo e editam (só master exclui); funcionário vê publicados; "Restrito ao setor" só para quem é do setor (setor principal ou permissão nos setores do Atlas ligados à trilha, função private.academy_usuario_no_setor). Auditoria em atlas_auditoria.
+- Seeds: 5 trilhas e 2 processos de exemplo no Comercial (pedido de orçamento, processo de venda) como rascunho, para o Master revisar e publicar.
+- A tela /processos (editor de fluxograma em localStorage) continua igual.
+
 ## 2026-12-12 — Metas no menu e acesso gerencial
 
 - 13/12: Metas: diagnóstico comercial e técnico diário por regras sobre dados reais (cron 07h SP em /api/comercial/metas/diagnostico; tabela metas_diagnosticos; painel em Metas › Meta geral › Diagnóstico diário, com "Gerar agora"). Achado: tabela backups sem registro desde 16/10.

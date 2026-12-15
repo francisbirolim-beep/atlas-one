@@ -1,3 +1,4 @@
+- 15/12/2026: Atlas Academy v1 (/academy, tabelas academy_*, migration 20261215110000_atlas_academy_v1).
 - 13/12/2026: Perfil Acesso total (gerente, sem excluir) + historico de alteracoes por setor (/historico). Ver docs/ai-handoff/ACESSO_TOTAL.md.
 
 ## 2026-12-13 — Teste automático das telas principais
