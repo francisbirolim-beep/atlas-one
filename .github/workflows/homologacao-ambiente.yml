@@ -91,7 +91,9 @@ jobs:
           case "$TARGET" in *"$PROD_REF"*) echo "ERRO: destino e a producao. Abortado."; exit 1;; esac
           # Branch descartavel: limpa o schema public (o branch nasce com 1 tabela parcial de migration antiga) e cria papeis ausentes.
           psql "$TARGET" -X -v ON_ERROR_STOP=1 <<'SQL'
-          drop schema public cascade;
+          select format('drop table if exists public.%I cascade', tablename) from pg_tables where schemaname = 'public' \gexec
+          select format('drop view if exists public.%I cascade', viewname) from pg_views where schemaname = 'public' \gexec
+          drop schema if exists public cascade;
           create schema public;
           grant usage on schema public to postgres, anon, authenticated, service_role;
           do $$ begin
