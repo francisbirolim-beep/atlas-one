@@ -163,6 +163,43 @@ jobs:
           path: /tmp/relatorio-e2e.json
           retention-days: 7
 
+      - name: Vercel - ambiente "homologacao" com variaveis do branch (sem chaves de producao)
+        if: ${{ inputs.acao == 'subir' || inputs.acao == 'popular' }}
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_PROJECT: prj_dOGqEeiOwVazf4veFYSoxLOaXLCH
+          VERCEL_TEAM: team_PltLZgVUYzbffEphnapl8mzy
+        run: |
+          set -euo pipefail
+          if [ -z "${VERCEL_TOKEN:-}" ]; then echo "::warning::VERCEL_TOKEN ausente; pulando Vercel."; exit 0; fi
+          set -a; . /tmp/branch.env; set +a
+          python3 - <<'PY'
+          import os, json, urllib.request, urllib.error
+          T=os.environ['VERCEL_TOKEN']; P=os.environ['VERCEL_PROJECT']; TEAM=os.environ['VERCEL_TEAM']
+          def call(method, path, body=None):
+              req=urllib.request.Request('https://api.vercel.com'+path+('&' if '?' in path else '?')+'teamId='+TEAM, method=method,
+                  data=json.dumps(body).encode() if body is not None else None,
+                  headers={'Authorization':'Bearer '+T,'Content-Type':'application/json'})
+              try:
+                  with urllib.request.urlopen(req) as r: return json.loads(r.read() or b'{}')
+              except urllib.error.HTTPError as e:
+                  print('HTTP', e.code, method, path, e.read()[:300].decode()); raise
+          envs=call('GET', f'/v9/projects/{P}/custom-environments').get('environments',[])
+          ce=next((e for e in envs if e.get('slug')=='homologacao'), None)
+          if not ce:
+              ce=call('POST', f'/v9/projects/{P}/custom-environments', {'slug':'homologacao','description':'Homologacao - banco ficticio, sem integracoes reais'})
+          cid=ce['id']; print('Ambiente Vercel homologacao:', cid)
+          anon=os.environ.get('SUPABASE_ANON_KEY') or os.environ.get('SUPABASE_PUBLISHABLE_KEY')
+          url=os.environ['SUPABASE_URL']; svc=os.environ['SUPABASE_SERVICE_ROLE_KEY']
+          assert os.environ['PROD_REF'] not in url, 'URL do branch aponta para producao'
+          vars={'NEXT_PUBLIC_SUPABASE_URL':url,'NEXT_PUBLIC_SUPABASE_ANON_KEY':anon,'SUPABASE_SECRET_KEY':svc,'SUPABASE_SERVICE_ROLE_KEY':svc,
+                'NEXT_PUBLIC_ATLAS_AMBIENTE':'homologacao','ATLAS_AMBIENTE':'homologacao','OLLAMA_DEFAULT_MODEL':'llama3.1'}
+          for k,v in vars.items():
+              typ='plain' if k.startswith('NEXT_PUBLIC') or k.endswith('AMBIENTE') or k=='OLLAMA_DEFAULT_MODEL' else 'encrypted'
+              call('POST', f'/v10/projects/{P}/env?upsert=true', {'key':k,'value':v,'type':typ,'target':[],'customEnvironmentIds':[cid]})
+          print('Variaveis gravadas (apenas Supabase do branch; sem WhatsApp, IA, pagamentos ou chaves de producao).')
+          PY
+
       - name: Credenciais (artefato privado, 1 dia)
         if: ${{ inputs.acao != 'desligar' }}
         uses: actions/upload-artifact@v4
