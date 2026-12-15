@@ -85,7 +85,9 @@ jobs:
           supabase db dump --db-url "$PROD_URL" -f /tmp/schema.sql
           wc -l /tmp/schema.sql
           set -a; . /tmp/branch.env; set +a
-          TARGET="${POSTGRES_URL_NON_POOLING:-$POSTGRES_URL}"
+          # Pooler (IPv4): o host direto do branch e so IPv6 e nao alcanca o runner.
+          TARGET="${POSTGRES_URL:-$POSTGRES_URL_NON_POOLING}"
+          psql "$TARGET" -X -Atc "select 1" >/dev/null || { echo "ERRO: sem conexao com o branch"; exit 1; }
           psql "$TARGET" -X -v ON_ERROR_STOP=0 -f /tmp/schema.sql > /tmp/restore.log 2>&1 || true
           echo "Erros no restore: $(grep -c ERROR /tmp/restore.log || true)"
           grep ERROR /tmp/restore.log | sort | uniq -c | sort -rn | head -15 || true
