@@ -1,0 +1,92 @@
+name: Homologacao - ambiente sob demanda
+
+# Liga/desliga o ambiente de homologacao (branch Supabase SEPARADO da producao, sem dados reais).
+# Manual: nada roda automaticamente. Custo so enquanto o branch existe.
+on:
+  workflow_dispatch:
+    inputs:
+      acao:
+        description: "subir = cria branch e copia a ESTRUTURA (sem dados) da producao; desligar = apaga o branch"
+        type: choice
+        default: subir
+        options: [subir, desligar]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: homologacao-ambiente
+  cancel-in-progress: false
+
+jobs:
+  ambiente:
+    name: Ambiente de homologacao
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+      PROD_REF: ${{ secrets.SUPABASE_PROJECT_ID }}
+      BRANCH_NAME: homologacao
+    steps:
+      - uses: actions/checkout@v4
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+
+      - name: Validar segredos
+        run: |
+          set -euo pipefail
+          for v in SUPABASE_ACCESS_TOKEN SUPABASE_DB_PASSWORD PROD_REF; do test -n "${!v:-}" || { echo "ERRO: $v ausente"; exit 1; }; done
+
+      - name: Desligar (apagar branch)
+        if: ${{ inputs.acao == 'desligar' }}
+        run: |
+          set -euo pipefail
+          supabase branches delete "$BRANCH_NAME" --project-ref "$PROD_REF" --yes || echo "Branch ja nao existia."
+
+      - name: Criar branch vazio
+        if: ${{ inputs.acao == 'subir' }}
+        run: |
+          set -euo pipefail
+          if supabase branches get "$BRANCH_NAME" --project-ref "$PROD_REF" >/dev/null 2>&1; then
+            echo "Branch ja existe; reaproveitando."
+          else
+            # O branch nasce com as migrations antigas falhando (estrutura base fora de supabase/migrations); a estrutura vem do dump abaixo.
+            supabase branches create "$BRANCH_NAME" --project-ref "$PROD_REF" || true
+            sleep 60
+          fi
+
+      - name: Obter credenciais do branch (mascaradas)
+        if: ${{ inputs.acao == 'subir' }}
+        run: |
+          set -euo pipefail
+          supabase branches get "$BRANCH_NAME" --project-ref "$PROD_REF" -o env > /tmp/branch.env
+          while IFS='=' read -r k v; do
+            v="${v%\"}"; v="${v#\"}"
+            echo "::add-mask::$v"
+          done < /tmp/branch.env
+          # Mostra so os nomes das variaveis recebidas
+          cut -d= -f1 /tmp/branch.env
+
+      - name: Trava de seguranca (destino nao pode ser a producao)
+        if: ${{ inputs.acao == 'subir' }}
+        run: |
+          set -euo pipefail
+          if grep -q "$PROD_REF" /tmp/branch.env; then echo "ERRO: credenciais do branch apontam para a producao. Abortado."; exit 1; fi
+          echo "OK: destino difere da producao."
+
+      - name: Copiar ESTRUTURA da producao (somente leitura na origem, sem dados)
+        if: ${{ inputs.acao == 'subir' }}
+        run: |
+          set -euo pipefail
+          PASS=$(python3 -c 'import os,urllib.parse;print(urllib.parse.quote(os.environ["SUPABASE_DB_PASSWORD"],safe=""))')
+          PROD_URL="postgresql://postgres.${PROD_REF}:${PASS}@aws-0-sa-east-1.pooler.supabase.com:5432/postgres"
+          supabase db dump --db-url "$PROD_URL" -f /tmp/schema.sql
+          wc -l /tmp/schema.sql
+          set -a; . /tmp/branch.env; set +a
+          TARGET="${POSTGRES_URL_NON_POOLING:-$POSTGRES_URL}"
+          psql "$TARGET" -X -v ON_ERROR_STOP=0 -f /tmp/schema.sql > /tmp/restore.log 2>&1 || true
+          echo "Erros no restore: $(grep -c ERROR /tmp/restore.log || true)"
+          grep ERROR /tmp/restore.log | sort | uniq -c | sort -rn | head -15 || true
+          psql "$TARGET" -Atc "select count(*) || ' tabelas em public' from information_schema.tables where table_schema='public'"
