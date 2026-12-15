@@ -27,7 +27,7 @@ const PERFIS = [
   { chave: 'gerente', nome: 'Teste Gerente', role: 'acesso_total', cargo: 'Gerente', setores: [] },
   { chave: 'vendedor', nome: 'Teste Vendedor', role: 'funcionario', cargo: 'Vendedor', setores: ['crm', 'orcamentos', 'pos-venda', 'assistencia-painel', 'cadastro', 'relatorios'] },
   { chave: 'orcamentista', nome: 'Teste Orcamentista', role: 'funcionario', cargo: 'Orcamentista', setores: ['orcamentos', 'fazer-orcamento-msanfyvj', 'cadastro', 'engenharia'] },
-  { chave: 'financeiro', nome: 'Teste Financeiro', role: 'funcionario', cargo: 'Financeiro', setores: ['financeiro', 'recebimento', 'recebimento-vendas', 'comissoes', 'fiscal', 'relatorios'] },
+  { chave: 'financeiro', nome: 'Teste Financeiro', role: 'funcionario', cargo: 'Financeiro', setores: ['financeiro', 'recebimento', 'recebimento-vendas', 'comissoes', 'crm', 'fiscal', 'relatorios'], nivel: 'edicao' },
   { chave: 'producao', nome: 'Teste Producao', role: 'funcionario', cargo: 'Producao', setores: ['producao', 'estoque', 'logistica', 'compras', 'qualidade'] },
   { chave: 'instalador', nome: 'Teste Instalador', role: 'funcionario', cargo: 'Instalador', setores: ['instalacao', 'medicao', 'medida-final-msdwtt9y', 'assistencia-painel'] },
   { chave: 'restrito', nome: 'Teste Restrito', role: 'funcionario', cargo: 'Funcionario restrito', setores: ['pos-venda', 'assistencia-painel'], nivel: 'consulta' },

@@ -8,7 +8,7 @@ const fs = require('fs')
 const BASE = process.env.BASE_URL || 'http://localhost:3100'
 const cred = JSON.parse(fs.readFileSync(process.env.CREDENCIAIS, 'utf8'))
 const SAIDA = process.env.RELATORIO || '/tmp/relatorio-e2e.json'
-const NEGADO = /setor ou tela sem permiss|acesso negado/i
+const NEGADO = /setor ou tela sem permiss|acesso negado|sem permiss[ãa]o para visualizar/i
 
 // MATRIZ OFICIAL aprovada pelo Francis em 15/12/2026: [nome, rota, quem DEVE ter acesso]
 // Vendedor ve so as proprias metas/comissoes; Gerente abre Configuracoes so para consulta;
