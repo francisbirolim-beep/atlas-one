@@ -16,6 +16,8 @@ export default function RelatorioTerritorio(){
  const [vendas,setVendas]=useState<LinhaVendaTerritorial[]>([])
  const [cidade,setCidade]=useState('')
  const [bairro,setBairro]=useState('')
+ const [vendedor,setVendedor]=useState('')
+ const [vendedores,setVendedores]=useState<{id:string;nome:string}[]>([])
  const [erro,setErro]=useState('')
  const [carregando,setCarregando]=useState(false)
  const [exportando,setExportando]=useState(false)
@@ -31,10 +33,10 @@ export default function RelatorioTerritorio(){
   try{
    const token=await tokenAtual()
    if(!token)throw Error('Sessão expirada.')
-   const res=await fetch('/api/relatorios/territorio?'+new URLSearchParams({inicio,fim}),{headers:{Authorization:'Bearer '+token},cache:'no-store'})
+   const res=await fetch('/api/relatorios/territorio?'+new URLSearchParams(vendedor?{inicio,fim,vendedor}:{inicio,fim}),{headers:{Authorization:'Bearer '+token},cache:'no-store'})
    const dados=await res.json()
    if(!res.ok)throw Error(dados.error||'Falha na consulta.')
-   setLinhas(dados.propostas);setVendas(dados.vendasPeriodo);setCidade('');setBairro('');setPeriodo(inicio+' a '+fim)
+   setLinhas(dados.propostas);setVendas(dados.vendasPeriodo);setVendedores(dados.vendedores||[]);setCidade('');setBairro('');setPeriodo(inicio+' a '+fim)
   }catch(e){setErro(e instanceof Error?e.message:'Falha na consulta.')}
   finally{setCarregando(false)}
  }
@@ -53,7 +55,7 @@ export default function RelatorioTerritorio(){
   {erro&&<p role="alert" className="text-sm text-red-700">{erro}</p>}
   {periodo&&<>
    <p className="text-xs text-slate-500">Período consultado: {periodo}</p>
-   <div className="flex flex-wrap gap-3"><label>Cidade <select value={cidade} onChange={e=>{setCidade(e.target.value);setBairro('')}} className="rounded border p-2"><option value="">Todas</option>{cidades.map(([id,n])=><option key={id} value={id}>{n}</option>)}</select></label><label>Bairro <select value={bairro} onChange={e=>setBairro(e.target.value)} className="rounded border p-2"><option value="">Todos</option>{bairros.map(([id,n])=><option key={id} value={id}>{n}</option>)}</select></label>{acesso.exportar&&<button disabled={exportando} onClick={()=>void exportar()} className="rounded border px-3 py-2">CSV / Excel</button>}</div>
+   <div className="flex flex-wrap gap-3"><label>Cidade <select value={cidade} onChange={e=>{setCidade(e.target.value);setBairro('')}} className="rounded border p-2"><option value="">Todas</option>{cidades.map(([id,n])=><option key={id} value={id}>{n}</option>)}</select></label>{vendedores.length>0&&<label>Vendedor (quem criou o orçamento) <select value={vendedor} onChange={e=>setVendedor(e.target.value)} disabled={carregando} className="max-w-full rounded border p-2"><option value="">Todos</option>{vendedores.map(v=><option key={v.id} value={v.id}>{v.nome}</option>)}</select></label>}<label>Bairro <select value={bairro} onChange={e=>setBairro(e.target.value)} className="rounded border p-2"><option value="">Todos</option>{bairros.map(([id,n])=><option key={id} value={id}>{n}</option>)}</select></label>{acesso.exportar&&<button disabled={exportando} onClick={()=>void exportar()} className="rounded border px-3 py-2">CSV / Excel</button>}</div>
    <h2 className="font-bold">Orçamentos criados no período</h2>
    <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">{Object.entries({'Total':totais.total,'Em aberto':totais.abertos,'Fechados':totais.fechados,'Recusados/cancelados':totais.recusados,'Sem confirmação de venda':totais.outros}).map(([nome,n])=><div key={nome} className="rounded border bg-white p-3"><p className="text-xs text-slate-500">{nome}</p><strong className="text-2xl">{n}</strong></div>)}</div>
    <div className="overflow-x-auto rounded border"><table className="w-full min-w-[680px] text-sm"><thead><tr>{['Cidade / UF','Bairro','Total','Abertos','Fechados','Recusados/cancelados','Outros'].map(n=><th key={n} className="p-2 text-left">{n}</th>)}</tr></thead><tbody>{filtrados.map(r=><tr key={JSON.stringify([cidadeId(r),r.bairro])} className="border-t">{[r.cidade+' / '+(r.uf||'—'),r.bairro,r.total,r.abertos,r.fechados,r.recusados,r.outros].map((v,i)=><td key={i} className="p-2">{v}</td>)}</tr>)}</tbody></table></div>
