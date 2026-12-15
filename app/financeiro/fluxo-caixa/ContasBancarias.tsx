@@ -1,4 +1,5 @@
 'use client'
+import CampoMoeda from '@/components/CampoMoeda'
 import { useState } from 'react'
 import { Landmark } from 'lucide-react'
 import {tokenAtual} from '@/lib/auth'
@@ -48,7 +49,7 @@ export default function ContasBancarias({contas,onMudou}:{contas:ContaBancaria[]
    <input aria-label="Nome da conta" placeholder="Nome (ex.: Itaú PJ)" value={f.nome} onChange={e=>setF({...f,nome:e.target.value})} className={campo}/>
    <select aria-label="Tipo" value={f.tipo} onChange={e=>setF({...f,tipo:e.target.value})} className={campo}><option value="banco">Banco</option><option value="caixa">Caixa</option><option value="cartao">Cartão</option><option value="outro">Outro</option></select>
    <input aria-label="Banco" placeholder="Banco (opcional)" value={f.banco} onChange={e=>setF({...f,banco:e.target.value})} className={campo}/>
-   <input aria-label="Saldo inicial" inputMode="decimal" placeholder="Saldo inicial (R$)" value={f.saldo_inicial} onChange={e=>setF({...f,saldo_inicial:e.target.value})} className={campo}/>
+   <CampoMoeda ariaLabel="Saldo inicial" placeholder="Saldo inicial (R$)" value={f.saldo_inicial} onValue={v=>setF({...f,saldo_inicial:v})} className={campo}/>
    <label className="block text-xs font-semibold text-slate-600">Data de corte do saldo inicial<input type="date" value={f.data_saldo_inicial} onChange={e=>setF({...f,data_saldo_inicial:e.target.value})} className={'mt-1 '+campo}/></label>
    {erro&&<p role="alert" className="text-xs text-red-700">{erro}</p>}
    <button disabled={salvando} onClick={()=>void salvar()} className="w-full rounded-xl bg-blue-700 px-3 py-3 text-sm font-bold text-white disabled:opacity-60">{salvando?'Salvando...':'Salvar conta'}</button>
@@ -59,7 +60,7 @@ export default function ContasBancarias({contas,onMudou}:{contas:ContaBancaria[]
     <select aria-label="Conta" value={m.conta_id} onChange={e=>setM({...m,conta_id:e.target.value})} className={campo}><option value="">{m.tipo==='transferencia'?'Conta de origem':'Conta'}</option>{contas.map(c=><option key={c.id} value={c.id}>{c.nome}</option>)}</select>
     {m.tipo==='transferencia'&&<select aria-label="Conta de destino" value={m.conta_destino_id} onChange={e=>setM({...m,conta_destino_id:e.target.value})} className={campo}><option value="">Conta de destino</option>{contas.filter(c=>c.id!==m.conta_id).map(c=><option key={c.id} value={c.id}>{c.nome}</option>)}</select>}
     <input aria-label="Descrição" placeholder="Descrição" value={m.descricao} onChange={e=>setM({...m,descricao:e.target.value})} className={campo}/>
-    <input aria-label="Valor" inputMode="decimal" placeholder="Valor (R$)" value={m.valor} onChange={e=>setM({...m,valor:e.target.value})} className={campo}/>
+    <CampoMoeda ariaLabel="Valor" placeholder="Valor (R$)" value={m.valor} onValue={v=>setM({...m,valor:v})} className={campo}/>
     <input type="date" aria-label="Data" value={m.data} onChange={e=>setM({...m,data:e.target.value})} className={campo}/>
     {erroM&&<p role="alert" className="text-xs text-red-700">{erroM}</p>}
     <button disabled={salvando} onClick={()=>void lancar()} className="w-full rounded-xl bg-blue-700 px-3 py-3 text-sm font-bold text-white disabled:opacity-60">{salvando?'Salvando...':'Lançar'}</button></div>}</div>}

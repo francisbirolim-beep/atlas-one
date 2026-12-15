@@ -1,4 +1,5 @@
 'use client'
+import CampoMoeda from '@/components/CampoMoeda'
 
 import { useCallback, useEffect, useState } from 'react'
 import Link from 'next/link'
@@ -104,8 +105,8 @@ function Politicas({ painel, acao, nomeVend }: any) {
       <p className="mb-2 text-xs text-slate-600">Combinações disponíveis: <b>valor da venda na venda</b> ou <b>valor recebido no recebimento</b> (soma recebimentos do mês, sem descontos e sem cancelados, ligados à obra do vendedor).</p>
       <p className="mb-1 text-sm font-semibold">Faixas de faturamento mensal (a última não tem teto)</p>
       {faixas.map((x, i) => <div key={i} className="mb-2 grid grid-cols-3 gap-2">
-        <label className="grid gap-1 text-xs">De (R$)<input readOnly={i === 0} inputMode="decimal" className="rounded border p-2" value={x.de} onChange={e => setFaixas(faixas.map((y, j) => j === i ? { ...y, de: e.target.value } : y))} /></label>
-        <label className="grid gap-1 text-xs">Até (R$){i === faixas.length - 1 ? ' sem teto' : ''}<input disabled={i === faixas.length - 1} inputMode="decimal" className="rounded border p-2" value={i === faixas.length - 1 ? '' : x.ate} onChange={e => setFaixas(faixas.map((y, j) => j === i ? { ...y, ate: e.target.value } : j === i + 1 ? { ...y, de: e.target.value } : y))} /></label>
+        <label className="grid gap-1 text-xs">De (R$)<CampoMoeda readOnly={i === 0} className="rounded border p-2" value={x.de} onValue={v => setFaixas(faixas.map((y, j) => j === i ? { ...y, de: v } : y))} /></label>
+        <label className="grid gap-1 text-xs">Até (R$){i === faixas.length - 1 ? ' sem teto' : ''}<CampoMoeda disabled={i === faixas.length - 1} className="rounded border p-2" value={i === faixas.length - 1 ? '' : x.ate} onValue={v => setFaixas(faixas.map((y, j) => j === i ? { ...y, ate: v } : j === i + 1 ? { ...y, de: v } : y))} /></label>
         <label className="grid gap-1 text-xs">Percentual (%)<input required inputMode="decimal" className="rounded border p-2" value={x.pct} onChange={e => setFaixas(faixas.map((y, j) => j === i ? { ...y, pct: e.target.value } : y))} /></label>
       </div>)}
       <div className="flex gap-2"><button type="button" className="min-h-11 rounded-lg border px-3 text-sm" onClick={() => setFaixas([...faixas, { de: faixas[faixas.length - 1].ate, ate: '', pct: '' }])}>+ Faixa</button>

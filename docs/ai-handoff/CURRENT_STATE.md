@@ -1,4 +1,5 @@
 ## 2026-12-15 — Atlas Academy v1
+- 15/12/2026 CampoMoeda (R$ ao digitar) agora também no Financeiro (contas bancárias, contas a pagar, lançamento manual, recebimento) e Comissões (faixas). Modo controlado: value/onValue em string decimal com ponto. Faltam Orçamentos e demais telas.
 - 15/12/2026 Regra de UI: todo campo de valor em reais usa `components/CampoMoeda.tsx` (mostra R$ ao digitar, envia decimal no `name`). Aplicado em Metas (metas de valor e valor final da validação). Demais telas ainda usam input numérico (~42 arquivos), a migrar em pacote.
 
 - Nova tela /academy (menu › Academy) com trilhas por setor (Comercial, Financeiro, RH, Estoque e Compras, Produção) e processos passo a passo (passos com responsável e decisão Sim/Não), link de vídeo, PDF gerado no navegador (jsPDF) e "Marcar como aprendido".
