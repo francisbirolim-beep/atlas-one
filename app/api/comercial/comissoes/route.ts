@@ -38,6 +38,14 @@ export async function GET(req:NextRequest){
   const ac=await acessoComissao(u)
   if(!ac.consultar)return resp({error:'Sem autorização para comissões.'},403)
   const modo=req.nextUrl.searchParams.get('modo')||'painel'
+  // Quem só consulta (sem configurar/aprovar) vê apenas as próprias comissões; gerência (configurar/aprovar) e Master veem todas.
+  let proprios:string[]|null=null
+  if(!ac.master&&!ac.configurar&&!ac.aprovar){
+   const me=await db.from('comercial_beneficiarios').select('id').eq('empresa_id',u.empresa_id).eq('tipo','vendedor').eq('usuario_id',u.id)
+   if(me.error)throw Error('x')
+   proprios=(me.data||[]).map(x=>x.id as string)
+  }
+  const meu=(id:unknown)=>proprios===null||proprios.includes(String(id))
   if(modo==='painel'){
    const [bn,po,us,acs]=await Promise.all([
     db.from('comercial_beneficiarios').select('id,nome,usuario_id,ativo').eq('empresa_id',u.empresa_id).eq('tipo','vendedor').order('nome'),
@@ -46,7 +54,7 @@ export async function GET(req:NextRequest){
     ac.master?db.from('comercial_comissao_acessos').select('usuario_id,consultar,configurar,aprovar').eq('empresa_id',u.empresa_id):Promise.resolve({data:[],error:null})
    ])
    if(bn.error||po.error||us.error||acs.error)throw Error('x')
-   return resp({acesso:ac,vendedores:bn.data,politicas:po.data,usuarios:us.data,acessos:acs.data})
+   return resp({acesso:ac,vendedores:(bn.data||[]).filter(b=>meu(b.id)),politicas:(po.data||[]).filter(p=>meu(p.beneficiario_id)),usuarios:us.data,acessos:acs.data})
   }
   if(modo==='apuracao'){
    const c=req.nextUrl.searchParams.get('competencia')
@@ -54,7 +62,7 @@ export async function GET(req:NextRequest){
    const bn=await db.from('comercial_beneficiarios').select('id').eq('empresa_id',u.empresa_id).eq('tipo','vendedor').eq('ativo',true)
    if(bn.error)throw Error('x')
    const linhas=[]
-   for(const b of bn.data||[]){
+   for(const b of (bn.data||[]).filter(b=>meu(b.id))){
     const x=await calcular(u.empresa_id,b.id,c)
     const reg=await db.from('comercial_apuracoes_comissao').select('id,tipo,valor_centavos,estado,seq').eq('empresa_id',u.empresa_id).eq('beneficiario_id',b.id).eq('competencia',c).neq('estado','cancelada').order('seq')
     if(reg.error)throw Error('x')
@@ -74,7 +82,7 @@ export async function GET(req:NextRequest){
      const l=(r.data||[]).find(x=>x.id===c.id);if(l)l.estado='paga'
     }
    }
-   return resp({historico:r.data})
+   return resp({historico:(r.data||[]).filter(x=>meu(x.beneficiario_id))})
   }
   if(modo==='obras'){
    if(!ac.configurar)return resp({error:'Sem autorização para configurar.'},403)
