@@ -8,22 +8,26 @@ const fs = require('fs')
 const BASE = process.env.BASE_URL || 'http://localhost:3100'
 const cred = JSON.parse(fs.readFileSync(process.env.CREDENCIAIS, 'utf8'))
 const SAIDA = process.env.RELATORIO || '/tmp/relatorio-e2e.json'
-const NEGADO = /sem permiss|acesso negado|n[ãa]o autorizad|n[ãa]o tem acesso|acesso restrito|sem acesso/i
+const NEGADO = /setor ou tela sem permiss|sem permiss[ãa]o para|acesso negado|n[ãa]o autorizad/i
 
-// [nome, rota, quem DEVE ter acesso]
+// MATRIZ OFICIAL aprovada pelo Francis em 15/12/2026: [nome, rota, quem DEVE ter acesso]
+// Vendedor ve so as proprias metas/comissoes; Gerente abre Configuracoes so para consulta;
+// Instalador e Restrito NAO veem a Central de Kanbans.
 const TELAS = [
   ['Inicio', '/', ['*']],
   ['Prospeccao', '/prospeccao', ['master', 'gerente', 'vendedor']],
   ['Orcamento rapido', '/orcamento-rapido', ['master', 'gerente', 'vendedor', 'orcamentista']],
-  ['Kanban', '/kanban', ['master', 'gerente', 'vendedor', 'orcamentista', 'financeiro', 'producao']],
-  ['Metas', '/crm/metas', ['master', 'gerente']],
-  ['Comissoes', '/crm/comissoes', ['master', 'gerente', 'financeiro']],
+  ['Cadastro', '/cadastro', ['master', 'gerente', 'vendedor', 'orcamentista']],
+  ['Central de Kanbans', '/kanban', ['master', 'gerente', 'vendedor', 'orcamentista', 'financeiro', 'producao']],
+  ['Metas', '/crm/metas', ['master', 'gerente', 'vendedor']],
+  ['Comissoes', '/crm/comissoes', ['master', 'gerente', 'vendedor', 'financeiro']],
   ['Contas a pagar', '/financeiro/contas-pagar', ['master', 'gerente', 'financeiro']],
   ['DRE', '/financeiro/dre', ['master', 'gerente', 'financeiro']],
   ['Producao', '/producao', ['master', 'gerente', 'producao']],
   ['Estoque', '/estoque', ['master', 'gerente', 'producao']],
-  ['Instalacao', '/instalacao', ['master', 'gerente', 'instalador']],
-  ['Configuracoes', '/configuracoes', ['master']],
+  ['Medicao final', '/medicao-final', ['master', 'gerente', 'instalador']],
+  ['Assistencias', '/assistencias', ['master', 'gerente', 'vendedor', 'instalador', 'restrito']],
+  ['Configuracoes', '/configuracoes', ['master', 'gerente']],
 ]
 
 async function entrar(page, u) {
