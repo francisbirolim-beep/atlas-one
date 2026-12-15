@@ -1,4 +1,5 @@
 'use client'
+import CampoMoeda from '@/components/CampoMoeda'
 import { FormEvent, useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
 import { CheckCircle2, ChevronDown, ChevronRight, FileText, Loader2, Pencil, Plus, RefreshCw, Trash2, X } from 'lucide-react'
@@ -294,7 +295,7 @@ export default function VendaCmvPainel({vendaId,comprasExistentes,onMudanca,onVe
   if(corrigindo!==categoria)return null
   return <form onSubmit={e=>{e.preventDefault();void revisarCusto(categoria,'corrigido')}} className="mt-2 flex flex-wrap items-end gap-3 rounded-lg border border-blue-200 bg-blue-50 p-3">
    <label className="text-xs font-semibold text-slate-700">Custo correto (R$)
-    <input required type="text" inputMode="decimal" pattern="[0-9.,]+" value={valorConferido} onChange={e=>setValorConferido(e.target.value)} placeholder="Ex.: 525,90" className="mt-1 block w-36 rounded-lg border bg-white px-3 py-2"/>
+    <CampoMoeda required formato="br" value={valorConferido} onValue={setValorConferido} placeholder="Ex.: 525,90" className="mt-1 block w-36 rounded-lg border bg-white px-3 py-2"/>
    </label>
    <label className="min-w-[220px] flex-1 text-xs font-semibold text-slate-700">O que foi corrigido? (obrigatório)
     <input required minLength={8} maxLength={500} value={justificativa} onChange={e=>setJustificativa(e.target.value)} placeholder="Ex.: W.Vetro não incluiu sobra de perfil" className="mt-1 block w-full rounded-lg border bg-white px-3 py-2"/>
@@ -343,7 +344,7 @@ export default function VendaCmvPainel({vendaId,comprasExistentes,onMudanca,onVe
    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
     <label className="text-xs font-semibold">Categoria<select required name="categoria" key={adicionar} value={categoriaNova} onChange={e=>{const categoria=e.target.value as Categoria;setCategoriaNova(categoria);setUnidadeNova(unidadePadraoCmv(categoria));setPesoCompra('')}} className="mt-1 w-full rounded-lg border bg-white p-2.5">{(adicionar==='compra'?(['perfil','acessorio','vidro','outros'] as Categoria[]):categories).map(c=><option key={c} value={c}>{labels[c]}</option>)}</select></label>
     <label className="text-xs font-semibold">Origem<select required name="origem" key={adicionar} value={origemNova} onChange={e=>{setOrigemNova(e.target.value);if(e.target.value==='compra')setUnidadeNova(unidadePadraoCmv(categoriaNova))}} className="mt-1 w-full rounded-lg border bg-white p-2.5">{adicionar==='compra'?<><option value="compra">Compra</option>{etapaNova!=='recebido'&&<option value="estoque">Material / sobra do estoque</option>}</>:<><option value="outro">Custo adicional</option><option value="servico">Serviço adicional</option></>}</select></label>
-    <label className="text-xs font-semibold">Valor total (R$)<input required name="valor" inputMode="decimal" value={valorCompra} onChange={e=>setValorCompra(e.target.value)} placeholder="Ex.: 832,00" className="mt-1 w-full rounded-lg border bg-white p-2.5"/></label>
+    <label className="text-xs font-semibold">Valor total (R$)<CampoMoeda required name="valor" formato="br" value={valorCompra} onValue={setValorCompra} placeholder="Ex.: 832,00" className="mt-1 w-full rounded-lg border bg-white p-2.5"/></label>
     <label className="text-xs font-semibold lg:col-span-2">Descrição (opcional)<input name="descricao" maxLength={500} placeholder="Ex.: compra de perfis / sobra aproveitada" className="mt-1 w-full rounded-lg border bg-white p-2.5"/></label>
     <label className="text-xs font-semibold">Data *<input required name="data" type="date" defaultValue={dataLocal()} className="mt-1 w-full rounded-lg border bg-white p-2.5"/></label>
     <label className="text-xs font-semibold">{adicionar==='compra'&&origemNova==='compra'?(etapaNova==='recebido'?'Quantidade recebida *':'Quantidade comprada *'):'Quantidade (opcional)'}<input required={adicionar==='compra'&&origemNova==='compra'} name="quantidade" type="number" min={unidadeNova==='KG'?'0.001':'1'} step={unidadeNova==='KG'?'any':'1'} value={pesoCompra} onChange={e=>setPesoCompra(e.target.value)} placeholder={adicionar==='compra'?'Ex.: 100':''} className="mt-1 w-full rounded-lg border bg-white p-2.5"/></label>
@@ -509,7 +510,7 @@ export default function VendaCmvPainel({vendaId,comprasExistentes,onMudanca,onVe
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
              <label className="text-xs font-semibold">Categoria *<select required name="categoria" defaultValue={l.categoria} className="mt-1 w-full rounded-lg border bg-white p-2.5">{categories.map(cat=><option value={cat} key={cat}>{labels[cat]}</option>)}</select></label>
              <label className="text-xs font-semibold">Origem *<select required name="origem" defaultValue={etapaEdicao==='recebido'?'compra':l.origem} key={etapaEdicao} className="mt-1 w-full rounded-lg border bg-white p-2.5"><option value="compra">Compra</option><option value="estoque">Material / sobra de estoque</option><option value="servico">Serviço</option><option value="outro">Custo adicional</option></select></label>
-             <label className="text-xs font-semibold">Valor total (R$) *<input required name="valor" inputMode="decimal" defaultValue={String(l.valor).replace('.',',')} className="mt-1 w-full rounded-lg border bg-white p-2.5"/></label>
+             <label className="text-xs font-semibold">Valor total (R$) *<CampoMoeda required name="valor" formato="br" defaultValue={l.valor} className="mt-1 w-full rounded-lg border bg-white p-2.5"/></label>
              <label className="text-xs font-semibold lg:col-span-2">Descrição (opcional)<input name="descricao" maxLength={500} defaultValue={l.descricao} className="mt-1 w-full rounded-lg border bg-white p-2.5"/></label>
              <label className="text-xs font-semibold">Data *<input required name="data" type="date" defaultValue={l.data_lancamento} className="mt-1 w-full rounded-lg border bg-white p-2.5"/></label>
              <label className="text-xs font-semibold">{etapaEdicao==='recebido'?'Quantidade recebida *':'Quantidade comprada'}<input name="quantidade" type="number" min="0.001" step="any" required={etapaEdicao==='recebido'} defaultValue={l.quantidade??''} className="mt-1 w-full rounded-lg border bg-white p-2.5"/></label>

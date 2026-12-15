@@ -1,4 +1,5 @@
 'use client'
+import CampoMoeda from '@/components/CampoMoeda'
 
 import VendaBarrasWVetro from '@/components/clientes/VendaBarrasWVetro'
 import ObraEntradasManuais from '@/components/clientes/ObraEntradasManuais'
@@ -1614,7 +1615,7 @@ export default function VendaObraCentral({clienteId,vendaId}:Props){
             </div>
             {revisoesDesconto.length>0&&<div className="mt-2 space-y-1 text-xs text-slate-700">{revisoesDesconto.slice(0,5).map(r=><p key={r.id}>Desconto registrado: {moeda(Math.max(0,Number(r.antes?.valor_venda||0)-Number(r.depois?.valor_venda||0)))} · {dataHoraBR(r.created_at)}{r.criado_por_nome?' · '+r.criado_por_nome:''} · {r.justificativa}</p>)}</div>}
             {podeDescontoGeral?<div className="mt-3 grid gap-3 sm:grid-cols-[1fr_1.3fr_auto] sm:items-end">
-              <label className="text-xs font-semibold text-slate-700">Novo desconto geral (R$)<input inputMode="decimal" value={descontoGeral} onChange={e=>setDescontoGeral(e.target.value)} placeholder="0,00" className="mt-1 w-full rounded-lg border bg-white px-3 py-2 text-sm"/></label>
+              <label className="text-xs font-semibold text-slate-700">Novo desconto geral (R$)<CampoMoeda formato="br" value={descontoGeral} onValue={setDescontoGeral} placeholder="0,00" className="mt-1 w-full rounded-lg border bg-white px-3 py-2 text-sm"/></label>
               <label className="text-xs font-semibold text-slate-700">Motivo da negociação<input value={motivoDesconto} onChange={e=>setMotivoDesconto(e.target.value)} placeholder="Ex.: desconto aprovado no fechamento" className="mt-1 w-full rounded-lg border bg-white px-3 py-2 text-sm"/></label>
               <button type="button" disabled={salvandoDesconto||numeroEntrada(descontoGeral)<=0||valorVenda-numeroEntrada(descontoGeral)<=0} onClick={aplicarDescontoGeral} className="rounded-lg bg-brand-navy px-4 py-2 text-sm font-bold text-white disabled:opacity-40">{salvandoDesconto?'Aplicando...':'Aplicar desconto'}</button>
               <p className="text-xs font-semibold text-slate-700 sm:col-span-3">Novo valor negociado: {moeda(Math.max(0,valorVenda-numeroEntrada(descontoGeral)))}. O preço original e a justificativa permanecem no histórico. A parcela em aberto é ajustada junto com a venda.</p>
@@ -2069,7 +2070,7 @@ export default function VendaObraCentral({clienteId,vendaId}:Props){
       </div>
       <div className="mt-4 grid gap-3 sm:grid-cols-2">
         <label className="text-sm">Valor recebido (total)<input readOnly value={totalRecebimentoFormas>0?totalRecebimentoFormas.toFixed(2).replace('.',','):'0,00'} className="mt-1 w-full rounded-lg border bg-slate-50 px-3 py-2 font-semibold" aria-label="Soma das formas de pagamento"/></label>
-        <label className="text-sm">Abatimento nesta baixa<input inputMode="decimal" value={recebimento.desconto} onChange={e=>setRecebimento(f=>({...f,desconto:e.target.value}))} className="mt-1 w-full rounded-lg border px-3 py-2" placeholder="0,00"/></label>
+        <label className="text-sm">Abatimento nesta baixa<CampoMoeda formato="br" value={recebimento.desconto} onValue={v=>setRecebimento(f=>({...f,desconto:v}))} className="mt-1 w-full rounded-lg border px-3 py-2" placeholder="0,00"/></label>
         <label className="text-sm sm:col-span-2">Data do recebimento<input type="date" max={dataInputLocal(new Date())} value={recebimento.data} onChange={e=>setRecebimento(f=>({...f,data:e.target.value}))} className="mt-1 w-full rounded-lg border px-3 py-2"/><span className="mt-1 block text-[11px] text-slate-400">Use a data em que o dinheiro realmente foi recebido, mesmo que esteja lançando hoje.</span></label>
       </div>
       <section className="mt-4 space-y-2" aria-label="Formas de pagamento deste recebimento">
@@ -2079,7 +2080,7 @@ export default function VendaObraCentral({clienteId,vendaId}:Props){
             <select aria-label={`Forma de pagamento ${indice+1}`} value={p.forma} onChange={e=>setRecebimento(f=>({...f,pagamentos:f.pagamentos.map((item,i)=>i===indice?{...item,forma:e.target.value,parcelas:e.target.value==='cartao_credito'?'1':''}:item)}))} className="mt-1 w-full rounded-lg border bg-white px-2 py-2 text-sm">{FORMAS_RECEBIMENTO.map(o=><option key={o.valor} value={o.valor}>{o.rotulo}</option>)}</select>
           </label>
           <label className="min-w-[118px] flex-1 text-xs font-medium text-slate-600">Valor
-            <input aria-label={`Valor da forma ${indice+1}`} inputMode="decimal" value={p.valor} onChange={e=>setRecebimento(f=>({...f,pagamentos:f.pagamentos.map((item,i)=>i===indice?{...item,valor:e.target.value}:item)}))} className="mt-1 w-full rounded-lg border bg-white px-3 py-2 text-sm" placeholder="0,00"/>
+            <CampoMoeda ariaLabel={`Valor da forma ${indice+1}`} formato="br" value={p.valor} onValue={v=>setRecebimento(f=>({...f,pagamentos:f.pagamentos.map((item,i)=>i===indice?{...item,valor:v}:item)}))} className="mt-1 w-full rounded-lg border bg-white px-3 py-2 text-sm" placeholder="0,00"/>
           </label>
           {p.forma==='cartao_credito'&&<label className="min-w-[100px] text-xs font-medium text-slate-600">Parcelas<select aria-label={`Parcelas do cartão ${indice+1}`} value={p.parcelas||'1'} onChange={e=>setRecebimento(f=>({...f,pagamentos:f.pagamentos.map((item,i)=>i===indice?{...item,parcelas:e.target.value}:item)}))} className="mt-1 w-full rounded-lg border bg-white px-2 py-2 text-sm">{Array.from({length:18},(_,i)=>i+1).map(n=><option key={n} value={n}>{n}x</option>)}</select></label>}
           <button type="button" aria-label={`Remover forma ${indice+1}`} title="Remover forma" disabled={recebimento.pagamentos.length===1} onClick={()=>setRecebimento(f=>({...f,pagamentos:f.pagamentos.filter((_,i)=>i!==indice)}))} className="rounded-lg border bg-white px-3 py-2 text-sm text-red-700 disabled:opacity-30"><Trash2 size={16}/></button>
@@ -2108,13 +2109,13 @@ export default function VendaObraCentral({clienteId,vendaId}:Props){
         <div className="space-y-2"><h3 className="text-sm font-bold">Novas formas de pagamento</h3>
           {edicaoRecebimento.pagamentos.map((p,i)=><div key={i} className="flex flex-wrap items-end gap-2 rounded-lg border bg-slate-50 p-2">
             <label className="min-w-[145px] flex-1 text-xs">Forma<select value={p.forma} onChange={e=>setEdicaoRecebimento(x=>x?{...x,pagamentos:x.pagamentos.map((f,j)=>i===j?{...f,forma:e.target.value,parcelas:e.target.value==='cartao_credito'?'1':''}:f)}:x)} className="mt-1 w-full rounded-lg border bg-white p-2 text-sm">{FORMAS_RECEBIMENTO.filter(f=>f.valor!=='cartao').map(f=><option key={f.valor} value={f.valor}>{f.rotulo}</option>)}</select></label>
-            <label className="min-w-[110px] flex-1 text-xs">Valor<input inputMode="decimal" value={p.valor} onChange={e=>setEdicaoRecebimento(x=>x?{...x,pagamentos:x.pagamentos.map((f,j)=>i===j?{...f,valor:e.target.value}:f)}:x)} className="mt-1 w-full rounded-lg border bg-white p-2 text-sm"/></label>
+            <label className="min-w-[110px] flex-1 text-xs">Valor<CampoMoeda formato="br" value={p.valor} onValue={v=>setEdicaoRecebimento(x=>x?{...x,pagamentos:x.pagamentos.map((f,j)=>i===j?{...f,valor:v}:f)}:x)} className="mt-1 w-full rounded-lg border bg-white p-2 text-sm"/></label>
             {p.forma==='cartao_credito'&&<label className="min-w-[100px] text-xs">Parcelas<select value={p.parcelas||'1'} onChange={e=>setEdicaoRecebimento(x=>x?{...x,pagamentos:x.pagamentos.map((f,j)=>i===j?{...f,parcelas:e.target.value}:f)}:x)} className="mt-1 w-full rounded-lg border bg-white p-2 text-sm">{Array.from({length:18},(_,i)=>i+1).map(n=><option key={n} value={n}>{n}x</option>)}</select></label>}
             <button type="button" title="Remover forma" aria-label="Remover forma de pagamento" disabled={edicaoRecebimento.pagamentos.length===1} onClick={()=>setEdicaoRecebimento(x=>x?{...x,pagamentos:x.pagamentos.filter((_,j)=>i!==j)}:x)} className="rounded-lg border bg-white p-2 text-red-700 disabled:opacity-40"><Trash2 size={16}/></button>
           </div>)}
           <button type="button" disabled={edicaoRecebimento.pagamentos.length>=30} onClick={()=>setEdicaoRecebimento(x=>x?{...x,pagamentos:[...x.pagamentos,{forma:'pix',valor:'',parcelas:''}]}:x)} className="inline-flex items-center gap-2 text-sm font-semibold text-blue-800 disabled:opacity-40"><Plus size={15}/>Adicionar forma</button>
         </div>
-        <label className="block text-sm">Abatimento nesta baixa<input inputMode="decimal" value={edicaoRecebimento.desconto} onChange={e=>setEdicaoRecebimento(x=>x?{...x,desconto:e.target.value}:x)} placeholder="0,00" className="mt-1 w-full rounded-lg border px-3 py-2"/></label>
+        <label className="block text-sm">Abatimento nesta baixa<CampoMoeda formato="br" value={edicaoRecebimento.desconto} onValue={v=>setEdicaoRecebimento(x=>x?{...x,desconto:v}:x)} placeholder="0,00" className="mt-1 w-full rounded-lg border px-3 py-2"/></label>
         <label className="block text-sm">Referência / comprovante<input value={edicaoRecebimento.referencia} onChange={e=>setEdicaoRecebimento(x=>x?{...x,referencia:e.target.value}:x)} className="mt-1 w-full rounded-lg border px-3 py-2"/></label>
         <label className="block text-sm">Observações<textarea rows={2} value={edicaoRecebimento.observacoes} onChange={e=>setEdicaoRecebimento(x=>x?{...x,observacoes:e.target.value}:x)} className="mt-1 w-full rounded-lg border p-3"/></label>
         <p className="text-sm font-bold">Novo total recebido: {moeda(edicaoRecebimento.pagamentos.reduce((a,p)=>a+numeroEntrada(p.valor),0))} · Abatimento: {moeda(numeroEntrada(edicaoRecebimento.desconto))}</p>

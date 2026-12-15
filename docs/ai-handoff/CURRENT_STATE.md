@@ -1,4 +1,5 @@
 ## 2026-12-15 — Atlas Academy v1
+- 15/12/2026 CampoMoeda (formato="br" emite "1234,56") em CMV da venda (valor conferido/compra/edição), central da obra (descontos e formas de pagamento) e preços do contramarco. Fora de propósito: preço unitário por Kg (precoKg, adicional R$/Kg, preco_unitario do recebimento CMV) por exigir mais de 2 casas decimais; mm e quantidades.
 - 15/12/2026 CampoMoeda também em Compras (entrada manual), Tributário (faturamento e salário) e Balcão/Caixa (preço, desconto, pagamento, saldos). Orçamentos não têm campo em reais (só mm e %). RH já tinha máscara BR. Faltam componentes de clientes/medição/previews.
 - 15/12/2026 CampoMoeda (R$ ao digitar) agora também no Financeiro (contas bancárias, contas a pagar, lançamento manual, recebimento) e Comissões (faixas). Modo controlado: value/onValue em string decimal com ponto. Faltam Orçamentos e demais telas.
 - 15/12/2026 Regra de UI: todo campo de valor em reais usa `components/CampoMoeda.tsx` (mostra R$ ao digitar, envia decimal no `name`). Aplicado em Metas (metas de valor e valor final da validação). Demais telas ainda usam input numérico (~42 arquivos), a migrar em pacote.
