@@ -27,9 +27,9 @@ async function contexto(req:NextRequest){
  const mapa:Record<string,NivelBoard>={}
  for(const q of QUADROS){
    const permitidas=(p.data||[]).filter(x=>SETORES_ACESSO[q.id].includes(x.setor_id))
-   mapa[q.id]=u.role==='master'?'administrar':permitidas.some(x=>x.nivel==='edicao')?'movimentar':permitidas.some(x=>x.nivel==='consulta')?'visualizar':'oculto'
+   mapa[q.id]=u.role==='master'?'administrar':u.role==='acesso_total'?'movimentar':permitidas.some(x=>x.nivel==='edicao')?'movimentar':permitidas.some(x=>x.nivel==='consulta')?'visualizar':'oculto'
  }
- for(const ac of a.data||[])if(u.role!=='master'&&ids.has(ac.setor))mapa[ac.setor]=ac.nivel as NivelBoard
+ for(const ac of a.data||[])if(u.role!=='master'&&u.role!=='acesso_total'&&ids.has(ac.setor))mapa[ac.setor]=ac.nivel as NivelBoard
  return {u,mapa,responsaveis:(a.data||[]).filter(x=>x.responsavel).map(x=>x.setor)}
 }
 async function verificaVenda(empresa:string,id:string){
