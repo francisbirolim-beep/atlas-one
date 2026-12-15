@@ -6,10 +6,10 @@ on:
   workflow_dispatch:
     inputs:
       acao:
-        description: "subir = cria branch, copia a ESTRUTURA (sem dados) da producao e semeia dados ficticios; popular = so refaz usuarios/dados ficticios; desligar = apaga o branch"
+        description: "subir = cria branch, copia a ESTRUTURA (sem dados) da producao e semeia dados ficticios; popular = so refaz usuarios/dados ficticios; testar = popular + build do Atlas apontando para o branch + E2E Playwright dos 8 perfis; desligar = apaga o branch"
         type: choice
         default: subir
-        options: [subir, popular, desligar]
+        options: [subir, popular, testar, desligar]
 
 permissions:
   contents: read
@@ -124,6 +124,44 @@ jobs:
           set -euo pipefail
           set -a; . /tmp/branch.env; set +a
           PROD_REF="$PROD_REF" node scripts/homologacao/seed.mjs /tmp/credenciais-homologacao.json
+
+      - name: Instalar dependencias do app (testes E2E)
+        if: ${{ inputs.acao == 'testar' }}
+        run: npm install --no-audit --no-fund
+
+      - name: Build do Atlas apontando para o branch de homologacao
+        if: ${{ inputs.acao == 'testar' }}
+        env:
+          NODE_OPTIONS: --max-old-space-size=6144
+        run: |
+          set -euo pipefail
+          set -a; . /tmp/branch.env; set +a
+          export NEXT_PUBLIC_SUPABASE_URL="$SUPABASE_URL"
+          export NEXT_PUBLIC_SUPABASE_ANON_KEY="${SUPABASE_ANON_KEY:-$SUPABASE_PUBLISHABLE_KEY}"
+          export SUPABASE_SECRET_KEY="$SUPABASE_SERVICE_ROLE_KEY"
+          export SUPABASE_SERVICE_ROLE_KEY
+          export ANTHROPIC_API_KEY=homologacao-sem-ia OLLAMA_DEFAULT_MODEL=llama3.1
+          npm run build
+
+      - name: E2E Playwright - 8 perfis (login, telas, permissoes, celular 390px)
+        if: ${{ inputs.acao == 'testar' }}
+        run: |
+          set -euo pipefail
+          npx -y playwright@1.49.1 install --with-deps chromium
+          mkdir -p pw-tmp && (cd pw-tmp && npm init -y >/dev/null && npm i --no-audit --no-fund playwright@1.49.1 >/dev/null)
+          set -a; . /tmp/branch.env; set +a
+          export NEXT_PUBLIC_SUPABASE_URL="$SUPABASE_URL" NEXT_PUBLIC_SUPABASE_ANON_KEY="${SUPABASE_ANON_KEY:-$SUPABASE_PUBLISHABLE_KEY}" SUPABASE_SECRET_KEY="$SUPABASE_SERVICE_ROLE_KEY"
+          npx next start -p 3100 > /tmp/next.log 2>&1 &
+          npx -y wait-on http://localhost:3100/login --timeout 90000
+          NODE_PATH="$PWD/pw-tmp/node_modules" BASE_URL=http://localhost:3100 CREDENCIAIS=/tmp/credenciais-homologacao.json RELATORIO=/tmp/relatorio-e2e.json node scripts/homologacao/e2e-perfis.cjs
+
+      - name: Relatorio E2E (artefato)
+        if: ${{ always() && inputs.acao == 'testar' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: relatorio-e2e-homologacao
+          path: /tmp/relatorio-e2e.json
+          retention-days: 7
 
       - name: Credenciais (artefato privado, 1 dia)
         if: ${{ inputs.acao != 'desligar' }}
