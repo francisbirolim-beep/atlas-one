@@ -88,6 +88,16 @@ jobs:
           # Pooler (IPv4): o host direto do branch e so IPv6 e nao alcanca o runner.
           TARGET="${POSTGRES_URL:-$POSTGRES_URL_NON_POOLING}"
           psql "$TARGET" -X -Atc "select 1" >/dev/null || { echo "ERRO: sem conexao com o branch"; exit 1; }
+          case "$TARGET" in *"$PROD_REF"*) echo "ERRO: destino e a producao. Abortado."; exit 1;; esac
+          # Branch descartavel: limpa o schema public (o branch nasce com 1 tabela parcial de migration antiga) e cria papeis ausentes.
+          psql "$TARGET" -X -v ON_ERROR_STOP=1 <<'SQL'
+          drop schema public cascade;
+          create schema public;
+          grant usage on schema public to postgres, anon, authenticated, service_role;
+          do $$ begin
+            if not exists (select 1 from pg_roles where rolname = 'atlas_schema_reader') then create role atlas_schema_reader nologin; end if;
+          end $$;
+          SQL
           psql "$TARGET" -X -v ON_ERROR_STOP=0 -f /tmp/schema.sql > /tmp/restore.log 2>&1 || true
           echo "Erros no restore: $(grep -c ERROR /tmp/restore.log || true)"
           grep ERROR /tmp/restore.log | sort | uniq -c | sort -rn | head -15 || true
