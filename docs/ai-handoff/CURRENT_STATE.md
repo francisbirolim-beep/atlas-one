@@ -1,3 +1,4 @@
+- 15/12/2026: Kanban › Orçamento › Cliente e local da obra: botão "Compartilhar localização" ao lado de "Abrir rota no mapa". Celular: menu de compartilhar do aparelho; computador: copia a mensagem e abre o WhatsApp Web. Mensagem com obra, cliente, endereço e o mesmo link de rota (lib/enderecoObra.ts › mensagemCompartilharLocalizacao). Sem banco. Teste: scripts/test-kanban-compartilhar-localizacao-20261215.cjs.
 ## 2026-12-15 — Atlas Academy v1
 - 15/12/2026 Regra de UI: todo campo de valor em reais usa `components/CampoMoeda.tsx` (mostra R$ ao digitar, envia decimal no `name`). Aplicado em Metas (metas de valor e valor final da validação). Demais telas ainda usam input numérico (~42 arquivos), a migrar em pacote.
 

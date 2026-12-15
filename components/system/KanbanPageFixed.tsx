@@ -6,7 +6,7 @@ import { ehEmAndamento, nomeEtapa } from '@/lib/wvetroEtapaComercial'
 
 import { useState, useEffect, useRef } from 'react'
 import { useRouter } from 'next/navigation'
-import { ArrowLeft, Plus, Pencil, Trash2, X, Phone, MapPin, Camera, FileText, User, Building2, Clock, Play, Paperclip, MessageCircle, CheckCircle2, Search, Wrench, RefreshCw, Loader2, ShieldCheck } from 'lucide-react'
+import { ArrowLeft, Plus, Pencil, Trash2, X, Phone, MapPin, Camera, FileText, User, Building2, Clock, Play, Paperclip, MessageCircle, CheckCircle2, Search, Wrench, RefreshCw, Loader2, ShieldCheck, Share2 } from 'lucide-react'
 import Link from 'next/link'
 import { supabase } from '@/lib/supabase'
 import { listarTipologias } from '@/lib/tipologias'
@@ -29,7 +29,7 @@ import { prepararRascunhoWVetro } from '@/lib/wvetroRascunhoOrcamento'
 import LeituraTrenaIA from '@/components/system/LeituraTrenaIA'
 import WhatsAppOrcamentoNotas from '@/components/system/WhatsAppOrcamentoNotas'
 import ParceirosNegociacao from '@/components/orcamento/ParceirosNegociacao'
-import { linkRotaObra, localizacaoRegistradaNaObra, enderecoCompletoObra } from '@/lib/enderecoObra'
+import { linkRotaObra, localizacaoRegistradaNaObra, enderecoCompletoObra, mensagemCompartilharLocalizacao } from '@/lib/enderecoObra'
 
 type ClienteTrocaOpcao = {
   id: string
@@ -371,6 +371,7 @@ const [buscandoBairro, setBuscandoBairro] = useState(false)
 const [salvandoBairro, setSalvandoBairro] = useState(false)
 const [bairroSugerido, setBairroSugerido] = useState<{obraId: string; bairro: string} | null>(null)
 const [avisoBairro, setAvisoBairro] = useState('')
+const [avisoCompartilhar, setAvisoCompartilhar] = useState('')
 const [carregando, setCarregando] = useState(true)
 const [cardSelecionado, setCardSelecionado] = useState<OrcamentoRapido | null>(null)
 const [editando, setEditando] = useState<OrcamentoRapido | null>(null)
@@ -974,6 +975,29 @@ if (ok) {
 setColunas(prev => prev.filter(c => c.id !== col.id))
 setCards(prev => prev.map(c => (c.coluna_id === col.id ? { ...c, coluna_id: destino.id } : c)))
 }
+}
+
+// Envia a rota da obra (ex.: para o instalador). No celular abre o menu de
+// compartilhar do aparelho (WhatsApp, SMS...); no computador abre o WhatsApp Web
+// e também copia a mensagem. Não altera nenhum dado.
+async function compartilharLocalizacaoObra(obra: ObraKanbanLocal, cliente: string) {
+  const endereco = obra.endereco ? enderecoCompletoObra(obra) : null
+  const link = linkRotaObra({ coordenadas: localizacaoRegistradaNaObra(obra.observacoes), endereco })
+  if (!link) return
+  const texto = mensagemCompartilharLocalizacao({ obra: obra.nome, cliente, endereco, link })
+  setAvisoCompartilhar('')
+  if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
+    try {
+      await navigator.share({ title: `Localização da obra ${obra.nome || ''}`.trim(), text: texto })
+      return
+    } catch (e) {
+      if ((e as Error)?.name === 'AbortError') return
+    }
+  }
+  let copiado = false
+  try { await navigator.clipboard.writeText(texto); copiado = true } catch {}
+  window.open(`https://wa.me/?text=${encodeURIComponent(texto)}`, '_blank', 'noopener,noreferrer')
+  setAvisoCompartilhar(copiado ? 'Localização copiada. Abrimos o WhatsApp para você escolher o contato.' : 'Abrimos o WhatsApp para você escolher o contato.')
 }
 
 // Somente consulta sob demanda; a decisão de salvar o bairro é do usuário.
@@ -2518,6 +2542,12 @@ className="flex-shrink-0 w-[86vw] max-w-72 snap-start h-12 flex items-center jus
         <a href={linkRotaObra({coordenadas:localizacaoRegistradaNaObra(obrasPorId[cardSelecionado.obra_id].observacoes),endereco:obrasPorId[cardSelecionado.obra_id].endereco ? enderecoCompletoObra(obrasPorId[cardSelecionado.obra_id]) : null})!} target="_blank" rel="noopener noreferrer"
           className="mt-2 inline-flex items-center gap-1.5 rounded-lg border border-blue-200 bg-white px-3 py-2 text-xs font-bold text-blue-700"><MapPin size={14}/> Abrir rota no mapa</a>
       )}
+      {linkRotaObra({coordenadas:localizacaoRegistradaNaObra(obrasPorId[cardSelecionado.obra_id].observacoes),endereco:obrasPorId[cardSelecionado.obra_id].endereco ? enderecoCompletoObra(obrasPorId[cardSelecionado.obra_id]) : null}) && (
+        <button type="button" data-compartilhar-localizacao="true"
+          onClick={()=>void compartilharLocalizacaoObra(obrasPorId[cardSelecionado.obra_id!], cardSelecionado.cliente_nome)}
+          className="ml-2 mt-2 inline-flex items-center gap-1.5 rounded-lg border border-blue-200 bg-white px-3 py-2 text-xs font-bold text-blue-700"><Share2 size={14}/> Compartilhar localização</button>
+      )}
+      {avisoCompartilhar && <p role="status" className="text-xs text-emerald-700">{avisoCompartilhar}</p>}
       <Link href={`/obras/${cardSelecionado.obra_id}`} className="ml-2 inline-flex text-xs font-semibold text-blue-700 underline">Ver obra</Link>
     </div>
   ) : cardSelecionado.obra_id ? <p className="mt-2 text-xs text-slate-500">{statusLocais === 'carregando' ? 'Consultando o endereço da obra...' : statusLocais === 'erro' ? 'Não foi possível consultar o endereço. Você pode abrir a obra pelo Cliente 360.' : 'Obra vinculada indisponível para consulta.'}</p>

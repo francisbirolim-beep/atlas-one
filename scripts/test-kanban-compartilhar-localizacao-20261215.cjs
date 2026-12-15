@@ -1,0 +1,6 @@
+const assert=require('assert'),fs=require('fs'),path=require('path')
+const kanban=fs.readFileSync(path.join(__dirname,'../components/system/KanbanPageFixed.tsx'),'utf8')
+const lib=fs.readFileSync(path.join(__dirname,'../lib/enderecoObra.ts'),'utf8')
+for(const t of ['data-compartilhar-localizacao','Compartilhar localização','compartilharLocalizacaoObra','navigator.share','https://wa.me/?text=','Abrir rota no mapa','Ver obra','Abrir Cliente 360']) assert.ok(kanban.includes(t),'Ausente no Kanban: '+t)
+for(const t of ['export function mensagemCompartilharLocalizacao','Rota no mapa: ']) assert.ok(lib.includes(t),'Ausente na lib: '+t)
+console.log('OK compartilhar localização')
