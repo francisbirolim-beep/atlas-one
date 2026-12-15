@@ -2277,6 +2277,48 @@ export async function enviarMidiaWhatsApp(
   return { queued: true, mensagemId: mensagem.id }
 }
 
+// Envio de PDF de relatório: usa a conversa existente do número (de qualquer atendente) sem assumir,
+// sem zerar não lidas e sem alterar status ou responsável. Só o Master chama.
+export async function enviarRelatorioWhatsApp(
+  usuario: UsuarioTenant,
+  dados: { canalId: string; telefone: string; nome?: string | null; mediaPath: string; fileName: string; tamanho: number; legenda?: string | null },
+) {
+  if (usuario.role !== 'master') throw new Error('Acesso negado.')
+  const telefone = normalizarTelefone(dados.telefone)
+  const jid = `${telefone}@s.whatsapp.net`
+  const mediaPath = String(dados.mediaPath || '')
+  if (!mediaPath.startsWith(`${usuario.empresa_id}/saida/`)) throw new Error('Arquivo de mídia inválido para esta empresa.')
+  const { mime, bytes } = validarArquivoMidia('application/pdf', dados.tamanho)
+  const { data: canal } = await supabaseAdmin.from('atendimento_whatsapp_canais')
+    .select('id,gateway_status,ativo').eq('id', dados.canalId).eq('empresa_id', usuario.empresa_id).eq('ativo', true).maybeSingle()
+  if (!canal || canal.gateway_status !== 'connected') throw new Error('O número WhatsApp do Atlas não está conectado.')
+  const { data: bloqueio } = await supabaseAdmin.from('atendimento_whatsapp_bloqueios').select('id')
+    .eq('empresa_id', usuario.empresa_id).eq('canal_id', dados.canalId).eq('chat_jid', jid).eq('ativo', true).maybeSingle()
+  if (bloqueio) throw new Error('Este contato está bloqueado neste WhatsApp.')
+
+  const { data: existente } = await supabaseAdmin.from('atendimento_conversas').select('*')
+    .eq('empresa_id', usuario.empresa_id).eq('canal', 'whatsapp').eq('whatsapp_canal_id', dados.canalId)
+    .eq('whatsapp_chat_jid', jid).order('created_at', { ascending: false }).limit(1).maybeSingle()
+  const conversa = (existente || await iniciarConversaWhatsApp(usuario, { canalId: dados.canalId, tipo: 'contato', jid, telefone, nome: dados.nome })) as AtendimentoConversa
+
+  const nome = nomeArquivoSeguro(dados.fileName || 'relatorio.pdf')
+  const legenda = String(dados.legenda || '').trim()
+  const agora = new Date().toISOString()
+  const sessao = await garantirSessao(conversa)
+  const payload = { transporte: 'qr_gateway', status: 'pendente', chatTipo: 'contato', chatJid: null, fileName: nome, mediaSize: bytes, mediaPath, mimeType: mime, ptt: false }
+  const { data: mensagem, error: erroMsg } = await supabaseAdmin.from('atendimento_mensagens').insert({
+    empresa_id: usuario.empresa_id, conversa_id: conversa.id, sessao_id: sessao?.id || null, direcao: 'saida', tipo: atlasTipoMensagem('document'),
+    texto: `📎 ${nome}`, media_url: mediaPath, mime_type: mime, usuario_id: usuario.id, usuario_nome: usuario.nome, provider_timestamp: agora, payload,
+  }).select('id').single()
+  if (erroMsg) throw erroMsg
+  const { error: erroFila } = await supabaseAdmin.from('atendimento_fila_saida').insert({
+    empresa_id: usuario.empresa_id, conversa_id: conversa.id, mensagem_id: mensagem.id, telefone: conversa.telefone, tipo: 'document',
+    texto: legenda || null, payload, status: 'pendente', whatsapp_canal_id: dados.canalId,
+  })
+  if (erroFila) throw erroFila
+  return { queued: true, mensagemId: mensagem.id }
+}
+
 export async function enviarTextoWhatsApp(
   conversaId: string,
   texto: string,

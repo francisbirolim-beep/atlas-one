@@ -2,7 +2,7 @@ import { supabaseAdmin as db } from '@/lib/supabaseAdmin'
 import type { UsuarioTenant } from '@/lib/tenantServer'
 import { painelMetas, periodoMeta, relatorioGeralMetas, type AtorMetas, type IndicadorMeta } from '@/lib/metasComerciais'
 import { consultarDadosMetas, conversaoEmpresa, lerMetaGeral, repositorioMetasSupabase } from '@/lib/metasSupabase'
-import { enviarMidiaWhatsApp, iniciarConversaWhatsApp, normalizarTelefone } from '@/lib/whatsappServer'
+import { enviarRelatorioWhatsApp, normalizarTelefone } from '@/lib/whatsappServer'
 import { agoraSP, executarAgendaMetas, periodoRelatorio } from '@/lib/metasRelatoriosServer'
 import { relatorioPeriodo } from '@/lib/metasPeriodo'
 import { mesNome, pdfGerencial, pdfIndividual, pdfPeriodo, periodoCurto, type ItemMeta, type LinhaPeriodo } from '@/lib/metasPdf'
@@ -98,13 +98,12 @@ export async function enviarPdfsParaMaster(u: UsuarioTenant) {
   if (canal.error || (canal.data || []).length !== 1) throw Error('É preciso exatamente um número WhatsApp conectado.')
   if (normalizarTelefone(canal.data![0].numero_declarado as string) === telefone) throw Error('O número conectado do Atlas é o mesmo do seu WhatsApp; não dá para enviar para si mesmo.')
   const pdfs = await gerarPdfsMetas(u.empresa_id)
-  const conversa = await iniciarConversaWhatsApp(u, { canalId: canal.data![0].id as string, tipo: 'contato', jid: `${telefone}@s.whatsapp.net`, telefone, nome: me.data?.nome || u.nome })
   let enviados = 0
   for (const p of pdfs) {
     const caminho = `${u.empresa_id}/saida/${new Date().toISOString().slice(0, 7)}/metas/${crypto.randomUUID()}-${p.arquivo}`
     const up = await db.storage.from(BUCKET).upload(caminho, p.bytes, { contentType: 'application/pdf', upsert: false })
     if (up.error) throw Error('Não foi possível preparar o PDF.')
-    await enviarMidiaWhatsApp((conversa as { id: string }).id, { mediaPath: caminho, mimeType: 'application/pdf', fileName: p.arquivo, tamanho: p.bytes.length, legenda: p.tipo === 'gerencial' ? 'Relatório gerencial de metas' : `Metas · ${p.nome}` }, u)
+    await enviarRelatorioWhatsApp(u, { canalId: canal.data![0].id as string, telefone, nome: me.data?.nome || u.nome, mediaPath: caminho, fileName: p.arquivo, tamanho: p.bytes.length, legenda: p.tipo === 'gerencial' ? 'Relatório gerencial de metas' : `Metas · ${p.nome}` })
     enviados++
   }
   return { enviados }
@@ -119,11 +118,10 @@ async function enviarPdfParaUsuario(ator: UsuarioTenant, canalId: string, destin
   }
   const telefone = normalizarTelefone(d.data?.whatsapp)
   if (d.error || telefone.length < 12) throw Error('Destinatário sem WhatsApp cadastrado')
-  const conversa = await iniciarConversaWhatsApp(ator, { canalId, tipo: 'contato', jid: `${telefone}@s.whatsapp.net`, telefone, nome: d.data?.nome || undefined })
   const caminho = `${ator.empresa_id}/saida/${new Date().toISOString().slice(0, 7)}/metas/${crypto.randomUUID()}-${p.arquivo}`
   const up = await db.storage.from(BUCKET).upload(caminho, p.bytes, { contentType: 'application/pdf', upsert: false })
   if (up.error) throw Error('Falha ao preparar o PDF')
-  await enviarMidiaWhatsApp((conversa as { id: string }).id, { mediaPath: caminho, mimeType: 'application/pdf', fileName: p.arquivo, tamanho: p.bytes.length, legenda: p.tipo === 'gerencial' ? 'Relatório gerencial de metas' : `Suas metas · ${p.nome}` }, ator)
+  await enviarRelatorioWhatsApp(ator, { canalId, telefone, nome: d.data?.nome, mediaPath: caminho, fileName: p.arquivo, tamanho: p.bytes.length, legenda: p.tipo === 'gerencial' ? 'Relatório gerencial de metas' : `Suas metas · ${p.nome}` })
 }
 
 // Teste: envia o relatório gerencial a um destinatário avulso, pelo canal principal conectado, em nome do Master.
