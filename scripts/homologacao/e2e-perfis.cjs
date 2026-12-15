@@ -1,0 +1,81 @@
+#!/usr/bin/env node
+// E2E de homologacao: entra como cada perfil de teste (login real contra o branch Supabase FICTICIO),
+// abre as telas principais e registra o resultado (URL final, mensagem de acesso negado, erros de JS/rede).
+// Uso: BASE_URL=http://localhost:3100 CREDENCIAIS=/tmp/credenciais-homologacao.json RELATORIO=/tmp/relatorio-e2e.json node e2e-perfis.cjs
+const { chromium } = require('playwright')
+const fs = require('fs')
+
+const BASE = process.env.BASE_URL || 'http://localhost:3100'
+const cred = JSON.parse(fs.readFileSync(process.env.CREDENCIAIS, 'utf8'))
+const SAIDA = process.env.RELATORIO || '/tmp/relatorio-e2e.json'
+const NEGADO = /sem permiss|acesso negado|n[ãa]o autorizad|n[ãa]o tem acesso|acesso restrito|sem acesso/i
+
+// [nome, rota, quem DEVE ter acesso]
+const TELAS = [
+  ['Inicio', '/', ['*']],
+  ['Prospeccao', '/prospeccao', ['master', 'gerente', 'vendedor']],
+  ['Orcamento rapido', '/orcamento-rapido', ['master', 'gerente', 'vendedor', 'orcamentista']],
+  ['Kanban', '/kanban', ['master', 'gerente', 'vendedor', 'orcamentista', 'financeiro', 'producao']],
+  ['Metas', '/crm/metas', ['master', 'gerente']],
+  ['Comissoes', '/crm/comissoes', ['master', 'gerente', 'financeiro']],
+  ['Contas a pagar', '/financeiro/contas-pagar', ['master', 'gerente', 'financeiro']],
+  ['DRE', '/financeiro/dre', ['master', 'gerente', 'financeiro']],
+  ['Producao', '/producao', ['master', 'gerente', 'producao']],
+  ['Estoque', '/estoque', ['master', 'gerente', 'producao']],
+  ['Instalacao', '/instalacao', ['master', 'gerente', 'instalador']],
+  ['Configuracoes', '/configuracoes', ['master']],
+]
+
+async function entrar(page, u) {
+  await page.goto(BASE + '/login', { waitUntil: 'domcontentloaded' })
+  await page.locator('input[placeholder="Usuário ou e-mail"]').first().fill(u.email)
+  await page.locator('input[type="password"]').first().fill(u.senha)
+  await page.locator('button[type="submit"]').first().click()
+  await page.waitForURL(url => !url.pathname.startsWith('/login'), { timeout: 30000 })
+}
+
+;(async () => {
+  const browser = await chromium.launch({ args: ['--no-sandbox'] })
+  const rel = []
+  let falhas = 0
+  for (const u of cred.usuarios) {
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } }) // celular
+    const page = await ctx.newPage()
+    const erros = []
+    page.on('pageerror', e => erros.push('js: ' + String(e).slice(0, 140)))
+    let logou = true
+    try { await entrar(page, u) } catch (e) { logou = false; erros.push('login: ' + String(e).slice(0, 140)) }
+    const item = { perfil: u.perfil, logou, telas: [] }
+    if (!logou) falhas++
+    else {
+      for (const [nome, rota, quem] of TELAS) {
+        const antes = erros.length
+        let r = { nome, rota, ok: true }
+        try {
+          await page.goto(BASE + rota, { waitUntil: 'domcontentloaded', timeout: 45000 })
+          await page.waitForTimeout(2500)
+          const url = new URL(page.url())
+          const texto = (await page.locator('body').innerText()).slice(0, 4000)
+          const negado = NEGADO.test(texto) || url.pathname !== rota
+          const deveter = quem.includes('*') || quem.includes(u.perfil)
+          const overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 2)
+          r = { nome, rota, urlFinal: url.pathname, negado, deveter, overflowHorizontal: overflow, vazia: texto.trim().length < 20, errosJs: erros.length - antes }
+          r.ok = (deveter ? !negado : negado) && !r.vazia && !r.errosJs
+        } catch (e) { r.ok = false; r.erro = String(e).slice(0, 140) }
+        if (!r.ok) falhas++
+        item.telas.push(r)
+      }
+    }
+    item.errosGerais = erros.slice(0, 10)
+    rel.push(item)
+    await ctx.close()
+  }
+  await browser.close()
+  fs.writeFileSync(SAIDA, JSON.stringify({ geradoEm: new Date().toISOString(), falhas, rel }, null, 2))
+  for (const p of rel) {
+    const ruins = p.telas.filter(t => !t.ok)
+    console.log(`${p.perfil.padEnd(13)} login=${p.logou ? 'ok' : 'FALHOU'} telas ok=${p.telas.length - ruins.length}/${p.telas.length}` + (ruins.length ? ' | divergencias: ' + ruins.map(t => `${t.nome}(${t.erro ? 'erro' : t.deveter ? 'bloqueada' : 'liberada indevidamente'}${t.errosJs ? '+js' : ''}${t.vazia ? '+vazia' : ''})`).join(', ') : ''))
+  }
+  console.log('Total de divergencias:', falhas)
+  process.exit(0) // descoberta: relatorio nao quebra o job ainda
+})()
