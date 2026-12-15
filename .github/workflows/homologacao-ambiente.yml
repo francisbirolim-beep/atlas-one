@@ -53,7 +53,7 @@ jobs:
             echo "Branch ja existe; reaproveitando."
           else
             # O branch nasce com as migrations antigas falhando (estrutura base fora de supabase/migrations); a estrutura vem do dump abaixo.
-            supabase branches create "$BRANCH_NAME" --project-ref "$PROD_REF" || true
+            supabase branches create "$BRANCH_NAME" --project-ref "$PROD_REF" --yes
             sleep 60
           fi
 
