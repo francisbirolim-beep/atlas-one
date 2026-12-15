@@ -1,4 +1,5 @@
 'use client'
+import CampoMoeda from '@/components/CampoMoeda'
 import { useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import { tokenAtual, usuarioAtual } from '@/lib/auth'
@@ -62,7 +63,7 @@ export default function Tributario() {
       <Link href="/contabilidade/simulador" className="text-sm text-blue-700 underline">Simulador manual do contador</Link></header>
     <section className="grid gap-3 rounded-xl border bg-white p-4 sm:grid-cols-2 lg:grid-cols-4">
       <label className="text-sm">Competência<input type="month" className={campo} value={mes} onChange={e => setMes(e.target.value)} /></label>
-      <label className="text-sm">Simular faturamento do mês (R$)<input inputMode="decimal" placeholder="vazio = DRE real" className={campo} value={simular} onChange={e => setSimular(e.target.value)} /></label>
+      <label className="text-sm">Simular faturamento do mês (R$)<CampoMoeda placeholder="vazio = DRE real" className={campo} value={simular} onValue={setSimular} /></label>
       <div className="text-sm"><p>Receita do cenário</p><strong>{moeda(base.receita)}</strong></div>
       <div className="text-sm"><p>Tributos hoje no DRE</p><strong>{moeda(dre.tributosPagos)}</strong></div>
     </section>
@@ -83,7 +84,7 @@ export default function Tributario() {
       {rfb && <p className="text-xs">Fonte CBS/IBS: calculadora oficial da Receita Federal (CBS {moeda(rfb.cbs)} · IBS {moeda(rfb.ibs)} · créditos {moeda(rfb.creditoCbs + rfb.creditoIbs)}). IRPJ, CSLL, INSS e Lucro Real: tabelas próprias.</p>}
       {msg.map(m => <p key={m} role="status" className="text-sm text-amber-800">{m}</p>)}</section>
     <section className="space-y-2 rounded-xl border bg-white p-4"><h2 className="font-bold">Custo do colaborador por regime</h2>
-      <label className="block text-sm sm:max-w-xs">Salário bruto (R$)<input inputMode="decimal" className={campo} value={salario} onChange={e => setSalario(e.target.value)} /></label>
+      <label className="block text-sm sm:max-w-xs">Salário bruto (R$)<CampoMoeda className={campo} value={salario} onValue={setSalario} /></label>
       <div className="grid gap-3 sm:grid-cols-3 text-sm"><div className="rounded border p-3"><p>Simples (sem INSS patronal)</p><strong>{moeda(col.totalSimples)}</strong></div>
         <div className="rounded border p-3"><p>Lucro Presumido / Real</p><strong>{moeda(col.totalRegular)}</strong></div>
         <div className="rounded border p-3"><p>Diferença por colaborador</p><strong>{moeda(col.diferenca)} (+{col.difPct.toFixed(1)}%)</strong></div></div>
