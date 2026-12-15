@@ -1,4 +1,5 @@
 ## 2026-12-15 — Atlas Academy v1
+- 15/12/2026 Regra de UI: todo campo de valor em reais usa `components/CampoMoeda.tsx` (mostra R$ ao digitar, envia decimal no `name`). Aplicado em Metas (metas de valor e valor final da validação). Demais telas ainda usam input numérico (~42 arquivos), a migrar em pacote.
 
 - Nova tela /academy (menu › Academy) com trilhas por setor (Comercial, Financeiro, RH, Estoque e Compras, Produção) e processos passo a passo (passos com responsável e decisão Sim/Não), link de vídeo, PDF gerado no navegador (jsPDF) e "Marcar como aprendido".
 - Tabelas academy_setores, academy_processos, academy_progresso (migration 20261215110000, aditiva). RLS: master/acesso_total veem tudo e editam (só master exclui); funcionário vê publicados; "Restrito ao setor" só para quem é do setor (setor principal ou permissão nos setores do Atlas ligados à trilha, função private.academy_usuario_no_setor). Auditoria em atlas_auditoria.
