@@ -1,4 +1,5 @@
 'use client'
+import CampoMoeda from '@/components/CampoMoeda'
 
 import { useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
@@ -210,7 +211,7 @@ export default function RecebimentoPorParcelasPage() {
                 <p className="mt-1 text-xs text-slate-500">Vence {dataBR(conta.vencimento)} · {conta.obra_id && obraPorId[conta.obra_id] ? obraPorId[conta.obra_id] : 'Sem obra'} · saldo {moeda(valorSaldo)}</p>
               </button>
               <div><label htmlFor={`valor-recebido-${conta.id}`} className="text-[11px] font-bold uppercase text-slate-500">Valor recebido</label>
-                <input id={`valor-recebido-${conta.id}`} disabled={!marcada} value={selecionadas[conta.id] ?? ''} onChange={e => setSelecionadas(s => ({ ...s, [conta.id]: e.target.value }))} inputMode="decimal" aria-label={`Valor recebido da parcela ${conta.documento||conta.id}`} className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-right font-semibold disabled:bg-slate-100"/>
+                <CampoMoeda disabled={!marcada} value={selecionadas[conta.id] ?? ''} onValue={v => setSelecionadas(s => ({ ...s, [conta.id]: v }))} ariaLabel={`Valor recebido da parcela ${conta.documento||conta.id}`} className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-right font-semibold disabled:bg-slate-100"/>
                 <div className="mt-2 flex gap-1"><button type="button" disabled={salvando} onClick={()=>setSelecionadas(s=>({...s,[conta.id]:valorSaldo.toFixed(2).replace('.',',')}))} className="rounded-md border bg-white px-2 py-1 text-[11px] font-bold">Receber tudo</button><button type="button" disabled={salvando} onClick={()=>receberParcial(conta)} className="rounded-md border bg-white px-2 py-1 text-[11px] font-bold">Receber parcial</button></div>
                 {marcada && <p className="mt-1 text-[11px] font-semibold text-slate-600">Saldo após: {moeda(Math.max(0,valorSaldo-(Number(String(selecionadas[conta.id]||'0').replace(',','.'))||0)))}</p>}
               </div>

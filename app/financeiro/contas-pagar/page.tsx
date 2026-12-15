@@ -1,4 +1,5 @@
 'use client'
+import CampoMoeda from '@/components/CampoMoeda'
 
 import { useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
@@ -156,7 +157,7 @@ export default function ContasPagarPage(){
       ['valorEntregue','Valor entregue ao fornecedor'],
       ['valorTroco','Valor troco recebido'],
     ] as Array<[keyof FormPagamento,string]>).map(([campo,rotulo])=><label key={campo} className="text-sm font-semibold text-slate-700">{rotulo}
-      <input type="number" inputMode="decimal" min="0" step="0.01" value={formPagamento[campo]} onChange={e=>alterarCampo(campo,e.target.value)} className={campoDinheiro}/>
+      <CampoMoeda value={formPagamento[campo]} onValue={v=>alterarCampo(campo,v)} className={campoDinheiro}/>
     </label>)}
    </div>
    {calculoPagamento && <div className="mt-4 space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm">
