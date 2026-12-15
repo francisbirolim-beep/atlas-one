@@ -1,4 +1,5 @@
 'use client'
+import CampoMoeda from '@/components/CampoMoeda'
 
 import { useCallback, useEffect, useState } from 'react'
 import Link from 'next/link'
@@ -99,7 +100,7 @@ export default function MetasReal() {
       {acesso?.gestor && <form key={frequencia + painel.periodo.inicio + (l.configuracao?.revisao ?? 0)} className="mt-3" onSubmit={e => { e.preventDefault(); salvar(l, new FormData(e.currentTarget)) }}>
         <h3 className="text-sm font-semibold">Definir metas (vazio = sem meta)</h3>
         <div className="my-2 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-5">{chaves.map(k => <label key={k} className="grid gap-1 text-sm">{rotulos[k]}{moeda(k) ? ' (R$)' : ''}
-          <input className="rounded border p-2" name={k} type="number" inputMode={moeda(k) ? 'decimal' : 'numeric'} min="0" step={moeda(k) ? '0.01' : '1'} defaultValue={l.configuracao?.alvos[k] === undefined ? '' : l.configuracao.alvos[k]! / (moeda(k) ? 100 : 1)} /></label>)}</div>
+          {moeda(k) ? <CampoMoeda name={k} defaultValue={l.configuracao?.alvos[k] === undefined ? '' : l.configuracao.alvos[k]! / (moeda(k) ? 100 : 1)} /> : <input className="rounded border p-2" name={k} type="number" inputMode="numeric" min="0" step="1" defaultValue={l.configuracao?.alvos[k] === undefined ? '' : l.configuracao.alvos[k]! / (moeda(k) ? 100 : 1)} />}</label>)}</div>
         <button className="min-h-11 rounded-lg bg-teal-700 px-4 py-2 font-semibold text-white">Salvar meta</button>
       </form>}
     </section>)}
@@ -212,7 +213,7 @@ function MetaGeral({ chamar, frequencia, referencia }: { chamar: (u: string, i?:
     <p className="mt-1 text-sm font-semibold">Taxa de conversão financeira ({frequencia === 'mensal' ? 'mês' : 'semana'}): {g.conversao?.percentual == null ? 'sem orçamentos no período' : g.conversao.percentual.toFixed(1).replace('.', ',') + '%'}</p>
     <form key={frequencia + g.inicio + g.revisao} className="mt-3" onSubmit={e => { e.preventDefault(); salvar(new FormData(e.currentTarget)) }}>
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-5">{chaves.map(k => <label key={k} className="grid gap-1 text-sm">{rotulos[k]}{moeda(k) ? ' (R$)' : ''}
-        <input className="rounded border p-2" name={k} type="number" inputMode={moeda(k) ? 'decimal' : 'numeric'} min="0" step={moeda(k) ? '0.01' : '1'} defaultValue={g.alvos[k] === undefined ? '' : g.alvos[k]! / (moeda(k) ? 100 : 1)} /></label>)}</div>
+        {moeda(k) ? <CampoMoeda name={k} defaultValue={g.alvos[k] === undefined ? '' : g.alvos[k]! / (moeda(k) ? 100 : 1)} /> : <input className="rounded border p-2" name={k} type="number" inputMode="numeric" min="0" step="1" defaultValue={g.alvos[k] === undefined ? '' : g.alvos[k]! / (moeda(k) ? 100 : 1)} />}</label>)}</div>
       <button className="mt-3 min-h-11 rounded-lg bg-teal-700 px-4 py-2 font-semibold text-white">Salvar meta geral</button>
       {aviso && <span className="ml-3 text-sm">{aviso}</span>}
     </form>
@@ -287,7 +288,7 @@ function ValidacaoVendas({ chamar, onMudou }: { chamar: (u: string, i?: RequestI
       <p className="text-sm font-semibold">Venda {v.numero ?? '—'} · {v.cliente || 'cliente não informado'} · {v.data.split('-').reverse().join('/')} {v.validacao && <span className="ml-1 rounded bg-emerald-100 px-2 text-emerald-800">validada (rev. {v.validacao.revisao})</span>}</p>
       <p className="text-xs text-slate-600">Valor confirmado na venda: {(v.valorConfirmado / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</p>
       <div className="mt-2 flex flex-wrap items-end gap-2">
-        <label className="grid gap-1 text-sm">Valor final (R$)<input name="valor" type="number" inputMode="decimal" min="0" step="0.01" required defaultValue={((v.validacao?.valorCentavos ?? v.valorConfirmado) / 100).toFixed(2)} className="min-h-11 rounded border p-2" /></label>
+        <label className="grid gap-1 text-sm">Valor final (R$)<CampoMoeda name="valor" required defaultValue={((v.validacao?.valorCentavos ?? v.valorConfirmado) / 100).toFixed(2)} className="min-h-11 rounded border p-2" /></label>
         <label className="grid gap-1 text-sm">Vendedor<select name="vendedor" required defaultValue={v.validacao?.vendedorId || ''} className="min-h-11 rounded border p-2"><option value="" disabled>Escolha…</option>{d.usuarios.map(u => <option key={u.id} value={u.id}>{u.nome}</option>)}</select></label>
         <button className="min-h-11 rounded-lg bg-teal-700 px-4 py-2 font-semibold text-white">{v.validacao ? 'Corrigir' : 'Validar'}</button>
       </div></form>)}</div>
