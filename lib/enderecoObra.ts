@@ -36,6 +36,17 @@ export function linkRotaObra(dados: { coordenadas?: string | null; endereco?: st
   return destino ? `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(destino)}` : null
 }
 
+// Mensagem para enviar a localização da obra a outra pessoa (ex.: instalador).
+// Usa o mesmo link de rota do botão "Abrir rota no mapa".
+export function mensagemCompartilharLocalizacao(dados: { obra?: string | null; cliente?: string | null; endereco?: string | null; link: string }): string {
+  return [
+    dados.obra?.trim() ? `Obra: ${dados.obra.trim()}` : '',
+    dados.cliente?.trim() ? `Cliente: ${dados.cliente.trim()}` : '',
+    dados.endereco?.trim() ? `Endereço: ${dados.endereco.trim()}` : '',
+    `Rota no mapa: ${dados.link}`,
+  ].filter(Boolean).join('\n')
+}
+
 // Conserva observações livres. Rejeições são registradas como feedback, mas
 // NUNCA viram ponto de navegação válido sem a confirmação humana.
 export function registrarFeedbackLocalizacao(

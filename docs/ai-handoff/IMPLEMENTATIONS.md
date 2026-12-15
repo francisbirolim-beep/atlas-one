@@ -1,3 +1,4 @@
+- 15/12/2026: Kanban › Orçamento › Cliente e local da obra: botão "Compartilhar localização" ao lado de "Abrir rota no mapa". Celular: menu de compartilhar do aparelho; computador: copia a mensagem e abre o WhatsApp Web. Mensagem com obra, cliente, endereço e o mesmo link de rota (lib/enderecoObra.ts › mensagemCompartilharLocalizacao). Sem banco. Teste: scripts/test-kanban-compartilhar-localizacao-20261215.cjs.
 - 15/12/2026: Atlas Academy v1 (/academy, tabelas academy_*, migration 20261215110000_atlas_academy_v1).
 - 13/12/2026: Perfil Acesso total (gerente, sem excluir) + historico de alteracoes por setor (/historico). Ver docs/ai-handoff/ACESSO_TOTAL.md.
 
