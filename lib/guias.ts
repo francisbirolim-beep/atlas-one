@@ -86,6 +86,7 @@ export const GUIAS: Guia[] = [
   { href: '/financeiro/inadimplencia', label: 'Inadimplência', icon: BarChart3, grupo: 'Financeiro' },
   { href: '/financeiro/contas-pagar', label: 'Contas a pagar', icon: WalletCards, grupo: 'Financeiro' },
   { href: '/financeiro/contas-receber', label: 'Contas a receber', icon: WalletCards, grupo: 'Financeiro' },
+  { href: '/financeiro/cheques', label: 'Cheques e boletos', icon: WalletCards, grupo: 'Financeiro' },
 
   // Documentação por setor: links adicionais, sem alterar RH nem rotas operacionais.
   { href: '/processos?area=organograma-geral', label: 'Organograma Geral', icon: Building2, grupo: 'Processos', masterOnly: true },

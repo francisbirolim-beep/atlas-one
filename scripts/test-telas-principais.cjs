@@ -21,6 +21,7 @@ const TELAS = [
   ['Comissões', '/crm/comissoes'],
   ['Contas a pagar', '/financeiro/contas-pagar'],
   ['Fluxo de caixa', '/financeiro/fluxo-caixa'],
+  ['Cheques', '/financeiro/cheques'],
   ['DRE', '/financeiro/dre'],
   ['Histórico de alterações', '/historico'],
 ]
