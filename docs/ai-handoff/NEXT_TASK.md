@@ -1,3 +1,10 @@
+## 2026-12-16 — Clone W.Vetro: próximos passos
+
+1. Master rodar "Aprender todas" e revisar as tipologias com menor acerto (pontos de fixação: parafusos, buchas, chumbadores e botões seguem espaçamento ainda não descoberto; Basculante e Maxim-Ar mais fracos; claraboia depende de opções).
+2. Validar preços (hoje sugeridos pelo custo W.Vetro). Depois: preço do perfil por kg natural + beneficiamento por cor.
+3. Orçamento pelo Atlas usando o clone: escolher tipologia, perguntas guiadas pelas opções (reforço interno/externo, fechadura ou fecho concha etc.), listas de perfis/acessórios com código, descrição e foto, valores validados e impressão para o cliente.
+4. Revisão diária já ativa (cron 00:30 UTC, /api/engenharia/clone-wvetro/diario, histórico em clone_wvetro_execucoes; botão "Revisar agora"). Usar o histórico para atacar as tipologias com menor acerto. Depois do vendido: conferência da tipologia, lista de corte, compra e produção em lote; entrada de NF no estoque (perfil por kg) e baixa na separação.
+
 ## 2026-12-15 — Atlas Academy: próximos passos
 
 1. Master revisar e publicar os 2 processos de exemplo do Comercial; cadastrar os processos dos outros setores.

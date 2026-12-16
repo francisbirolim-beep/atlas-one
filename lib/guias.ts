@@ -67,6 +67,8 @@ export const GUIAS: Guia[] = [
   { href: '/producao/separacao', label: 'Separação de Materiais', icon: PackageCheck, grupo: 'Produção' },
 
   { href: '/engenharia', label: 'Engenharia', icon: Landmark, grupo: 'Engenharia' },
+  // Clone W.Vetro (rascunho): fórmulas aprendidas dos orçamentos W.Vetro. Master e gerente.
+  { href: '/engenharia/clone-wvetro', label: 'Clone W.Vetro', icon: Ruler, grupo: 'Engenharia', gerenteOnly: true },
 
   { href: '/compras', label: 'Pedido de compra', icon: ShoppingCart, grupo: 'Compras' },
   { href: '/compras/notas', label: 'Notas fiscais', icon: ReceiptText, grupo: 'Compras' },

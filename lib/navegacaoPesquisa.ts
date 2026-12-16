@@ -85,6 +85,7 @@ export const ATALHOS_PESQUISA_ATLAS: AtalhoPesquisaAtlas[] = [
   { href:'/engenharia/editor-tecnico', label:'Editor técnico', grupo:'Engenharia', descricao:'Editar regras e receitas técnicas', palavras:'engenharia editor tecnico receita tipologia perfil corte regra' },
   { href:'/engenharia/editor-acessorios', label:'Editor de acessórios', grupo:'Engenharia', descricao:'Editar regras de acessórios', palavras:'engenharia editor acessorio acessórios regra receita componente' },
   { href:'/engenharia/receitas', label:'Receitas técnicas', grupo:'Engenharia', descricao:'Receitas e composições por tipologia', palavras:'engenharia receita receitas tipologia composição composicao perfil acessorio vidro' },
+  { href:'/engenharia/clone-wvetro', label:'Clone W.Vetro', grupo:'Engenharia', descricao:'Fórmulas aprendidas do W.Vetro e comparação', palavras:'clone wvetro w.vetro formula corte comparar orçamento tipologia preço' },
   { href:'/engenharia/historico-tipologias', label:'Histórico de tipologias', grupo:'Engenharia', descricao:'Histórico e alterações técnicas', palavras:'engenharia historico tipologia alteração versão receita' },
 
   { href:'/producao/plano-corte', label:'Plano de corte', grupo:'Produção', descricao:'Otimização e plano de corte', palavras:'produção producao plano corte barra perfil otimização otimizacao sobra' },
