@@ -1,6 +1,6 @@
 // Teste do clone W.Vetro com dados fictícios: aprende fórmulas conhecidas e confere cálculo e comparação.
 import assert from 'node:assert/strict'
-import { aprender, calcularItem, comparar, linhasWvetro, opcoesDoItem, descreverMedida, type Amostra } from '../lib/cloneWvetro'
+import { aprender, calcularItem, comparar, linhasWvetro, opcoesDoItem, opcaoModulos, descreverMedida, descreverQuantidade, type Amostra } from '../lib/cloneWvetro'
 
 const medidas = [[800, 1000], [1000, 1200], [1200, 1000], [1500, 1100], [1600, 1200], [2000, 1000], [1100, 600], [1300, 1400]]
 const amostras: Amostra[] = medidas.map(([L, H], i) => {
@@ -60,4 +60,52 @@ const alterado = structuredClone(amostras[1])
 ;(alterado.composicao.perfis![0] as any).Medida = '0.900'
 const cmp = comparar(calcularItem(r.componentes, alterado.largura, alterado.altura, new Set()), linhasWvetro(alterado.composicao, 1))
 assert.equal(cmp.find(l => l.codigo === 'SU001')?.situacao, 'diferente')
-console.log('OK clone W.Vetro: fórmulas, opções, preço sugerido, cálculo e comparação')
+
+// Tipologia fictícia orçada com 1, 2 ou 3 módulos: folha = L ÷ módulos, fixação em degraus, conexão de medida fixa.
+const degrau = (mm: number, passo: number, folga: number) => Math.ceil((mm - folga) / passo)
+const fixacao = (L: number, H: number) => 2 * (degrau(L, 400, 200) + degrau(H, 400, 200))
+const desvioFolha: Record<number, number> = { 1: -50, 2: -33, 3: -27 }
+const modular: Amostra[] = ([
+  [600, 600, 1], [700, 500, 1], [800, 1250, 1], [900, 900, 1], [1050, 700, 1], [1300, 1650, 1], [1600, 800, 1],
+  [1000, 600, 2], [1200, 1300, 2], [1800, 900, 2], [2100, 500, 2], [2400, 1700, 2],
+  [2000, 600, 3], [2700, 1100, 3], [3000, 800, 3],
+] as const).map(([L, H, n], i) => ({
+  itemId: 'mod-' + i, largura: L, altura: H, quantidade: 1,
+  composicao: {
+    perfis: [
+      { Codigo: 'XX097', Nome: 'TRAVESSA FOLHA', Posicao: 'L', Corte: '45/45', Medida: String((L / n + desvioFolha[n]) / 1000), Qtde: String(2 * n), CustoVlr: '10' },
+      { Codigo: 'XX006', Nome: 'CONEXAO', Posicao: '', Corte: '90/90', Medida: '0.022', Qtde: '4', CustoVlr: '1' },
+    ],
+    vidros: [{ Codigo: 'VIDRO', Posicao: '1', Largura: L / n + desvioFolha[n] - 60, Altura: H - 108, Qtde: String(n), CustoVlr: '50' }],
+    acessorios: [
+      { Codigo: 'XPAR', Nome: 'PARAFUSO FIXACAO', Qtde: String(fixacao(L, H)), CustoVlr: '1' },
+      { Codigo: 'XGUA', Nome: 'GUARNICAO DO VIDRO', Qtde: String((2 * L + 2 * n * H) / 1000), CustoVlr: '1' },
+    ],
+  },
+}))
+const m = aprender(modular)
+const pm = (cod: string) => m.componentes.find(c => c.codigo === cod)!
+assert.deepEqual(m.acerto, { perfil: 100, vidro: 100, acessorio: 100 })
+assert.deepEqual(pm('XX097').regra.modulos?.vistos, [1, 2, 3])
+assert.equal(pm('XX097').regra.medida?.porModulo, true)
+assert.equal(descreverMedida(pm('XX006').regra.medida), '22 fixo')
+assert.equal(pm('XPAR').regra.quantidade.tipo, 'degraus')
+assert.match(descreverQuantidade(pm('XPAR').regra.quantidade), /^2 un a cada 400 mm da largura e da altura/)
+for (const a of modular) {
+  const c = comparar(calcularItem(m.componentes, a.largura, a.altura, opcoesDoItem(m.componentes, a.composicao, 1)), linhasWvetro(a.composicao, 1))
+  assert.ok(c.every(l => l.situacao === 'igual'), a.itemId + ': ' + JSON.stringify(c.filter(l => l.situacao !== 'igual')))
+}
+// Medida nova: a mesma largura com 1 ou 2 módulos muda folha, vidro e guarnição, mas não a fixação.
+const um = calcularItem(m.componentes, 1500, 1000, new Set([opcaoModulos(1)]))
+const dois = calcularItem(m.componentes, 1500, 1000, new Set([opcaoModulos(2)]))
+const linha = (ls: typeof um, cod: string) => ls.find(l => l.codigo === cod)!
+assert.deepEqual([linha(um, 'XX097').quantidade, linha(um, 'XX097').medida], [2, 1450])
+assert.deepEqual([linha(dois, 'XX097').quantidade, linha(dois, 'XX097').medida], [4, 717])
+assert.deepEqual([linha(um, 'XGUA').quantidade, linha(dois, 'XGUA').quantidade], [5, 7])
+assert.equal(linha(um, 'XPAR').quantidade, linha(dois, 'XPAR').quantidade)
+assert.equal(linha(um, 'XPAR').quantidade, fixacao(1500, 1000))
+// Sem informar, vale o nº de módulos mais comum.
+assert.deepEqual(calcularItem(m.componentes, 1500, 1000), um)
+// Regra gravada antes desta versão (sem módulos) continua calculando igual.
+assert.equal(r.componentes.some(c => c.regra.modulos), false)
+console.log('OK clone W.Vetro: módulos, fixação em degraus, medida fixa, fórmulas, opções, preço sugerido, cálculo e comparação')

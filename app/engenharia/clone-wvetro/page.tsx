@@ -6,7 +6,7 @@ import { supabase } from '@/lib/supabase'
 import { usuarioAtual } from '@/lib/auth'
 import { temAcessoTotal } from '@/lib/perfilAcesso'
 import ImagemProdutoTecnico from '@/components/engenharia/ImagemProdutoTecnico'
-import { descreverMedida, descreverQuantidade, type LinhaCalculada, type LinhaComparacao, type Regra } from '@/lib/cloneWvetro'
+import { descreverMedida, descreverQuantidade, modulosDe, opcaoModulos, type LinhaCalculada, type LinhaComparacao, type Regra } from '@/lib/cloneWvetro'
 
 type Tipologia = { id: string; wvetro_codigo: string; nome: string; linha: string; amostras: number; acerto_perfis: number | null; acerto_vidros: number | null; acerto_acessorios: number | null; status: string; aprendido_em: string | null }
 type Disponivel = { codigo: string; nome: string; linha: string; itens: number }
@@ -85,7 +85,7 @@ export default function CloneWvetroPage() {
   }, [carregarLista])
 
   async function abrir(id: string) {
-    setErro(''); setComparacao(null); setSimulacao(null); setDetalhe(null); setAba('teste')
+    setErro(''); setComparacao(null); setSimulacao(null); setSimOpcoes(new Set()); setDetalhe(null); setAba('teste')
     setAprendendo('abrir:' + id)
     try { const d = await api('/api/engenharia/clone-wvetro/' + id); setDetalhe(d); setSimOpcoes(new Set()) }
     catch (e) { setErro(e instanceof Error ? e.message : 'Erro ao abrir') }
@@ -142,6 +142,7 @@ export default function CloneWvetroPage() {
   }
 
   const opcoes = useMemo(() => (detalhe?.componentes || []).filter(c => c.regra.opcao && c.regra.opcao === c.chave), [detalhe])
+  const modulos = useMemo(() => detalhe?.componentes.find(c => c.regra.modulos)?.regra.modulos, [detalhe])
   const naoAprendidas = useMemo(() => {
     const feitas = new Set(tipologias.map(t => t.wvetro_codigo))
     return disponiveis.filter(d => !feitas.has(d.codigo))
@@ -310,6 +311,9 @@ export default function CloneWvetroPage() {
         <div className="flex flex-wrap items-end gap-2">
           <label className="text-xs font-semibold text-slate-600">Largura (mm)<input inputMode="numeric" value={simL} onChange={e => setSimL(e.target.value.replace(/\D/g, ''))} className="mt-1 block w-28 rounded-lg border border-slate-300 px-2 py-2 text-sm" /></label>
           <label className="text-xs font-semibold text-slate-600">Altura (mm)<input inputMode="numeric" value={simH} onChange={e => setSimH(e.target.value.replace(/\D/g, ''))} className="mt-1 block w-28 rounded-lg border border-slate-300 px-2 py-2 text-sm" /></label>
+          {modulos && <label className="text-xs font-semibold text-slate-600">Módulos<select value={modulosDe(detalhe.componentes, simOpcoes)} onChange={e => setSimOpcoes(new Set([...simOpcoes].filter(o => !o.startsWith('modulos:')).concat(opcaoModulos(Number(e.target.value)))))} className="mt-1 block min-h-[40px] w-24 rounded-lg border border-slate-300 px-2 py-2 text-sm">
+            {modulos.vistos.map(m => <option key={m} value={m}>{m}</option>)}
+          </select></label>}
           <button type="button" onClick={() => void simular()} className="min-h-[40px] rounded-lg bg-slate-900 px-3 py-2 text-sm font-semibold text-white">Calcular</button>
         </div>
         {opcoes.length > 0 && <fieldset className="flex flex-wrap gap-3 text-sm"><legend className="mb-1 text-xs font-semibold text-slate-600">Opções</legend>
