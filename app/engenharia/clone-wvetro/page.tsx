@@ -10,6 +10,7 @@ import { descreverMedida, descreverQuantidade, type LinhaCalculada, type LinhaCo
 
 type Tipologia = { id: string; wvetro_codigo: string; nome: string; linha: string; amostras: number; acerto_perfis: number | null; acerto_vidros: number | null; acerto_acessorios: number | null; status: string; aprendido_em: string | null }
 type Disponivel = { codigo: string; nome: string; linha: string; itens: number }
+type Execucao = { id: string; origem: string; tipologias: number; itens: number; itens_perfeitos: number; pecas_iguais: number; pecas_total: number; acerto_perfis: number | null; acerto_vidros: number | null; acerto_acessorios: number | null; created_at: string }
 type Componente = { id: string; categoria: 'perfil' | 'vidro' | 'acessorio'; chave: string; codigo: string; nome: string; posicao: string; corte: string; regra: Regra; presenca: number; amostras: number; acertos: number; preco_sugerido: number | null; preco_unidade: string; preco_validado: number | null; preco_status: string }
 type ItemTeste = { itemId: string; orcamentoId: string | null; largura: number; altura: number; igual: number; diferente: number; so_wvetro: number; so_atlas: number; perfeito: boolean; origem: string }
 type Detalhe = { tipologia: Tipologia; componentes: Componente[]; produtos: Record<string, { id: string; foto_url: string | null; nome: string }>; teste: { total: Record<string, number>; itens: ItemTeste[]; itensPerfeitos: number; itensTotal: number } }
@@ -53,6 +54,7 @@ export default function CloneWvetroPage() {
   const [tipologias, setTipologias] = useState<Tipologia[]>([])
   const [disponiveis, setDisponiveis] = useState<Disponivel[]>([])
   const [minAmostras, setMinAmostras] = useState(3)
+  const [execucoes, setExecucoes] = useState<Execucao[]>([])
   const [aprendendo, setAprendendo] = useState<string | null>(null)
   const [detalhe, setDetalhe] = useState<Detalhe | null>(null)
   const [aba, setAba] = useState<'formulas' | 'teste' | 'simular'>('teste')
@@ -69,7 +71,7 @@ export default function CloneWvetroPage() {
     setErro('')
     try {
       const j = await api('/api/engenharia/clone-wvetro')
-      setTipologias(j.tipologias); setDisponiveis(j.disponiveis); setMinAmostras(j.minAmostras)
+      setTipologias(j.tipologias); setDisponiveis(j.disponiveis); setMinAmostras(j.minAmostras); setExecucoes(j.execucoes || [])
     } catch (e) { setErro(e instanceof Error ? e.message : 'Erro ao carregar') }
   }, [])
 
@@ -98,6 +100,16 @@ export default function CloneWvetroPage() {
       if (codigo && j.id) await abrir(j.id)
       else setAviso(`Fórmulas aprendidas em ${j.feitas} de ${j.total} tipologias.${j.feitas < j.total ? ' Clique de novo para continuar as restantes.' : ''}`)
     } catch (e) { setErro(e instanceof Error ? e.message : 'Erro ao aprender') }
+    finally { setAprendendo(null) }
+  }
+
+  async function revisarAgora() {
+    setErro(''); setAviso(''); setAprendendo('revisar')
+    try {
+      const j = await api('/api/engenharia/clone-wvetro', { method: 'POST', body: JSON.stringify({ revisar: true }) })
+      await carregarLista()
+      setAviso(`Revisão feita em ${j.tipologias} de ${j.disponiveis} tipologias: ${j.itens_perfeitos} de ${j.itens} itens batem em todas as peças.`)
+    } catch (e) { setErro(e instanceof Error ? e.message : 'Erro na revisão') }
     finally { setAprendendo(null) }
   }
 
@@ -149,6 +161,31 @@ export default function CloneWvetroPage() {
     {aviso && <p role="status" className="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800">{aviso}</p>}
 
     {!detalhe && <>
+      <section className="space-y-2 rounded-xl border border-slate-200 bg-white p-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="font-semibold text-slate-800">Evolução até 100%</h2>
+            <p className="text-xs text-slate-500">Todo dia, depois da atualização do W.Vetro, o Atlas reaprende as tipologias em rascunho com os orçamentos novos e compara tudo de novo.</p>
+          </div>
+          {master && <button type="button" disabled={!!aprendendo} onClick={() => void revisarAgora()} className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-slate-300 px-3 py-2 text-sm font-semibold disabled:opacity-50">
+            {aprendendo === 'revisar' ? <Loader2 size={16} className="animate-spin" /> : <RefreshCw size={16} />} Revisar agora
+          </button>}
+        </div>
+        {!execucoes.length ? <p className="text-sm text-slate-500">Nenhuma revisão ainda.</p> :
+          <div className="overflow-x-auto"><table className="w-full min-w-[520px] text-xs">
+            <thead className="text-left text-slate-500"><tr><th className="p-1.5">Quando</th><th className="p-1.5">Tipologias</th><th className="p-1.5">Itens 100% iguais</th><th className="p-1.5">Peças iguais</th><th className="p-1.5">Perfis</th><th className="p-1.5">Vidros</th><th className="p-1.5">Acessórios</th></tr></thead>
+            <tbody className="divide-y">{execucoes.slice(0, 10).map(e => <tr key={e.id}>
+              <td className="p-1.5">{new Date(e.created_at).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}{e.origem === 'manual' ? ' (manual)' : ''}</td>
+              <td className="p-1.5">{e.tipologias}</td>
+              <td className="p-1.5 font-semibold">{e.itens_perfeitos}/{e.itens} ({e.itens ? Math.round(100 * e.itens_perfeitos / e.itens) : 0}%)</td>
+              <td className="p-1.5">{e.pecas_total ? Math.round(1000 * e.pecas_iguais / e.pecas_total) / 10 : 0}%</td>
+              <td className={'p-1.5 font-semibold ' + corAcerto(e.acerto_perfis)}>{pct(e.acerto_perfis)}</td>
+              <td className={'p-1.5 font-semibold ' + corAcerto(e.acerto_vidros)}>{pct(e.acerto_vidros)}</td>
+              <td className={'p-1.5 font-semibold ' + corAcerto(e.acerto_acessorios)}>{pct(e.acerto_acessorios)}</td>
+            </tr>)}</tbody>
+          </table></div>}
+      </section>
+
       <section className="space-y-2">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="font-semibold text-slate-800">Tipologias aprendidas ({tipologias.length})</h2>

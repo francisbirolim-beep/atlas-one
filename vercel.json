@@ -23,6 +23,10 @@
     {
       "path": "/api/tributario/diario",
       "schedule": "10 9 * * *"
+    },
+    {
+      "path": "/api/engenharia/clone-wvetro/diario",
+      "schedule": "30 0 * * *"
     }
   ],
   "git": {

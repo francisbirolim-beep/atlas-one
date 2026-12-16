@@ -150,3 +150,47 @@ export async function validarPreco(empresaId: string, usuarioId: string, compone
   if (error) throw error
   return !!data
 }
+
+// Revisão diária ("especialista"): reaprende as tipologias em rascunho com os orçamentos novos,
+// testa todas nos itens já orçados no W.Vetro e guarda o histórico para acompanhar a evolução.
+// Tipologias validadas não são reaprendidas, só testadas. Limite de tempo para caber no cron.
+export async function revisaoDiaria(empresaId: string, origem: 'diaria' | 'manual' = 'diaria', limiteMs = 240_000) {
+  const inicio = Date.now()
+  const disponiveis = (await listarDisponiveis(empresaId)).filter(d => d.itens >= MIN_AMOSTRAS)
+  const detalhes: { codigo: string; itens: number; perfeitos: number; iguais: number; total: number }[] = []
+  const soma = { itens: 0, perfeitos: 0, iguais: 0, total: 0 }
+  for (const d of disponiveis) {
+    if (Date.now() - inicio > limiteMs) break
+    const res = await aprenderTipologia(empresaId, d.codigo)
+    if (!res.id) continue
+    const t = await carregarTipologia(empresaId, res.id)
+    if (!t) continue
+    const amostras = await carregarAmostras(empresaId, d.codigo)
+    const teste = testarTodas(t.componentes, amostras)
+    const total = teste.total.igual + teste.total.diferente + teste.total.so_wvetro + teste.total.so_atlas
+    detalhes.push({ codigo: d.codigo, itens: teste.itensTotal, perfeitos: teste.itensPerfeitos, iguais: teste.total.igual, total })
+    soma.itens += teste.itensTotal; soma.perfeitos += teste.itensPerfeitos; soma.iguais += teste.total.igual; soma.total += total
+  }
+  const tipologias = await listarTipologias(empresaId)
+  const media = (k: 'acerto_perfis' | 'acerto_vidros' | 'acerto_acessorios') => {
+    const v = tipologias.map(t => t[k]).filter((x): x is number => typeof x === 'number')
+    return v.length ? Math.round((v.reduce((a, b) => a + Number(b), 0) / v.length) * 10) / 10 : null
+  }
+  const registro = {
+    empresa_id: empresaId, origem, tipologias: detalhes.length, itens: soma.itens, itens_perfeitos: soma.perfeitos,
+    pecas_iguais: soma.iguais, pecas_total: soma.total,
+    acerto_perfis: media('acerto_perfis'), acerto_vidros: media('acerto_vidros'), acerto_acessorios: media('acerto_acessorios'),
+    detalhes: detalhes.sort((a, b) => a.iguais / (a.total || 1) - b.iguais / (b.total || 1)).slice(0, 200),
+  }
+  const { error } = await supabaseAdmin.from('clone_wvetro_execucoes').insert(registro)
+  if (error) throw error
+  return { ...registro, detalhes: undefined, disponiveis: disponiveis.length }
+}
+
+export async function ultimasExecucoes(empresaId: string, limite = 30) {
+  const { data, error } = await supabaseAdmin.from('clone_wvetro_execucoes')
+    .select('id,origem,tipologias,itens,itens_perfeitos,pecas_iguais,pecas_total,acerto_perfis,acerto_vidros,acerto_acessorios,created_at')
+    .eq('empresa_id', empresaId).order('created_at', { ascending: false }).limit(limite)
+  if (error) throw error
+  return data || []
+}
