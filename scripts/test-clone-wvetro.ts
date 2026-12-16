@@ -109,3 +109,12 @@ assert.deepEqual(calcularItem(m.componentes, 1500, 1000), um)
 // Regra gravada antes desta versão (sem módulos) continua calculando igual.
 assert.equal(r.componentes.some(c => c.regra.modulos), false)
 console.log('OK clone W.Vetro: módulos, fixação em degraus, medida fixa, fórmulas, opções, preço sugerido, cálculo e comparação')
+
+// Plano de corte: 2 janelas, marco 1370 mm (2 por janela), barra de 6000 mm → cabem 4 em 1 barra.
+import { planoDeCorte } from '../lib/cloneWvetroPlano'
+const planoT = planoDeCorte([{ categoria: 'perfil', codigo: 'SU001', nome: 'MARCO', quantidade: 2, medida: 1370, chave: 'k' }], { SU001: { id: 'p1', tamanho_barra_mm: 6000 } }, 2, 0, 0)
+assert.equal(planoT.barrasNovas, 1)
+assert.equal(planoT.barras[0].sobra_mm, 6000 - 4 * 1370)
+const planoP = planoDeCorte([{ categoria: 'perfil', codigo: 'SU999', nome: 'X', quantidade: 1, medida: 1000, chave: 'k2' }], {}, 1, 0, 0)
+assert.deepEqual(planoP.barraPendente, ['SU999'])
+console.log('OK plano de corte do clone')

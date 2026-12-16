@@ -94,11 +94,11 @@ export async function carregarTipologia(empresaId: string, id: string) {
   const componentes = (comps || []) as ComponenteClone[]
   // Imagem: produto do cadastro por código exato, na mesma empresa (regra de imagens de perfis/acessórios).
   const codigos = [...new Set(componentes.map(c => c.codigo).filter(c => c && c !== 'VIDRO'))]
-  const produtos: Record<string, { id: string; foto_url: string | null; nome: string }> = {}
+  const produtos: Record<string, { id: string; foto_url: string | null; nome: string; tamanho_barra_mm: number | null }> = {}
   for (let i = 0; i < codigos.length; i += 150) {
-    const { data } = await supabaseAdmin.from('produtos').select('id,codigo,foto_url,nome')
+    const { data } = await supabaseAdmin.from('produtos').select('id,codigo,foto_url,nome,tamanho_barra_mm')
       .eq('empresa_id', empresaId).in('codigo', codigos.slice(i, i + 150))
-    for (const p of data || []) if (!produtos[p.codigo] || (!produtos[p.codigo].foto_url && p.foto_url)) produtos[p.codigo] = { id: p.id, foto_url: p.foto_url, nome: p.nome }
+    for (const p of data || []) if (!produtos[p.codigo] || (!produtos[p.codigo].foto_url && p.foto_url)) produtos[p.codigo] = { id: p.id, foto_url: p.foto_url, nome: p.nome, tamanho_barra_mm: p.tamanho_barra_mm ? Number(p.tamanho_barra_mm) : null }
   }
   return { tipologia: tip as TipologiaClone, componentes, produtos }
 }
@@ -194,3 +194,5 @@ export async function ultimasExecucoes(empresaId: string, limite = 30) {
   if (error) throw error
   return data || []
 }
+
+export { planoDeCorte, BARRA_PADRAO_MM } from '@/lib/cloneWvetroPlano'
