@@ -1,3 +1,9 @@
+## 2026-12-16 — Cheques no recebimento: próximos passos
+
+1. Testar no celular um recebimento real com dinheiro + cheques e fotos; conferir Caixa (movimento por forma) e Fluxo de Caixa (previsto na data do cheque).
+2. Levar os dados do cheque para a central da venda (VendaObraCentral) e para o recibo impresso.
+3. Avisar no painel os cheques que já podem ser depositados.
+
 ## 2026-12-16 — Clone W.Vetro: depois de módulos e degraus
 
 1. Próximas com mais peças erradas: RIP-REVP-01 (ripado), *SUCB-PC2-01-EF, *SUCB-PC3-01EF, *SUCB-PC4-02-EF e CLR-VD-01.

@@ -49,7 +49,8 @@
     "test:ia-relatorios": "node scripts/test-ia-relatorios-permissoes.cjs",
     "test:wvetro-validacao-item": "node scripts/test-wvetro-validacao-item.cjs",
     "test:wvetro-valor-venda": "node scripts/test-wvetro-valor-venda.cjs",
-    "test:wvetro-em-andamento": "node scripts/test-wvetro-em-andamento-kanban.cjs"
+    "test:wvetro-em-andamento": "node scripts/test-wvetro-em-andamento-kanban.cjs",
+    "test:financeiro-cheques": "npx -y tsx scripts/test-financeiro-cheques.ts"
   },
   "dependencies": {
     "@neondatabase/serverless": "^1.0.2",

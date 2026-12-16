@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { supabaseAdmin } from '@/lib/supabaseAdmin'
 import { autenticarCompras } from '@/lib/comprasServer'
 import { usuarioPodeAcaoServer } from '@/lib/acessoUsuarioServer'
+import { normalizarFormasServidor } from '@/lib/financeiroCheques'
 
 export const dynamic='force-dynamic'
 export const runtime='nodejs'
@@ -52,10 +53,16 @@ export async function POST(req:NextRequest){
  if(!pCaixa&&!pFinanceiro&&!pVendas)return bad('Sem permissão para registrar recebimentos.',403)
  try{
   const b=await req.json()
-  const clienteId=txt(b.clienteId,40),data=txt(b.dataRecebimento,10),forma=txt(b.forma,40)
+  const clienteId=txt(b.clienteId,40),data=txt(b.dataRecebimento,10)
   const origemCaixa=b.origem==='caixa'
   if(!uuid.test(clienteId)||!valido(data))return bad('Cliente ou data inválidos.')
-  if(!['pix','dinheiro','boleto','cartao','cartao_debito','cartao_credito','transferencia','cheque','outro','outros'].includes(forma))return bad('Forma de pagamento inválida.')
+  // Várias formas (ex.: dinheiro + cheques) seguem pela RPC composta; uma forma só
+  // continua exatamente no caminho já homologado.
+  const composto=Array.isArray(b.formas)?normalizarFormasServidor(b.formas):null
+  if(composto?.erro)return bad(composto.erro)
+  const usarComposto=!!composto&&(composto.formas.length>1||composto.formas.some(f=>f.forma==='cheque'))
+  const forma=usarComposto?'multiplo':composto?.formas.length===1?composto.formas[0].forma:txt(b.forma,40)
+  if(!usarComposto&&!['pix','dinheiro','boleto','cartao','cartao_debito','cartao_credito','transferencia','cheque','outro','outros'].includes(forma))return bad('Forma de pagamento inválida.')
   const aloc=Array.isArray(b.alocacoes)?b.alocacoes:[]
   if(aloc.length<1||aloc.length>100)return bad('Selecione de 1 a 100 parcelas.')
   const mapa=new Map<string,number>()
@@ -66,6 +73,8 @@ export async function POST(req:NextRequest){
   }
   const total=[...mapa.values()].reduce((s,v)=>s+v,0)
   if(total<=0||total>100_000_000_00)return bad('Valor recebido fora do limite permitido.')
+  if(usarComposto&&composto!.formas.reduce((s,f)=>s+centavos(f.valor),0)!==total)return bad('A soma das formas de pagamento precisa ser igual ao total recebido nas parcelas.')
+  if(usarComposto&&composto!.formas.some(f=>f.cheque&&[f.cheque.foto_frente_path,f.cheque.foto_verso_path].some((p:string)=>p&&!p.startsWith(u.empresa_id+'/'))))return bad('Foto do cheque inválida.')
   const {data:cliente,error:erroCliente}=await supabaseAdmin.from('clientes').select('id,nome').eq('empresa_id',u.empresa_id).eq('id',clienteId).maybeSingle()
   if(erroCliente)throw erroCliente
   if(!cliente)return bad('Cliente não encontrado nesta empresa.',404)
@@ -87,7 +96,17 @@ export async function POST(req:NextRequest){
    caixaId=caixa.data.id
   }
   // Em qualquer deploy de prévia não gravamos na base operacional.
-  if(process.env.VERCEL_ENV==='preview')return NextResponse.json({ok:true,simulado:true,valor:total/100,parcelas:contas.length,recebimentoId:null})
+  if(process.env.VERCEL_ENV==='preview')return NextResponse.json({ok:true,simulado:true,valor:total/100,parcelas:contas.length,recebimentoId:null,cheques:usarComposto?composto!.formas.filter(f=>f.forma==='cheque').length:0})
+  if(usarComposto){
+   const {data:resultado,error}=await supabaseAdmin.rpc('registrar_recebimento_cliente_composto_v1',{
+    p_cliente_id:clienteId,p_cliente_nome:cliente.nome,p_data_recebimento:data,p_formas:composto!.formas,
+    p_referencia:txt(b.referencia,140)||null,p_observacoes:txt(b.observacoes,800)||null,
+    p_alocacoes:[...mapa.entries()].map(([conta_receber_id,valor])=>({conta_receber_id,valor:valor/100})),
+    p_usuario_id:u.id,p_usuario_nome:u.nome,p_caixa_id:caixaId
+   })
+   if(error){console.error('registrar recebimento composto',error);return bad('Falha na baixa financeira. Confira o histórico antes de tentar novamente.',500)}
+   return NextResponse.json({ok:true,simulado:false,recebimentoId:resultado?.recebimento_id||null,valor:Number(resultado?.valor||total/100),parcelas:Number(resultado?.parcelas||contas.length),cheques:Number(resultado?.cheques||0)})
+  }
   const argumentos={
    p_cliente_id:clienteId,p_cliente_nome:cliente.nome,p_data_recebimento:data,
    p_forma:forma,p_referencia:txt(b.referencia,140)||null,p_observacoes:txt(b.observacoes,800)||null,

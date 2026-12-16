@@ -99,6 +99,7 @@ export default function FluxoCaixaPage(){
     <Link href="/financeiro/contas-pagar" className={classes}>Contas a Pagar</Link>
     <Link href="/financeiro/contas-receber" className={classes}>Contas a Receber</Link>
     <Link href="/financeiro/inadimplencia" className={classes}>Inadimplência</Link>
+    <Link href="/financeiro/cheques" className={classes}>Cheques</Link>
     <Link href="/financeiro/dre" className={classes}>DRE</Link>
     <button className={classes} disabled={loading} onClick={()=>void carregar()}><RefreshCw size={16} className={'inline mr-1 '+(loading?'animate-spin':'')}/>Atualizar</button>
    </div>
