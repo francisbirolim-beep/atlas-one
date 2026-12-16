@@ -1,6 +1,6 @@
 import { usuarioPodeAcaoServer } from '@/lib/acessoUsuarioServer'
 
-export const BUCKET_CHEQUES = 'financeiro-cheques'
+export const BUCKET_CHEQUES = 'financeiro-recebiveis'
 
 type Usuario = { id: string; role: string; empresa_id: string }
 

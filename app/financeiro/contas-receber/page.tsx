@@ -11,6 +11,7 @@ import type { ContaReceberCliente360 } from '@/lib/cliente360'
 import { saldoParcela } from '@/lib/cliente360Recebimentos'
 import { rotuloFormaRecebimento, type DetalheFormaRecebimento } from '@/lib/recebimentoFormas'
 import { correspondeBuscaAtlas } from '@/lib/buscaAtlas'
+import AvisoChequesBoletos from '@/components/financeiro/AvisoChequesBoletos'
 
 type RecebimentoGeral = { formas?:DetalheFormaRecebimento[]; composicaoInconsistente?:boolean; id:string; cliente_id?:string|null; cliente_nome?:string|null; cliente_cpf_cnpj?:string|null; cliente_cidade?:string|null; obra_id?:string|null; data_recebimento?:string|null; valor?:number|null; valor_desconto?:number|null; forma?:string|null; referencia?:string|null; observacoes?:string|null; status?:string|null; criado_por_nome?:string|null; created_at?:string|null; desconto?:number }
 
@@ -138,6 +139,7 @@ export default function ContasReceberPage() {
     <main className="min-h-screen bg-slate-50 p-4 sm:p-6">
       <div className="mx-auto max-w-7xl space-y-5">
         <style jsx global>{`@media print{@page{size:A4 landscape;margin:10mm}nav,aside,.no-print{display:none!important}main{padding:0!important;background:white!important}table{font-size:10px!important}}`}</style>
+        <AvisoChequesBoletos />
         <header className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <p className="text-xs font-semibold uppercase tracking-[.14em] text-slate-400">Financeiro</p>

@@ -32,11 +32,11 @@ export async function comprimirFoto(arquivo: File, ladoMaximo = 1800): Promise<B
 }
 
 // Envia a foto do cheque e devolve o caminho salvo no bucket privado.
-export async function enviarFotoCheque(arquivo: File, lado: 'frente' | 'verso', token: string): Promise<string> {
+export async function enviarFotoCheque(arquivo: File, lado: 'frente' | 'verso' | 'boleto', token: string): Promise<string> {
   const blob = await comprimirFoto(arquivo)
   const form = new FormData()
   const tipo = blob.type || arquivo.type || 'image/jpeg'
-  form.append('arquivo', new File([blob], `cheque-${lado}.${tipo === 'image/png' ? 'png' : tipo === 'image/webp' ? 'webp' : 'jpg'}`, { type: tipo }))
+  form.append('arquivo', new File([blob], `${lado}.${tipo === 'application/pdf' ? 'pdf' : tipo === 'image/png' ? 'png' : tipo === 'image/webp' ? 'webp' : 'jpg'}`, { type: tipo }))
   form.append('lado', lado)
   const r = await fetch('/api/financeiro/cheques/foto', { method: 'POST', headers: { Authorization: `Bearer ${token}` }, body: form })
   const j = await r.json().catch(() => ({}))

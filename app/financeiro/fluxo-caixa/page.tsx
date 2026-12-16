@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import {ArrowDownCircle,ArrowUpCircle,RefreshCw,Wallet,Landmark,ShieldCheck} from 'lucide-react'
 import {tokenAtual} from '@/lib/auth'
+import AvisoChequesBoletos from '@/components/financeiro/AvisoChequesBoletos'
 import ContasBancarias,{chamarContas,chamarMovimento,type ContaBancaria} from './ContasBancarias'
 
 type Movimento={centro?:string;id:string;tipo:'entrada'|'saida';situacao:'realizado'|'previsto';data:string;descricao:string;origem:string;valor:number;categoria:string;grupo:string}
@@ -99,11 +100,12 @@ export default function FluxoCaixaPage(){
     <Link href="/financeiro/contas-pagar" className={classes}>Contas a Pagar</Link>
     <Link href="/financeiro/contas-receber" className={classes}>Contas a Receber</Link>
     <Link href="/financeiro/inadimplencia" className={classes}>Inadimplência</Link>
-    <Link href="/financeiro/cheques" className={classes}>Cheques</Link>
+    <Link href="/financeiro/cheques" className={classes}>Cheques e boletos</Link>
     <Link href="/financeiro/dre" className={classes}>DRE</Link>
     <button className={classes} disabled={loading} onClick={()=>void carregar()}><RefreshCw size={16} className={'inline mr-1 '+(loading?'animate-spin':'')}/>Atualizar</button>
    </div>
   </header>
+  <AvisoChequesBoletos />
   <section className="rounded-xl border border-blue-200 bg-blue-50 p-4 text-sm text-blue-900">
     <div className="flex items-start gap-2"><ShieldCheck className="shrink-0" size={19}/><div><b>Fluxo de Caixa integrado — acesso conforme a permissão do financeiro.</b>
      <p className="mt-1">Os números vêm das contas existentes. Esta tela não cria pagamentos, altera o banco nem calcula saldo bancário oficial.

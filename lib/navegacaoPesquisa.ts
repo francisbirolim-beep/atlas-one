@@ -99,7 +99,7 @@ export const ATALHOS_PESQUISA_ATLAS: AtalhoPesquisaAtlas[] = [
   { href:'/financeiro/fluxo-caixa', label:'Fluxo de caixa', grupo:'Financeiro', descricao:'Entradas, saídas, bancos e saldos', palavras:'financeiro fluxo caixa banco saldo conta lançamento transferência centro de custo' },
   { href:'/financeiro/dre', label:'DRE por competência', grupo:'Financeiro', descricao:'Resultado do período por competência', palavras:'financeiro dre resultado competência receita despesa' },
   { href:'/financeiro/inadimplencia', label:'Inadimplência', grupo:'Financeiro', descricao:'Títulos vencidos por faixa de atraso', palavras:'financeiro inadimplência inadimplencia atraso vencido cliente' },
-  { href:'/financeiro/cheques', label:'Cheques', grupo:'Financeiro', descricao:'Cheques recebidos: a cair, depositados, compensados e devolvidos', palavras:'financeiro cheque cheques pre-datado pré-datado depositar compensar devolvido carteira' },
+  { href:'/financeiro/cheques', label:'Cheques e boletos', grupo:'Financeiro', descricao:'Cheques e boletos a compensar: depositar, conferir no extrato, compensados e devolvidos', palavras:'financeiro boleto boletos cheque cheques pre-datado pré-datado depositar compensar devolvido carteira' },
 
   { href:'/balcao/consulta-preco', label:'Consulta de preço balcão', grupo:'Balcão', descricao:'Consultar preço de produtos no balcão', palavras:'balcao balcão preço produto consulta venda' },
   { href:'/balcao/orcamentos', label:'Orçamentos de balcão', grupo:'Balcão', descricao:'Orçamentos rápidos de balcão', palavras:'balcao balcão orçamento orcamento venda produto' },

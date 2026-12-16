@@ -1,8 +1,8 @@
-## 2026-12-16 — Cheques no recebimento: próximos passos
+## 2026-12-16 — Cheques e boletos: próximos passos
 
-1. Testar no celular um recebimento real com dinheiro + cheques e fotos; conferir Caixa (movimento por forma) e Fluxo de Caixa (previsto na data do cheque).
-2. Levar os dados do cheque para a central da venda (VendaObraCentral) e para o recibo impresso.
-3. Avisar no painel os cheques que já podem ser depositados.
+1. Francis testar no celular: recebimento com dinheiro + cheques (fotos) e boleto; depois "Depositei" e "Compensou" em Financeiro › Cheques e boletos; conferir parcela, Caixa e Fluxo.
+2. Levar cheque/boleto a compensar para a central da venda (VendaObraCentral) e para o recibo impresso.
+3. Aviso de cheques/boletos também no painel inicial.
 
 ## 2026-12-16 — Clone W.Vetro: depois de módulos e degraus
 

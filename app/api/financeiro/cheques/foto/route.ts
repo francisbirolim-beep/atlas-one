@@ -6,7 +6,7 @@ import { BUCKET_CHEQUES, podeRegistrarCheques } from '@/lib/financeiroChequesSer
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
 
-const tipos = ['image/jpeg', 'image/png', 'image/webp']
+const tipos = ['image/jpeg', 'image/png', 'image/webp', 'application/pdf']
 const erro = (m: string, s = 400) => NextResponse.json({ error: m }, { status: s, headers: { 'Cache-Control': 'private, no-store' } })
 
 // Envia a foto (frente ou verso) para o bucket privado e devolve o caminho.
@@ -18,12 +18,12 @@ export async function POST(req: NextRequest) {
   try {
     const form = await req.formData()
     const arq = form.get('arquivo')
-    if (!(arq instanceof File) || arq.size === 0) return erro('Escolha a foto do cheque.')
-    if (arq.size > 8 * 1024 * 1024) return erro('Foto maior que 8 MB.')
-    if (!tipos.includes(arq.type)) return erro('Envie a foto em JPG, PNG ou WEBP.')
-    const lado = form.get('lado') === 'verso' ? 'verso' : 'frente'
+    if (!(arq instanceof File) || arq.size === 0) return erro('Escolha a foto ou o arquivo.')
+    if (arq.size > 10 * 1024 * 1024) return erro('Arquivo maior que 10 MB.')
+    if (!tipos.includes(arq.type)) return erro('Envie foto (JPG, PNG, WEBP) ou PDF.')
+    const lado = form.get('lado') === 'verso' ? 'verso' : form.get('lado') === 'boleto' ? 'boleto' : 'frente'
     const mes = new Date().toISOString().slice(0, 7)
-    const ext = arq.type === 'image/jpeg' ? 'jpg' : arq.type.split('/')[1]
+    const ext = arq.type === 'image/jpeg' ? 'jpg' : arq.type === 'application/pdf' ? 'pdf' : arq.type.split('/')[1]
     const path = `${u.empresa_id}/${mes}/${crypto.randomUUID()}-${lado}.${ext}`
     const { error } = await supabaseAdmin.storage.from(BUCKET_CHEQUES).upload(path, Buffer.from(await arq.arrayBuffer()), { contentType: arq.type, upsert: false })
     if (error) { console.error('foto cheque upload', error); return erro('Não foi possível enviar a foto. Tente de novo.', 500) }

@@ -72,27 +72,15 @@ export async function GET(req:NextRequest){
    if(error)throw error
    for(const x of itens||[])classRec.set(x.recebimento_id,x.plano_conta_id)
   }
-  // Cheques: o valor em cheque NÃO entra como realizado na data do recebimento.
-  // Fica previsto na data "bom para" e vira realizado quando compensa.
-  const chequesPorRecebimento=new Map<string,number>()
-  for(let i=0;i<idsRec.length;i+=80){
-   const {data:itens,error}=await supabaseAdmin.from('financeiro_cheques')
-    .select('recebimento_id,valor').eq('empresa_id',empresa).in('recebimento_id',idsRec.slice(i,i+80))
-   if(error)throw error
-   for(const x of itens||[])chequesPorRecebimento.set(x.recebimento_id,moeda((chequesPorRecebimento.get(x.recebimento_id)||0)+moeda(x.valor)))
-  }
-  const cheques=await buscarTodos((a,b)=>supabaseAdmin.from('financeiro_cheques')
-   .select('id,recebimento_id,cliente_nome,banco,numero,valor,status,data_bom_para,data_compensacao')
-   .eq('empresa_id',empresa)
-   .or('and(status.in.(em_carteira,depositado),data_bom_para.gte.'+inicio+',data_bom_para.lte.'+fim+'),and(status.eq.compensado,data_compensacao.gte.'+inicio+',data_compensacao.lte.'+fim+')')
-   .order('id').range(a,b))
-  const recSemClasse=[...new Set(cheques.filter((c:any)=>c.status==='compensado'&&!classRec.has(c.recebimento_id)).map((c:any)=>c.recebimento_id))]
-  for(let i=0;i<recSemClasse.length;i+=80){
-   const {data:itens,error}=await supabaseAdmin.from('financeiro_receita_classificacoes')
-    .select('recebimento_id,plano_conta_id').eq('empresa_id',empresa).in('recebimento_id',recSemClasse.slice(i,i+80))
-   if(error)throw error
-   for(const x of itens||[])classRec.set(x.recebimento_id,x.plano_conta_id)
-  }
+  // Cheques e boletos a compensar: previstos na data de depósito/vencimento. Quando
+  // compensam, viram um recebimento normal (já lido acima). O valor reservado sai do
+  // previsto da parcela, para não contar duas vezes.
+  const recebiveis=await buscarTodos((a,b)=>supabaseAdmin.from('financeiro_recebiveis')
+   .select('id,tipo,cliente_nome,banco,numero,valor,status,data_bom_para,alocacoes')
+   .eq('empresa_id',empresa).in('status',['em_aberto','depositado']).order('id').range(a,b))
+  const reservadoConta=new Map<string,number>()
+  for(const r of recebiveis)for(const a of (Array.isArray(r.alocacoes)?r.alocacoes:[]) as any[])
+   reservadoConta.set(a.conta_receber_id,moeda((reservadoConta.get(a.conta_receber_id)||0)+moeda(a.valor)))
   const centros=new Map<string,string>()
   const vinculosCentro=await buscarTodos((a,b)=>supabaseAdmin.from('financeiro_centro_custo_vinculos').select('origem,origem_id,centro_id').eq('empresa_id',empresa).order('id').range(a,b))
   const nomesCentro=new Map((await buscarTodos((a,b)=>supabaseAdmin.from('financeiro_centros_custo').select('id,nome').eq('empresa_id',empresa).order('id').range(a,b),2000)).map((c:any)=>[c.id,c.nome]))
@@ -117,33 +105,26 @@ export async function GET(req:NextRequest){
   // Recebimentos reais são lidos UMA VEZ da tabela de recebimentos. Não somar
   // novamente valor_pago das parcelas, para não duplicar entradas no fluxo.
   for(const x of recebimentos){
-   const emCheque=chequesPorRecebimento.get(x.id)||0
-   const valorRealizado=moeda(moeda(x.valor)-emCheque)
-   if(emCheque>0&&valorRealizado<=0.005)continue // todo em cheque: entra pelos cheques
    movimentos.push({id:'rec-'+x.id,tipo:'entrada',situacao:'realizado',data:x.data_recebimento,
-    descricao:(x.referencia||x.cliente_nome||'Recebimento')+(emCheque>0?' (sem a parte em cheque)':''),origem:'Recebimentos',valor:valorRealizado,
+    descricao:x.referencia||x.cliente_nome||'Recebimento',origem:'Recebimentos',valor:moeda(x.valor),
     categoria:(categorias.get(classRec.get(x.id)||'') as any)?.nome||'Receita a classificar',
     grupo:(categorias.get(classRec.get(x.id)||'') as any)?.grupo||'nao_classificado'})
   }
   for(const x of receber){
    if(x.status==='cancelado')continue
-   const saldo=Math.max(0,moeda(x.valor)-moeda(x.valor_pago)-moeda(x.valor_desconto))
+   const saldo=Math.max(0,moeda(x.valor)-moeda(x.valor_pago)-moeda(x.valor_desconto)-(reservadoConta.get(x.id)||0))
    if(saldo>0.005&&x.vencimento&&x.vencimento>=inicio&&x.vencimento<=fim){
     movimentos.push({id:'prevr-'+x.id,tipo:'entrada',situacao:'previsto',data:x.vencimento,
      descricao:x.documento||x.cliente_nome||'Recebimento previsto',origem:'Contas a Receber',
      valor:moeda(saldo),categoria:'Receita a classificar',grupo:'nao_classificado'})
    }
   }
-  for(const c of cheques){
-   const descricao='Cheque nº '+c.numero+' · '+c.banco+' · '+(c.cliente_nome||'Cliente')
-   if(c.status==='compensado'){
-    const plano:any=categorias.get(classRec.get(c.recebimento_id)||'')
-    movimentos.push({id:'chq-'+c.id,tipo:'entrada',situacao:'realizado',data:c.data_compensacao,descricao,origem:'Cheques',
-     valor:moeda(c.valor),categoria:plano?.nome||'Receita a classificar',grupo:plano?.grupo||'nao_classificado'})
-   }else{
-    movimentos.push({id:'chqp-'+c.id,tipo:'entrada',situacao:'previsto',data:c.data_bom_para,descricao:descricao+(c.status==='depositado'?' (depositado)':''),origem:'Cheques',
-     valor:moeda(c.valor),categoria:'Receita a classificar',grupo:'nao_classificado'})
-   }
+  for(const r of recebiveis){
+   if(!r.data_bom_para||r.data_bom_para<inicio||r.data_bom_para>fim)continue
+   const nome=r.tipo==='cheque'?'Cheque nº '+(r.numero||'')+' · '+(r.banco||''):'Boleto'+(r.numero?' nº '+r.numero:'')
+   movimentos.push({id:'rcb-'+r.id,tipo:'entrada',situacao:'previsto',data:r.data_bom_para,
+    descricao:nome+' · '+(r.cliente_nome||'Cliente')+(r.status==='depositado'?' (depositado)':''),origem:r.tipo==='cheque'?'Cheques':'Boletos',
+    valor:moeda(r.valor),categoria:'Receita a classificar',grupo:'nao_classificado'})
   }
   for(const x of manuais){
    const c:any=categorias.get(x.plano_conta_id)
@@ -177,7 +158,7 @@ export async function GET(req:NextRequest){
    'O resultado por grupo é pelo regime de caixa (realizados), com base na classificação; NÃO é uma DRE por competência.',
    'Pagamentos realizados são deduzidos uma vez; recebimentos parciais vêm dos recibos efetivos e não das parcelas.',
    'Lançamentos manuais são identificados como tal; transferências entre contas não entram nas entradas e saídas.',
-   'Cheques entram como previstos na data para depósito e como realizados na data em que compensam; a parte em cheque não conta na data do recebimento.',
+   'Cheques e boletos a compensar entram como previstos na data de depósito/vencimento e só viram realizados quando o financeiro confirma que compensaram.',
    'Movimentos sem banco identificado não são atribuídos automaticamente a nenhuma conta.'
   ]},{headers:{'Cache-Control':'private, no-store'}})
  }catch(e){
