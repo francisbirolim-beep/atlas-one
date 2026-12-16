@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { autenticarTenant } from '@/lib/tenantServer'
 import { temAcessoTotal } from '@/lib/perfilAcesso'
-import { carregarAmostras, carregarTipologia, compararAmostra, numerosWvetro, testarTodas, validarPreco } from '@/lib/cloneWvetroServer'
+import { planoDeCorte, carregarAmostras, carregarTipologia, compararAmostra, numerosWvetro, testarTodas, validarPreco } from '@/lib/cloneWvetroServer'
 import { calcularItem } from '@/lib/cloneWvetro'
 
 export const dynamic = 'force-dynamic'
@@ -33,7 +33,7 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
   if (!u) return r({ erro: 'Sessão inválida' }, 401)
   if (!temAcessoTotal(u.role)) return r({ erro: 'Acesso negado' }, 403)
   if (!uuid.test(params.id)) return r({ erro: 'Tipologia inválida' }, 400)
-  let b: { acao?: unknown; itemId?: unknown; largura?: unknown; altura?: unknown; opcoes?: unknown; componenteId?: unknown; preco?: unknown }
+  let b: { acao?: unknown; itemId?: unknown; largura?: unknown; altura?: unknown; opcoes?: unknown; componenteId?: unknown; preco?: unknown; esquadrias?: unknown; perdaCorte?: unknown; sobraMinima?: unknown }
   try { b = await req.json() } catch { return r({ erro: 'JSON inválido' }, 400) }
   try {
     const t = await carregarTipologia(u.empresa_id, params.id)
@@ -48,7 +48,11 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
       const L = Number(b.largura), H = Number(b.altura)
       if (!(L >= 100 && L <= 20000 && H >= 100 && H <= 20000)) return r({ erro: 'Medida inválida (100 a 20.000 mm)' }, 400)
       const opcoes = Array.isArray(b.opcoes) ? new Set(b.opcoes.filter((x): x is string => typeof x === 'string').slice(0, 100)) : undefined
-      return r({ linhas: calcularItem(t.componentes, L, H, opcoes) })
+      const linhas = calcularItem(t.componentes, L, H, opcoes)
+      const esquadrias = Math.min(200, Math.max(1, Math.round(Number(b.esquadrias) || 1)))
+      const perda = Math.min(20, Math.max(0, Number(b.perdaCorte) || 0))
+      const sobraMin = Math.min(6000, Math.max(0, Number(b.sobraMinima) || 0))
+      return r({ linhas, plano: planoDeCorte(linhas, t.produtos, esquadrias, perda, sobraMin), esquadrias })
     }
     if (b.acao === 'validar_preco') {
       if (u.role !== 'master') return r({ erro: 'Somente o Master valida preços' }, 403)

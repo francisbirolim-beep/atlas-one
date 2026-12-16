@@ -13,7 +13,8 @@ type Disponivel = { codigo: string; nome: string; linha: string; itens: number }
 type Execucao = { id: string; origem: string; tipologias: number; itens: number; itens_perfeitos: number; pecas_iguais: number; pecas_total: number; acerto_perfis: number | null; acerto_vidros: number | null; acerto_acessorios: number | null; created_at: string }
 type Componente = { id: string; categoria: 'perfil' | 'vidro' | 'acessorio'; chave: string; codigo: string; nome: string; posicao: string; corte: string; regra: Regra; presenca: number; amostras: number; acertos: number; preco_sugerido: number | null; preco_unidade: string; preco_validado: number | null; preco_status: string }
 type ItemTeste = { itemId: string; orcamentoId: string | null; largura: number; altura: number; igual: number; diferente: number; so_wvetro: number; so_atlas: number; perfeito: boolean; origem: string }
-type Detalhe = { tipologia: Tipologia; componentes: Componente[]; produtos: Record<string, { id: string; foto_url: string | null; nome: string }>; teste: { total: Record<string, number>; itens: ItemTeste[]; itensPerfeitos: number; itensTotal: number } }
+type Detalhe = { tipologia: Tipologia; componentes: Componente[]; produtos: Record<string, { id: string; foto_url: string | null; nome: string; tamanho_barra_mm: number | null }>; teste: { total: Record<string, number>; itens: ItemTeste[]; itensPerfeitos: number; itensTotal: number } }
+type Plano = { barras: { codigo: string; comprimento_mm: number; usado_mm: number; sobra_mm: number; reaproveitavel: boolean; cortes: number[] }[]; compra: { codigo: string; comprimento_barra_mm: number; quantidade: number }[]; barrasNovas: number; aproveitamento: number | null; sobraTotalMm: number; barraPendente: string[]; pendencias: string[] }
 type Comparacao = { item: { largura: number; altura: number; quantidade: number }; opcoes: string[]; linhas: LinhaComparacao[]; resumo: Record<string, number> }
 
 const CAT: Record<string, string> = { perfil: 'Perfis', vidro: 'Vidros', acessorio: 'Acessórios' }
@@ -64,6 +65,10 @@ export default function CloneWvetroPage() {
   const [simH, setSimH] = useState('1000')
   const [simOpcoes, setSimOpcoes] = useState<Set<string>>(new Set())
   const [simulacao, setSimulacao] = useState<LinhaCalculada[] | null>(null)
+  const [plano, setPlano] = useState<Plano | null>(null)
+  const [simQtd, setSimQtd] = useState('1')
+  const [simPerda, setSimPerda] = useState('0')
+  const [simSobra, setSimSobra] = useState('0')
   const [precos, setPrecos] = useState<Record<string, string>>({})
   const master = role === 'master'
 
@@ -125,8 +130,8 @@ export default function CloneWvetroPage() {
     if (!detalhe) return
     setErro('')
     try {
-      const j = await api('/api/engenharia/clone-wvetro/' + detalhe.tipologia.id, { method: 'POST', body: JSON.stringify({ acao: 'simular', largura: Number(simL), altura: Number(simH), opcoes: [...simOpcoes] }) })
-      setSimulacao(j.linhas)
+      const j = await api('/api/engenharia/clone-wvetro/' + detalhe.tipologia.id, { method: 'POST', body: JSON.stringify({ acao: 'simular', largura: Number(simL), altura: Number(simH), opcoes: [...simOpcoes], esquadrias: Number(simQtd) || 1, perdaCorte: Number(simPerda.replace(',', '.')) || 0, sobraMinima: Number(simSobra) || 0 }) })
+      setSimulacao(j.linhas); setPlano(j.plano)
     } catch (e) { setErro(e instanceof Error ? e.message : 'Erro ao simular') }
   }
 
@@ -314,6 +319,9 @@ export default function CloneWvetroPage() {
           {modulos && <label className="text-xs font-semibold text-slate-600">Módulos<select value={modulosDe(detalhe.componentes, simOpcoes)} onChange={e => setSimOpcoes(new Set([...simOpcoes].filter(o => !o.startsWith('modulos:')).concat(opcaoModulos(Number(e.target.value)))))} className="mt-1 block min-h-[40px] w-24 rounded-lg border border-slate-300 px-2 py-2 text-sm">
             {modulos.vistos.map(m => <option key={m} value={m}>{m}</option>)}
           </select></label>}
+          <label className="text-xs font-semibold text-slate-600">Quantidade<input inputMode="numeric" value={simQtd} onChange={e => setSimQtd(e.target.value.replace(/\D/g, ''))} className="mt-1 block w-20 rounded-lg border border-slate-300 px-2 py-2 text-sm" /></label>
+          <label className="text-xs font-semibold text-slate-600">Perda por corte (mm)<input inputMode="decimal" value={simPerda} onChange={e => setSimPerda(e.target.value.replace(/[^0-9,.]/g, ''))} className="mt-1 block w-24 rounded-lg border border-slate-300 px-2 py-2 text-sm" /></label>
+          <label className="text-xs font-semibold text-slate-600">Sobra aproveitável a partir de (mm)<input inputMode="numeric" value={simSobra} onChange={e => setSimSobra(e.target.value.replace(/\D/g, ''))} className="mt-1 block w-28 rounded-lg border border-slate-300 px-2 py-2 text-sm" /></label>
           <button type="button" onClick={() => void simular()} className="min-h-[40px] rounded-lg bg-slate-900 px-3 py-2 text-sm font-semibold text-white">Calcular</button>
         </div>
         {opcoes.length > 0 && <fieldset className="flex flex-wrap gap-3 text-sm"><legend className="mb-1 text-xs font-semibold text-slate-600">Opções</legend>
@@ -326,6 +334,20 @@ export default function CloneWvetroPage() {
             <span className="shrink-0 font-semibold">{l.categoria === 'perfil' ? `${n(l.quantidade)} × ${n(l.medida)} mm` : l.categoria === 'vidro' ? `${n(l.quantidade)} × ${n(l.largura)} × ${n(l.altura)} mm` : n(l.quantidade)}</span>
           </li>)}
         </ul>}
+        {plano && <div className="space-y-2 border-t pt-3">
+          <h3 className="text-sm font-bold text-slate-800">Plano de corte · {plano.barrasNovas} barras · aproveitamento {plano.aproveitamento === null ? '—' : String(plano.aproveitamento).replace('.', ',') + '%'}</h3>
+          {plano.barraPendente.length > 0 && <p className="rounded-lg bg-amber-50 p-2 text-xs text-amber-800">Tamanho de barra não cadastrado para {plano.barraPendente.join(', ')}: calculado com 6.000 mm. Conferir no cadastro do produto.</p>}
+          {plano.pendencias.length > 0 && <p className="rounded-lg bg-red-50 p-2 text-xs text-red-800">{plano.pendencias.join(' · ')}</p>}
+          <p className="text-xs text-slate-600">Compra: {plano.compra.map(c => `${c.quantidade} × ${c.codigo} (${c.comprimento_barra_mm} mm)`).join(' · ') || '—'}</p>
+          <ul className="space-y-1.5">
+            {plano.barras.map((b, i) => <li key={i} className="text-xs">
+              <div className="flex justify-between gap-2"><b>{b.codigo}</b><span className="text-slate-500">sobra {b.sobra_mm} mm{b.reaproveitavel ? ' (aproveitável)' : ''}</span></div>
+              <div className="mt-0.5 flex h-6 overflow-hidden rounded border border-slate-300 bg-slate-100" role="img" aria-label={`Barra ${b.codigo} de ${b.comprimento_mm} mm: cortes ${b.cortes.join(', ')} mm, sobra ${b.sobra_mm} mm`}>
+                {b.cortes.map((c, j) => <span key={j} style={{ width: `${(100 * c) / b.comprimento_mm}%` }} className="flex items-center justify-center overflow-hidden border-r border-white bg-blue-500 text-[10px] font-semibold text-white">{c}</span>)}
+              </div>
+            </li>)}
+          </ul>
+        </div>}
       </div>}
     </section>}
   </main>
