@@ -1,3 +1,11 @@
+## 2026-12-17 — Assistente do Cliente 360: próximos passos
+
+Combinado com o Francis: perguntas sobre dados internos ficam de graça para todos (consulta direta, sem IA); conversa livre com IA só para o Master, com limite. Novas perguntas entram aos poucos, conforme ele for pedindo.
+
+1. Francis testar no Cliente 360 (botão Assistente): em aberto, pagamentos, recibo, quilos, lista de compra, acessórios da porta, lista/plano de corte em PDF, sobras, CMV.
+2. Pergunta não reconhecida: para o Master, encaminhar à IA do Atlas (/api/agente/chat) com os dados do cliente, com limite mensal.
+3. Ir acrescentando perguntas prontas (lib/assistenteObra.ts) conforme o uso.
+
 ## 2026-12-17 — Venda balcão / produtos prontos: próximos passos
 
 Combinado com o Francis (17/12/2026): venda avulsa pelo Cliente 360 e pela tela /balcao, as duas no mesmo fluxo de caixa, com a origem identificada (campo de origem: balcão, Cliente 360, orçamento). Estoque: dar baixa já, avisar quando ficar negativo e deixar seguir; bloquear venda sem estoque vira opção para depois.
