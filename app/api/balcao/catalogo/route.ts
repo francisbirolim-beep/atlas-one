@@ -18,6 +18,7 @@ type ProdutoCatalogo = {
   unidade: string | null; custo: number | string | null; preco: number | string | null;
   margem_percentual: number | string | null; preco_minimo: number | string | null;
   preco_promocional: number | string | null; foto_url: string | null; ativo: boolean
+  permite_venda_sem_estoque?: boolean | null
 }
 
 type ClienteCatalogo = {
@@ -26,7 +27,7 @@ type ClienteCatalogo = {
   endereco: string | null; cep: string | null
 }
 
-const CAMPOS_PRODUTO = 'id,codigo,nome,descricao,categoria,unidade,custo,preco,margem_percentual,preco_minimo,preco_promocional,foto_url,ativo'
+const CAMPOS_PRODUTO = 'id,codigo,nome,descricao,categoria,unidade,custo,preco,margem_percentual,preco_minimo,preco_promocional,foto_url,ativo,permite_venda_sem_estoque'
 const CAMPOS_CLIENTE = 'id,nome,apelido,cpf_cnpj,telefone,whatsapp,email,cidade,bairro,endereco,cep'
 
 function termosBusca(valor: string) {
@@ -104,6 +105,10 @@ export async function GET(req: NextRequest) {
 
     const porProduto = new Map<string, LinhaRede[]>()
     for (const linha of (rede || []) as LinhaRede[]) { const atual = porProduto.get(linha.produto_id) || []; atual.push(linha); porProduto.set(linha.produto_id, atual) }
+    // Venda sem saldo: regra global (configuracoes_gerais) e exceção por produto. Sem configuração = liberado.
+    const { data: cfgSemEstoque } = await supabaseAdmin.from('configuracoes_gerais').select('valor,empresa_id').eq('chave', 'balcao_permitir_venda_sem_estoque')
+    const linhaCfg = (cfgSemEstoque || []).find((c: any) => c.empresa_id === usuario.empresa_id) || (cfgSemEstoque || [])[0]
+    const globalSemEstoque = linhaCfg ? ['1', 'true', 'sim', 'yes', 'on'].includes(String(linhaCfg.valor || '').trim().toLowerCase()) : true
     const gestao = await nivelBalcaoUsuario(usuario.id, usuario.role, 'relatorios-balcao')
     const podeVerGestao = gestao !== 'oculto'
     const lista = produtos.map(p => {
@@ -116,7 +121,7 @@ export async function GET(req: NextRequest) {
       }
       const estoquesRede=Array.from(agrupados.values()).map(a=>({localId:a.localId,unidadeId:a.unidadeId,unidadeCodigo:a.unidadeCodigo,unidadeNome:a.unidadeNome,localCodigo:a.localCodigo,localNome:a.localNome,fisico:a.fisico,reservado:a.reservado,disponivel:a.disponivel,unidade:a.unidade,custoMedio:a.custoQtd>0?a.custoValor/a.custoQtd:null})).sort((a,b)=>(a.localId===local.id?-1:b.localId===local.id?1:b.disponivel-a.disponivel))
       const atual=estoquesRede.find(e=>e.localId===local.id),estoqueLocal=Number(atual?.disponivel||0),estoqueRede=estoquesRede.reduce((s,e)=>s+Number(e.disponivel||0),0),precoNormal=Number(p.preco||0),promocional=p.preco_promocional==null?null:Number(p.preco_promocional),precoEfetivo=promocional!=null&&promocional>=0?promocional:precoNormal
-      return {id:p.id,codigo:p.codigo||'',nome:p.nome,descricao:p.descricao||null,categoria:p.categoria,unidade:p.unidade,fotoUrl:p.foto_url||null,estoque:estoqueLocal,estoqueLocal,estoqueRede,estoquesRede,unidadeEstoque:atual?.unidade||p.unidade,preco:precoNormal,precoPromocional:promocional,precoEfetivo,...(podeVerGestao?{custo:atual?.custoMedio==null?(p.custo==null?null:Number(p.custo)):Number(atual.custoMedio),margem:p.margem_percentual==null?null:Number(p.margem_percentual),precoMinimo:p.preco_minimo==null?null:Number(p.preco_minimo)}:{})}
+      return {id:p.id,codigo:p.codigo||'',nome:p.nome,descricao:p.descricao||null,categoria:p.categoria,unidade:p.unidade,fotoUrl:p.foto_url||null,vendeSemEstoque:p.permite_venda_sem_estoque??globalSemEstoque,fisicoLocal:Number(atual?.fisico||0),estoque:estoqueLocal,estoqueLocal,estoqueRede,estoquesRede,unidadeEstoque:atual?.unidade||p.unidade,preco:precoNormal,precoPromocional:promocional,precoEfetivo,...(podeVerGestao?{custo:atual?.custoMedio==null?(p.custo==null?null:Number(p.custo)):Number(atual.custoMedio),margem:p.margem_percentual==null?null:Number(p.margem_percentual),precoMinimo:p.preco_minimo==null?null:Number(p.preco_minimo)}:{})}
     })
     return NextResponse.json({ok:true,produtos:lista,podeVerGestao,localAtual:{id:local.id,nome:local.nome,codigo:local.codigo,unidadeId:local.unidade_id,unidadeNome:(local.unidades_operacionais as any)?.nome||'Unidade',unidadeCodigo:(local.unidades_operacionais as any)?.codigo||''}})
   } catch (e) {
