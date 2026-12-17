@@ -24,9 +24,10 @@ export default function AuthGate({ children }: { children: React.ReactNode }) {
     || pathname === '/redefinir-senha'
     || pathname.startsWith('/medicao-final/acesso/')
     || pathname.startsWith('/assistencia/acesso/')
+  const appAtlasChat = pathname === '/atlas-chat/app' || pathname.startsWith('/atlas-chat/app/')
   const loginDestino = pathname === '/atlas-chat'
     ? '/login?destino=atlas-chat' + (typeof window !== 'undefined' ? '&'+parametrosAtlasChat(new URLSearchParams(window.location.search)) : '')
-    : '/login'
+    : appAtlasChat ? '/login?destino=atlas-chat-app' : '/login'
   const rotaBalcao = pathname === '/balcao'
     || pathname.startsWith('/balcao/')
     || pathname.startsWith('/orcamento/balcao/')
@@ -118,6 +119,8 @@ export default function AuthGate({ children }: { children: React.ReactNode }) {
   )
   if (!autenticado) return null
   if (pathname === '/atlas-chat') return <>{children}</>
+  // Atlas Chat (aplicativo próprio): sem o menu do Atlas Sistema; cada aba confere a própria permissão.
+  if (appAtlasChat) return <>{children}</>
   // Recibos são documentos independentes: não colocar dentro do AppShell,
   // pois o cabeçalho, sidebar e dados do usuário apareciam na impressão A4.
   // A sessão continua obrigatória e o mesmo SetorRouteGuard é mantido.
