@@ -1,7 +1,9 @@
 ## 2026-12-17 — Atlas Chat: próximos passos
 
-1. Ligar as regras automáticas (Keila principal, Daiane reserva, 5 min, fora do horário com o Francis) e acompanhar os primeiros dias.
-2. Atlas Chat como aplicativo separado: abas Clientes e Equipe com cores, campo da equipe em amarelo, funcionário só com o chat, manifesto próprio.
+PUBLICADO 17/12/2026 (deploy dpl_DsrbJFN77DTC6Kj3ydjJyMpZ3uWB, main 1e72738; rollback dpl_14VddDWFT2kXwr3Ljhb2UDHnF6wB): PR #1270 (regras, migration 20261217100000 aplicada) e PR #1271 (Atlas Chat em /atlas-chat/app). Regras LIGADAS: Keila principal, Daiane reserva, 5 min, fora do horário com o Francis, horário seg–sex 08–12/13–18. Backup antes: backup.atend_distrib_20261217 e backup.atend_canais_horario_20261217.
+
+1. Acompanhar os primeiros dias das regras (eventos automacao_* em atendimento_eventos).
+2. Atlas Chat: funcionário só com o chat abrir direto em /atlas-chat/app; contador de não lidas nas abas.
 3. Aviso das metas pelo chat interno no particular (não pelo WhatsApp geral).
 4. Atlas Ponto: avaliar exigências da Portaria 671 (REP-P) com o contador antes de programar.
 
