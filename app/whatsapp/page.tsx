@@ -2247,7 +2247,7 @@ export default function WhatsAppAtendimentoPage() {
                 {ativandoPush ? 'Ativando...' : 'Ativar notificações'}
               </button>
             )}
-            <button
+{!appAtlasChat && <button
               type="button"
               onClick={abrirConversaInterna}
               className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-3.5 py-2 text-xs font-bold text-white shadow-sm hover:bg-blue-700"
@@ -2255,7 +2255,7 @@ export default function WhatsAppAtendimentoPage() {
             >
               <Plus size={15}/>
               <span className="hidden sm:inline">Nova conversa interna</span>
-            </button>
+            </button>}
             <Link href="/whatsapp/numeros" className="rounded-xl border p-2 hover:bg-slate-50" title="Gerenciar canais WhatsApp">
               <Smartphone size={18}/>
             </Link>
