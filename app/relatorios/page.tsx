@@ -95,7 +95,12 @@ export default function RelatoriosPage(){
   }catch(e){if(!atual())return;setDados(null);setFinanceiro(null);setComercial(vazioComercial);setMedicao(vazioMedicao);setComercialPronto(false);setMedicaoPronta(false);setErro(e instanceof Error?e.message:'Erro ao carregar relatório.')}
   finally{if(atual())setCarregando(false)}
  }
- useEffect(()=>{const proximo=podeSetor(setor)?setor:inicial;setSetor(proximo);void carregar(proximo)},[acessos])
+ useEffect(()=>{
+  // Aberto pelo menu do setor (ex.: /relatorios?setor=compras): já abre no setor pedido.
+  const pedido=(typeof window!=='undefined'?new URLSearchParams(window.location.search).get('setor'):null) as Setor|null
+  const proximo=pedido&&setores.some(s=>s.id===pedido)&&podeSetor(pedido)?pedido:podeSetor(setor)?setor:inicial
+  setSetor(proximo);void carregar(proximo)
+ },[acessos])
  function selecionar(s:Setor){if(!podeSetor(s))return;consultaAtual.current?.abort();setCarregando(false);setErro('');setSetor(s);setBusca('');if(s==='comercial'||s==='producao'||s==='financeiro'||(s==='obras'&&!dados))void carregar(s)}
  const obras=(dados?.obras||[]).filter(o=>[o.cliente,o.cidade,String(o.orcamento),String(o.numero)].join(' ').toLowerCase().includes(busca.toLowerCase()))
  const escala=Math.max(1,...obras.slice(0,8).flatMap(x=>[x.previsto||0,x.realizado]))

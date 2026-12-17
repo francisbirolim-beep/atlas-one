@@ -50,12 +50,14 @@
     "test:wvetro-validacao-item": "node scripts/test-wvetro-validacao-item.cjs",
     "test:wvetro-valor-venda": "node scripts/test-wvetro-valor-venda.cjs",
     "test:wvetro-em-andamento": "node scripts/test-wvetro-em-andamento-kanban.cjs",
-    "test:financeiro-cheques": "npx -y tsx scripts/test-financeiro-cheques.ts"
+    "test:financeiro-cheques": "npx -y tsx scripts/test-financeiro-cheques.ts",
+    "test:relatorios-financeiro": "npx -y tsx scripts/test-relatorios-financeiro.ts"
   },
   "dependencies": {
     "@neondatabase/serverless": "^1.0.2",
     "@supabase/supabase-js": "^2.43.0",
     "@whiskeysockets/baileys": "^7.0.0-rc14",
+    "fflate": "^0.8.3",
     "jspdf": "^2.5.1",
     "leaflet": "^1.9.4",
     "lucide-react": "^0.400.0",
