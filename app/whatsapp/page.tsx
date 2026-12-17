@@ -1,6 +1,7 @@
 'use client'
 
 import Link from 'next/link'
+import { usePathname } from 'next/navigation'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ClipboardEvent as ReactClipboardEvent } from 'react'
 import {
   Archive, ArrowLeft, Ban, BriefcaseBusiness, Building2, CalendarDays, CheckCircle2, Clock3,
@@ -196,6 +197,8 @@ async function headersJson() {
 }
 
 export default function WhatsAppAtendimentoPage() {
+  // Dentro do aplicativo Atlas Chat a conversa interna fica só na aba Equipe (não mistura com clientes).
+  const appAtlasChat = (usePathname() || '').startsWith('/atlas-chat/app')
   const [eu, setEu] = useState<Usuario | null>(null)
   const [conversas, setConversas] = useState<Conversa[]>([])
   const [conversasMonitoradas, setConversasMonitoradas] = useState<Conversa[]>([])
@@ -2178,8 +2181,8 @@ export default function WhatsAppAtendimentoPage() {
     : '/cadastro/fornecedores'
 
   return (
-    <main className="h-[100dvh] min-h-0 w-full max-w-full overflow-x-hidden overflow-y-hidden bg-white p-0 lg:pl-[156px]">
-      <nav aria-label="Navegação do WhatsApp Atlas" className="fixed inset-y-0 left-0 z-30 hidden w-[156px] flex-col bg-[#0e1b2b] text-slate-100 lg:flex">
+    <main className="h-[var(--atlas-vh,100dvh)] min-h-0 w-full max-w-full overflow-x-hidden overflow-y-hidden bg-white p-0 lg:pl-[156px]">
+      <nav aria-label="Navegação do WhatsApp Atlas" className="fixed bottom-0 left-0 top-[var(--atlas-topo,0px)] z-30 hidden w-[156px] flex-col bg-[#0e1b2b] text-slate-100 lg:flex">
         <div className="flex flex-col items-center gap-1 border-b border-white/10 px-2 py-7">
           <span className="text-4xl font-black tracking-tight text-blue-500">A</span>
           <span className="text-xs font-black tracking-[0.15em]">ATLAS ONE</span>
@@ -2202,15 +2205,15 @@ export default function WhatsAppAtendimentoPage() {
           {podeMonitorar && <button type="button" onClick={()=>mudarArea('monitoramento')} className={`flex items-center gap-2 rounded-lg px-3 py-3 text-left ${areaAtendimento==='monitoramento'?'bg-blue-600 text-white':'text-slate-300 hover:bg-white/10'}`}>
             <Eye size={17}/> Monitoramento
           </button>}
-          <button type="button" onClick={()=>mudarArea('internas')} className={`flex items-center gap-2 rounded-lg px-3 py-3 text-left ${areaAtendimento==='internas'?'bg-blue-600 text-white':'text-slate-300 hover:bg-white/10'}`}>
+          {!appAtlasChat && <button type="button" onClick={()=>mudarArea('internas')} className={`flex items-center gap-2 rounded-lg px-3 py-3 text-left ${areaAtendimento==='internas'?'bg-blue-600 text-white':'text-slate-300 hover:bg-white/10'}`}>
             <Users size={17}/> Equipe interna
-          </button>
+          </button>}
           {eu?.role==='master' && <Link href="/whatsapp/configuracao" className="mt-4 flex items-center gap-2 rounded-lg px-3 py-3 text-slate-300 hover:bg-white/10">
             <Settings size={17}/> Configurações
           </Link>}
         </div>
       </nav>
-      <div className="h-[100dvh] w-full max-w-full overflow-x-hidden overflow-y-hidden bg-white">
+      <div className="h-[var(--atlas-vh,100dvh)] w-full max-w-full overflow-x-hidden overflow-y-hidden bg-white">
         <header className="flex h-[72px] items-center justify-between border-b border-slate-200 bg-white px-5">
           <div className="flex items-center gap-3">
             <Link href="/" className="rounded-lg p-2 hover:bg-slate-100"><ArrowLeft size={19}/></Link>
@@ -2244,7 +2247,7 @@ export default function WhatsAppAtendimentoPage() {
                 {ativandoPush ? 'Ativando...' : 'Ativar notificações'}
               </button>
             )}
-            <button
+{!appAtlasChat && <button
               type="button"
               onClick={abrirConversaInterna}
               className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-3.5 py-2 text-xs font-bold text-white shadow-sm hover:bg-blue-700"
@@ -2252,7 +2255,7 @@ export default function WhatsAppAtendimentoPage() {
             >
               <Plus size={15}/>
               <span className="hidden sm:inline">Nova conversa interna</span>
-            </button>
+            </button>}
             <Link href="/whatsapp/numeros" className="rounded-xl border p-2 hover:bg-slate-50" title="Gerenciar canais WhatsApp">
               <Smartphone size={18}/>
             </Link>
@@ -2280,10 +2283,10 @@ export default function WhatsAppAtendimentoPage() {
           <button type="button" onClick={()=>mudarArea('individuais','aguardando')} className={`shrink-0 rounded-lg px-3 text-xs font-bold ${areaAtendimento==='individuais'&&filtro==='aguardando'?'bg-blue-600 text-white':'bg-white text-slate-600'}`}>Aguardando {indicadores.aguardando}</button>
           <button type="button" onClick={()=>mudarArea('grupos')} className={`shrink-0 rounded-lg px-3 text-xs font-bold ${areaAtendimento==='grupos'?'bg-blue-600 text-white':'bg-white text-slate-600'}`}>Grupos {indicadores.grupos}{indicadores.gruposNaoLidos>0?' •':''}</button>
           {podeMonitorar && <button type="button" onClick={()=>mudarArea('monitoramento')} className={`shrink-0 rounded-lg px-3 text-xs font-bold ${areaAtendimento==='monitoramento'?'bg-blue-600 text-white':'bg-white text-slate-600'}`}>Monitoramento</button>}
-          <button type="button" onClick={()=>mudarArea('internas')} className={`shrink-0 rounded-lg px-3 text-xs font-bold ${areaAtendimento==='internas'?'bg-blue-600 text-white':'bg-white text-slate-600'}`}>Equipe interna</button>
+          {!appAtlasChat && <button type="button" onClick={()=>mudarArea('internas')} className={`shrink-0 rounded-lg px-3 text-xs font-bold ${areaAtendimento==='internas'?'bg-blue-600 text-white':'bg-white text-slate-600'}`}>Equipe interna</button>}
         </div>
 
-        <div className={`${areaAtendimento==='monitoramento'?'hidden':'grid'} h-[calc(100dvh-126px)] min-h-0 w-full max-w-full grid-cols-[minmax(0,1fr)] overflow-hidden md:grid-cols-[360px_minmax(0,1fr)] xl:grid-cols-[360px_minmax(0,1fr)_320px] lg:h-[calc(100dvh-72px)]`}>
+        <div className={`${areaAtendimento==='monitoramento'?'hidden':'grid'} h-[calc(var(--atlas-vh,100dvh)-126px)] min-h-0 w-full max-w-full grid-cols-[minmax(0,1fr)] overflow-hidden md:grid-cols-[360px_minmax(0,1fr)] ${appAtlasChat?'':'xl:grid-cols-[360px_minmax(0,1fr)_320px]'} lg:h-[calc(var(--atlas-vh,100dvh)-72px)]`}>
           <aside className={`${ativa || conversaInternaAtiva ? 'hidden md:flex' : 'flex'} min-h-0 min-w-0 w-full max-w-full flex-col overflow-hidden border-r`}>
             <div className="border-b p-3">
               {canais.length > 1 && (
@@ -3388,7 +3391,7 @@ export default function WhatsAppAtendimentoPage() {
             </>}
           </section>
 
-          <aside aria-label="Equipe interna — minhas conversas" className="hidden min-h-0 min-w-0 flex-col border-l border-slate-200 bg-white xl:flex">
+          <aside aria-label="Equipe interna — minhas conversas" className={`hidden min-h-0 min-w-0 flex-col border-l border-slate-200 bg-white ${appAtlasChat?'':'xl:flex'}`}>
             <div className="border-b border-slate-200 p-4">
               <div className="flex items-center justify-between gap-3">
                 <div className="min-w-0">
@@ -3477,7 +3480,7 @@ export default function WhatsAppAtendimentoPage() {
         </div>
 
         {areaAtendimento==='monitoramento' && podeMonitorar && (
-          <div className="h-[calc(100dvh-126px)] overflow-y-auto bg-slate-50 px-4 py-5 lg:h-[calc(100dvh-72px)] lg:px-8">
+          <div className="h-[calc(var(--atlas-vh,100dvh)-126px)] overflow-y-auto bg-slate-50 px-4 py-5 lg:h-[calc(var(--atlas-vh,100dvh)-72px)] lg:px-8">
             {eu?.role==='master' && (
               <div className="mx-auto mb-4 flex max-w-[1500px] gap-2 rounded-xl border border-slate-200 bg-white p-2">
                 <button type="button" onClick={()=>setVisaoSupervisao('atendimentos')}
