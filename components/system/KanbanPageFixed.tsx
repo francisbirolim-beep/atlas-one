@@ -415,6 +415,10 @@ const [retirados, setRetirados] = useState<CardRetiradoKanban[] | null>(null)
 const [erroKanban, setErroKanban] = useState('')
 const [salvandoRetirada, setSalvandoRetirada] = useState(false)
 const cargaId = useRef(0)
+// Só a primeira carga troca a tela por "Carregando...". Depois, filtros e datas
+// recarregam por baixo, sem sumir com a busca nem fechar o calendário.
+const primeiraCarga = useRef(true)
+const [atualizando, setAtualizando] = useState(false)
 
 const [corAssistencia, setCorAssistencia] = useState('#8b5cf6')
 const [tiposVersao, setTiposVersao] = useState(0)
@@ -488,11 +492,11 @@ useEffect(() => {
             encontrados.push(card)
           }
         }
-        if (lote.length < 750 || encontrados.length >= 60) break
+        if (lote.length < 750 || encontrados.length >= 200) break
       }
       // Os resultados precisam alimentar as colunas, não apenas a lista auxiliar.
       // Carregamos os cards completos somente dos IDs encontrados, preservando RLS.
-      const resultados = encontrados.slice(0, 60)
+      const resultados = encontrados.slice(0, 200)
       let completos: OrcamentoRapido[] = []
       if (resultados.length) {
         const { data: cardsEncontrados, error: erroCards } = await supabase.from('orcamentos')
@@ -519,7 +523,11 @@ useEffect(() => {
 }, [busca])
 
 // Recarrega os estágios finalizados somente quando o período muda.
-useEffect(() => { void carregar() }, [modoHistorico, mesHistorico, mesDoSistema, filtroDataDe, filtroDataAte])
+useEffect(() => {
+  // Espera a pessoa terminar de escolher a data antes de recarregar.
+  const t = setTimeout(() => { void carregar() }, primeiraCarga.current ? 0 : 450)
+  return () => clearTimeout(t)
+}, [modoHistorico, mesHistorico, mesDoSistema, filtroDataDe, filtroDataAte])
 useEffect(() => {
   let ativo = true
   void (async () => {
@@ -618,7 +626,8 @@ async function confirmarCorrecaoDataVenda() {
 
 async function carregar() {
 const idCarga = ++cargaId.current
-setCarregando(true)
+if (primeiraCarga.current) setCarregando(true)
+else setAtualizando(true)
 setErroKanban('')
 try {
   const cols = await listarColunas()
@@ -712,7 +721,7 @@ try {
 } catch(e) {
   if(idCarga===cargaId.current)setErroKanban('Não foi possível carregar os cards. Nada foi alterado. Atualize para tentar novamente.')
   console.error('[kanban mensal carregar]',e)
-} finally {if(idCarga===cargaId.current)setCarregando(false)}
+} finally {if(idCarga===cargaId.current){setCarregando(false);setAtualizando(false);primeiraCarga.current=false}}
 }
 
 async function abrirResultadoBuscaHistorico(id: string) {
@@ -2097,10 +2106,11 @@ return (
 <input
 type="text"
 value={busca}
-onChange={e => {setBusca(e.target.value);if(e.target.value.trim())setModoHistorico('todos')}}
+onChange={e => setBusca(e.target.value)}
 placeholder="Buscar por cliente, cidade, arquiteto, vendedor, tipo..."
 className="w-full pl-9 pr-3 py-2 border border-slate-300 rounded-xl text-sm bg-white"
 />
+{(atualizando || buscandoNoHistorico) && <span role="status" className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs font-semibold text-slate-400">{buscandoNoHistorico ? 'Procurando em todos os meses...' : 'Atualizando...'}</span>}
 </div>
 <select
 value={tipoFiltroData}
