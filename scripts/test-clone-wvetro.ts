@@ -1,6 +1,6 @@
 // Teste do clone W.Vetro com dados fictícios: aprende fórmulas conhecidas e confere cálculo e comparação.
 import assert from 'node:assert/strict'
-import { aprender, calcularItem, comparar, linhasWvetro, opcoesDoItem, opcaoModulos, descreverMedida, descreverQuantidade, type Amostra } from '../lib/cloneWvetro'
+import { aprender, calcularItem, comparar, linhasWvetro, opcoesDoItem, opcaoModulos, descreverMedida, descreverQuantidade, descreverVariantes, type Amostra } from '../lib/cloneWvetro'
 
 const medidas = [[800, 1000], [1000, 1200], [1200, 1000], [1500, 1100], [1600, 1200], [2000, 1000], [1100, 600], [1300, 1400]]
 const amostras: Amostra[] = medidas.map(([L, H], i) => {
@@ -109,6 +109,67 @@ assert.deepEqual(calcularItem(m.componentes, 1500, 1000), um)
 // Regra gravada antes desta versão (sem módulos) continua calculando igual.
 assert.equal(r.componentes.some(c => c.regra.modulos), false)
 console.log('OK clone W.Vetro: módulos, fixação em degraus, medida fixa, fórmulas, opções, preço sugerido, cálculo e comparação')
+
+// Porta fictícia: sem a travessa inferior, o baguete e o vidro ficam mais altos (fórmula muda com a opção).
+// Peça repetida com o mesmo código (largura e altura) mantém a identidade mesmo quando L > H.
+const porta: Amostra[] = [[900, 2100], [1000, 2200], [1100, 2150], [2600, 2300], [2500, 2000], [2400, 2250], [1500, 2400], [2700, 2100], [1300, 2500], [3000, 2350]].map(([L, H], i) => {
+  const inferior = i % 5 < 3
+  return {
+    itemId: 'porta-' + i, largura: L, altura: H, quantidade: 1,
+    composicao: {
+      perfis: [
+        { Codigo: 'YYTUB', Nome: 'TUBO', Posicao: 'L', Corte: '90/90', Medida: String((L - 50) / 1000), Qtde: '2' },
+        { Codigo: 'YYTUB', Nome: 'TUBO', Posicao: 'L', Corte: '90/90', Medida: String((H - 50) / 1000), Qtde: '2' },
+        ...(inferior ? [{ Codigo: 'YYINF', Nome: 'TRAVESSA INFERIOR', Posicao: 'L', Corte: '90/90', Medida: String((L / 2 - 60) / 1000), Qtde: '2' }] : []),
+        { Codigo: 'YYBAG', Nome: 'BAGUETE', Posicao: 'H', Corte: '90/90', Medida: String((H - (inferior ? 185 : 150)) / 1000), Qtde: '4' },
+      ],
+      vidros: [{ Codigo: 'VIDRO', Posicao: '1', Largura: L / 2 - 66, Altura: H - (inferior ? 167 : 132), Qtde: '2' }],
+      acessorios: [{ Codigo: 'YYPAR', Nome: 'PARAFUSO', Qtde: inferior ? '12' : '8' }],
+    },
+  }
+})
+const pt = aprender(porta)
+const pp = (cod: string) => pt.componentes.find(c => c.codigo === cod)!
+assert.deepEqual(pt.acerto, { perfil: 100, vidro: 100, acessorio: 100 })
+assert.deepEqual(pt.componentes.filter(c => c.codigo === 'YYTUB').map(c => descreverMedida(c.regra.medida)), ['L − 50', 'H − 50'])
+assert.equal(pp('YYBAG').regra.variantes?.length, 1)
+assert.deepEqual(descreverVariantes(pp('YYPAR').regra), ['sem TRAVESSA INFERIOR: 8 fixo'])
+const op = pp('YYINF').chave
+const bag = (o?: Set<string>) => calcularItem(pt.componentes, 2000, 2200, o).find(l => l.codigo === 'YYBAG')?.medida
+assert.deepEqual([bag(new Set([op])), bag(new Set()), bag()], [2015, 2050, 2015])
+for (const a of porta) {
+  const c = comparar(calcularItem(pt.componentes, a.largura, a.altura, opcoesDoItem(pt.componentes, a.composicao, 1)), linhasWvetro(a.composicao, 1))
+  assert.ok(c.every(l => l.situacao === 'igual'), a.itemId + ': ' + JSON.stringify(c.filter(l => l.situacao !== 'igual')))
+}
+
+// Revestimento ripado fictício: fileiras de tubo pela altura × pontos pela largura, e silicone pelos metros de cantoneira.
+const ripado: Amostra[] = [[3000, 2200], [1200, 4150], [6550, 1500], [2965, 1152], [17570, 900], [480, 2150], [5270, 3005], [8034, 2960], [1697, 3167], [11300, 2300]].map(([L, H], i) => {
+  const tubos = Math.ceil(H / 1000) + 1
+  const cant = i % 3 === 0 ? { L: 0, H: 1 } : i % 3 === 1 ? { L: 2, H: 0 } : { L: 1, H: 1 }
+  return {
+    itemId: 'rip-' + i, largura: L, altura: H, quantidade: 1,
+    composicao: {
+      perfis: [
+        { Codigo: 'ZZTUB', Nome: 'TUBO', Posicao: 'L', Corte: '90/90', Medida: String(L / 1000), Qtde: String(tubos) },
+        ...(cant.L ? [{ Codigo: 'ZZCAN', Nome: 'CANTONEIRA', Posicao: 'L', Corte: '90/90', Medida: String(L / 1000), Qtde: String(cant.L) }] : []),
+        ...(cant.H ? [{ Codigo: 'ZZCAN', Nome: 'CANTONEIRA', Posicao: 'H', Corte: '90/90', Medida: String(H / 1000), Qtde: String(cant.H) }] : []),
+      ],
+      acessorios: [
+        { Codigo: 'ZZFIX', Nome: 'PARAFUSO DE PAREDE', Qtde: String(tubos * (Math.ceil(L / 1000) + 1)) },
+        { Codigo: 'ZZRIP', Nome: 'PARAFUSO DA RIPA', Qtde: String(tubos * Math.ceil(L / 120)) },
+        { Codigo: 'ZZSIL', Nome: 'SILICONE', Qtde: String((cant.L * L + cant.H * H) / 12000) },
+      ],
+    },
+  }
+})
+const rp = aprender(ripado)
+const rq = (cod: string) => rp.componentes.find(c => c.codigo === cod)!.regra.quantidade
+assert.equal(rp.acerto.acessorio, 100)
+assert.deepEqual(rq('ZZFIX'), { tipo: 'grade', pecas: 1, passoL: 1000, fixoL: 1, passoH: 1000, fixoH: 1 })
+assert.deepEqual(rq('ZZRIP'), { tipo: 'grade', pecas: 1, passoL: 120, fixoL: 0, passoH: 1000, fixoH: 1 })
+assert.equal(rq('ZZSIL').tipo, 'metros')
+assert.match(descreverQuantidade(rq('ZZSIL')), /^0,0833 × metros de ZZCAN$/)
+console.log('OK clone W.Vetro: fórmula por opção, peça repetida, grade de fixação e consumo por metros')
 
 // Plano de corte: 2 janelas, marco 1370 mm (2 por janela), barra de 6000 mm → cabem 4 em 1 barra.
 import { planoDeCorte } from '../lib/cloneWvetroPlano'
