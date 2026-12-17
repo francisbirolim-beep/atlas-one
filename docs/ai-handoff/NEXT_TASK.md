@@ -1,3 +1,10 @@
+## 2026-12-17 — Atlas Chat: próximos passos
+
+1. Ligar as regras automáticas (Keila principal, Daiane reserva, 5 min, fora do horário com o Francis) e acompanhar os primeiros dias.
+2. Atlas Chat como aplicativo separado: abas Clientes e Equipe com cores, campo da equipe em amarelo, funcionário só com o chat, manifesto próprio.
+3. Aviso das metas pelo chat interno no particular (não pelo WhatsApp geral).
+4. Atlas Ponto: avaliar exigências da Portaria 671 (REP-P) com o contador antes de programar.
+
 ## 2026-12-16 — Relatórios por setor: próximos passos
 
 1. Francis testar Financeiro › Relatórios (gerar, PDF, Excel, imprimir) e dizer o que falta.

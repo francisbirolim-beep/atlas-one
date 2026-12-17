@@ -6,12 +6,15 @@ export type DistribuicaoWhatsApp = {
   secundarios_ids: string[]
   prazo_minutos: number
   ativo: boolean
+  repasse_automatico?: boolean
+  fora_horario_ativo?: boolean
+  responsavel_fora_horario_id?: string | null
 }
 
 export async function obterDistribuicaoWhatsApp(empresaId: string): Promise<DistribuicaoWhatsApp | null> {
   const { data, error } = await supabaseAdmin
     .from('atendimento_whatsapp_distribuicao')
-    .select('empresa_id,usuario_principal_id,secundarios_ids,prazo_minutos,ativo')
+    .select('empresa_id,usuario_principal_id,secundarios_ids,prazo_minutos,ativo,repasse_automatico,fora_horario_ativo,responsavel_fora_horario_id')
     .eq('empresa_id', empresaId).maybeSingle()
   if (error) throw error
   return data as DistribuicaoWhatsApp | null
