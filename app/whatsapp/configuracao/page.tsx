@@ -84,6 +84,14 @@ export default function ConfiguracaoWhatsAppPage() {
   const [prazoMinutos,setPrazoMinutos]=useState(10)
   const [salvandoDistrib,setSalvandoDistrib]=useState(false)
   const [mensagemDistrib,setMensagemDistrib]=useState('')
+  const [repasseAutomatico,setRepasseAutomatico]=useState(false)
+  const [reservaId,setReservaId]=useState('')
+  const [foraHorarioAtivo,setForaHorarioAtivo]=useState(false)
+  const [foraHorarioId,setForaHorarioId]=useState('')
+  const [horarioAtivo,setHorarioAtivo]=useState(false)
+  const [horarioSemanal,setHorarioSemanal]=useState<Record<string,{inicio:string;fim:string}[]>>({})
+  const [mensagemFora,setMensagemFora]=useState('')
+  const [horarioCarregado,setHorarioCarregado]=useState(false)
 
   useEffect(()=>{void carregar();void carregarDistribuicao()},[])
 
@@ -98,6 +106,16 @@ export default function ConfiguracaoWhatsAppPage() {
         setPrincipalDistribId(d.usuario_principal_id || '')
         setSecundariosIds(Array.isArray(d.secundarios_ids) ? d.secundarios_ids : [])
         setPrazoMinutos(d.prazo_minutos || 10)
+        setRepasseAutomatico(d.repasse_automatico === true)
+        setReservaId(Array.isArray(d.secundarios_ids) && d.secundarios_ids[0] ? d.secundarios_ids[0] : '')
+        setForaHorarioAtivo(d.fora_horario_ativo === true)
+        setForaHorarioId(d.responsavel_fora_horario_id || '')
+      }
+      if (json.horario) {
+        setHorarioAtivo(json.horario.ativo === true)
+        setHorarioSemanal(json.horario.semanal || {})
+        setMensagemFora(json.horario.mensagem || '')
+        setHorarioCarregado(true)
       }
     } catch (e) {
       setMensagemDistrib(e instanceof Error ? e.message : 'Falha ao carregar distribuição.')
@@ -114,8 +132,13 @@ export default function ConfiguracaoWhatsAppPage() {
         body: JSON.stringify({
           ativo: distribAtivo,
           principalId: principalDistribId,
-          secundariosIds,
+          // O reserva vai primeiro: é ele que recebe o repasse automático.
+          secundariosIds: reservaId && secundariosIds.includes(reservaId) ? [reservaId, ...secundariosIds.filter(id=>id!==reservaId)] : secundariosIds,
           prazoMinutos,
+          repasseAutomatico,
+          foraHorarioAtivo,
+          foraHorarioId,
+          ...(horarioCarregado ? { horario: { ativo: horarioAtivo, semanal: horarioSemanal, mensagem: mensagemFora } } : {}),
         }),
       })
       const json = await resp.json()
@@ -466,8 +489,55 @@ export default function ConfiguracaoWhatsAppPage() {
               ))}
             </div>
           </div>
+          <div className="mt-5 rounded-xl border border-blue-200 bg-blue-50/60 p-4">
+            <p className="text-sm font-bold text-slate-800">Regras automáticas do número principal</p>
+            <label className="mt-3 flex items-start gap-2 text-sm text-slate-700">
+              <input type="checkbox" className="mt-1" checked={repasseAutomatico} onChange={e=>setRepasseAutomatico(e.target.checked)} />
+              <span>Se o principal não responder no prazo, passar a conversa <b>sozinha</b> para o reserva (com aviso no celular dos dois). Conta só dentro do horário de atendimento.</span>
+            </label>
+            <label className="mt-2 block text-sm font-semibold text-slate-700">Reserva (recebe o repasse)
+              <select value={reservaId} onChange={e=>{const id=e.target.value;setReservaId(id);if(id)setSecundariosIds(ids=>ids.includes(id)?ids:[...ids,id])}} className="mt-1 w-full rounded-xl border bg-white px-3 py-2 font-normal">
+                <option value="">Escolha o reserva</option>
+                {usuarios.filter(u=>u.id!==principalDistribId).map(u=><option key={u.id} value={u.id}>{u.nome}</option>)}
+              </select>
+            </label>
+            <label className="mt-4 flex items-start gap-2 text-sm text-slate-700">
+              <input type="checkbox" className="mt-1" checked={foraHorarioAtivo} onChange={e=>setForaHorarioAtivo(e.target.checked)} />
+              <span>Fora do horário e fim de semana: mandar a mensagem automática ao cliente e passar a conversa para:</span>
+            </label>
+            <select value={foraHorarioId} onChange={e=>setForaHorarioId(e.target.value)} aria-label="Quem recebe fora do horário" className="mt-1 w-full rounded-xl border bg-white px-3 py-2 text-sm">
+              <option value="">Escolha quem recebe fora do horário</option>
+              {usuarios.map(u=><option key={u.id} value={u.id}>{u.nome}{u.role==='master'?' (Master)':''}</option>)}
+            </select>
+            <p className="mt-1 text-xs text-slate-600">Quando o expediente abre, o que ficou sem resposta volta para o principal.</p>
+            {horarioCarregado && <div className="mt-4">
+              <label className="flex items-center gap-2 text-sm font-semibold text-slate-700">
+                <input type="checkbox" checked={horarioAtivo} onChange={e=>setHorarioAtivo(e.target.checked)} />Usar horário de atendimento
+              </label>
+              <div className="mt-2 grid gap-2">
+                {([['seg','Segunda'],['ter','Terça'],['qua','Quarta'],['qui','Quinta'],['sex','Sexta'],['sab','Sábado'],['dom','Domingo']] as const).map(([dia,nome])=>{
+                  const faixas=horarioSemanal[dia]||[]
+                  const mudar=(i:number,campo:'inicio'|'fim',v:string)=>setHorarioSemanal(h=>({...h,[dia]:(h[dia]||[]).map((f,k)=>k===i?{...f,[campo]:v}:f)}))
+                  return <div key={dia} className="flex flex-wrap items-center gap-2 rounded-lg border bg-white px-3 py-2 text-sm">
+                    <span className="w-20 font-semibold">{nome}</span>
+                    {faixas.length===0&&<span className="text-slate-500">Fechado</span>}
+                    {faixas.map((f,i)=><span key={i} className="flex items-center gap-1">
+                      <input type="time" value={f.inicio} onChange={e=>mudar(i,'inicio',e.target.value)} aria-label={`${nome} início ${i+1}`} className="rounded border px-2 py-1"/>às
+                      <input type="time" value={f.fim} onChange={e=>mudar(i,'fim',e.target.value)} aria-label={`${nome} fim ${i+1}`} className="rounded border px-2 py-1"/>
+                    </span>)}
+                    {faixas.length<2&&<button type="button" onClick={()=>setHorarioSemanal(h=>({...h,[dia]:[...(h[dia]||[]),faixas.length?{inicio:'13:00',fim:'18:00'}:{inicio:'08:00',fim:'12:00'}]}))} className="rounded border px-2 py-1 text-xs">+ faixa</button>}
+                    {faixas.length>0&&<button type="button" onClick={()=>setHorarioSemanal(h=>({...h,[dia]:[]}))} className="rounded border px-2 py-1 text-xs">Fechar o dia</button>}
+                  </div>
+                })}
+              </div>
+              <label className="mt-3 block text-sm font-semibold text-slate-700">Mensagem automática fora do horário
+                <textarea value={mensagemFora} onChange={e=>setMensagemFora(e.target.value)} rows={4} maxLength={1000} className="mt-1 w-full rounded-xl border bg-white px-3 py-2 font-normal"/>
+              </label>
+              <p className="text-xs text-slate-600">Use {'{{proximo_atendimento}}'} para o Atlas escrever quando abre de novo (ex.: “segunda-feira às 08:00”). Vai no máximo uma vez a cada 12 h por cliente.</p>
+            </div>}
+          </div>
           <p className="mt-3 text-xs text-slate-600">
-            Após o prazo, a conversa não é enviada automaticamente nem duplicada: aparece como disponível aos secundários.
+            Sem o repasse automático ligado, após o prazo a conversa não é enviada automaticamente nem duplicada: aparece como disponível aos secundários.
             O primeiro que assumir fica responsável; o principal deixa de ser o responsável. Sem resposta significa uma mensagem recebida sem envio posterior.
           </p>
           <div className="mt-4 flex flex-wrap items-center gap-3">
