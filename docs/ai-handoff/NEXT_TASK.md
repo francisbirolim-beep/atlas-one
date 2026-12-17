@@ -3,7 +3,7 @@
 Combinado com o Francis (17/12/2026): venda avulsa pelo Cliente 360 e pela tela /balcao, as duas no mesmo fluxo de caixa, com a origem identificada (campo de origem: balcão, Cliente 360, orçamento). Estoque: dar baixa já, avisar quando ficar negativo e deixar seguir; bloquear venda sem estoque vira opção para depois.
 
 1. Feito: botão Duplicar no cadastro de produtos (PR desta data).
-2. Hoje o balcão vende sem saldo mas NÃO deixa o estoque negativo e não avisa (migration 20260826005744). Ajustar para: avisar "estoque fica em -N, continuar?" e baixar mesmo negativo.
+2. Feito (17/12): balcão vende sem saldo com aviso e baixa negativa; botão Estoque no cadastro de produtos para saldo inicial/contagem. Entrada de nota (XML, PDF, manual, vincular ou cadastrar produto, aprende o código do fornecedor) já existia em Compras › Entrada; estoque entra no recebimento físico.
 3. Origem da venda no fluxo de caixa (filtro balcão / Cliente 360 / orçamento).
 4. Venda avulsa direto no Cliente 360.
 

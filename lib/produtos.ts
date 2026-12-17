@@ -17,6 +17,7 @@ export const CATEGORIAS_PRODUTO_PRINCIPAIS: CategoriaProdutoConfig[] = [
   { valor: 'vidro', label: 'Vidro', ordem: 40 },
   { valor: 'kit', label: 'Kit', ordem: 45 },
   { valor: 'porta_janela_padrao', label: 'Produto pronto', ordem: 50 },
+  { valor: 'insumo', label: 'Insumo (PU, silicone, fita...)', ordem: 55 },
 ]
 
 export const CATEGORIAS_PRODUTO: CategoriaProdutoConfig[] = [
