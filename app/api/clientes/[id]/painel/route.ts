@@ -50,6 +50,10 @@ export async function GET(req:NextRequest,{params}:{params:{id:string}}) {
     const ids=(rec.data||[]).map((r:{id:string})=>r.id)
     const alo=ids.length ? await supabase.from('financeiro_recebimento_alocacoes').select('*').in('recebimento_id',ids).order('created_at',{ascending:true}) : {data:[],error:null}
     if(alo.error)throw alo.error
-    return NextResponse.json({acesso,cliente,obras:os.data||[],orcamentos:orc.data||[],wvetroHistorico:wvh.data||[],wvetroFinanceiro:wvf.data||[],wvetroOperacional:wvo.data||[],assistencias:ass.data||[],medicoes:med.data||[],compras:comp.data||[],interacoes:int.data||[],contas:cr.data||[],recebimentos:rec.data||[],documentos:docs.data||[],alocacoes:alo.data||[]},{headers:{'Cache-Control':'no-store'}})
+    // Orçamentos que já viraram venda (para o Cliente 360 não oferecer "Marcar como vendido" de novo).
+    // Falha aqui não derruba o painel: sem a lista, a confirmação de venda continua barrando duplicidade.
+    const vend=pode('orcamentos') ? await supabase.from('vendas_obras').select('orcamento_id').eq('cliente_id',clienteId).is('excluida_em',null) : {data:[],error:null}
+    const orcamentosVendidos=vend.error?[]:Array.from(new Set((vend.data||[]).map((v:{orcamento_id:string|null})=>v.orcamento_id).filter(Boolean)))
+    return NextResponse.json({acesso,cliente,obras:os.data||[],orcamentos:orc.data||[],orcamentosVendidos,wvetroHistorico:wvh.data||[],wvetroFinanceiro:wvf.data||[],wvetroOperacional:wvo.data||[],assistencias:ass.data||[],medicoes:med.data||[],compras:comp.data||[],interacoes:int.data||[],contas:cr.data||[],recebimentos:rec.data||[],documentos:docs.data||[],alocacoes:alo.data||[]},{headers:{'Cache-Control':'no-store'}})
   }catch{return NextResponse.json({error:'Não foi possível carregar o painel e conferir as autorizações. Tente novamente.'},{status:503})}
 }

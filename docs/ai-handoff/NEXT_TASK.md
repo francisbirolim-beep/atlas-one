@@ -1,3 +1,7 @@
+## 2026-12-17 — Caso Arão / W.Vetro
+
+Depois de publicar: no Cliente 360 do ARÃO GODAS, "Sincronizar e corrigir W.Vetro" → se vier "Versão nova do W.Vetro", conferir e aceitar → "registrar venda". Acompanhar se outros clientes passam a mostrar versões novas.
+
 ## 2026-12-17 — Atlas Chat: próximos passos
 
 1. Ligar as regras automáticas (Keila principal, Daiane reserva, 5 min, fora do horário com o Francis) e acompanhar os primeiros dias.

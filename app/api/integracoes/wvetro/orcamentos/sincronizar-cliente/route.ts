@@ -5,9 +5,12 @@ import { supabaseAdmin } from '@/lib/supabaseAdmin'
 import { nomesClientesCompativeis } from '@/lib/wvetroClienteIdentidade'
 import { validarPeriodoWVetro } from '@/lib/wvetroOperacionalConsultaServer'
 import { sincronizar } from '../sincronizar/route'
+import { datasOrcamentosLigados } from '@/lib/wvetroDatasLigados'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
+// Reconsultar as datas dos orçamentos já ligados pode exigir várias janelas.
+export const maxDuration = 300
 
 // Sincronização do Cliente 360: nunca abre uma sincronização geral.
 // O nome vindo do W.Vetro é a identidade principal; documento/telefone não
@@ -101,6 +104,27 @@ export async function POST(req: NextRequest) {
     if (data >= inicioRecenteYmd && data <= fimRecenteYmd) continue
     if (!porData.has(data)) porData.set(data, new Set())
     porData.get(data)!.add(numero)
+  }
+
+  // Orçamentos W.Vetro já ligados a este cliente também são reconsultados na
+  // data de emissão e na data de venda. Sem isso, um orçamento antigo que virou
+  // venda no W.Vetro nunca era atualizado (a busca normal olha só 7 dias).
+  // A conferência humana continua protegida pela reconciliação do sincronizador.
+  const { data: ligados, error: ligadosError } = await supabaseAdmin
+    .from('orcamentos')
+    .select('wvetro_fluxo')
+    .eq('empresa_id', usuario.empresa_id)
+    .eq('cliente_id', clienteId)
+    .eq('revisao_atual', true)
+    .contains('wvetro_fluxo', { origem: 'wvetro_api' })
+    .neq('modo_entrada', 'wvetro_api_vinculado')
+    .order('updated_at', { ascending: false })
+    .limit(30)
+  if (ligadosError) return NextResponse.json({ error: ligadosError.message }, { status: 500 })
+  for (const data of datasOrcamentosLigados(ligados || [])) {
+    if (data.data >= inicioRecenteYmd && data.data <= fimRecenteYmd) continue
+    if (!porData.has(data.data)) porData.set(data.data, new Set())
+    porData.get(data.data)!.add(data.numero)
   }
 
   const chamadas: Array<{ inicio: string; fim: string; numerosWvetro?: string[]; rotulo: string }> = inicioSolicitado

@@ -12,6 +12,7 @@ import { nomeCadastroIncompleto, registrarPendenciaCadastro } from '@/lib/cadast
 import { normalizarCidadeMargem, resolverMargemOrcamentoPorCidade } from '@/lib/orcamentoMargensCidadeServer'
 import { nomesClientesCompativeis, normalizarNomeClienteWVetro } from '@/lib/wvetroClienteIdentidade'
 import { reconciliarSincronizacaoWVetro } from '@/lib/wvetroPreservacaoSincronizacao'
+import { guardarVersaoPendenteWVetro } from '@/lib/wvetroVersaoPendente'
 import { carregarOrcamentosContextoWVetro } from '@/lib/wvetroContextoOrcamentos'
 
 export const runtime = 'nodejs'
@@ -575,7 +576,13 @@ export async function sincronizar(req: NextRequest, usuarioForcado?: UsuarioWVet
         const preservado = reconciliarSincronizacaoWVetro(existente, itens, fluxo, mesmoPayload)
         if (preservado.bloqueado) {
           // Nova versão do documento não pode apagar correções validadas por uma pessoa.
-          resultados.push({ id: existente.id, numeroWvetro: numeroW, acao: 'revisao_humana_necessaria', cliente: nome, itens: itens.length })
+          // Ela fica guardada à parte (versao_pendente) para a equipe ver o que mudou
+          // e aceitar ou descartar no Cliente 360. Itens e conferências não mudam aqui.
+          const guardada = await guardarVersaoPendenteWVetro(supabaseAdmin, usuario.empresa_id, existente, {
+            payload_hash: registro.payloadHash, fonte_registro: fonteRegistro,
+            situacao: fluxo.situacao, valor: valor > 0 ? valor : null, itens, fluxo,
+          })
+          resultados.push({ id: existente.id, numeroWvetro: numeroW, acao: 'revisao_humana_necessaria', versaoPendente: guardada, cliente: nome, itens: itens.length })
           semAlteracao += 1
           continue
         }
