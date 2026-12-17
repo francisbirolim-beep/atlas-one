@@ -1,3 +1,12 @@
+## 2026-12-17 — Venda balcão / produtos prontos: próximos passos
+
+Combinado com o Francis (17/12/2026): venda avulsa pelo Cliente 360 e pela tela /balcao, as duas no mesmo fluxo de caixa, com a origem identificada (campo de origem: balcão, Cliente 360, orçamento). Estoque: dar baixa já, avisar quando ficar negativo e deixar seguir; bloquear venda sem estoque vira opção para depois.
+
+1. Feito: botão Duplicar no cadastro de produtos (PR desta data).
+2. Hoje o balcão vende sem saldo mas NÃO deixa o estoque negativo e não avisa (migration 20260826005744). Ajustar para: avisar "estoque fica em -N, continuar?" e baixar mesmo negativo.
+3. Origem da venda no fluxo de caixa (filtro balcão / Cliente 360 / orçamento).
+4. Venda avulsa direto no Cliente 360.
+
 ## 2026-12-17 — Caso Arão / W.Vetro
 
 Depois de publicar: no Cliente 360 do ARÃO GODAS, "Sincronizar e corrigir W.Vetro" → se vier "Versão nova do W.Vetro", conferir e aceitar → "registrar venda". Acompanhar se outros clientes passam a mostrar versões novas.
