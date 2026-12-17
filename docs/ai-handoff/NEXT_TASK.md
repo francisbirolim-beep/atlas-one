@@ -1,3 +1,7 @@
+## 2026-12-17 — Caso Arão / W.Vetro
+
+Depois de publicar: no Cliente 360 do ARÃO GODAS, "Sincronizar e corrigir W.Vetro" → se vier "Versão nova do W.Vetro", conferir e aceitar → "registrar venda". Acompanhar se outros clientes passam a mostrar versões novas.
+
 ## 2026-12-17 — Atlas Chat: próximos passos
 
 PUBLICADO 17/12/2026 (deploy dpl_DsrbJFN77DTC6Kj3ydjJyMpZ3uWB, main 1e72738; rollback dpl_14VddDWFT2kXwr3Ljhb2UDHnF6wB): PR #1270 (regras, migration 20261217100000 aplicada) e PR #1271 (Atlas Chat em /atlas-chat/app). Regras LIGADAS: Keila principal, Daiane reserva, 5 min, fora do horário com o Francis, horário seg–sex 08–12/13–18. Backup antes: backup.atend_distrib_20261217 e backup.atend_canais_horario_20261217.
