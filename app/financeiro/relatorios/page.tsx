@@ -200,7 +200,7 @@ function Relatorio({ id, voltar }: { id: string; voltar: () => void }) {
                   <tbody>
                     {!exibido.linhas.length && <tr><td colSpan={exibido.colunas.length} className="px-3 py-8 text-center text-slate-500">Nenhum registro no período e filtros escolhidos.</td></tr>}
                     {exibido.linhas.map((l, i) => (
-                      <tr key={i} className="border-t border-slate-100 odd:bg-white even:bg-slate-50/60">
+                      <tr key={i} className="border-t border-slate-100">
                         {exibido.colunas.map(c => {
                           const n = c.tipo === 'moeda' || c.tipo === 'numero'
                           const v = l[c.id]
