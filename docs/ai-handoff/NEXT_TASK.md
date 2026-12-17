@@ -1,3 +1,8 @@
+## 2026-12-16 — Relatórios por setor: próximos passos
+
+1. Francis testar Financeiro › Relatórios (gerar, PDF, Excel, imprimir) e dizer o que falta.
+2. Relatórios detalhados dos outros setores no mesmo formato (lib/relatoriosFinanceiro.ts + lib/exportarRelatorio.ts), um setor por vez.
+
 ## 2026-12-16 — Cheques e boletos: próximos passos
 
 1. Francis testar no celular: recebimento com dinheiro + cheques (fotos) e boleto; depois "Depositei" e "Compensou" em Financeiro › Cheques e boletos; conferir parcela, Caixa e Fluxo.

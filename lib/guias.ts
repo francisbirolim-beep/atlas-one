@@ -65,10 +65,12 @@ export const GUIAS: Guia[] = [
   { href: '/producao/medicao-final', label: 'Medição Final', icon: Ruler, grupo: 'Produção' },
   { href: '/producao', label: 'Produção', icon: Factory, grupo: 'Produção' },
   { href: '/producao/separacao', label: 'Separação de Materiais', icon: PackageCheck, grupo: 'Produção' },
+  { href: '/relatorios?setor=producao', label: 'Relatórios', icon: BarChart3, grupo: 'Produção' },
 
   { href: '/engenharia', label: 'Engenharia', icon: Landmark, grupo: 'Engenharia' },
   // Clone W.Vetro (rascunho): fórmulas aprendidas dos orçamentos W.Vetro. Master e gerente.
   { href: '/engenharia/clone-wvetro', label: 'Clone W.Vetro', icon: Ruler, grupo: 'Engenharia', gerenteOnly: true },
+  { href: '/relatorios?setor=engenharia', label: 'Relatórios', icon: BarChart3, grupo: 'Engenharia' },
 
   { href: '/compras', label: 'Pedido de compra', icon: ShoppingCart, grupo: 'Compras' },
   { href: '/compras/notas', label: 'Notas fiscais', icon: ReceiptText, grupo: 'Compras' },
@@ -76,6 +78,7 @@ export const GUIAS: Guia[] = [
   { href: '/compras/entrada-manual', label: 'Entrada Manual', icon: ClipboardList, grupo: 'Compras' },
   { href: '/estoque', label: 'Estoque', icon: PackageSearch, grupo: 'Compras' },
   { href: '/cadastro/fornecedores', label: 'Fornecedores', icon: Building2, grupo: 'Compras' },
+  { href: '/relatorios?setor=compras', label: 'Relatórios', icon: BarChart3, grupo: 'Compras' },
 
   { href: '/rh/pessoas', label: 'Cadastro de funcionários', icon: Users, grupo: 'RH', masterOnly: true },
   { href: '/rh/holerites', label: 'Holerites manuais', icon: FileText, grupo: 'RH', masterOnly: true },
@@ -87,6 +90,7 @@ export const GUIAS: Guia[] = [
   { href: '/financeiro/contas-pagar', label: 'Contas a pagar', icon: WalletCards, grupo: 'Financeiro' },
   { href: '/financeiro/contas-receber', label: 'Contas a receber', icon: WalletCards, grupo: 'Financeiro' },
   { href: '/financeiro/cheques', label: 'Cheques e boletos', icon: WalletCards, grupo: 'Financeiro' },
+  { href: '/financeiro/relatorios', label: 'Relatórios', icon: BarChart3, grupo: 'Financeiro' },
 
   // Documentação por setor: links adicionais, sem alterar RH nem rotas operacionais.
   { href: '/processos?area=organograma-geral', label: 'Organograma Geral', icon: Building2, grupo: 'Processos', masterOnly: true },
@@ -102,6 +106,7 @@ export const GUIAS: Guia[] = [
   { href: '/consultoria/central', label: 'Central de Consultoria', icon: BookOpen, grupo: 'Consultoria' },
 
   { href: '/assistencias', label: 'Assistências', icon: Wrench, grupo: 'Assistência' },
+  { href: '/relatorios?setor=assistencia', label: 'Relatórios', icon: BarChart3, grupo: 'Assistência' },
 
   { href: '/cadastros', label: 'Cadastros 360', icon: PackageSearch, grupo: 'Cadastros' },
   { href: '/cadastro', label: 'Cadastros', icon: Settings, grupo: 'Cadastros', masterOnly: true },
