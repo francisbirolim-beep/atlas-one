@@ -6,7 +6,7 @@ import { supabase } from '@/lib/supabase'
 import { usuarioAtual } from '@/lib/auth'
 import { temAcessoTotal } from '@/lib/perfilAcesso'
 import ImagemProdutoTecnico from '@/components/engenharia/ImagemProdutoTecnico'
-import { descreverMedida, descreverQuantidade, modulosDe, opcaoModulos, type LinhaCalculada, type LinhaComparacao, type Regra } from '@/lib/cloneWvetro'
+import { descreverMedida, descreverQuantidade, descreverVariantes, modulosDe, opcaoModulos, type LinhaCalculada, type LinhaComparacao, type Regra } from '@/lib/cloneWvetro'
 
 type Tipologia = { id: string; wvetro_codigo: string; nome: string; linha: string; amostras: number; acerto_perfis: number | null; acerto_vidros: number | null; acerto_acessorios: number | null; status: string; aprendido_em: string | null }
 type Disponivel = { codigo: string; nome: string; linha: string; itens: number }
@@ -293,7 +293,7 @@ export default function CloneWvetroPage() {
                 <td className="p-1.5"><Imagem codigo={c.codigo} produtos={detalhe.produtos} /></td>
                 <td className="p-1.5"><b>{c.codigo}</b> {c.posicao && <span className="text-slate-500">{c.posicao} {c.corte}</span>}<br /><span className="text-slate-600">{c.nome}</span></td>
                 <td className="p-1.5 font-mono">{regraTexto(c) || '—'}</td>
-                <td className="p-1.5">{descreverQuantidade(c.regra.quantidade)}</td>
+                <td className="p-1.5">{descreverQuantidade(c.regra.quantidade)}{descreverVariantes(c.regra).map(v => <span key={v} className="block text-xs text-slate-500">{v}</span>)}</td>
                 <td className={'p-1.5 font-semibold ' + corAcerto(c.amostras ? (100 * c.acertos) / c.amostras : null)}>{c.acertos}/{c.amostras}</td>
                 <td className="p-1.5 text-slate-600">{c.regra.opcao ? `${c.regra.opcaoNome || 'opção'} (${String(c.presenca).replace('.', ',')}% dos itens)` : 'sempre'}</td>
                 <td className="p-1.5">

@@ -1,3 +1,10 @@
+## 2026-12-17 — Clone W.Vetro: depois de variantes, grade e metros
+
+1. Decisão do Francis: o cadastro da porta de 2 e 3 folhas (*SUCB-PC2-01-EF e *SUCB-PC3-01EF) mudou no W.Vetro por volta dos orçamentos 450 a 500 (travessa da folha de 2 folhas L/2 − 83 → L/2 − 81,5; parafuso PAR435 12 → 16 e tampa NYL042 8 → 12). Confirmar se vale sempre o cadastro novo; se sim, aprender dando preferência aos orçamentos recentes.
+2. Decisão do Francis: claraboia CLR-VD-01 tem altura de ventilação escolhida (espaçador de 10, 100 ou 500 mm, com 2, 4 ou 16 venezianas). Virar pergunta no orçamento.
+3. Ripado RIP-REVP-01: confirmar quando a ripa DP-074 entra cortada na altura e quando entra em barra de 6 m.
+4. Próximas com mais peças erradas: *SUCB-PC2-01-EF, *SUCB-JC2-01-EF, *SUCB-PC3-01EF, *SUCB-PC4-02-EF, *SUCB-JC3-03-EF e *SUCB-PC3-04-EF.
+
 ## 2026-12-16 — Relatórios por setor: próximos passos
 
 1. Francis testar Financeiro › Relatórios (gerar, PDF, Excel, imprimir) e dizer o que falta.
