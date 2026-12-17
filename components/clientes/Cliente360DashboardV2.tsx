@@ -1,4 +1,5 @@
 'use client'
+import AssistenteCliente360 from '@/components/clientes/AssistenteCliente360'
 import LocalizacaoObra from '@/components/clientes/LocalizacaoObra'
 import ResponsavelComercialObra from '@/components/clientes/ResponsavelComercialObra'
 
@@ -510,5 +511,6 @@ export default function Cliente360DashboardV2({clienteId}:Props){
       </div></div></div>}
 
     {modalObra&&<div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"><div className="w-full max-w-lg rounded-2xl bg-white p-5"><div className="flex justify-between"><h2 className="font-bold">Nova obra</h2><button onClick={()=>setModalObra(false)}><X size={18}/></button></div><input value={obraForm.nome} onChange={e=>setObraForm(f=>({...f,nome:e.target.value}))} className="mt-4 w-full rounded-lg border px-3 py-2" placeholder="Nome da obra"/><textarea value={obraForm.observacoes||''} onChange={e=>setObraForm(f=>({...f,observacoes:e.target.value}))} className="mt-3 w-full rounded-lg border p-3 text-sm" rows={3} placeholder="Observações"/><div className="mt-4 flex justify-end gap-2"><button onClick={()=>setModalObra(false)} className="rounded-lg border px-4 py-2 text-sm">Cancelar</button><button disabled={salvando} onClick={salvarObra} className="rounded-lg bg-brand-navy px-4 py-2 text-sm font-bold text-white">Criar obra</button></div></div></div>}
+    <AssistenteCliente360 clienteId={clienteId}/>
   </div>
 }
