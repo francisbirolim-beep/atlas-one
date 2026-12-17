@@ -84,12 +84,12 @@ export default function AssistenteCliente360({ clienteId }: { clienteId: string 
     <>
       {!aberto && (
         <button type="button" onClick={() => setAberto(true)} aria-label="Abrir assistente do cliente"
-          className="fixed right-4 z-40 flex items-center gap-2 rounded-full bg-brand-navy px-4 py-3 text-sm font-semibold text-white shadow-lg bottom-24 md:bottom-6">
+          className="fixed right-4 z-[81] flex items-center gap-2 rounded-full bg-brand-navy px-4 py-3 text-sm font-semibold text-white shadow-lg bottom-[calc(env(safe-area-inset-bottom)+11.5rem)] sm:bottom-24 sm:right-6">
           <Bot size={18} />Assistente
         </button>
       )}
       {aberto && (
-        <div className="fixed inset-0 z-50 flex justify-end bg-black/30 md:bg-transparent md:inset-auto md:bottom-4 md:right-4 md:top-auto" role="dialog" aria-label="Assistente do cliente">
+        <div className="fixed inset-0 z-[90] flex justify-end bg-black/30 md:bg-transparent md:inset-auto md:bottom-4 md:right-4 md:top-auto" role="dialog" aria-label="Assistente do cliente">
           <div className="flex h-full w-full flex-col bg-white shadow-2xl md:h-[min(640px,85vh)] md:w-[420px] md:rounded-2xl md:border md:border-slate-200">
             <div className="flex items-center justify-between gap-2 border-b px-4 py-3">
               <div className="flex items-center gap-2"><Bot size={18} className="text-brand-navy" /><div><p className="text-sm font-semibold text-slate-800">Assistente do cliente</p><p className="text-[11px] text-slate-500">Dados do Atlas, sem custo de IA</p></div></div>

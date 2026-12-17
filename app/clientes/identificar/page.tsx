@@ -13,6 +13,7 @@ import type { Cliente } from '@/lib/tipos'
 import { listarRascunhos, listarPendentes, type PendenteOrcamento, type RascunhoOffline } from '@/lib/offlineFila'
 import { pedidoPendentePertenceAoCliente, rascunhoPertenceAoCliente, type IdentificacaoRascunhoOrcamento } from '@/lib/rascunhosOrcamento'
 import { usuarioAtual, usuarioCacheLocal } from '@/lib/auth'
+import AssistenteCliente360 from '@/components/clientes/AssistenteCliente360'
 
 type ClienteBusca = Pick<Cliente, 'id' | 'nome' | 'whatsapp' | 'telefone' | 'cidade' | 'bairro' | 'cpf_cnpj'> & { apelido?: string | null }
 // Cache anterior é desconsiderado: poderia conter clientes já inativados.
@@ -420,6 +421,7 @@ export default function IdentificarCliente() {
           </section>
         )}
       </div>
+      {clienteSelecionado && <AssistenteCliente360 clienteId={clienteSelecionado.id} />}
     </div>
   )
 }
