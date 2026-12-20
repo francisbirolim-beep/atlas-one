@@ -1,6 +1,6 @@
 // Teste do clone W.Vetro com dados fictícios: aprende fórmulas conhecidas e confere cálculo e comparação.
 import assert from 'node:assert/strict'
-import { aprender, calcularItem, comparar, linhasWvetro, opcoesDoItem, opcaoModulos, descreverMedida, descreverQuantidade, descreverVariantes, type Amostra } from '../lib/cloneWvetro'
+import { aprender, calcularItem, comparar, linhasWvetro, opcaoMedida, opcoesDoItem, opcaoModulos, descreverMedida, descreverQuantidade, descreverVariantes, type Amostra } from '../lib/cloneWvetro'
 
 const medidas = [[800, 1000], [1000, 1200], [1200, 1000], [1500, 1100], [1600, 1200], [2000, 1000], [1100, 600], [1300, 1400]]
 const amostras: Amostra[] = medidas.map(([L, H], i) => {
@@ -170,6 +170,54 @@ assert.deepEqual(rq('ZZRIP'), { tipo: 'grade', pecas: 1, passoL: 120, fixoL: 0, 
 assert.equal(rq('ZZSIL').tipo, 'metros')
 assert.match(descreverQuantidade(rq('ZZSIL')), /^0,0833 × metros de ZZCAN$/)
 console.log('OK clone W.Vetro: fórmula por opção, peça repetida, grade de fixação e consumo por metros')
+
+// Box fictício: até 1900 mm de altura as folhas saem em medida padrão de 50 em 50 mm; acima, sob medida.
+const box: Amostra[] = [[1522, 1900], [1744, 1900], [1488, 1900], [1407, 1900], [1293, 1900], [1420, 1900], [1525, 1900], [1160, 1900], [1410, 2300], [1472, 2160], [1750, 2200], [1570, 2100], [1160, 2200], [1790, 2250], [1655, 2400], [1330, 2050]].map(([L, H], i) => ({
+  itemId: 'box-' + i, orcamentoId: 'orc-' + i, largura: L, altura: H, quantidade: 1,
+  composicao: {
+    vidros: [{ Codigo: 'VIDRO', Posicao: '1', Largura: H <= 1900 ? Math.ceil((L / 2 - 10) / 50) * 50 : L / 2, Altura: H - 55, Qtde: '1' }],
+    acessorios: [{ Codigo: 'BXSIL', Nome: 'SILICONE', Qtde: String((2 * L + 3 * H) / 10000) }],
+  },
+}))
+const bx = aprender(box)
+assert.deepEqual([bx.acerto.vidro, bx.acerto.acessorio], [100, 100])
+assert.match(descreverVariantes(bx.componentes[0].regra).join(), /altura até 1900 mm: L\/2 − 10 \(sobe para múltiplo de 50\)/)
+const folha = (L: number, H: number) => calcularItem(bx.componentes, L, H).find(l => l.categoria === 'vidro')?.largura
+assert.deepEqual([folha(1530, 1900), folha(1530, 2200), folha(1320, 1900)], [800, 765, 650])
+
+// Veneziana fictícia: 1 régua a cada 60 mm da altura, descontados 1140 mm de quadro. O último item é um pedido fora do padrão
+// (veneziana na porta inteira) e não pode estragar a regra dos outros.
+const venez: Amostra[] = [2040, 2045, 2100, 2105, 2160, 2165, 2220, 2225, 2340, 2345, 2122].map((H, i) => ({
+  itemId: 'ven-' + i, orcamentoId: 'v-' + i, largura: 1500 + ((i * 7) % 10) * 90, altura: H, quantidade: 1,
+  composicao: { perfis: [{ Codigo: 'VVREG', Nome: 'VENEZIANA', Posicao: 'L', Corte: '90/90', Medida: String((1500 + ((i * 7) % 10) * 90 - 78) / 1000), Qtde: String(Math.ceil((H - 1140) / 60) + (i === 10 ? 16 : 0)) }] },
+}))
+const vn = aprender(venez)
+assert.equal(vn.componentes[0].acertos, 10)
+assert.match(descreverQuantidade(vn.componentes[0].regra.quantidade), /^1 un a cada 60 mm da altura \(folga 11[34]0 mm\)$/)
+
+// Claraboia fictícia: a altura da ventilação (10, 100 ou 500 mm) é escolhida e define o nº de réguas.
+const clara: Amostra[] = Array.from({ length: 15 }, (_, i) => {
+  const L = 1000 + 130 * i, H = 800 + ((i * 4) % 15) * 90, vent = [10, 100, 500][i % 3]
+  return {
+    itemId: 'cla-' + i, orcamentoId: 'c-' + i, largura: L, altura: H, quantidade: 1,
+    composicao: { perfis: [
+      { Codigo: 'CCREG', Nome: 'VENEZIANA', Posicao: 'L', Corte: '90/90', Medida: String((L - 50) / 1000), Qtde: String({ 10: 2, 100: 4, 500: 16 }[vent]) },
+      { Codigo: 'CCPE', Nome: 'PE', Posicao: 'L', Corte: '90/90', Medida: String(vent / 1000), Qtde: '6' },
+    ] },
+  }
+})
+const cl = aprender(clara)
+const pe = cl.componentes.find(c => c.codigo === 'CCPE')!
+assert.equal(cl.acerto.perfil, 100)
+assert.deepEqual(pe.regra.escolhas?.vistos, [10, 100, 500])
+const reguas = (v: number) => calcularItem(cl.componentes, 1500, 900, new Set([opcaoMedida(pe.chave, v)])).map(l => [l.codigo, l.quantidade, l.medida])
+assert.deepEqual(reguas(100), [['CCREG', 4, 1450], ['CCPE', 6, 100]])
+assert.deepEqual(reguas(500), [['CCREG', 16, 1450], ['CCPE', 6, 500]])
+for (const [regras, itens] of [[bx, box], [vn, venez.slice(0, 10)], [cl, clara]] as const) for (const a of itens) {
+  const c = comparar(calcularItem(regras.componentes, a.largura, a.altura, opcoesDoItem(regras.componentes, a.composicao, 1)), linhasWvetro(a.composicao, 1))
+  assert.ok(c.every(l => l.situacao === 'igual'), a.itemId + ': ' + JSON.stringify(c.filter(l => l.situacao !== 'igual')))
+}
+console.log('OK clone W.Vetro: medida padrão por faixa de altura, réguas, medida escolhida e consumo fino')
 
 // Plano de corte: 2 janelas, marco 1370 mm (2 por janela), barra de 6000 mm → cabem 4 em 1 barra.
 import { planoDeCorte } from '../lib/cloneWvetroPlano'
