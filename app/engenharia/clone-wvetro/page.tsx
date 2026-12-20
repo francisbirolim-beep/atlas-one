@@ -6,7 +6,7 @@ import { supabase } from '@/lib/supabase'
 import { usuarioAtual } from '@/lib/auth'
 import { temAcessoTotal } from '@/lib/perfilAcesso'
 import ImagemProdutoTecnico from '@/components/engenharia/ImagemProdutoTecnico'
-import { descreverMedida, descreverQuantidade, modulosDe, opcaoModulos, type LinhaCalculada, type LinhaComparacao, type Regra } from '@/lib/cloneWvetro'
+import { descreverMedida, descreverQuantidade, descreverVariantes, medidaEscolhida, modulosDe, opcaoMedida, opcaoModulos, type LinhaCalculada, type LinhaComparacao, type Regra } from '@/lib/cloneWvetro'
 
 type Tipologia = { id: string; wvetro_codigo: string; nome: string; linha: string; amostras: number; acerto_perfis: number | null; acerto_vidros: number | null; acerto_acessorios: number | null; status: string; aprendido_em: string | null }
 type Disponivel = { codigo: string; nome: string; linha: string; itens: number }
@@ -148,6 +148,7 @@ export default function CloneWvetroPage() {
 
   const opcoes = useMemo(() => (detalhe?.componentes || []).filter(c => c.regra.opcao && c.regra.opcao === c.chave), [detalhe])
   const modulos = useMemo(() => detalhe?.componentes.find(c => c.regra.modulos)?.regra.modulos, [detalhe])
+  const escolhas = useMemo(() => (detalhe?.componentes || []).filter(c => c.regra.escolhas), [detalhe])
   const naoAprendidas = useMemo(() => {
     const feitas = new Set(tipologias.map(t => t.wvetro_codigo))
     return disponiveis.filter(d => !feitas.has(d.codigo))
@@ -293,7 +294,7 @@ export default function CloneWvetroPage() {
                 <td className="p-1.5"><Imagem codigo={c.codigo} produtos={detalhe.produtos} /></td>
                 <td className="p-1.5"><b>{c.codigo}</b> {c.posicao && <span className="text-slate-500">{c.posicao} {c.corte}</span>}<br /><span className="text-slate-600">{c.nome}</span></td>
                 <td className="p-1.5 font-mono">{regraTexto(c) || '—'}</td>
-                <td className="p-1.5">{descreverQuantidade(c.regra.quantidade)}</td>
+                <td className="p-1.5">{descreverQuantidade(c.regra.quantidade)}{descreverVariantes(c.regra).map(v => <span key={v} className="block text-xs text-slate-500">{v}</span>)}</td>
                 <td className={'p-1.5 font-semibold ' + corAcerto(c.amostras ? (100 * c.acertos) / c.amostras : null)}>{c.acertos}/{c.amostras}</td>
                 <td className="p-1.5 text-slate-600">{c.regra.opcao ? `${c.regra.opcaoNome || 'opção'} (${String(c.presenca).replace('.', ',')}% dos itens)` : 'sempre'}</td>
                 <td className="p-1.5">
@@ -319,6 +320,9 @@ export default function CloneWvetroPage() {
           {modulos && <label className="text-xs font-semibold text-slate-600">Módulos<select value={modulosDe(detalhe.componentes, simOpcoes)} onChange={e => setSimOpcoes(new Set([...simOpcoes].filter(o => !o.startsWith('modulos:')).concat(opcaoModulos(Number(e.target.value)))))} className="mt-1 block min-h-[40px] w-24 rounded-lg border border-slate-300 px-2 py-2 text-sm">
             {modulos.vistos.map(m => <option key={m} value={m}>{m}</option>)}
           </select></label>}
+          {escolhas.map(c => <label key={c.chave} className="text-xs font-semibold text-slate-600">{c.nome || c.codigo} (mm)<select value={medidaEscolhida(c, simOpcoes)} onChange={e => setSimOpcoes(new Set([...simOpcoes].filter(o => !c.regra.escolhas!.vistos.some(v => o === opcaoMedida(c.chave, v))).concat(opcaoMedida(c.chave, Number(e.target.value)))))} className="mt-1 block min-h-[40px] w-28 rounded-lg border border-slate-300 px-2 py-2 text-sm">
+            {c.regra.escolhas!.vistos.map(v => <option key={v} value={v}>{String(v).replace('.', ',')}</option>)}
+          </select></label>)}
           <label className="text-xs font-semibold text-slate-600">Quantidade<input inputMode="numeric" value={simQtd} onChange={e => setSimQtd(e.target.value.replace(/\D/g, ''))} className="mt-1 block w-20 rounded-lg border border-slate-300 px-2 py-2 text-sm" /></label>
           <label className="text-xs font-semibold text-slate-600">Perda por corte (mm)<input inputMode="decimal" value={simPerda} onChange={e => setSimPerda(e.target.value.replace(/[^0-9,.]/g, ''))} className="mt-1 block w-24 rounded-lg border border-slate-300 px-2 py-2 text-sm" /></label>
           <label className="text-xs font-semibold text-slate-600">Sobra aproveitável a partir de (mm)<input inputMode="numeric" value={simSobra} onChange={e => setSimSobra(e.target.value.replace(/\D/g, ''))} className="mt-1 block w-28 rounded-lg border border-slate-300 px-2 py-2 text-sm" /></label>

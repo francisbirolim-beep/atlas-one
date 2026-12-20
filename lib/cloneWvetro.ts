@@ -17,8 +17,9 @@ export type Amostra = {
 }
 
 export type Base = 'L' | 'H'
+// multiplo: medida padrão de fábrica, arredondada para cima até o próximo múltiplo (ex.: box de 50 em 50 mm).
 // porModulo: a base é dividida pelo nº de módulos do item; desvios guarda o desvio de cada nº de módulos.
-export type RegraMedida = { base: Base; fator: number; desvio: number; porModulo?: boolean; desvios?: Record<string, number> }
+export type RegraMedida = { base: Base; fator: number; desvio: number; porModulo?: boolean; desvios?: Record<string, number>; multiplo?: number }
 // porModulo: a regra vale para 1 módulo (eixo dividido pelo nº de módulos) e o resultado é multiplicado por ele.
 export type RegraQuantidade = { porModulo?: Base } & (
   | { tipo: 'fixo'; valor: number }
@@ -26,8 +27,16 @@ export type RegraQuantidade = { porModulo?: Base } & (
   | { tipo: 'linear2'; a: number; b: number; c: number; arredondar?: 'cima' | 'proximo' }
   // Pontos de fixação: pecas × nº de passos (arredondado para cima, descontada a folga da ponta) + fixo.
   | { tipo: 'degraus'; base: 'L' | 'H' | 'S'; pecas: number; passo: number; folga: number; fixo: number }
+  // Fileiras × pontos por fileira (ex.: ripado): pecas × (passos da largura + fixoL) × (passos da altura + fixoH).
+  | { tipo: 'grade'; pecas: number; passoL: number; fixoL: number; passoH: number; fixoH: number }
+  // Consumo pelos metros de outras peças do próprio item (ex.: silicone = metros de cantoneira ÷ 12).
+  | { tipo: 'metros'; codigos: string[]; fator: number }
   | { tipo: 'media'; valor: number }
 )
+
+// Quando vale outra fórmula: com ou sem uma condição. A condição (opcao) pode ser uma peça principal de
+// grupo, uma faixa de medida do vão ("ate:H:1900") ou uma medida escolhida ("medida:100|<chave da peça>").
+export type Variante = { opcao: string; presente: boolean; nome?: string; medida?: RegraMedida; largura?: RegraMedida; altura?: RegraMedida; quantidade: RegraQuantidade }
 
 // Peça que revela em quantos módulos o item foi dividido (módulos = quantidade ÷ divisor).
 export type RegraModulos = { eixo: Base; divisor: number; padrao: number; vistos: number[] }
@@ -42,6 +51,10 @@ export type Regra = {
   altura?: RegraMedida
   quantidade: RegraQuantidade
   modulos?: RegraModulos
+  // Peça cuja medida não depende do vão e é escolhida no orçamento (ex.: altura da ventilação 10, 100 ou 500 mm).
+  escolhas?: { padrao: number; vistos: number[] }
+  // A primeira variante que vale substitui a fórmula principal.
+  variantes?: Variante[]
 }
 
 export type ComponenteAprendido = {
@@ -140,8 +153,9 @@ export function ocorrenciasDoItem(comp: ComposicaoWvetro, quantidadeItem: number
     contador.set(base, n)
     return n === 1 ? base : `${base}#${n}`
   }
-  const perfis = [...(Array.isArray(comp?.perfis) ? comp.perfis : [])]
-    .sort((a, b) => num(a.Medida) - num(b.Medida))
+  // Peças repetidas (#2, #3...) seguem a ordem do W.Vetro, que é a do cadastro da tipologia. Numerar pela
+  // medida trocava a peça da largura com a da altura conforme o item era mais largo ou mais alto.
+  const perfis = Array.isArray(comp?.perfis) ? comp.perfis : []
   for (const p of perfis) {
     const codigo = txt(p.Codigo), nome = txt(p.Nome), posicao = txt(p.Posicao), corte = txt(p.Corte)
     const medidaM = num(p.Medida)
@@ -170,7 +184,13 @@ export function ocorrenciasDoItem(comp: ComposicaoWvetro, quantidadeItem: number
 
 // ---------- aprendizado ----------
 
-type Ponto = { L: number; H: number; o: Ocorrencia; item?: string; n: number }
+type Ponto = { L: number; H: number; o: Ocorrencia; item?: string; orc?: string; n: number; metros?: Map<string, number> }
+
+function metrosPorCodigo(linhas: { categoria: Categoria; codigo: string; qtd: number; medida?: number }[]) {
+  const m = new Map<string, number>()
+  for (const l of linhas) if (l.categoria === 'perfil' && l.medida && l.qtd > 0) m.set(l.codigo, (m.get(l.codigo) || 0) + (l.qtd * l.medida) / 1000)
+  return m
+}
 
 // Desvio de cada nº de módulos. Cada grupo a mais custa 1 acerto, para não premiar grupo com um item só.
 function medidaPorModulo(validos: { L: number; H: number; v: number; n: number }[], base: Base, fator: number) {
@@ -190,6 +210,20 @@ function medidaPorModulo(validos: { L: number; H: number; v: number; n: number }
   return { regra: { base, fator: arred(fator, 6), desvio, porModulo: true, desvios } as RegraMedida, ok, pontos: ok - (grupos.size - 1) }
 }
 
+// Medida padrão de fábrica: todas as peças saem em múltiplos de 50 mm, arredondadas para cima.
+const MULTIPLO_MM = 50
+const MIN_MULTIPLO = 8
+function medidaPadrao(validos: { L: number; H: number; v: number }[], bases: Base[], atual: number): { regra: RegraMedida; ok: number } | null {
+  if (validos.length < MIN_MULTIPLO || new Set(validos.map(p => p.v)).size < 4 || !validos.every(p => p.v % MULTIPLO_MM === 0)) return null
+  let melhor: { regra: RegraMedida; ok: number } | null = null
+  for (const base of bases) for (const fator of FATORES) for (let d = 0; d <= 100; d += 5) for (const desvio of d ? [-d, d] : [0]) {
+    const regra: RegraMedida = { base, fator: arred(fator, 6), desvio, multiplo: MULTIPLO_MM }
+    const ok = validos.filter(p => quaseIgual(p.v, aplicarMedida(regra, p.L, p.H), TOL_MM)).length
+    if (ok > (melhor?.ok ?? atual + validos.length * 0.2)) melhor = { regra, ok }
+  }
+  return melhor && melhor.ok >= validos.length * 0.75 ? melhor : null
+}
+
 function aprenderMedida(pontos: { L: number; H: number; v: number; n?: number }[], basePreferida?: Base, eixo?: Base): { regra: RegraMedida; ok: number } | null {
   const validos = pontos.filter(p => Number.isFinite(p.v)).map(p => ({ ...p, n: p.n || 1 }))
   if (!validos.length) return null
@@ -206,6 +240,7 @@ function aprenderMedida(pontos: { L: number; H: number; v: number; n?: number }[
   const fixa = moda(validos.map(p => p.v))
   const okFixa = validos.filter(p => quaseIgual(p.v, fixa, TOL_MM)).length
   if (melhor && okFixa > melhor.ok) melhor = { regra: { base: bases[0], fator: 0, desvio: fixa }, ok: okFixa }
+  melhor = medidaPadrao(validos, bases, melhor?.ok ?? 0) || melhor
   if (eixo && melhor && melhor.ok < validos.length && validos.some(p => p.n !== validos[0].n)) {
     let pontosMelhor = melhor.ok
     for (const fator of FATORES) {
@@ -229,7 +264,9 @@ function aplicarArredondamento(v: number, a?: 'cima' | 'proximo') {
 
 const passos = (mm: number, passo: number, folga: number) => Math.max(0, Math.ceil((mm - folga) / passo - 1e-6))
 
-export function calcularQuantidade(r: RegraQuantidade, L: number, H: number, modulos = 1): number {
+// metros: metros de cada código de perfil no item (só usado pela regra 'metros').
+export function calcularQuantidade(r: RegraQuantidade, L: number, H: number, modulos = 1, metros?: Map<string, number>): number {
+  if (r.tipo === 'metros') return r.fator * r.codigos.reduce((t, c) => t + (metros?.get(c) || 0), 0)
   if (r.porModulo) {
     const n = modulos > 0 ? modulos : 1
     return n * calcularQuantidade({ ...r, porModulo: undefined }, r.porModulo === 'L' ? L / n : L, r.porModulo === 'H' ? H / n : H)
@@ -237,6 +274,7 @@ export function calcularQuantidade(r: RegraQuantidade, L: number, H: number, mod
   if (r.tipo === 'fixo' || r.tipo === 'media') return r.valor
   if (r.tipo === 'linear') return aplicarArredondamento(r.a * valorBase(r.base, L, H) + r.b, r.arredondar)
   if (r.tipo === 'degraus') return r.pecas * ((r.base !== 'H' ? passos(L, r.passo, r.folga) : 0) + (r.base !== 'L' ? passos(H, r.passo, r.folga) : 0)) + r.fixo
+  if (r.tipo === 'grade') return r.pecas * (passos(L, r.passoL, 0) + r.fixoL) * (passos(H, r.passoH, 0) + r.fixoH)
   return aplicarArredondamento(r.a * (L / 1000) + r.b * (H / 1000) + r.c, r.arredondar)
 }
 
@@ -299,13 +337,48 @@ function candidatosDegraus(v: { L: number; H: number; q: number }[]): RegraQuant
   return out.slice(0, 3).map(x => x.r)
 }
 
+// Réguas empilhadas (veneziana passo 60, lambril passo 100): 1 a cada passo da altura, descontada a parte fixa
+// do quadro (marco, travessa, vidro de cima). Entre as folgas que empatam, fica a do meio do intervalo.
+const PASSOS_REGUA_MM = [60, 100]
+function candidatosReguas(v: { L: number; H: number; q: number }[]): RegraQuantidade[] {
+  if (v.length < MIN_DEGRAUS) return []
+  const out: RegraQuantidade[] = []
+  for (const passo of PASSOS_REGUA_MM) for (const pecas of [1, 2, 3]) {
+    let max = 0, empates: number[] = []
+    for (let folga = 0; folga <= 1500; folga += 10) {
+      const ok = v.filter(p => pecas * passos(p.H, passo, folga) === Math.round(p.q)).length
+      if (ok > max) { max = ok; empates = [folga] } else if (ok === max && ok) empates.push(folga)
+    }
+    if (max) out.push({ tipo: 'degraus', base: 'H', pecas, passo, folga: empates[Math.floor((empates.length - 1) / 2)], fixo: 0 })
+  }
+  return out
+}
+
+// Fileiras × pontos por fileira: travessas a cada X mm da altura, cada uma com pontos a cada Y mm da largura.
+const PASSOS_GRADE_MM = [100, 120, 150, ...PASSOS_MM]
+const FIXOS_GRADE = [0, 1]
+function candidatosGrade(v: { L: number; H: number; q: number }[]): RegraQuantidade[] {
+  if (v.length < MIN_DEGRAUS) return []
+  const eixo = (k: 'L' | 'H') => PASSOS_GRADE_MM.flatMap(passo => FIXOS_GRADE.map(fixo => ({ passo, fixo, n: v.map(p => passos(p[k], passo, 0) + fixo) })))
+  const ls = eixo('L'), hs = eixo('H')
+  let melhor: { r: RegraQuantidade; ok: number } | null = null
+  for (const l of ls) for (const h of hs) for (const pecas of [1, 2]) {
+    let ok = 0
+    for (let i = 0; i < v.length; i++) if (pecas * l.n[i] * h.n[i] === Math.round(v[i].q)) ok++
+    if (!melhor || ok > melhor.ok) melhor = { r: { tipo: 'grade', pecas, passoL: l.passo, fixoL: l.fixo, passoH: h.passo, fixoH: h.fixo }, ok }
+  }
+  return melhor ? [melhor.r] : []
+}
+
 // Coeficientes redondos (guarnições e fitas: 2 × L + 4 × H...). Ao contrário da regressão, não se perde
 // quando parte dos itens segue outra configuração.
 const COEFS = [0, 0.5, 1, 1.5, 2, 3, 4, 5, 6, 8, 10, 12]
-function candidatosRedondos(v: { L: number; H: number; q: number }[]): RegraQuantidade[] {
+// Consumo em décimos por metro (silicone: 0,2 × L + 0,3 × H). Só é tentado quando nenhuma outra regra serve.
+const COEFS_FINOS = [0, 0.1, 0.2, 0.3, 0.4, 0.5]
+function candidatosRedondos(v: { L: number; H: number; q: number }[], coefs = COEFS): RegraQuantidade[] {
   if (v.length < 4) return []
   const out: RegraQuantidade[] = []
-  for (const a of COEFS) for (const b of COEFS) {
+  for (const a of coefs) for (const b of coefs) {
     if (!a && !b) continue
     const c = arred(moda(v.map(p => p.q - a * p.L / 1000 - b * p.H / 1000), 0.001))
     if (a === b) out.push({ tipo: 'linear', base: 'S', a, b: c })
@@ -362,12 +435,25 @@ function aprenderQuantidadeSimples(pontos: { L: number; H: number; q: number }[]
     }
   }
   if (!inteiros) candidatos.push(...candidatosRedondos(v))
-  else candidatos.push(...candidatosDegraus(v))
+  else candidatos.push(...candidatosDegraus(v), ...candidatosReguas(v))
   for (const c of candidatos) {
     const ok = conta(c)
     // regra mais simples vence no empate (fixo > linear > linear2 e degraus)
     const exigencia = c.tipo === 'linear2' || c.tipo === 'degraus' ? Math.max(1, v.length * 0.02) : 0
     if (ok > melhor.ok + exigencia || (ok === melhor.ok && melhor.regra.tipo === c.tipo && simplicidade(c) > simplicidade(melhor.regra))) melhor = { regra: c, ok }
+  }
+  // Grade tem mais ajustes livres: só entra quando as regras simples falham bastante e o ganho é grande.
+  if (inteiros && melhor.ok < v.length * 0.75) {
+    for (const c of candidatosGrade(v)) {
+      const ok = conta(c)
+      if (ok >= Math.max(MIN_DEGRAUS, v.length * 0.5, melhor.ok + v.length * 0.2)) melhor = { regra: c, ok }
+    }
+  }
+  if (!inteiros && v.length >= 8 && melhor.ok < v.length * 0.5) {
+    for (const c of candidatosRedondos(v, COEFS_FINOS)) {
+      const ok = conta(c)
+      if (ok >= v.length * 0.75 && ok > melhor.ok) melhor = { regra: c, ok }
+    }
   }
   if (melhor.ok < v.length * 0.5) {
     const media: RegraQuantidade = { tipo: 'media', valor: arred(mediana(v.map(p => p.q))) }
@@ -415,14 +501,145 @@ function descobrirModulos(porChave: Map<string, Ponto[]>, total: number): { chav
   return melhor
 }
 
+type Formulas = Pick<Regra, 'medida' | 'largura' | 'altura' | 'quantidade'>
+
+// Fórmulas de uma peça (medidas e quantidade) e em quais itens elas batem.
+function aprenderFormulas(pts: Ponto[], eixo?: Base, medidaLivre = false): { formulas: Formulas; certos: Ponto[] } {
+  const o0 = pts[0].o
+  const medir = (campo: 'medida' | 'largura' | 'altura', preferida?: Base) =>
+    aprenderMedida(pts.map(p => ({ L: p.L, H: p.H, v: p.o[campo] ?? NaN, n: p.n })), preferida, eixo)?.regra
+  const formulas: Formulas = { quantidade: aprenderQuantidade(pts.map(p => ({ L: p.L, H: p.H, q: p.o.qtd, n: p.n })), eixo).regra }
+  if (o0.categoria === 'acessorio' && formulas.quantidade.tipo === 'media') formulas.quantidade = aprenderMetros(pts) || formulas.quantidade
+  if (o0.categoria === 'perfil') {
+    const m = medir('medida', o0.posicao === 'H' ? 'H' : o0.posicao === 'L' ? 'L' : undefined)
+    if (m) formulas.medida = m
+  } else if (o0.categoria === 'vidro') {
+    const l = medir('largura', 'L'), h = medir('altura', 'H')
+    if (l) formulas.largura = l
+    if (h) formulas.altura = h
+  }
+  const bate = (p: Ponto, r: RegraMedida | undefined, v: number | undefined) => !!r && quaseIgual(v ?? NaN, aplicarMedida(r, p.L, p.H, p.n), TOL_MM)
+  const certos = pts.filter(p => quaseIgual(p.o.qtd, calcularQuantidade(formulas.quantidade, p.L, p.H, p.n, p.metros), tolQtd(p.o.qtd))
+    && (o0.categoria !== 'perfil' || medidaLivre || bate(p, formulas.medida, p.o.medida))
+    && (o0.categoria !== 'vidro' || (bate(p, formulas.largura, p.o.largura) && bate(p, formulas.altura, p.o.altura))))
+  return { formulas, certos }
+}
+
+// Acessório sem regra pela medida do item: tenta os metros de um ou dois perfis do próprio item.
+function aprenderMetros(pts: Ponto[]): RegraQuantidade | null {
+  if (pts.length < MIN_DEGRAUS) return null
+  const codigos = [...new Set(pts.flatMap(p => [...(p.metros?.keys() || [])]))]
+  let melhor: { r: RegraQuantidade; ok: number } | null = null
+  const testar = (cs: string[]) => {
+    const razoes = pts.map(p => p.o.qtd / cs.reduce((t, c) => t + (p.metros?.get(c) || 0), 0)).filter(Number.isFinite)
+    if (razoes.length < pts.length * 0.5) return
+    const perto = moda(razoes, 0.001)
+    const r: RegraQuantidade = { tipo: 'metros', codigos: cs, fator: arred(mediana(razoes.filter(x => Math.abs(x - perto) <= 0.001)), 6) }
+    const ok = pts.filter(p => quaseIgual(p.o.qtd, calcularQuantidade(r, p.L, p.H, p.n, p.metros), tolQtd(p.o.qtd))).length
+    if (!melhor || ok > melhor.ok) melhor = { r, ok }
+  }
+  codigos.forEach((a, i) => { testar([a]); for (const b of codigos.slice(i + 1)) testar([a, b]) })
+  const m = melhor as { r: RegraQuantidade; ok: number } | null
+  return m && m.ok >= Math.max(MIN_DEGRAUS, pts.length * 0.5) ? m.r : null
+}
+
+// Peça cuja fórmula muda conforme uma opção (ex.: sem travessa inferior o baguete fica mais comprido).
+// Só aceita quando os dois lados têm casos suficientes e o ganho é claro, para não decorar exceção.
+const MIN_LADO = 3
+const MAX_VARIANTES = 2
+// Faixa de medida tem muitos cortes possíveis: exige orçamentos diferentes dos dois lados e ganho maior.
+const MIN_ORCAMENTOS_FAIXA = 4
+const GANHO_FAIXA = 0.1
+const PREFIXO_ATE = 'ate:'
+const PREFIXO_MEDIDA = 'medida:'
+export const opcaoMedida = (chave: string, medida: number) => `${PREFIXO_MEDIDA}${medida}|${chave}`
+// Fórmula aprendida só numa faixa precisa de mais medidas diferentes do que coeficientes livres e não pode diminuir com o vão.
+function confiavel(r: RegraQuantidade, certos: Ponto[]) {
+  const casos = new Set(certos.map(p => `${p.L}x${p.H}`)).size
+  if (r.tipo === 'linear') return r.a > 0 && casos >= 5
+  if (r.tipo === 'linear2') return r.a >= 0 && r.b >= 0 && casos >= 8
+  return r.tipo === 'fixo' || casos >= MIN_DEGRAUS
+}
+const orcamentos = (pts: Ponto[]) => new Set(pts.map(p => p.orc || p.item)).size
+type Condicao = { opcao: string; nome: string; chave?: string; vale: (p: Ponto) => boolean; faixa?: boolean; escolha?: boolean }
+function faixas(pts: Ponto[]): Condicao[] {
+  const out: Condicao[] = []
+  for (const base of ['L', 'H'] as const) {
+    const valores = [...new Set(pts.map(p => p[base]))].sort((a, b) => a - b)
+    for (const limite of valores.slice(0, -1)) {
+      const ate = pts.filter(p => p[base] <= limite)
+      if (orcamentos(ate) < MIN_ORCAMENTOS_FAIXA || orcamentos(pts.filter(p => p[base] > limite)) < MIN_ORCAMENTOS_FAIXA) continue
+      out.push({ opcao: `${PREFIXO_ATE}${base}:${limite}`, nome: `${base === 'L' ? 'largura' : 'altura'} até ${limite} mm`, vale: p => p[base] <= limite, faixa: true })
+    }
+  }
+  return out
+}
+// Medida que não segue o vão e só assume poucos valores, cada um em mais de um orçamento ou em vários itens.
+function marcarEscolhas(componentes: ComponenteAprendido[], porChave: Map<string, Ponto[]>): Condicao[] {
+  const out: Condicao[] = []
+  for (const c of componentes) {
+    const pts = porChave.get(c.chave)!
+    if (c.categoria !== 'perfil' || c.regra.medida?.fator !== 0 || c.acertos === pts.length) continue
+    const vistos = [...new Set(pts.map(p => p.o.medida ?? NaN))].sort((a, b) => a - b)
+    if (vistos.length < 2 || vistos.length > 4 || vistos.some(v => !Number.isFinite(v) || pts.filter(p => p.o.medida === v).length < MIN_LADO)) continue
+    c.regra.escolhas = { padrao: moda(pts.map(p => p.o.medida!), 1), vistos }
+    for (const v of vistos) {
+      const itens = new Set(pts.filter(p => p.o.medida === v).map(p => p.item))
+      out.push({ opcao: opcaoMedida(c.chave, v), nome: `${c.nome || c.codigo} ${v} mm`, vale: p => itens.has(p.item), escolha: true })
+    }
+  }
+  return out
+}
+function aprenderVariantes(componentes: ComponenteAprendido[], porChave: Map<string, Ponto[]>, eixo?: Base) {
+  const condicoes: Condicao[] = componentes.filter(c => c.regra.opcao === c.chave).map(c => {
+    const itens = new Set((porChave.get(c.chave) || []).map(p => p.item))
+    return { opcao: c.chave, chave: c.chave, nome: c.nome || c.codigo, vale: (p: Ponto) => itens.has(p.item) }
+  })
+  condicoes.push(...marcarEscolhas(componentes, porChave))
+  for (const c of componentes) {
+    let pts = porChave.get(c.chave)!
+    const livre = !!c.regra.escolhas
+    let atual = aprenderFormulas(pts, eixo, livre)
+    const variantes: Variante[] = []
+    let acertos = 0
+    while (variantes.length < MAX_VARIANTES && atual.certos.length < pts.length) {
+      let melhor: { v: Variante; lado: ReturnType<typeof aprenderFormulas>; resto: ReturnType<typeof aprenderFormulas>; pts: Ponto[]; ganho: number } | null = null
+      const minFaixa = Math.max(MIN_ORCAMENTOS_FAIXA, pts.length * GANHO_FAIXA)
+      // Sem erros suficientes para o ganho mínimo, nem tenta as faixas (são as contas mais demoradas).
+      for (const l of [...condicoes, ...(pts.length - atual.certos.length >= minFaixa ? faixas(pts) : [])]) {
+        if (l.chave === c.chave) continue
+        const com = pts.filter(l.vale), sem = pts.filter(p => !l.vale(p))
+        if (com.length < MIN_LADO || sem.length < MIN_LADO) continue
+        const presente = !!l.escolha || com.length <= sem.length
+        const lado = aprenderFormulas(presente ? com : sem, eixo, livre), resto = aprenderFormulas(presente ? sem : com, eixo, livre)
+        if (lado.certos.length < MIN_LADO) continue
+        if (l.faixa && ![lado, resto].every(x => confiavel(x.formulas.quantidade, x.certos))) continue
+        const ganho = lado.certos.length + resto.certos.length - atual.certos.length
+        if (ganho < (l.faixa ? minFaixa : Math.max(MIN_LADO, pts.length * 0.05)) || (melhor && ganho <= melhor.ganho)) continue
+        melhor = { v: { opcao: l.opcao, presente, nome: l.nome, ...lado.formulas }, lado, resto, pts: presente ? sem : com, ganho }
+      }
+      if (!melhor) break
+      variantes.push(melhor.v)
+      acertos += melhor.lado.certos.length
+      atual = melhor.resto
+      pts = melhor.pts
+    }
+    if (!variantes.length) { if (livre) c.acertos = atual.certos.length; continue }
+    c.regra = { ...c.regra, ...atual.formulas, variantes }
+    c.acertos = acertos + atual.certos.length
+  }
+}
+
 export function aprender(amostras: Amostra[]): ResultadoAprendizado {
   const validas = amostras.filter(a => a.largura > 0 && a.altura > 0 && a.composicao)
   const porChave = new Map<string, Ponto[]>()
   const ordemChave: string[] = []
   for (const a of validas) {
-    for (const o of ocorrenciasDoItem(a.composicao, a.quantidade)) {
+    const ocorrencias = ocorrenciasDoItem(a.composicao, a.quantidade)
+    const metros = metrosPorCodigo(ocorrencias)
+    for (const o of ocorrencias) {
       if (!porChave.has(o.chave)) { porChave.set(o.chave, []); ordemChave.push(o.chave) }
-      porChave.get(o.chave)!.push({ L: a.largura, H: a.altura, o, item: a.itemId, n: 1 })
+      porChave.get(o.chave)!.push({ L: a.largura, H: a.altura, o, item: a.itemId, orc: a.orcamentoId || a.itemId, n: 1, metros })
     }
   }
   const modulos = descobrirModulos(porChave, validas.length)
@@ -435,29 +652,10 @@ export function aprender(amostras: Amostra[]): ResultadoAprendizado {
     const pts = porChave.get(chave)!
     const o0 = pts[0].o
     const presenca = validas.length ? (100 * pts.length) / validas.length : 0
-    const quant = aprenderQuantidade(pts.map(p => ({ L: p.L, H: p.H, q: p.o.qtd, n: p.n })), eixo)
-    const regra: Regra = { quantidade: quant.regra }
+    const { formulas, certos } = aprenderFormulas(pts, eixo)
+    const regra: Regra = { ...formulas }
     if (modulos?.chave === chave) regra.modulos = modulos.regra
-    let acertos = 0
-    if (o0.categoria === 'perfil') {
-      const preferida: Base | undefined = o0.posicao === 'H' ? 'H' : o0.posicao === 'L' ? 'L' : undefined
-      const med = aprenderMedida(pts.map(p => ({ L: p.L, H: p.H, v: p.o.medida ?? NaN, n: p.n })), preferida, eixo)
-      if (med) regra.medida = med.regra
-      acertos = pts.filter(p => med && Number.isFinite(p.o.medida) && quaseIgual(p.o.medida as number, aplicarMedida(med.regra, p.L, p.H, p.n), TOL_MM)
-        && quaseIgual(p.o.qtd, calcularQuantidade(quant.regra, p.L, p.H, p.n), tolQtd(p.o.qtd))).length
-    } else if (o0.categoria === 'vidro') {
-      const lg = aprenderMedida(pts.map(p => ({ L: p.L, H: p.H, v: p.o.largura ?? NaN, n: p.n })), 'L', eixo)
-      const al = aprenderMedida(pts.map(p => ({ L: p.L, H: p.H, v: p.o.altura ?? NaN, n: p.n })), 'H', eixo)
-      if (lg) regra.largura = lg.regra
-      if (al) regra.altura = al.regra
-      acertos = pts.filter(p => lg && al && quaseIgual(p.o.largura as number, aplicarMedida(lg.regra, p.L, p.H, p.n), TOL_MM)
-        && quaseIgual(p.o.altura as number, aplicarMedida(al.regra, p.L, p.H, p.n), TOL_MM)
-        && quaseIgual(p.o.qtd, calcularQuantidade(quant.regra, p.L, p.H, p.n), tolQtd(p.o.qtd))).length
-    } else {
-      acertos = quant.ok
-    }
-    totais[o0.categoria].ok += acertos
-    totais[o0.categoria].n += pts.length
+    const acertos = certos.length
     const precos = pts.map(p => precoUnitario(p.o))
     const preco = mediana(precos.map(p => p.valor))
     componentes.push({
@@ -468,6 +666,8 @@ export function aprender(amostras: Amostra[]): ResultadoAprendizado {
     })
   })
   marcarOpcoes(componentes, porChave, validas.length)
+  aprenderVariantes(componentes, porChave, eixo)
+  for (const c of componentes) { totais[c.categoria].ok += c.acertos; totais[c.categoria].n += c.amostras }
   const pct = (c: Categoria) => (totais[c].n ? arred((100 * totais[c].ok) / totais[c].n, 1) : null)
   return { amostras: validas.length, componentes, acerto: { perfil: pct('perfil'), vidro: pct('vidro'), acessorio: pct('acessorio') } }
 }
@@ -505,12 +705,23 @@ export function modulosDe(componentes: ComponenteRegra[], opcoes?: Set<string>):
   return componentes.find(c => c.regra.modulos)?.regra.modulos?.padrao ?? 1
 }
 
+// Medida escolhida de uma peça com escolhas; sem informar, vale a mais usada.
+export function medidaEscolhida(c?: ComponenteRegra, opcoes?: Set<string>): number | undefined {
+  if (!c?.regra.escolhas) return undefined
+  const { padrao, vistos } = c.regra.escolhas
+  return vistos.find(v => opcoes?.has(opcaoMedida(c.chave, v))) ?? padrao
+}
+
 // Opções presentes num item W.Vetro: o grupo está ligado quando a peça principal aparece.
 export function opcoesDoItem(componentes: ComponenteRegra[], comp: ComposicaoWvetro, quantidadeItem: number): Set<string> {
   const ocorrencias = ocorrenciasDoItem(comp, quantidadeItem)
   const chaves = new Set(ocorrencias.map(o => o.chave))
   const out = new Set<string>()
   for (const c of componentes) if (c.regra.opcao && c.regra.opcao === c.chave && chaves.has(c.chave)) out.add(c.chave)
+  for (const c of componentes) {
+    const medida = c.regra.escolhas && ocorrencias.find(o => o.chave === c.chave)?.medida
+    if (medida) out.add(opcaoMedida(c.chave, medida))
+  }
   const revela = componentes.find(c => c.regra.modulos)
   const peca = revela && ocorrencias.find(o => o.chave === revela.chave)
   if (peca) {
@@ -525,7 +736,8 @@ export function opcoesDoItem(componentes: ComponenteRegra[], comp: ComposicaoWve
 export function aplicarMedida(r: RegraMedida, L: number, H: number, modulos = 1) {
   const n = r.porModulo && modulos > 0 ? modulos : 1
   const desvio = r.porModulo ? r.desvios?.[String(n)] ?? r.desvio : r.desvio
-  return Math.round(((r.fator * (r.base === 'L' ? L : H)) / n + desvio) * 10) / 10
+  const v = Math.round(((r.fator * (r.base === 'L' ? L : H)) / n + desvio) * 10) / 10
+  return r.multiplo ? Math.ceil(v / r.multiplo - 1e-6) * r.multiplo : v
 }
 
 // Peças com opção só entram quando a opção está ligada. Sem informar opções, vale a maioria:
@@ -538,22 +750,36 @@ export function calcularItem(componentes: ComponenteRegra[], L: number, H: numbe
   const out: LinhaCalculada[] = []
   const lider = new Map(componentes.map(c => [c.chave, c]))
   const modulos = modulosDe(componentes, opcoes)
-  for (const c of componentes) {
-    if (c.regra.opcao) {
-      if (opcoes) { if (!opcoes.has(c.regra.opcao)) continue }
-      else if ((lider.get(c.regra.opcao)?.presenca ?? c.presenca) < PRESENCA_MINIMA) continue
+  const ligada = (opcao: string, presenca = 0) => (opcoes ? opcoes.has(opcao) : (lider.get(opcao)?.presenca ?? presenca) >= PRESENCA_MINIMA)
+  const vale = (opcao: string) => {
+    if (opcao.startsWith(PREFIXO_ATE)) {
+      const [, base, limite] = opcao.split(':')
+      return (base === 'L' ? L : H) <= Number(limite)
     }
-    const quantidade = arred(calcularQuantidade(c.regra.quantidade, L, H, modulos), 4)
+    if (opcao.startsWith(PREFIXO_MEDIDA)) {
+      const chave = opcao.slice(opcao.indexOf('|') + 1)
+      return medidaEscolhida(lider.get(chave), opcoes) === Number(opcao.slice(PREFIXO_MEDIDA.length, opcao.indexOf('|')))
+    }
+    return ligada(opcao)
+  }
+  const metros = new Map<string, number>()
+  // Regras por metros de outras peças ficam por último: dependem dos perfis já calculados.
+  const ativas = componentes.filter(c => !c.regra.opcao || ligada(c.regra.opcao, c.presenca))
+    .map(c => ({ c, f: (c.regra.variantes?.find(v => vale(v.opcao) === v.presente) || c.regra) as Formulas }))
+  const ordem = new Map(componentes.map((c, i) => [c.chave, i]))
+  for (const { c, f } of [...ativas].sort((a, b) => Number(a.f.quantidade.tipo === 'metros') - Number(b.f.quantidade.tipo === 'metros'))) {
+    const quantidade = arred(calcularQuantidade(f.quantidade, L, H, modulos, metros), 4)
     if (!(quantidade > 0)) continue
     const linha: LinhaCalculada = { categoria: c.categoria, chave: c.chave, codigo: c.codigo, nome: c.nome, posicao: c.posicao, corte: c.corte, quantidade }
-    if (c.categoria === 'perfil' && c.regra.medida) linha.medida = aplicarMedida(c.regra.medida, L, H, modulos)
+    if (c.categoria === 'perfil' && f.medida) linha.medida = medidaEscolhida(c, opcoes) ?? aplicarMedida(f.medida, L, H, modulos)
     if (c.categoria === 'vidro') {
-      if (c.regra.largura) linha.largura = aplicarMedida(c.regra.largura, L, H, modulos)
-      if (c.regra.altura) linha.altura = aplicarMedida(c.regra.altura, L, H, modulos)
+      if (f.largura) linha.largura = aplicarMedida(f.largura, L, H, modulos)
+      if (f.altura) linha.altura = aplicarMedida(f.altura, L, H, modulos)
     }
+    if (linha.medida) metros.set(c.codigo, (metros.get(c.codigo) || 0) + (quantidade * linha.medida) / 1000)
     out.push(linha)
   }
-  return out
+  return out.sort((a, b) => ordem.get(a.chave)! - ordem.get(b.chave)!)
 }
 
 export function linhasWvetro(comp: ComposicaoWvetro, quantidadeItem: number): LinhaCalculada[] {
@@ -594,8 +820,8 @@ export function descreverMedida(r?: RegraMedida): string {
   if (!r.fator) return `${String(r.desvio).replace('.', ',')} fixo`
   const base = r.porModulo ? `${r.base}/módulos` : r.base
   const fr = r.fator === 1 ? base : `${base}/${Math.round(1 / r.fator)}`
-  if (!r.desvio) return fr
-  return `${fr} ${r.desvio > 0 ? '+' : '−'} ${String(Math.abs(r.desvio)).replace('.', ',')}`
+  const texto = r.desvio ? `${fr} ${r.desvio > 0 ? '+' : '−'} ${String(Math.abs(r.desvio)).replace('.', ',')}` : fr
+  return r.multiplo ? `${texto} (sobe para múltiplo de ${r.multiplo})` : texto
 }
 const fmt = (n: number) => String(arred(n, 4)).replace('.', ',')
 export function descreverQuantidade(r: RegraQuantidade): string {
@@ -604,6 +830,11 @@ export function descreverQuantidade(r: RegraQuantidade): string {
     const eixo = { L: 'da largura', H: 'da altura', S: 'da largura e da altura' }[r.base]
     return `${r.pecas} un a cada ${r.passo} mm ${eixo}${r.folga ? ` (folga ${r.folga} mm)` : ''}${r.fixo ? ` ${r.fixo > 0 ? '+' : '−'} ${Math.abs(r.fixo)}` : ''}`
   }
+  if (r.tipo === 'grade') {
+    const eixo = (passo: number, fixo: number, nome: string) => `(1 a cada ${passo} mm ${nome}${fixo ? ` + ${fixo}` : ''})`
+    return `${r.pecas > 1 ? `${r.pecas} × ` : ''}${eixo(r.passoL, r.fixoL, 'da largura')} × ${eixo(r.passoH, r.fixoH, 'da altura')}`
+  }
+  if (r.tipo === 'metros') return `${fmt(r.fator)} × metros de ${r.codigos.join(' + ')}`
   const ar = (x?: string) => (x === 'cima' ? ' (arredonda para cima)' : x === 'proximo' ? ' (arredonda)' : '')
   if (r.tipo === 'fixo') return `${fmt(r.valor)} fixo`
   if (r.tipo === 'media') return `≈ ${fmt(r.valor)} (sem regra ainda)`
@@ -612,4 +843,13 @@ export function descreverQuantidade(r: RegraQuantidade): string {
     return `${fmt(r.a)} × ${nome}${r.b ? ` ${r.b > 0 ? '+' : '−'} ${fmt(Math.abs(r.b))}` : ''}${ar(r.arredondar)}`
   }
   return `${fmt(r.a)} × L + ${fmt(r.b)} × H${r.c ? ` ${r.c > 0 ? '+' : '−'} ${fmt(Math.abs(r.c))}` : ''} (m)${ar(r.arredondar)}`
+}
+// Texto das variantes: "com TRAVESSA INFERIOR: H − 185 · 6 fixo".
+export function descreverVariantes(r: Regra): string[] {
+  return (r.variantes || []).map(v => {
+    const medida = v.medida ? descreverMedida(v.medida) : v.largura || v.altura ? `${descreverMedida(v.largura)} × ${descreverMedida(v.altura)}` : ''
+    const nome = v.nome || 'opção'
+    const quando = !v.opcao.startsWith(PREFIXO_ATE) ? `${v.presente ? 'com' : 'sem'} ${nome}` : v.presente ? nome : nome.replace(' até ', ' acima de ')
+    return `${quando}: ${[medida, descreverQuantidade(v.quantidade)].filter(Boolean).join(' · ')}`
+  })
 }
