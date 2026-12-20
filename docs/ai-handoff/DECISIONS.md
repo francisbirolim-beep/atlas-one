@@ -1,3 +1,8 @@
+## 2026-12-17 — Pronto para vender (regra permanente do Francis)
+- O Atlas sera comercializado. Todo codigo novo ou corrigido deve servir a qualquer empresa sem alteracao: configuracoes por empresa (empresa_id) editaveis pelo Master, nunca nomes, telefones, horarios ou pessoas fixos no codigo.
+- Empresa nova: dados proprios zerados (clientes, obras, vendas, financeiro, conversas); base tecnica compartilhada pronta (perfis, acessorios, formulas, tipologias, catalogos).
+- Produtos da familia: Atlas Sistema, Atlas Chat (multiatendimento + chat interno, app separado) e futuro Atlas Ponto, todos com o mesmo login e a mesma base; vendaveis separados ou em combo.
+
 # DECISIONS.md — Atlas One
 
 Decisões técnicas já adotadas. Não reverter/alterar sem necessidade real e sem entender o motivo.

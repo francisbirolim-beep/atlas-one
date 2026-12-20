@@ -49,6 +49,9 @@ export function reconciliarSincronizacaoWVetro(
       ...novoFluxo,
       ...(porItem ? { validacoes_itens: validacoes, validacao_por_item: true } : {}),
       ...(fluxoAntigo.valor_venda_conferencia ? { valor_venda_conferencia: fluxoAntigo.valor_venda_conferencia } : {}),
+      // Histórico de versões aceitas/descartadas no Cliente 360 não se perde na releitura.
+      ...(fluxoAntigo.versoes_aceitas ? { versoes_aceitas: fluxoAntigo.versoes_aceitas } : {}),
+      ...(fluxoAntigo.versao_pendente_descartada ? { versao_pendente_descartada: fluxoAntigo.versao_pendente_descartada } : {}),
       validacao_status: todos ? 'validado' : 'aguardando',
       ...(todos ? {
         validado_em: fluxoAntigo.validado_em || null,

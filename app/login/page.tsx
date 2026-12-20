@@ -51,7 +51,7 @@ export default function Login() {
     const destinoChat = parametrosAtlasChat(params)
     router.replace(params.get('destino') === 'atlas-chat'
       ? '/atlas-chat' + (destinoChat ? '?'+destinoChat : '')
-      : '/')
+      : params.get('destino') === 'atlas-chat-app' ? '/atlas-chat/app' : '/')
   }
 
   async function enviarRecuperacao(e: React.FormEvent) {

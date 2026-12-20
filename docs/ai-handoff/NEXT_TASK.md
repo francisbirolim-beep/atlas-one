@@ -1,15 +1,45 @@
 ## 2026-12-20 — Clone W.Vetro: depois de box, claraboia e venezianas
 
 1. Publicar o #1269 e depois o PR desta data; em seguida rodar "Revisar agora" em Engenharia › Clone W.Vetro.
-2. Confirmar com o Francis: (a) *SUCB-PC2-01-EF e *SUCB-PC3-01EF têm duas configurações misturadas (PC2: 8 ou 12 botões NYL042 e travessa L/2 − 83 ou L/2 − 81; PC3: 12 ou 18 botões); o que muda entre elas? (b) orçamento 291: cortes 24 mm menores, medida já com contramarco? (c) box de 1900 mm é sempre medida padrão de 50 em 50?
+2. Confirmar com o Francis: (a) *SUCB-PC2-01-EF e *SUCB-PC3-01EF têm duas configurações misturadas (PC2: 8 ou 12 botões NYL042 e travessa L/2 − 83 ou L/2 − 81; PC3: 12 ou 18 botões); o que muda entre elas? Não parece só troca de cadastro: na PC2 os orçamentos 672 e 683 voltaram a usar a antiga. (b) orçamento 291: cortes 24 mm menores, medida já com contramarco? (c) box de 1900 mm é sempre medida padrão de 50 em 50?
 3. Próximas com mais peças erradas: *SUCB-JC2-01-EF, *SUCB-PC2-01-EF, *SUCB-PC3-01EF, *SUCB-JC3-03-EF, *SUCB-PC4-02-EF e *SUCB-JC2-10-EF.
 
 ## 2026-12-17 — Clone W.Vetro: depois de variantes, grade e metros
 
 1. Decisão do Francis: o cadastro da porta de 2 e 3 folhas (*SUCB-PC2-01-EF e *SUCB-PC3-01EF) mudou no W.Vetro por volta dos orçamentos 450 a 500 (travessa da folha de 2 folhas L/2 − 83 → L/2 − 81,5; parafuso PAR435 12 → 16 e tampa NYL042 8 → 12). Confirmar se vale sempre o cadastro novo; se sim, aprender dando preferência aos orçamentos recentes.
-2. Decisão do Francis: claraboia CLR-VD-01 tem altura de ventilação escolhida (espaçador de 10, 100 ou 500 mm, com 2, 4 ou 16 venezianas). Virar pergunta no orçamento.
+2. Decisão do Francis: claraboia CLR-VD-01 tem altura de ventilação escolhida (espaçador de 10, 100 ou 500 mm, com 2, 4 ou 16 venezianas). Virar pergunta no orçamento. Feito no Simular (20/12); falta no orçamento.
 3. Ripado RIP-REVP-01: confirmar quando a ripa DP-074 entra cortada na altura e quando entra em barra de 6 m.
 4. Próximas com mais peças erradas: *SUCB-PC2-01-EF, *SUCB-JC2-01-EF, *SUCB-PC3-01EF, *SUCB-PC4-02-EF, *SUCB-JC3-03-EF e *SUCB-PC3-04-EF.
+
+## 2026-12-17 — Assistente do Cliente 360: próximos passos
+
+Combinado com o Francis: perguntas sobre dados internos ficam de graça para todos (consulta direta, sem IA); conversa livre com IA só para o Master, com limite. Novas perguntas entram aos poucos, conforme ele for pedindo.
+
+1. Francis testar no Cliente 360 (botão Assistente): em aberto, pagamentos, recibo, quilos, lista de compra, acessórios da porta, lista/plano de corte em PDF, sobras, CMV.
+2. Pergunta não reconhecida: para o Master, encaminhar à IA do Atlas (/api/agente/chat) com os dados do cliente, com limite mensal.
+3. Ir acrescentando perguntas prontas (lib/assistenteObra.ts) conforme o uso.
+
+## 2026-12-17 — Venda balcão / produtos prontos: próximos passos
+
+Combinado com o Francis (17/12/2026): venda avulsa pelo Cliente 360 e pela tela /balcao, as duas no mesmo fluxo de caixa, com a origem identificada (campo de origem: balcão, Cliente 360, orçamento). Estoque: dar baixa já, avisar quando ficar negativo e deixar seguir; bloquear venda sem estoque vira opção para depois.
+
+1. Feito: botão Duplicar no cadastro de produtos (PR desta data).
+2. Feito (17/12): balcão vende sem saldo com aviso e baixa negativa; botão Estoque no cadastro de produtos para saldo inicial/contagem. Entrada de nota (XML, PDF, manual, vincular ou cadastrar produto, aprende o código do fornecedor) já existia em Compras › Entrada; estoque entra no recebimento físico.
+3. Origem da venda no fluxo de caixa (filtro balcão / Cliente 360 / orçamento).
+4. Venda avulsa direto no Cliente 360.
+
+## 2026-12-17 — Caso Arão / W.Vetro
+
+Depois de publicar: no Cliente 360 do ARÃO GODAS, "Sincronizar e corrigir W.Vetro" → se vier "Versão nova do W.Vetro", conferir e aceitar → "registrar venda". Acompanhar se outros clientes passam a mostrar versões novas.
+
+## 2026-12-17 — Atlas Chat: próximos passos
+
+PUBLICADO 17/12/2026 (deploy dpl_DsrbJFN77DTC6Kj3ydjJyMpZ3uWB, main 1e72738; rollback dpl_14VddDWFT2kXwr3Ljhb2UDHnF6wB): PR #1270 (regras, migration 20261217100000 aplicada) e PR #1271 (Atlas Chat em /atlas-chat/app). Regras LIGADAS: Keila principal, Daiane reserva, 5 min, fora do horário com o Francis, horário seg–sex 08–12/13–18. Backup antes: backup.atend_distrib_20261217 e backup.atend_canais_horario_20261217.
+
+1. Acompanhar os primeiros dias das regras (eventos automacao_* em atendimento_eventos).
+2. Atlas Chat: funcionário só com o chat abrir direto em /atlas-chat/app; contador de não lidas nas abas.
+3. Aviso das metas pelo chat interno no particular (não pelo WhatsApp geral).
+4. Atlas Ponto: avaliar exigências da Portaria 671 (REP-P) com o contador antes de programar.
 
 ## 2026-12-16 — Relatórios por setor: próximos passos
 

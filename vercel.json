@@ -25,6 +25,10 @@
       "schedule": "10 9 * * *"
     },
     {
+      "path": "/api/integracoes/whatsapp/automacao",
+      "schedule": "* * * * *"
+    },
+    {
       "path": "/api/engenharia/clone-wvetro/diario",
       "schedule": "30 0 * * *"
     }

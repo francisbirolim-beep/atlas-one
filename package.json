@@ -51,7 +51,10 @@
     "test:wvetro-valor-venda": "node scripts/test-wvetro-valor-venda.cjs",
     "test:wvetro-em-andamento": "node scripts/test-wvetro-em-andamento-kanban.cjs",
     "test:financeiro-cheques": "npx -y tsx scripts/test-financeiro-cheques.ts",
-    "test:relatorios-financeiro": "npx -y tsx scripts/test-relatorios-financeiro.ts"
+    "test:relatorios-financeiro": "npx -y tsx scripts/test-relatorios-financeiro.ts",
+    "test:atlas-chat-app": "node scripts/test-atlas-chat-app.cjs",
+    "test:whatsapp-automacao": "npx -y tsx scripts/test-whatsapp-automacao.ts",
+    "test:wvetro-versao-pendente": "npx -y tsx scripts/test-wvetro-versao-pendente.ts"
   },
   "dependencies": {
     "@neondatabase/serverless": "^1.0.2",
