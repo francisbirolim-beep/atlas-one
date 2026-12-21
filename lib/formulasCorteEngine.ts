@@ -31,6 +31,10 @@ export type PecaFormula = {
   formula_quantidade?: string
   eixo?: 'L' | 'H'
   composicao_desconto?: string
+  // Arredondamento do comprimento (opcional, por peça). Sem este campo vale a
+  // regra antiga: travessas e baguetes horizontais sobem para o mm inteiro.
+  // 'truncar' corta o quebrado como o W.Vetro; 'exato' mantém o valor da fórmula.
+  arredondamento?: 'cima' | 'truncar' | 'exato'
 }
 
 export type FolgasEncaixe = { largura_mm: number; altura_mm: number }
@@ -327,6 +331,11 @@ function enriquecerResultado(
 // mesmo vão sempre recebem comprimento inteiro arredondado para cima.
 // O padrão do WVetro não prevalece quando faz truncamento.
 function avaliarComprimentoPeca(peca: PecaFormula, codigo: string, formula: string, contexto: Record<string, number>): number {
+  // Escolha explícita da Engenharia para esta peça (ex.: PC4 Suprema segue o
+  // truncamento do W.Vetro, decisão do Francis em 21/12/2026).
+  if (peca.arredondamento === 'truncar') return Math.floor(avaliarFormula(formula, contexto) + 1e-9)
+  if (peca.arredondamento === 'exato') return avaliarFormula(formula, contexto)
+  if (peca.arredondamento === 'cima') return Math.ceil(avaliarFormula(formula, contexto) - 1e-9)
   const identificacao = `${codigo} ${peca.grupo || ''} ${peca.descricao || ''}`
   const arredondarParaCima = /\btravessa(s)?\b/i.test(identificacao)
     || /\bbaguete horizontal\b/i.test(identificacao)

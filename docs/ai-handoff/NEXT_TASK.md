@@ -774,3 +774,8 @@ Branch feat/wvetro-validacao-por-item-20261016. Cada esquadria importada no Kanb
 - Completar as opções das variáveis novas (lado da fechadura, visão, tipo de marco etc.) abrindo as listas no W.Vetro com o observador ligado.
 - Decidir em quais tipologias do Atlas entram os painéis fixos de canto e de junta seca, e se as perguntas da porta de correr 04 folhas devem ir para as outras portas de correr Suprema.
 - Ligar as respostas às peças (variantes de componentes) para mudar lista de corte e acessórios.
+
+## Pendente (21/12/2026) — PC4 Suprema
+- Validar no W.Vetro a mão-amiga larga (o PDF do teste não mudou) e as outras opções de reforço; CM060/CM174.
+- Decidir se a regra de contramarco do módulo de contramarco (L-50/H-25) deve seguir o W.Vetro (L-48/H-24) para porta.
+- Levar o mesmo modelo (contramarco por desconto, arredondamento por peça) para as outras portas de correr Suprema.

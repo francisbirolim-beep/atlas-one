@@ -1,5 +1,5 @@
 import type { AcessorioFormulaCorte } from '@/lib/engenhariaFormulasCorte'
-import { condicaoBate, type FolgasEncaixe, type OpcoesEscolhidas } from '@/lib/formulasCorteEngine'
+import { condicaoBate, resolverFormulaCondicional, type FolgasEncaixe, type OpcoesEscolhidas } from '@/lib/formulasCorteEngine'
 
 export type ResultadoAcessorioFormula = {
   index: number
@@ -146,8 +146,12 @@ export function calcularAcessoriosTecnicos(
     if (item.condicao_ativa && !condicaoBate(item.condicao_ativa, opcoes)) {
       return { index, valor: null, calculo: 'Inativo pela configuração selecionada.', ativo: false }
     }
+    if (item.condicao_inativa && condicaoBate(item.condicao_inativa, opcoes)) {
+      return { index, valor: null, calculo: 'Inativo pela configuração selecionada.', ativo: false }
+    }
 
-    const formula = item.formula_quantidade?.trim() || ''
+    const formulaBase = item.formula_quantidade?.trim() || ''
+    const formula = formulaBase && item.condicoes?.length ? resolverFormulaCondicional(formulaBase, item.condicoes, opcoes).trim() : formulaBase
     if (!formula) {
       if (typeof item.quantidade_referencia === 'number') contexto[item.codigo] = item.quantidade_referencia
       return { index, valor: null, calculo: 'Referência do PDF; fórmula ainda não validada.', ativo: true }

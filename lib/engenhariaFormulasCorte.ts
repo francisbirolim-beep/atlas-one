@@ -28,6 +28,10 @@ export type AcessorioFormulaCorte = {
   composicao_calculo?: string
   fonte?: string
   condicao_ativa?: Record<string, string[]>
+  // Opcionais: some quando a condição bate (ex.: bucha só sem contramarco) e
+  // troca a fórmula conforme as respostas (última condição que bater vale).
+  condicao_inativa?: Record<string, string[]>
+  condicoes?: CondicaoFormula[]
 }
 
 type TipologiaFormula = { id: string; label: string; chave: string; ativo: boolean }
