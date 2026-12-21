@@ -187,7 +187,7 @@ async function testarRotasIA(){
   '@/lib/ai/permissoesServer':ia,'@/lib/ai/specialists':registry,
   '@/lib/ai/opencode':provider,'@/lib/ai/fallbackInterno':{},
   '@/lib/ai/contextoAtlasGlobal':global,'@/lib/ai/orcamentoEstimativaServer':estimate,
-  '@/lib/ai/pesquisaPublica':{podePesquisarPublicamente:()=>false},'@/lib/ai/auditoria':{registrarUsoIA:async()=>{}},
+  '@/lib/ai/pesquisaPublica':{podePesquisarPublicamente:()=>false},'@/lib/ai/auditoria':{registrarUsoIA:async()=>{}},'@/lib/ai/academyProcesso':{responderProcessoAcademy:async()=>null},
  }
  const specialist=load('app/api/ia/especialista/route.ts',specialistImports,'\nexport { validarSessao }')
  reset();sectors('orcamentos')
