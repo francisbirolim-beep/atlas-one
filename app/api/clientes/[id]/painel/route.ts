@@ -4,7 +4,7 @@ import { supabaseAdmin } from '@/lib/supabaseAdmin'
 import { obterComprasAcessos } from '@/lib/comprasPermissoesServer'
 import { autenticarTenant } from '@/lib/tenantServer'
 import { contextoCliente360Server } from '@/lib/cliente360AcessoServer'
-import { CLIENTE_360_RECURSOS, podeCliente360, type RecursoCliente360 } from '@/lib/cliente360Permissoes'
+import { CLIENTE_360_RECURSOS, podeCliente360, recursoDoAssistente360, type RecursoCliente360 } from '@/lib/cliente360Permissoes'
 export const dynamic='force-dynamic'
 export async function GET(req:NextRequest,{params}:{params:{id:string}}) {
   try {
@@ -12,7 +12,7 @@ export async function GET(req:NextRequest,{params}:{params:{id:string}}) {
     if(!usuario)return NextResponse.json({error:'Não autenticado.'},{status:401})
     const acesso=await contextoCliente360Server(usuario)
     const pode=(recurso:RecursoCliente360)=>podeCliente360(acesso,recurso)
-    if(!CLIENTE_360_RECURSOS.some(([id])=>pode(id)))return NextResponse.json({error:'Cliente 360 não liberado.'},{status:403})
+    if(!CLIENTE_360_RECURSOS.some(([id])=>!recursoDoAssistente360(id)&&pode(id)))return NextResponse.json({error:'Cliente 360 não liberado.'},{status:403})
     const token=req.headers.get('authorization')||''
     // As consultas com acesso direto mantêm o token do usuário e as políticas RLS.
     const supabase=createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!,process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,{global:{headers:{Authorization:token}},auth:{persistSession:false,autoRefreshToken:false}})
