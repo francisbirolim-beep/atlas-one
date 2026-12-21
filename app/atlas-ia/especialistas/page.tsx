@@ -8,6 +8,8 @@ import { listarPermissoesUsuario } from '@/lib/setores'
 import { AI_ESPECIALISTAS, type AIEspecialista } from '@/lib/ai/specialists'
 import type { AIModulo } from '@/lib/ai/types'
 import BotaoOuvirResposta from '@/components/ai/BotaoOuvirResposta'
+import { classificarModulo } from '@/lib/ai/roteadorSetor'
+import type { ProcessoAcademy } from '@/lib/ai/academyProcesso'
 
 type Bolha = {
   papel: 'user' | 'assistant'
@@ -16,6 +18,8 @@ type Bolha = {
   fontesPublicas?: Array<{ titulo: string; url: string; trecho?: string }>
   audioUrl?: string
   audioDuracaoSeg?: number
+  processoAcademy?: ProcessoAcademy | null
+  encaminhado?: string
 }
 
 type AudioEnviado = {
@@ -67,6 +71,9 @@ export default function AtlasEspecialistasPage() {
   const [selecionado, setSelecionado] = useState<AIModulo>('comercial')
   const [bolhas, setBolhas] = useState<Bolha[]>([])
   const [sessoes, setSessoes] = useState<Partial<Record<AIModulo, string>>>({})
+  // IA geral: entende a pergunta e encaminha para a IA do setor certo (sem custo para decidir).
+  const [roteamento, setRoteamento] = useState(false)
+  const pedidoUrlRef = useRef<string | null>(null)
   const [entrada, setEntrada] = useState('')
   const [carregando, setCarregando] = useState(false)
   const [erro, setErro] = useState('')
@@ -160,6 +167,20 @@ export default function AtlasEspecialistasPage() {
       setSelecionado(especialistas[0].modulo)
     }
   }, [especialistas, selecionado])
+
+  useEffect(() => {
+    if (pedidoUrlRef.current !== null) return
+    const params = new URLSearchParams(window.location.search)
+    pedidoUrlRef.current = params.get('modulo') || ''
+    if (params.get('geral') === '1') setRoteamento(true)
+  }, [])
+
+  useEffect(() => {
+    const pedido = pedidoUrlRef.current
+    if (!pedido || !especialistas.length) return
+    if (especialistas.some(e => e.modulo === pedido)) { setSelecionado(pedido as AIModulo); setRoteamento(false) }
+    pedidoUrlRef.current = ''
+  }, [especialistas])
 
   const atual = AI_ESPECIALISTAS.find(e => e.modulo === selecionado) || AI_ESPECIALISTAS[0]
 
@@ -710,8 +731,36 @@ export default function AtlasEspecialistasPage() {
     }
   }
 
+  function ativarGeral() {
+    pararConversa()
+    setRoteamento(true)
+    setBolhas([])
+    setEntrada('')
+    setAnexo(null)
+    setErro('')
+  }
+
+  async function baixarProcesso(p: ProcessoAcademy) {
+    const { gerarPdf, baixarArquivo, nomeArquivo } = await import('@/lib/exportarRelatorio')
+    const rel = {
+      titulo: p.titulo,
+      subtitulo: `Atlas Academy${p.setor ? ' · ' + p.setor : ''}${p.rascunho ? ' · rascunho' : ''}`,
+      colunas: [
+        { id: 'n', rotulo: 'Passo', tipo: 'numero' as const, largura: 5 },
+        { id: 'titulo', rotulo: 'O que fazer', tipo: 'texto' as const, largura: 30 },
+        { id: 'detalhe', rotulo: 'Como', tipo: 'texto' as const, largura: 45 },
+        { id: 'quem', rotulo: 'Responsável', tipo: 'texto' as const, largura: 12 },
+      ],
+      linhas: p.passos.map((s, i) => ({ n: i + 1, titulo: s.titulo, detalhe: [s.descricao, s.decisao ? `Decisão: ${s.decisao}${s.sim ? ' · Sim: ' + s.sim : ''}${s.nao ? ' · Não: ' + s.nao : ''}` : ''].filter(Boolean).join(' — '), quem: s.responsavel || '' })),
+      totais: {}, resumo: [], avisos: p.resumo ? [p.resumo] : [],
+    }
+    const blob = await gerarPdf(rel as any)
+    baixarArquivo(blob, nomeArquivo(p.titulo, 'pdf'))
+  }
+
   function trocarEspecialista(especialista: AIEspecialista) {
     pararConversa()
+    setRoteamento(false)
     setSelecionado(especialista.modulo)
     setBolhas([])
     setEntrada('')
@@ -734,6 +783,10 @@ export default function AtlasEspecialistasPage() {
     setEntrada('')
     setAnexo(null)
     setErro('')
+    const moduloEnvio: AIModulo = roteamento
+      ? (classificarModulo(pergunta, especialistas.map(e => e.modulo)) || selecionado)
+      : selecionado
+    const nomeEncaminhado = roteamento ? (AI_ESPECIALISTAS.find(e => e.modulo === moduloEnvio)?.nome || '') : ''
     const textoUsuario = opcoes?.audio
       ? `🎤 Áudio ${formatarDuracao(opcoes.audioDuracaoSeg || opcoes.audio.duracaoSeg)}\nTranscrição automática: ${pergunta}`
       : (pergunta || 'Analisar arquivo anexado') + (anexoAtual ? '\n📎 ' + anexoAtual.nome : '')
@@ -756,9 +809,9 @@ export default function AtlasEspecialistasPage() {
           Authorization: 'Bearer ' + (token || ''),
         },
         body: JSON.stringify({
-          modulo: selecionado,
+          modulo: moduloEnvio,
           pergunta,
-          sessionId: sessoes[selecionado] || null,
+          sessionId: sessoes[moduloEnvio] || null,
           anexo: anexoAtual,
           audio: opcoes?.audio || null,
         }),
@@ -767,7 +820,7 @@ export default function AtlasEspecialistasPage() {
       if (!resp.ok) throw new Error(data.error || 'Não foi possível consultar o especialista.')
 
       if (data.sessionId) {
-        setSessoes(prev => ({ ...prev, [selecionado]: data.sessionId }))
+        setSessoes(prev => ({ ...prev, [moduloEnvio]: data.sessionId }))
       }
       const resposta = String(data.resposta || '')
       setBolhas(prev => [...prev, {
@@ -775,6 +828,8 @@ export default function AtlasEspecialistasPage() {
         texto: resposta,
         interacaoId: data.interacaoId || null,
         fontesPublicas: Array.isArray(data.fontesPublicas) ? data.fontesPublicas : [],
+        processoAcademy: data.processoAcademy || null,
+        encaminhado: nomeEncaminhado,
       }])
 
       if (modoConversaRef.current && resposta) {
@@ -881,6 +936,18 @@ export default function AtlasEspecialistasPage() {
                 Converse livremente sobre qualquer assunto, sem escolher especialista.
               </p>
             </Link>
+            {especialistas.length > 1 && (
+              <button
+                type="button"
+                onClick={ativarGeral}
+                className={'w-full rounded-xl border p-3 text-left transition ' + (roteamento ? 'border-[#182444] bg-[#182444] text-white' : 'border-slate-200 hover:bg-slate-50')}
+              >
+                <div className="flex items-center gap-2 text-sm font-semibold"><Sparkles size={16}/> IA geral do Atlas</div>
+                <p className={'mt-1 text-xs ' + (roteamento ? 'text-white/70' : 'text-slate-500')}>
+                  Pergunte qualquer coisa: ela descobre o setor e passa para a IA certa.
+                </p>
+              </button>
+            )}
             <div className="px-2 pt-2 text-[11px] font-semibold uppercase tracking-wide text-slate-400">
               Especialistas
             </div>
@@ -888,12 +955,12 @@ export default function AtlasEspecialistasPage() {
               <button
                 key={e.modulo}
                 onClick={() => trocarEspecialista(e)}
-                className={'w-full rounded-xl border p-3 text-left transition ' + (selecionado === e.modulo ? 'border-[#182444] bg-[#182444] text-white' : 'border-slate-200 hover:bg-slate-50')}
+                className={'w-full rounded-xl border p-3 text-left transition ' + (!roteamento && selecionado === e.modulo ? 'border-[#182444] bg-[#182444] text-white' : 'border-slate-200 hover:bg-slate-50')}
               >
                 <div className="flex items-center gap-2 text-sm font-semibold">
                   <Bot size={16}/>{e.nome}
                 </div>
-                <p className={'mt-1 text-xs ' + (selecionado === e.modulo ? 'text-white/70' : 'text-slate-500')}>
+                <p className={'mt-1 text-xs ' + (!roteamento && selecionado === e.modulo ? 'text-white/70' : 'text-slate-500')}>
                   {e.objetivo}
                 </p>
               </button>
@@ -916,9 +983,9 @@ export default function AtlasEspecialistasPage() {
               <div>
                 <div className="flex items-center gap-2">
                   <Bot size={20} className="text-[#182444]"/>
-                  <h2 className="font-semibold">{atual.nome}</h2>
+                  <h2 className="font-semibold">{roteamento ? 'IA geral do Atlas' : atual.nome}</h2>
                 </div>
-                <p className="mt-1 text-xs text-slate-500">{atual.objetivo}</p>
+                <p className="mt-1 text-xs text-slate-500">{roteamento ? 'Entende a pergunta e encaminha para a IA do setor certo. Para aprender um processo, pergunte "como faço…".' : atual.objetivo + ' Para aprender um processo, pergunte "como faço…".'}</p>
               </div>
               <Link
                 href={'/atlas-ia/conhecimento?modulo=' + atual.modulo}
@@ -954,6 +1021,14 @@ export default function AtlasEspecialistasPage() {
                         preload="metadata"
                         className="mt-3 w-full max-w-sm"
                       />
+                    )}
+                    {b.papel === 'assistant' && b.encaminhado && (
+                      <p className="mt-2 text-[11px] text-slate-400">Respondido por {b.encaminhado}</p>
+                    )}
+                    {b.papel === 'assistant' && b.processoAcademy && b.processoAcademy.passos.length > 0 && (
+                      <button type="button" onClick={() => baixarProcesso(b.processoAcademy!)} className="mt-3 inline-flex items-center gap-1.5 rounded-lg border bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50">
+                        <FileText size={13}/> Baixar passo a passo (PDF)
+                      </button>
                     )}
                     {b.papel === 'assistant' && b.fontesPublicas && b.fontesPublicas.length > 0 && (
                       <div className="mt-3 border-t pt-3">

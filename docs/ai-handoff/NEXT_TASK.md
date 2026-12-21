@@ -18,6 +18,15 @@
 3. Ripado RIP-REVP-01: confirmar quando a ripa DP-074 entra cortada na altura e quando entra em barra de 6 m.
 4. Próximas com mais peças erradas: *SUCB-PC2-01-EF, *SUCB-JC2-01-EF, *SUCB-PC3-01EF, *SUCB-PC4-02-EF, *SUCB-JC3-03-EF e *SUCB-PC3-04-EF.
 
+## 2026-12-20 — Assistente e IA por setor: próximos passos
+
+Publicado em 20/12: etapa da obra, prazo, vidros, tipologias e filtro por código no assistente do Cliente 360; pergunta livre com IA só para o Master (limite mensal em configuracoes_gerais.assistente_ia_limite_mensal, padrão 100); IA do setor no menu; IA geral que encaminha; passo a passo pelo Atlas Academy com PDF.
+
+1. Francis testar no Cliente 360: "em que etapa está a obra", "prazo de entrega", "os vidros já foram pedidos", "vai usar o perfil <código>?", e uma pergunta livre como Master.
+2. Prazo de entrega: hoje nenhuma obra tem previsao_entrega nem orçamento com prazo_entrega_dias preenchido; definir onde a equipe vai lançar o prazo.
+3. Atlas Academy: só 2 processos têm passos e todos estão em rascunho; publicar e escrever os passos para a IA ensinar a todos. Depois: passo a passo com prints de tela.
+4. Tela para o Master mudar o limite mensal de IA (hoje é a chave em configuracoes_gerais).
+
 ## 2026-12-17 — Assistente do Cliente 360: próximos passos
 
 Combinado com o Francis: perguntas sobre dados internos ficam de graça para todos (consulta direta, sem IA); conversa livre com IA só para o Master, com limite. Novas perguntas entram aos poucos, conforme ele for pedindo.
