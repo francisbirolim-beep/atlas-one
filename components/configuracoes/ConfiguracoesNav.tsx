@@ -3,7 +3,7 @@
 import { useEffect } from 'react'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
-import { Building2, FileText, Settings2, Users, Workflow, SlidersHorizontal } from 'lucide-react'
+import { Bot, Building2, FileText, Settings2, Users, Workflow, SlidersHorizontal } from 'lucide-react'
 
 const LINKS = [
   { href: '/configuracoes', label: 'Visão geral', icon: Settings2, exact: true },
@@ -12,6 +12,7 @@ const LINKS = [
   { href: '/configuracoes/usuarios', label: 'Pessoas e Acesso', icon: Users },
   { href: '/configuracoes/orcamento', label: 'Orçamento', icon: FileText },
   { href: '/configuracoes/campos', label: 'Campos', icon: SlidersHorizontal },
+  { href: '/configuracoes/assistente-historico', label: 'Histórico do Assistente', icon: Bot },
 ]
 
 export default function ConfiguracoesNav() {
