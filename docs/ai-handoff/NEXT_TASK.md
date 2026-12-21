@@ -1,3 +1,12 @@
+## 2026-12-22 — PC4 Suprema: publicar regras, perguntas e vidros por linha quando o Francis liberar
+
+Pronto na branch `feat/pc4-regras-vidros-linha` (PR aberto, sem merge). NÃO publicar até o Francis avisar que terminou os testes do perfil largo.
+
+1. Publicação: backup em `backup.engenharia_tipologia_variaveis_pc4regras_20261222` e `backup.engenharia_tipologia_formulas_corte_pc4regras_20261222` (e variáveis/opções), aplicar a migration 20261222000000 com o mesmo texto e registrar em supabase_migrations, merge, deploy, anotar o deployment anterior para rollback.
+2. Francis confirmar o NYL190 no caso com contramarco sem arremate (W.Vetro listou o botão sem o arremate).
+3. Novas medidas que ele mandar: incluir em `scripts/fixtures/pc4-suprema-largo-wvetro-20261221.json`.
+4. Depois de publicar: Francis testar em Engenharia › Perguntas por tipologia e Vidros por linha, e no orçamento sob medida (contramarco geral, vidro da Suprema, Maxim-Ar).
+
 ## 2026-12-21 — Limite de IA na tela e venda balcão no fluxo de caixa
 
 Feito em 21/12: o Master muda o limite mensal da pergunta livre com IA em Configurações › IA por setor (mostra quantas já foram usadas no mês; 0 desliga). Fluxo de caixa: venda balcão paga na hora (dinheiro, pix, cartão, outros) agora entra como realizado no dia da venda; boleto e a prazo continuam pela conta a receber. Filtro "Origem da venda" (Obra / orçamento, Balcão, Outras entradas) e a origem aparece embaixo de cada entrada.
