@@ -24,11 +24,26 @@ export default function AssistenteCliente360({ clienteId }: { clienteId: string 
   const [ouvindo, setOuvindo] = useState(false)
   const [vozDisponivel, setVozDisponivel] = useState(false)
   const [erroCarga, setErroCarga] = useState('')
+  // Só o Master vê por padrão; os outros usuários só veem se o Master liberar (Permissões do Cliente 360).
+  const [liberado, setLiberado] = useState(false)
   const fimRef = useRef<HTMLDivElement>(null)
   const reconhecRef = useRef<any>(null)
 
   useEffect(() => { setVozDisponivel(typeof window !== 'undefined' && Boolean((window as any).SpeechRecognition || (window as any).webkitSpeechRecognition)) }, [])
   useEffect(() => { setMensagens([]); setOrcamentoId(''); setOrcamentos([]) }, [clienteId])
+  useEffect(() => {
+    let vivo = true
+    setLiberado(false)
+    ;(async () => {
+      try {
+        const t = await tokenAtual(); if (!t) return
+        const r = await fetch(`/api/clientes/${encodeURIComponent(clienteId)}/assistente?check=1`, { headers: { Authorization: `Bearer ${t}` }, cache: 'no-store' })
+        const j = await r.json().catch(() => ({}))
+        if (vivo) setLiberado(Boolean(r.ok && j?.liberado))
+      } catch { if (vivo) setLiberado(false) }
+    })()
+    return () => { vivo = false }
+  }, [clienteId])
   useEffect(() => { fimRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' }) }, [mensagens, enviando])
 
   useEffect(() => {
@@ -79,6 +94,8 @@ export default function AssistenteCliente360({ clienteId }: { clienteId: string 
     const blob = tipo === 'pdf' ? await gerarPdf(rel) : await gerarXlsx(rel)
     baixarArquivo(blob, nomeArquivo(rel.titulo, tipo))
   }
+
+  if (!liberado) return null
 
   return (
     <>
