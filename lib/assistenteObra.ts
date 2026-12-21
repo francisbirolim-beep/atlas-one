@@ -8,6 +8,7 @@ export type IntencaoAssistente =
   | 'saudacao' | 'ajuda' | 'recibo' | 'ultimo_pagamento' | 'pagamentos' | 'em_aberto'
   | 'cmv' | 'sobras' | 'plano_corte' | 'lista_corte' | 'kg_perfil' | 'lista_compra'
   | 'acessorios' | 'perfis' | 'primeiro_orcamento' | 'orcamentos'
+  | 'etapa_obra' | 'prazo_entrega' | 'vidros' | 'tipologias'
 
 export const SUGESTOES_ASSISTENTE: { rotulo: string; pergunta: string }[] = [
   { rotulo: 'Quanto está em aberto?', pergunta: 'Quanto está em aberto desse cliente?' },
@@ -22,6 +23,10 @@ export const SUGESTOES_ASSISTENTE: { rotulo: string; pergunta: string }[] = [
   { rotulo: 'Sobras', pergunta: 'Quantas sobras deu essa obra?' },
   { rotulo: 'CMV da obra', pergunta: 'Qual vai ser o CMV dessa obra?' },
   { rotulo: 'Primeiro orçamento', pergunta: 'Qual orçamento eu fiz primeiro?' },
+  { rotulo: 'Etapa da obra', pergunta: 'Em que etapa está a obra?' },
+  { rotulo: 'Prazo de entrega', pergunta: 'Qual o prazo de entrega da obra?' },
+  { rotulo: 'Vidros pedidos?', pergunta: 'Os vidros já foram pedidos?' },
+  { rotulo: 'Tipologias da obra', pergunta: 'Quais tipologias tem essa obra?' },
 ]
 
 export function normalizarTexto(t: string) {
@@ -34,6 +39,9 @@ export function detectarIntencao(pergunta: string): IntencaoAssistente | null {
   if (/^(bom dia|boa tarde|boa noite|oi|ola|opa|e ai)\b[!?.,\s]*$/.test(t)) return 'saudacao'
   if (/\b(ajuda|o que (voce|vc) (faz|sabe)|como funciona)\b/.test(t)) return 'ajuda'
   if (/\brecibo/.test(t)) return 'recibo'
+  if (/\bvidros?\b/.test(t)) return 'vidros'
+  if (/\bprazo\b|previs.{0,12}entrega|data (de|da) entrega|quando.{0,25}(entrega|fica pront|vai ficar pront|instala)/.test(t)) return 'prazo_entrega'
+  if (/\betapa\b|\bfase\b|andamento|em que pe |como (esta|anda|ta) a obra|(status|situacao) da obra|onde (esta|ta) a obra/.test(t)) return 'etapa_obra'
   if (/(ultim[oa]).{0,25}(pagamento|pagou|recebimento|parcela paga)|quando.{0,15}pag(ou|aram)|que dia.{0,20}pag/.test(t)) return 'ultimo_pagamento'
   if (/(datas?|historico|quais|lista).{0,25}(pagamento|recebimento)|\bpagamentos\b|\brecebimentos\b|quanto.{0,15}(ja )?(pagou|recebe)/.test(t)) return 'pagamentos'
   if (/em aberto|\babert[oa]\b|devendo|\bdeve\b|saldo|falta (pagar|receber)|a receber|pendente|vencid/.test(t)) return 'em_aberto'
@@ -44,6 +52,7 @@ export function detectarIntencao(pergunta: string): IntencaoAssistente | null {
   if (/\bquilos?\b|\bkg\b|\bkilos?\b|\bpeso\b/.test(t)) return 'kg_perfil'
   if (/(lista|o que).{0,30}compr|\bcomprar\b|\bbarras\b|lista de (perfis|perfil|material|materiais)/.test(t)) return 'lista_compra'
   if (/acessorio/.test(t)) return 'acessorios'
+  if (/tipologia/.test(t) && !/\bperfi[sl]\b/.test(t)) return 'tipologias'
   if (/\bperfis\b|\bperfil\b/.test(t)) return 'perfis'
   if (/primeir.{0,30}orcamento|orcamento.{0,30}(primeiro|mais antigo)/.test(t)) return 'primeiro_orcamento'
   if (/orcamento/.test(t)) return 'orcamentos'
@@ -96,6 +105,50 @@ export function filtrarItensCitados(itens: ItemObra[], pergunta: string): { iten
   const melhor = Math.max(0, ...pontos)
   if (melhor <= 0) return { itens, filtrado: false }
   return { itens: itens.filter((_, k) => pontos[k] === melhor), filtrado: true }
+}
+
+const chaveCodigo = (v: string) => normalizarTexto(v).replace(/[^a-z0-9]/g, '')
+
+/**
+ * Códigos de perfil/acessório citados na pergunta ("Sul 008", "SU-008", "25-548").
+ * Compara com os códigos que existem na obra, juntando palavras vizinhas ("sul 008" = "SUL008").
+ */
+export function codigosCitados(pergunta: string, codigosDaObra: string[]): string[] {
+  const tokens = normalizarTexto(pergunta).replace(/[^a-z0-9 -]/g, ' ').split(/[\s]+/).filter(Boolean)
+  const candidatos = new Set<string>()
+  for (let i = 0; i < tokens.length; i++) {
+    const um = chaveCodigo(tokens[i])
+    if (/\d/.test(um) && um.length >= 3) candidatos.add(um)
+    if (i + 1 < tokens.length) { const dois = chaveCodigo(tokens[i] + tokens[i + 1]); if (/\d/.test(dois) && dois.length >= 3) candidatos.add(dois) }
+    if (i + 2 < tokens.length) { const tres = chaveCodigo(tokens[i] + tokens[i + 1] + tokens[i + 2]); if (/\d/.test(tres) && tres.length >= 3) candidatos.add(tres) }
+  }
+  if (!candidatos.size) return []
+  const achados = new Set<string>()
+  for (const c of codigosDaObra) {
+    const k = chaveCodigo(c)
+    if (!k) continue
+    // "25-548 (L-715)" também responde por "L715"
+    const alternativos = [k, ...String(c).split(/[()\/]/).map(chaveCodigo).filter(x => x.length >= 3)]
+    if (alternativos.some(a => candidatos.has(a))) achados.add(c)
+  }
+  return [...achados]
+}
+
+/** Tira da pergunta as palavras que formam os códigos citados (para não confundir o filtro de tipologia). */
+export function perguntaSemCodigos(pergunta: string, codigos: string[]): string {
+  if (!codigos.length) return pergunta
+  const chaves = new Set(codigos.flatMap(c => [chaveCodigo(c), ...String(c).split(/[()\/]/).map(chaveCodigo)]).filter(Boolean))
+  const tokens = normalizarTexto(pergunta).replace(/[^a-z0-9 -]/g, ' ').split(' ').filter(Boolean)
+  const fora = new Set<number>()
+  for (let i = 0; i < tokens.length; i++) for (let n = 1; n <= 3 && i + n <= tokens.length; n++) {
+    if (chaves.has(chaveCodigo(tokens.slice(i, i + n).join('')))) for (let k = i; k < i + n; k++) fora.add(k)
+  }
+  return tokens.filter((_, k) => !fora.has(k)).join(' ')
+}
+
+export function mesmoCodigo(a: string, lista: string[]) {
+  const k = chaveCodigo(a)
+  return lista.some(c => chaveCodigo(c) === k)
 }
 
 const rotuloItem = (i: ItemObra) => [i.nome, i.largura && i.altura ? `${i.largura}x${i.altura}` : '', i.ambiente].filter(Boolean).join(' · ')

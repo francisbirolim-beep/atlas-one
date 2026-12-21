@@ -10,6 +10,7 @@ import type { AIModulo } from '@/lib/ai/types'
 import { formatarFontesParaPrompt, pesquisarPublicamente, podePesquisarPublicamente, respostaIndicaFaltaDeDado, type ResultadoPesquisaPublica } from '@/lib/ai/pesquisaPublica'
 import { detectarConsultaEstimativaOrcamento, estimarOrcamentoHistorico, formatarEstimativaOrcamento } from '@/lib/ai/orcamentoEstimativaServer'
 import { registrarUsoIA } from '@/lib/ai/auditoria'
+import { responderProcessoAcademy } from '@/lib/ai/academyProcesso'
 
 export const runtime = 'nodejs'
 export const maxDuration = 60
@@ -566,6 +567,22 @@ export async function POST(req: NextRequest) {
           estimativaHistorica: estimativa,
           fontesPublicas: [],
           pesquisaPublica: null,
+        })
+      }
+    }
+
+    // "Como faço…", "passo a passo…": responde com a trilha do Atlas Academy, sem custo de IA.
+    if (pergunta && !anexo) {
+      const academy = await responderProcessoAcademy({ empresaId: usuario.empresa_id, role: usuario.role, modulo, pergunta })
+      if (academy) {
+        const { data: interacao } = await supabaseAdmin.from('ai_interacoes').insert({
+          empresa_id: usuario.empresa_id, contexto: contextoId(modulo), usuario_id: usuario.id, usuario_nome: usuario.nome || null,
+          pergunta: perguntaRegistrada, resposta: academy.texto, modelo: 'atlas-interno/academy',
+          contexto_json: { modulo, especialista: especialista.nome, academy_processo_id: academy.processo?.id || null }, status: 'ok',
+        }).select('id').single()
+        return NextResponse.json({
+          resposta: academy.texto, interacaoId: interacao?.id || null, sessionId: null, modelo: 'atlas-interno/academy',
+          modulo, especialista: especialista.nome, processoAcademy: academy.processo, fontesPublicas: [], pesquisaPublica: null,
         })
       }
     }

@@ -10,6 +10,9 @@ import {
   relatorioTabela, moedaBR, numeroBR, dataBR, r2, num,
 } from '@/lib/assistenteObra'
 import type { ResultadoRelatorio } from '@/lib/relatoriosFinanceiro'
+import { avaliarFluxoVenda } from '@/lib/vendaFluxoResumo'
+import { codigosCitados, perguntaSemCodigos, mesmoCodigo } from '@/lib/assistenteObra'
+import { responderLivreCliente360 } from '@/lib/assistenteObraIA'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -74,6 +77,11 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
     const intencao = detectarIntencao(pergunta)
     const primeiroNome = String(usuario.nome || '').trim().split(/\s+/)[0]
 
+    if (!intencao && pergunta.trim().length >= 4) {
+      const livre = await responderLivreCliente360({ req, usuario, cliente, pode, pergunta, orcamentoId: orcamentoEscolhido || null })
+      if (livre) return json(livre)
+    }
+
     if (!intencao || intencao === 'ajuda' || intencao === 'saudacao') {
       const inicio = intencao === 'saudacao' ? `Olá${primeiroNome ? ', ' + primeiroNome : ''}! ` : intencao ? '' : 'Ainda não sei responder essa pergunta sozinho. '
       return json({ texto: inicio + `Sou o assistente do cliente ${cliente.nome}. Respondo na hora, com os dados do Atlas, perguntas como estas:`, sugestoes: SUGESTOES_ASSISTENTE.map(s => s.pergunta) })
@@ -129,7 +137,7 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
     }
 
     // Orçamento alvo: o escolhido no assistente, o número citado ou o último vendido / com W.Vetro.
-    const { data: vendas } = await supabaseAdmin.from('vendas_obras').select('id,orcamento_id,created_at').eq('empresa_id', usuario.empresa_id).eq('cliente_id', cliente.id).is('excluida_em', null).order('created_at', { ascending: false })
+    const { data: vendas } = await supabaseAdmin.from('vendas_obras').select('id,numero,orcamento_id,obra_id,created_at,confirmado_em,valor_venda').eq('empresa_id', usuario.empresa_id).eq('cliente_id', cliente.id).is('excluida_em', null).order('created_at', { ascending: false })
     const vendaDe = new Map((vendas || []).map((v: any) => [v.orcamento_id, v]))
     const citado = numeroCitado(pergunta)
     const alvo = (orcamentoEscolhido && todos.find(o => o.id === orcamentoEscolhido))
@@ -137,6 +145,82 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
       || [...todos].reverse().find(o => vendaDe.has(o.id) && temPayload(o))
       || [...todos].reverse().find(o => temPayload(o) && o.revisao_atual !== false)
       || null
+
+    // ---------------- Etapa, prazo e vidros (andamento da venda) ----------------
+    if (intencao === 'etapa_obra' || intencao === 'prazo_entrega' || intencao === 'vidros') {
+      const vendaAlvo = ((orcamentoEscolhido && vendaDe.get(orcamentoEscolhido)) || (citado && alvo && vendaDe.get(alvo.id)) || (vendas || [])[0] || null) as any
+      const orcVenda = vendaAlvo ? todos.find(o => o.id === vendaAlvo.orcamento_id) || null : (orcamentoEscolhido ? todos.find(o => o.id === orcamentoEscolhido) || null : [...todos].reverse().find(o => o.revisao_atual !== false) || null)
+      const refV = orcVenda ? { id: orcVenda.id, rotulo: rotuloOrc(orcVenda) + (vendaAlvo ? ` · venda #${vendaAlvo.numero ?? ''}` : '') } : null
+      if (!vendaAlvo) {
+        if (intencao === 'etapa_obra' && orcVenda) {
+          const { data: oc } = await supabaseAdmin.from('orcamentos').select('coluna_id,status').eq('id', orcVenda.id).eq('empresa_id', usuario.empresa_id).maybeSingle()
+          let coluna = ''
+          if (oc?.coluna_id) { const { data: col } = await supabaseAdmin.from('kanban_colunas').select('nome,nome_exibicao').eq('id', oc.coluna_id).eq('empresa_id', usuario.empresa_id).maybeSingle(); coluna = String(col?.nome_exibicao || col?.nome || '') }
+          return json({ texto: `Ainda não virou venda. O orçamento está no Kanban comercial${coluna ? ` na coluna "${coluna}"` : ''}${oc?.status ? ` (status: ${oc.status})` : ''}.`, orcamento: refV })
+        }
+        return json({ texto: `${cliente.nome} ainda não tem venda confirmada, então não há ${intencao === 'vidros' ? 'pedido de vidros' : intencao === 'prazo_entrega' ? 'prazo de entrega' : 'andamento de obra'} para mostrar.`, orcamento: refV })
+      }
+
+      if (intencao === 'prazo_entrega') {
+        const [{ data: obra }, { data: oc }] = await Promise.all([
+          vendaAlvo.obra_id ? supabaseAdmin.from('obras').select('nome,previsao_entrega,data_inicio,status').eq('id', vendaAlvo.obra_id).eq('empresa_id', usuario.empresa_id).maybeSingle() : Promise.resolve({ data: null as any }),
+          supabaseAdmin.from('orcamentos').select('prazo_entrega_dias').eq('id', vendaAlvo.orcamento_id).eq('empresa_id', usuario.empresa_id).maybeSingle(),
+        ])
+        const dataVenda = String(vendaAlvo.confirmado_em || vendaAlvo.created_at || '').slice(0, 10)
+        const linhas = [`Venda fechada em ${dataBR(dataVenda)}`]
+        let previsao = obra?.previsao_entrega ? String(obra.previsao_entrega).slice(0, 10) : ''
+        const dias = num(oc?.prazo_entrega_dias)
+        if (dias > 0) {
+          linhas.push(`Prazo combinado no orçamento: ${dias} dia(s)`)
+          if (!previsao && dataVenda) { const d = new Date(dataVenda + 'T12:00:00'); d.setDate(d.getDate() + dias); previsao = d.toISOString().slice(0, 10) }
+        }
+        if (obra?.status) linhas.push(`Status da obra: ${obra.status}`)
+        if (!previsao) return json({ texto: 'Esta venda ainda não tem prazo de entrega cadastrado. Dá para lançar a previsão de entrega na obra ou o prazo em dias no orçamento.', linhas, orcamento: refV })
+        const hoje = new Date().toISOString().slice(0, 10)
+        const diff = Math.round((new Date(previsao + 'T12:00:00').getTime() - new Date(hoje + 'T12:00:00').getTime()) / 86400000)
+        return json({ texto: `Previsão de entrega: ${dataBR(previsao)} (${diff > 0 ? `faltam ${diff} dia(s)` : diff === 0 ? 'é hoje' : `atrasada ${-diff} dia(s)`}).`, linhas, orcamento: refV })
+      }
+
+      if (intencao === 'vidros') {
+        const { data: pacotes } = await supabaseAdmin.from('pacotes_tecnicos').select('id,status,created_at').eq('empresa_id', usuario.empresa_id).eq('orcamento_id', vendaAlvo.orcamento_id).order('created_at', { ascending: false })
+        const pacote = (pacotes || []).find((p: any) => p.status !== 'substituido') || (pacotes || [])[0]
+        if (!pacote) return json({ texto: 'A lista de materiais desta venda ainda não foi gerada, então os vidros não entraram em compras.', orcamento: refV })
+        const [{ data: mats }, { data: lotes }] = await Promise.all([
+          supabaseAdmin.from('pacote_tecnico_materiais').select('id,descricao,codigo,quantidade_tecnica,quantidade_ajustada,unidade,status_compra,excluido').eq('empresa_id', usuario.empresa_id).eq('pacote_id', pacote.id).eq('categoria', 'vidro').limit(500),
+          supabaseAdmin.from('venda_cotacao_lotes').select('status,itens,updated_at').eq('empresa_id', usuario.empresa_id).eq('venda_obra_id', vendaAlvo.id).neq('status', 'cancelado'),
+        ])
+        const vidros = (mats || []).filter((m: any) => !m.excluido)
+        if (!vidros.length) return json({ texto: 'Esta venda não tem vidros na lista de materiais.', orcamento: refV })
+        const etapaMat = new Map<string, string>()
+        for (const l of lotes || []) for (const it of (Array.isArray((l as any).itens) ? (l as any).itens : [])) if (it?.material_id) etapaMat.set(String(it.material_id), String(it.status_etapa || (l as any).status || 'necessidade'))
+        const nomeEtapa: Record<string, string> = { necessidade: 'não pedido', cotacao: 'em cotação', comprado: 'pedido feito', aprovado: 'pedido feito', entrega: 'aguardando entrega', aguardando_entrega: 'aguardando entrega', recebido: 'recebido' }
+        const pedidos = ['comprado', 'aprovado', 'entrega', 'aguardando_entrega', 'recebido']
+        const lista = vidros.map((m: any) => { const e = etapaMat.get(m.id) || m.status_compra || 'necessidade'; return { m, e } })
+        const qPedidos = lista.filter(x => pedidos.includes(x.e)).length
+        const qRecebidos = lista.filter(x => x.e === 'recebido').length
+        const texto = qPedidos === lista.length ? `Sim, todos os ${lista.length} vidro(s) já foram pedidos${qRecebidos === lista.length ? ' e recebidos' : qRecebidos ? ` (${qRecebidos} já recebido(s))` : ''}.`
+          : qPedidos === 0 ? `Não, os ${lista.length} vidro(s) desta venda ainda não foram pedidos.` : `Em parte: ${qPedidos} de ${lista.length} vidro(s) pedidos${qRecebidos ? `, ${qRecebidos} recebido(s)` : ''}.`
+        return json({ texto, linhas: lista.slice(0, 15).map(x => `${x.m.descricao || x.m.codigo || 'Vidro'}: ${numeroBR(num(x.m.quantidade_ajustada ?? x.m.quantidade_tecnica))} ${String(x.m.unidade || '').toLowerCase()} · ${nomeEtapa[x.e] || x.e}`), orcamento: refV, links: [{ rotulo: 'Abrir compras da venda', href: `/clientes/${cliente.id}/vendas/${vendaAlvo.id}` }] })
+      }
+
+      // etapa_obra
+      const [necs, ords, insts, contas, posicoes] = await Promise.all([
+        vendaAlvo.obra_id ? supabaseAdmin.from('compras_necessidades').select('status,recebido_em').eq('empresa_id', usuario.empresa_id).eq('obra_id', vendaAlvo.obra_id).then(r => r.data || []) : Promise.resolve([] as any[]),
+        supabaseAdmin.from('ordens_producao').select('status,bloqueada').eq('empresa_id', usuario.empresa_id).eq('venda_obra_id', vendaAlvo.id).then(r => r.data || []),
+        supabaseAdmin.from('venda_instalacao_itens').select('status,quantidade,quantidade_instalada,pendencia,checklist').eq('empresa_id', usuario.empresa_id).eq('venda_obra_id', vendaAlvo.id).then(r => r.data || []),
+        pode('financeiro') ? supabaseAdmin.from('financeiro_contas_receber').select('status,valor,valor_pago,valor_desconto').eq('empresa_id', usuario.empresa_id).eq('venda_obra_id', vendaAlvo.id).then(r => r.data || []) : Promise.resolve([] as any[]),
+        supabaseAdmin.from('central_kanban_posicoes').select('setor,coluna_id').eq('empresa_id', usuario.empresa_id).eq('venda_obra_id', vendaAlvo.id).then(r => r.data || []),
+      ])
+      const fluxo = avaliarFluxoVenda({ valorVenda: num(vendaAlvo.valor_venda), contas: contas as any, compras: necs as any, ordens: ords as any, instalacoes: insts as any })
+      const etapas = fluxo.etapas.filter(e => e.id !== 'financeiro' || pode('financeiro'))
+      const colIds = (posicoes as any[]).map(p => p.coluna_id).filter(Boolean)
+      const { data: cols } = colIds.length ? await supabaseAdmin.from('central_kanban_colunas').select('id,setor,nome,nome_exibicao').eq('empresa_id', usuario.empresa_id).in('id', colIds) : { data: [] as any[] }
+      const colPorSetor = new Map((cols || []).map((c: any) => [c.setor, c.nome_exibicao || c.nome]))
+      const atual = etapas.find(e => !e.concluida && e.id !== 'venda')
+      const linhas = etapas.map(e => `${e.concluida ? '✓' : '•'} ${e.nome}: ${e.detalhe}${colPorSetor.get(e.id) ? ` · Kanban: ${colPorSetor.get(e.id)}` : ''}`)
+      return json({ texto: atual ? `A obra está na etapa de ${atual.nome}.` : 'Todas as etapas desta venda estão concluídas.', linhas, orcamento: refV, links: [{ rotulo: 'Abrir a venda', href: `/clientes/${cliente.id}/vendas/${vendaAlvo.id}` }] })
+    }
+
     if (!alvo) return json({ texto: 'Não encontrei orçamento importado do W.Vetro para este cliente. As listas de perfis, acessórios e cortes vêm dessa importação.' })
     const refOrc = { id: alvo.id, rotulo: rotuloOrc(alvo) }
     const venda = vendaDe.get(alvo.id) as any
@@ -173,34 +257,50 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
 
     if (!payload || !Array.isArray(payload.Itens) || !payload.Itens.length) return json({ texto: 'Este orçamento não tem a composição do W.Vetro importada (perfis, acessórios e cortes). Escolha outro orçamento no seletor.', orcamento: refOrc })
     const todosItens = itensDoPayload(payload)
-    const { itens, filtrado } = filtrarItensCitados(todosItens, pergunta)
-    const escopo = filtrado ? ` (só: ${[...new Set(itens.map(i => i.nome))].slice(0, 3).join('; ')})` : ''
+    // Código citado ("Sul 008", "25-548"): filtra perfis, barras e acessórios só por ele.
+    const codigosObra = [...new Set([...barrasDoPayload(payload).map(b => b.codigo), ...cortesDosItens(todosItens).map(c => c.codigo), ...acessoriosDosItens(todosItens).map(a => a.codigo)].filter(Boolean))]
+    const codigos = codigosCitados(pergunta, codigosObra)
+    const { itens, filtrado } = filtrarItensCitados(todosItens, perguntaSemCodigos(pergunta, codigos))
+    const escopo = (filtrado ? ` (só: ${[...new Set(itens.map(i => i.nome))].slice(0, 3).join('; ')})` : '') + (codigos.length ? ` (código ${codigos.join(', ')})` : '')
+    const porCodigo = <T extends { codigo: string }>(l: T[]) => codigos.length ? l.filter(x => mesmoCodigo(x.codigo, codigos)) : l
+
+    if (intencao === 'tipologias') {
+      const grupos = new Map<string, { nome: string; qtd: number; medidas: string[] }>()
+      for (const i of todosItens) { const g = grupos.get(i.nome) || { nome: i.nome, qtd: 0, medidas: [] }; g.qtd += i.quantidade; if (i.largura && i.altura) g.medidas.push(`${i.largura}x${i.altura}${i.ambiente ? ' ' + i.ambiente : ''}`); grupos.set(i.nome, g) }
+      return json({ texto: `${grupos.size} tipologia(s), ${numeroBR(todosItens.reduce((s, i) => s + i.quantidade, 0), 0)} peça(s) nesta obra.`, linhas: [...grupos.values()].slice(0, 20).map(g => `${g.nome}: ${numeroBR(g.qtd, 0)} un${g.medidas.length ? ' · ' + g.medidas.slice(0, 4).join('; ') : ''}`), orcamento: refOrc })
+    }
     const sub = `${cliente.nome} · ${refOrc.rotulo}${escopo}`
 
     if (intencao === 'kg_perfil' || intencao === 'lista_compra') {
-      const barras = barrasDoPayload(payload)
+      const todasBarras = barrasDoPayload(payload)
+      const barras = porCodigo(todasBarras)
+      if (codigos.length && !barras.length && todasBarras.length) return json({ texto: `O código ${codigos.join(', ')} não aparece nas barras de compra desta obra.`, orcamento: refOrc })
       if (!barras.length) return json({ texto: 'O W.Vetro não trouxe as barras utilizadas deste orçamento, então não tenho o peso nem a lista de compra.', orcamento: refOrc })
       const kg = r2(barras.reduce((s, b) => s + b.pesoKg, 0))
       const nBarras = barras.reduce((s, b) => s + b.barras, 0)
-      if (intencao === 'kg_perfil') return json({ texto: `Esta obra usa ${numeroBR(kg)} kg de perfil em ${numeroBR(nBarras, 0)} barra(s), pelas barras do W.Vetro.` + (filtrado ? ' O peso é da obra inteira (o W.Vetro não separa as barras por tipologia).' : ''), orcamento: refOrc })
+      if (intencao === 'kg_perfil') return json({ texto: `${codigos.length ? `O perfil ${codigos.join(', ')} usa` : 'Esta obra usa'} ${numeroBR(kg)} kg de perfil em ${numeroBR(nBarras, 0)} barra(s), pelas barras do W.Vetro.` + (filtrado ? ' O peso é da obra inteira (o W.Vetro não separa as barras por tipologia).' : ''), orcamento: refOrc })
       const rel = relatorioTabela('Lista de compra de perfis', `${cliente.nome} · ${refOrc.rotulo}`, [{ id: 'codigo', rotulo: 'Código', tipo: 'texto', largura: 10 }, { id: 'nome', rotulo: 'Perfil', tipo: 'texto', largura: 30 }, { id: 'cor', rotulo: 'Cor', tipo: 'texto', largura: 10 }, { id: 'barras', rotulo: 'Barras', tipo: 'numero', largura: 7 }, { id: 'kg', rotulo: 'Peso (kg)', tipo: 'numero', largura: 8 }], barras.map(b => ({ codigo: b.codigo, nome: b.nome, cor: b.cor, barras: b.barras, kg: r2(b.pesoKg) })), [{ rotulo: 'Barras', valor: nBarras, tipo: 'numero' }, { rotulo: 'Peso total (kg)', valor: kg, tipo: 'numero' }])
       return json({ texto: `Lista de compra: ${numeroBR(nBarras, 0)} barra(s), ${numeroBR(kg)} kg.`, linhas: barras.slice(0, 12).map(b => `${b.codigo} — ${b.nome}${b.cor ? ' · ' + b.cor : ''}: ${numeroBR(b.barras, 0)} barra(s), ${numeroBR(b.pesoKg)} kg`), relatorio: rel, orcamento: refOrc })
     }
 
     if (intencao === 'acessorios') {
-      const lista = acessoriosDosItens(itens)
+      const lista = porCodigo(acessoriosDosItens(itens))
+      if (!lista.length && codigos.length) return json({ texto: `Não, o código ${codigos.join(', ')} não está nos acessórios desta obra${escopo}.`, orcamento: refOrc })
       if (!lista.length) return json({ texto: 'Não encontrei acessórios na composição deste orçamento.', orcamento: refOrc })
       const rel = relatorioTabela('Acessórios', sub, [{ id: 'codigo', rotulo: 'Código', tipo: 'texto', largura: 10 }, { id: 'nome', rotulo: 'Acessório', tipo: 'texto', largura: 30 }, { id: 'cor', rotulo: 'Cor', tipo: 'texto', largura: 9 }, { id: 'qtd', rotulo: 'Qtd', tipo: 'numero', largura: 6 }, { id: 'onde', rotulo: 'Tipologias', tipo: 'texto', largura: 30 }], lista.map(a => ({ codigo: a.codigo, nome: a.nome, cor: a.cor, qtd: a.quantidade, onde: [...a.tipologias].join('; ') })))
       return json({ texto: `${lista.length} tipo(s) de acessório${escopo}, ${numeroBR(lista.reduce((s, a) => s + a.quantidade, 0))} peça(s) no total.`, linhas: lista.slice(0, 15).map(a => `${a.codigo || 's/ código'} — ${a.nome}${a.cor ? ' · ' + a.cor : ''}: ${numeroBR(a.quantidade)}`), relatorio: rel, orcamento: refOrc })
     }
 
-    const cortes = cortesDosItens(itens)
+    const cortes = porCodigo(cortesDosItens(itens))
+    if (!cortes.length && codigos.length) return json({ texto: `Não, esta obra não usa o perfil ${codigos.join(', ')}${filtrado ? ' nessa tipologia' : ''}.`, orcamento: refOrc })
     if (!cortes.length) return json({ texto: 'Não encontrei perfis na composição deste orçamento.', orcamento: refOrc })
 
     if (intencao === 'perfis') {
       const grupos = perfisAgrupados(cortes)
       const rel = relatorioTabela('Perfis', sub, [{ id: 'codigo', rotulo: 'Código', tipo: 'texto', largura: 10 }, { id: 'nome', rotulo: 'Perfil', tipo: 'texto', largura: 30 }, { id: 'cor', rotulo: 'Cor', tipo: 'texto', largura: 10 }, { id: 'pecas', rotulo: 'Peças', tipo: 'numero', largura: 7 }, { id: 'metros', rotulo: 'Metros', tipo: 'numero', largura: 8 }], grupos.map(g => ({ codigo: g.codigo, nome: g.nome, cor: g.cor, pecas: g.pecas, metros: g.metros })))
-      return json({ texto: `${grupos.length} perfil(is) diferente(s)${escopo}.`, linhas: grupos.slice(0, 15).map(g => `${g.codigo} — ${g.nome}${g.cor ? ' · ' + g.cor : ''}: ${numeroBR(g.pecas, 0)} peça(s), ${numeroBR(g.metros)} m`), relatorio: rel, orcamento: refOrc })
+      const ondeUsa = codigos.length ? [...new Set(cortes.map(c => c.item))].slice(0, 10) : []
+      const texto = codigos.length ? `Sim, esta obra usa o perfil ${codigos.join(', ')}: ${numeroBR(grupos.reduce((s, g) => s + g.pecas, 0), 0)} peça(s), ${numeroBR(grupos.reduce((s, g) => s + g.metros, 0))} m.` : `${grupos.length} perfil(is) diferente(s)${escopo}.`
+      return json({ texto, linhas: [...grupos.slice(0, 15).map(g => `${g.codigo} — ${g.nome}${g.cor ? ' · ' + g.cor : ''}: ${numeroBR(g.pecas, 0)} peça(s), ${numeroBR(g.metros)} m`), ...(ondeUsa.length ? ['Onde é usado: ' + ondeUsa.join('; ')] : [])], relatorio: rel, orcamento: refOrc })
     }
 
     if (intencao === 'lista_corte') {
@@ -209,8 +309,8 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
     }
 
     // plano_corte e sobras usam o otimizador do Atlas
-    const codigos = [...new Set(cortes.map(x => x.codigo))]
-    const { data: prods } = await supabaseAdmin.from('produtos').select('id,codigo,tamanho_barra_mm').eq('empresa_id', usuario.empresa_id).in('codigo', codigos.slice(0, 300))
+    const codigosPlano = [...new Set(cortes.map(x => x.codigo))]
+    const { data: prods } = await supabaseAdmin.from('produtos').select('id,codigo,tamanho_barra_mm').eq('empresa_id', usuario.empresa_id).in('codigo', codigosPlano.slice(0, 300))
     const mapa: Record<string, { id: string; tamanho_barra_mm: number | null }> = {}
     for (const p of prods || []) if (p.codigo) mapa[p.codigo] = { id: p.id, tamanho_barra_mm: p.tamanho_barra_mm == null ? null : Number(p.tamanho_barra_mm) }
     const { data: pacote } = await supabaseAdmin.from('pacotes_tecnicos').select('perda_corte_mm,minimo_sobra_reaproveitavel_mm').eq('empresa_id', usuario.empresa_id).eq('orcamento_id', alvo.id).order('created_at', { ascending: false }).limit(1).maybeSingle()

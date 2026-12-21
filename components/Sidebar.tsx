@@ -32,6 +32,7 @@ import { carregarAcessoCadastro, podeAcaoCadastro } from '@/lib/acessoCadastroOp
 import { agruparGuias, GUIAS } from '@/lib/guias'
 import { ITENS_ADMIN } from '@/lib/navegacaoAdmin'
 import { ATALHOS_PESQUISA_ATLAS, correspondePesquisaAtlas } from '@/lib/navegacaoPesquisa'
+import { MODULO_DO_GRUPO_MENU } from '@/lib/ai/roteadorSetor'
 
 type TemaAtlas = 'escuro' | 'claro'
 
@@ -320,6 +321,11 @@ export default function Sidebar() {
                         </Link>
                       )
                     })}
+                    {MODULO_DO_GRUPO_MENU[grupo.grupo] && grupo.itens.length > 0 && (
+                      <Link href={`/atlas-ia/especialistas?modulo=${MODULO_DO_GRUPO_MENU[grupo.grupo]}`} className="flex items-center gap-2 rounded-lg px-2.5 py-2 text-[13px] text-slate-600 transition hover:bg-slate-100">
+                        <Bot size={16} className="shrink-0" /><span>IA do {grupo.grupo}</span>
+                      </Link>
+                    )}
                     {grupo.grupo === 'Compras' && entradaNfCombina && !grupo.itens.some(item => item.href === '/compras/entrada') && (
                       <Link href="/compras/entrada" className={`flex items-center gap-2 rounded-lg px-2.5 py-2 text-[13px] ${ativo('/compras/entrada')?'bg-brand-navy font-semibold text-white':'text-slate-600 hover:bg-slate-100'}`}><ReceiptText size={16}/> Entrada de NF</Link>
                     )}
