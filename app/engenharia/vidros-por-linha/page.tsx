@@ -75,9 +75,9 @@ export default function VidrosPorLinhaPage() {
   if (!permitido) return <div className="flex flex-col items-center gap-2 p-10 text-center text-sm text-slate-500"><ShieldAlert size={36} className="text-slate-300" /> Somente o Master configura os vidros por linha.</div>
 
   return <main className="mx-auto max-w-4xl space-y-4 p-3 pb-24 sm:p-6">
-    <header>
-      <h1 className="text-xl font-black text-slate-900 sm:text-2xl">Vidros por linha</h1>
-      <p className="mt-1 text-sm text-slate-600">Marque os vidros que podem ser usados em cada linha e escolha o padrão. Linha sem nenhum vidro marcado mostra todos. Se uma tipologia precisar de lista própria (ex.: Maxim-Ar), escolha a tipologia.</p>
+    <header className="rounded-2xl border bg-white p-3 sm:p-4">
+      <h1 className="text-xl font-black sm:text-2xl">Vidros por linha</h1>
+      <p className="mt-1 text-sm text-slate-500">Marque os vidros que podem ser usados em cada linha e escolha o padrão. Linha sem nenhum vidro marcado mostra todos. Se uma tipologia precisar de lista própria (ex.: Maxim-Ar), escolha a tipologia.</p>
     </header>
     <section className="grid gap-3 rounded-2xl border bg-white p-3 sm:grid-cols-2 sm:p-4">
       <label className="text-xs font-bold">Linha
@@ -107,7 +107,7 @@ export default function VidrosPorLinhaPage() {
       <ul className="max-h-[60vh] divide-y overflow-y-auto rounded-xl border">
         {lista.map(v => {
           const sim = marcados.includes(v.id)
-          return <li key={v.id} className={'flex items-center gap-2 px-3 py-2 ' + (sim ? 'bg-sky-50' : '')}>
+          return <li key={v.id} className={'flex items-center gap-2 px-3 py-2 ' + (sim ? 'border-l-4 border-l-sky-500' : 'border-l-4 border-l-transparent')}>
             <label className="flex min-h-[40px] min-w-0 flex-1 items-center gap-3 text-sm">
               <input type="checkbox" className="h-5 w-5 shrink-0" checked={sim} onChange={e => marcar(v.id, e.target.checked)} />
               <span className="min-w-0 break-words">{v.descricao}</span>

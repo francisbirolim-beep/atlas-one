@@ -477,7 +477,7 @@ export default function ConfiguradorOrcamentoSobMedida(){
                 <option value="sem">Sem contramarco</option>
               </select>
             </label>
-            {!!contramarcoGeral&&!!contramarco&&contramarco!==contramarcoGeral&&<p className="text-[11px] font-semibold text-indigo-800">Esta tipologia ficou diferente do geral da obra.</p>}
+            {!!contramarcoGeral&&!!contramarco&&contramarco!==contramarcoGeral&&<p className="text-[11px] font-semibold text-sky-600">Esta tipologia ficou diferente do geral da obra.</p>}
           </div>
         </div>
         {tipologia&&<p className="mt-3 rounded-lg bg-blue-50 p-3 text-xs text-blue-800">

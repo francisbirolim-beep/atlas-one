@@ -163,7 +163,7 @@ export default function VariaveisTipologiaPreview({
         {d.tipo==='opcoes'?<select className={input+(d.bloqueada?' bg-slate-100':'')} value={selecoes[d.id]||''} disabled={d.bloqueada} onChange={e=>mudar(d.id,e.target.value)}>
           {!d.bloqueada&&<option value="">Selecione uma opção</option>}{d.opcoes.map((o,i)=><option key={i} value={o}>{o}{d.naoValidadas.includes(o)?' ('+AVISO_NAO_VALIDADO+')':''}</option>)}
         </select>:<input type={d.tipo==='numero'?'number':'text'} step={d.tipo==='numero'?'any':undefined} className={input} value={selecoes[d.id]||''} onChange={e=>mudar(d.id,e.target.value)} placeholder={d.tipo==='numero'?'Informe o valor numérico':'Informe a configuração'}/>}
-        {d.mensagens.map(m=><p key={m} className="mt-2 text-[11px] font-semibold text-indigo-800">{m}</p>)}
+        {d.mensagens.map(m=><p key={m} className="mt-2 text-[11px] font-semibold text-sky-600">{m}</p>)}
         {!!selecoes[d.id]&&d.naoValidadas.includes(selecoes[d.id])&&<p className="mt-2 flex items-start gap-1 rounded-lg bg-amber-50 p-2 text-[11px] font-semibold text-amber-800"><AlertTriangle size={13} className="mt-0.5 shrink-0"/> Esta opção está {AVISO_NAO_VALIDADO}. O cálculo dela ainda não foi conferido.</p>}
       </div>)}
     </div>

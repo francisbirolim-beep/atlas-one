@@ -102,9 +102,9 @@ export default function PerguntasTipologiaPage() {
 
   const tipologia = tipologias.find(t => t.id === tipologiaId)
   return <main className="mx-auto max-w-4xl space-y-4 p-3 pb-24 sm:p-6">
-    <header>
-      <h1 className="text-xl font-black text-slate-900 sm:text-2xl">Perguntas por tipologia</h1>
-      <p className="mt-1 text-sm text-slate-600">Escolha a tipologia e defina a ordem das perguntas do orçamento, quais aparecem e quais são obrigatórias. Também dá para criar uma pergunta nova.</p>
+    <header className="rounded-2xl border bg-white p-3 sm:p-4">
+      <h1 className="text-xl font-black sm:text-2xl">Perguntas por tipologia</h1>
+      <p className="mt-1 text-sm text-slate-500">Escolha a tipologia e defina a ordem das perguntas do orçamento, quais aparecem e quais são obrigatórias. Também dá para criar uma pergunta nova.</p>
     </header>
 
     <section className="space-y-2 rounded-2xl border bg-white p-3 sm:p-4">
@@ -132,7 +132,7 @@ export default function PerguntasTipologiaPage() {
       <ol className="space-y-2">
         {linhas.map((l, i) => {
           const v = porId.get(l.variavelId)
-          return <li key={l.variavelId} className={'rounded-xl border p-3 ' + (l.ativo ? 'border-slate-200 bg-white' : 'border-dashed border-slate-300 bg-slate-50 opacity-70')}>
+          return <li key={l.variavelId} className={'rounded-xl border p-3 ' + (l.ativo ? 'border-slate-200 bg-white' : 'border-dashed border-slate-300 opacity-60')}>
             <div className="flex items-start gap-2">
               <span className="mt-1 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-indigo-100 text-xs font-black text-indigo-800">{i + 1}</span>
               <div className="min-w-0 flex-1">
