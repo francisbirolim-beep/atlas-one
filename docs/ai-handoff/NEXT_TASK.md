@@ -1,3 +1,11 @@
+## 2026-12-21 — Limite de IA na tela e venda balcão no fluxo de caixa
+
+Feito em 21/12: o Master muda o limite mensal da pergunta livre com IA em Configurações › IA por setor (mostra quantas já foram usadas no mês; 0 desliga). Fluxo de caixa: venda balcão paga na hora (dinheiro, pix, cartão, outros) agora entra como realizado no dia da venda; boleto e a prazo continuam pela conta a receber. Filtro "Origem da venda" (Obra / orçamento, Balcão, Outras entradas) e a origem aparece embaixo de cada entrada.
+
+1. Francis conferir o fluxo de agosto: as 4 vendas balcão (nº 5 a 8, R$ 1.240 em pix, 26/08) parecem teste; se forem, cancelar no balcão para saírem do fluxo.
+2. Venda avulsa direto no Cliente 360 (ainda falta) — quando existir, marcar a origem "Cliente 360".
+3. Continuam pendentes do dia 20: teste como Master, onde lançar o prazo de entrega, revisar e publicar os processos do Academy com o Francis.
+
 ## 2026-12-20 — Assistente e IA por setor: próximos passos
 
 Publicado em 20/12: etapa da obra, prazo, vidros, tipologias e filtro por código no assistente do Cliente 360; pergunta livre com IA só para o Master (limite mensal em configuracoes_gerais.assistente_ia_limite_mensal, padrão 100); IA do setor no menu; IA geral que encaminha; passo a passo pelo Atlas Academy com PDF.
