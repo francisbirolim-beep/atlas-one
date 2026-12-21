@@ -2,7 +2,7 @@ import { supabase } from './supabase'
 import { vincularMateriaisGerados } from './producaoSeparacaoRegras'
 import { selecionarUnidadesAprovadas } from './producaoPacoteParcial'
 import type { Usuario } from './tipos'
-import { calcularFormulaCorteIsolada, calcularFormulasCorte, type TipologiaFormulasCorte } from './formulasCorteEngine'
+import { calcularFormulaCorteIsolada, calcularFormulasCorte, resolverFormulaCondicional, type TipologiaFormulasCorte } from './formulasCorteEngine'
 import { calcularAcessoriosTecnicos } from './formulasAcessoriosEngine'
 import { agruparCompraDeBarras, otimizarPerfis, type CortePerfil, type SobraPerfilDisponivel } from './aproveitamentoPerfis'
 
@@ -758,8 +758,12 @@ export async function gerarPacoteTecnico(
     const vidro = formula.vidro && typeof formula.vidro === 'object' ? formula.vidro : null
     if (vidro?.formula_largura && vidro?.formula_altura) {
       try {
-        const larguraVidro = calcularFormulaCorteIsolada(String(vidro.formula_largura), largura, altura, formula.variaveis?.some(v => v.chave === 'numero_folhas') ? folhasDoItem(item) : undefined, formula.metadados_editor?.folgas)
-        const alturaVidro = calcularFormulaCorteIsolada(String(vidro.formula_altura), largura, altura, formula.variaveis?.some(v => v.chave === 'numero_folhas') ? folhasDoItem(item) : undefined, formula.metadados_editor?.folgas)
+        // Fórmula do vidro pode mudar conforme as respostas (ex.: contramarco, travessa inferior).
+        const respostasVidro = (item?.variaveis || {}) as Record<string, string>
+        const formulaLarguraVidro = resolverFormulaCondicional(String(vidro.formula_largura), vidro.condicoes_largura, respostasVidro)
+        const formulaAlturaVidro = resolverFormulaCondicional(String(vidro.formula_altura), vidro.condicoes_altura, respostasVidro)
+        const larguraVidro = calcularFormulaCorteIsolada(formulaLarguraVidro, largura, altura, formula.variaveis?.some(v => v.chave === 'numero_folhas') ? folhasDoItem(item) : undefined, formula.metadados_editor?.folgas)
+        const alturaVidro = calcularFormulaCorteIsolada(formulaAlturaVidro, largura, altura, formula.variaveis?.some(v => v.chave === 'numero_folhas') ? folhasDoItem(item) : undefined, formula.metadados_editor?.folgas)
         const qtdPanos = vidro.formula_quantidade ? calcularFormulaCorteIsolada(String(vidro.formula_quantidade), largura, altura, formula.variaveis?.some(v => v.chave === 'numero_folhas') ? folhasDoItem(item) : undefined, formula.metadados_editor?.folgas) : formula.variaveis?.some(v => v.chave === 'numero_folhas') ? folhasDoItem(item) : n(vidro.quantidade, 1)
         if (!Number.isInteger(qtdPanos) || qtdPanos < 1) throw new Error('Quantidade de vidros inválida na receita técnica')
         const qtdVidro = qtdPanos * qtdItem
