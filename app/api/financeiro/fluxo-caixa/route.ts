@@ -6,7 +6,8 @@ import { ACOES_FINANCEIRO_TELAS, podeFinanceiroTela } from '@/lib/financeiroTela
 export const runtime='nodejs'
 export const dynamic='force-dynamic'
 
-type Movimento={centro?:string;id:string;tipo:'entrada'|'saida';situacao:'realizado'|'previsto';data:string;descricao:string;origem:string;valor:number;categoria:string;grupo:string}
+type Canal='obra'|'balcao'|'outros'
+type Movimento={canal?:Canal;centro?:string;id:string;tipo:'entrada'|'saida';situacao:'realizado'|'previsto';data:string;descricao:string;origem:string;valor:number;categoria:string;grupo:string}
 const data=/^\d{4}-\d{2}-\d{2}$/
 const moeda=(v:unknown)=>Math.round((Number(v)||0)*100)/100
 const erro=(mensagem:string,status=400)=>NextResponse.json({error:mensagem},{status,headers:{'Cache-Control':'private, no-store'}})
@@ -40,12 +41,12 @@ export async function GET(req:NextRequest){
     .or('and(vencimento.gte.'+inicio+',vencimento.lte.'+fim+'),and(data_pagamento.gte.'+inicio+',data_pagamento.lte.'+fim+')')
     .order('id').range(a,b)),
    buscarTodos((a,b)=>supabaseAdmin.from('financeiro_contas_receber')
-    .select('id,cliente_nome,documento,valor,valor_pago,valor_desconto,status,vencimento,data_pagamento')
+    .select('id,cliente_nome,documento,valor,valor_pago,valor_desconto,status,vencimento,data_pagamento,venda_balcao_id,venda_obra_id,orcamento_id,obra_id')
     .eq('empresa_id',empresa)
     .or('and(vencimento.gte.'+inicio+',vencimento.lte.'+fim+'),and(data_pagamento.gte.'+inicio+',data_pagamento.lte.'+fim+')')
     .order('id').range(a,b)),
    buscarTodos((a,b)=>supabaseAdmin.from('financeiro_recebimentos')
-    .select('id,cliente_nome,referencia,valor,valor_desconto,status,data_recebimento')
+    .select('id,cliente_nome,referencia,valor,valor_desconto,status,data_recebimento,venda_obra_id,obra_id')
     .eq('empresa_id',empresa).neq('status','cancelado')
     .gte('data_recebimento',inicio).lte('data_recebimento',fim).order('id').range(a,b)),
    buscarTodos((a,b)=>supabaseAdmin.from('financeiro_plano_contas')
@@ -106,7 +107,7 @@ export async function GET(req:NextRequest){
   // novamente valor_pago das parcelas, para não duplicar entradas no fluxo.
   for(const x of recebimentos){
    movimentos.push({id:'rec-'+x.id,tipo:'entrada',situacao:'realizado',data:x.data_recebimento,
-    descricao:x.referencia||x.cliente_nome||'Recebimento',origem:'Recebimentos',valor:moeda(x.valor),
+    descricao:x.referencia||x.cliente_nome||'Recebimento',origem:'Recebimentos',valor:moeda(x.valor),canal:(x.venda_obra_id||x.obra_id)?'obra':'outros',
     categoria:(categorias.get(classRec.get(x.id)||'') as any)?.nome||'Receita a classificar',
     grupo:(categorias.get(classRec.get(x.id)||'') as any)?.grupo||'nao_classificado'})
   }
@@ -115,7 +116,7 @@ export async function GET(req:NextRequest){
    const saldo=Math.max(0,moeda(x.valor)-moeda(x.valor_pago)-moeda(x.valor_desconto)-(reservadoConta.get(x.id)||0))
    if(saldo>0.005&&x.vencimento&&x.vencimento>=inicio&&x.vencimento<=fim){
     movimentos.push({id:'prevr-'+x.id,tipo:'entrada',situacao:'previsto',data:x.vencimento,
-     descricao:x.documento||x.cliente_nome||'Recebimento previsto',origem:'Contas a Receber',
+     descricao:x.documento||x.cliente_nome||'Recebimento previsto',origem:'Contas a Receber',canal:x.venda_balcao_id?'balcao':(x.venda_obra_id||x.orcamento_id||x.obra_id)?'obra':'outros',
      valor:moeda(saldo),categoria:'Receita a classificar',grupo:'nao_classificado'})
    }
   }
@@ -125,6 +126,29 @@ export async function GET(req:NextRequest){
    movimentos.push({id:'rcb-'+r.id,tipo:'entrada',situacao:'previsto',data:r.data_bom_para,
     descricao:nome+' · '+(r.cliente_nome||'Cliente')+(r.status==='depositado'?' (depositado)':''),origem:r.tipo==='cheque'?'Cheques':'Boletos',
     valor:moeda(r.valor),categoria:'Receita a classificar',grupo:'nao_classificado'})
+  }
+  // Venda balcão: o que foi pago na hora (dinheiro, pix, cartão, outros) entra como realizado no dia da venda.
+  // Boleto e a prazo não entram aqui: a venda já gera conta a receber (venda_balcao_id), lida acima.
+  const iniBal=new Date(inicio+'T03:00:00Z').toISOString()
+  const fimBal=new Date(new Date(fim+'T03:00:00Z').getTime()+86400000).toISOString()
+  const pagBalcao=await buscarTodos((a,b)=>supabaseAdmin.from('balcao_pagamentos')
+   .select('id,venda_id,forma,valor,created_at').eq('empresa_id',empresa)
+   .gte('created_at',iniBal).lt('created_at',fimBal).order('id').range(a,b))
+  const idsVendaBal=[...new Set(pagBalcao.map((x:any)=>x.venda_id).filter(Boolean))]
+  const vendasBal=new Map<string,any>()
+  for(let i=0;i<idsVendaBal.length;i+=80){
+   const {data:vs,error}=await supabaseAdmin.from('balcao_vendas').select('id,numero,status,cliente_nome')
+    .eq('empresa_id',empresa).in('id',idsVendaBal.slice(i,i+80))
+   if(error)throw error
+   for(const v of vs||[])vendasBal.set(v.id,v)
+  }
+  for(const x of pagBalcao){
+   const v=vendasBal.get(x.venda_id)
+   if(!v||v.status==='cancelada'||['boleto','a_prazo'].includes(String(x.forma||'')))continue
+   const dia=new Date(new Date(x.created_at).getTime()-3*3600000).toISOString().slice(0,10)
+   movimentos.push({id:'bal-'+x.id,tipo:'entrada',situacao:'realizado',data:dia,canal:'balcao',
+    descricao:'Venda balcão nº '+(v.numero??'')+' · '+(v.cliente_nome||'Consumidor'),origem:'Venda balcão',
+    valor:moeda(x.valor),categoria:'Receita a classificar',grupo:'nao_classificado'})
   }
   for(const x of manuais){
    const c:any=categorias.get(x.plano_conta_id)
@@ -159,7 +183,8 @@ export async function GET(req:NextRequest){
    'Pagamentos realizados são deduzidos uma vez; recebimentos parciais vêm dos recibos efetivos e não das parcelas.',
    'Lançamentos manuais são identificados como tal; transferências entre contas não entram nas entradas e saídas.',
    'Cheques e boletos a compensar entram como previstos na data de depósito/vencimento e só viram realizados quando o financeiro confirma que compensaram.',
-   'Movimentos sem banco identificado não são atribuídos automaticamente a nenhuma conta.'
+   'Movimentos sem banco identificado não são atribuídos automaticamente a nenhuma conta.',
+   'Venda balcão: o pago na hora entra como realizado no dia da venda; boleto e a prazo entram pela conta a receber.'
   ]},{headers:{'Cache-Control':'private, no-store'}})
  }catch(e){
   console.error('fluxo de caixa: falha de leitura',e)
