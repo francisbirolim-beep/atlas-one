@@ -23,6 +23,7 @@ export const ACOES_CMV_DELEGACAO_EXPLICITA = [
  'comercial.orcamento.retirar_card',
  'comercial.orcamento.restaurar_card',
  'comercial.orcamento.corrigir_data_venda',
+ 'comercial.orcamento.vidro_fora_linha',
  'compras.geral.corrigir_imagem_produto',
  'compras.geral.inativar_produto',
  'clientes.portal.tipologias_substituir',
@@ -126,6 +127,7 @@ const MODULOS:ItemPermissaoBloco[] = [
     a('comercial.orcamento.retirar_card','Retirar card duplicado/incorreto','Retirar um card do Kanban comercial, com motivo e histórico; não exclui o orçamento.'),
     a('comercial.orcamento.restaurar_card','Restaurar card retirado','Recolocar no Kanban um card retirado, com motivo e histórico.'),
     a('comercial.orcamento.corrigir_data_venda','Corrigir data de venda','Alterar a competência da venda em cards Vendido, com motivo e histórico auditável.'),
+    a('comercial.orcamento.vidro_fora_linha','Usar vidro fora da linha','Escolher um vidro que não está na lista permitida da linha/tipologia (ex.: 8 mm na Suprema).'),
   ]),
   m('venda-balcao','venda-balcao','Venda balcão','PDV, orçamento balcão e consulta de preço.','comercial',[
     a('comercial.balcao.consultar_preco','Consultar preço','Consultar produtos e preços.'),
