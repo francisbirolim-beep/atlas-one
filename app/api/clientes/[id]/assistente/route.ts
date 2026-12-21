@@ -216,9 +216,11 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
       const colIds = (posicoes as any[]).map(p => p.coluna_id).filter(Boolean)
       const { data: cols } = colIds.length ? await supabaseAdmin.from('central_kanban_colunas').select('id,setor,nome,nome_exibicao').eq('empresa_id', usuario.empresa_id).in('id', colIds) : { data: [] as any[] }
       const colPorSetor = new Map((cols || []).map((c: any) => [c.setor, c.nome_exibicao || c.nome]))
-      const atual = etapas.find(e => !e.concluida && e.id !== 'venda')
+      // Etapa da obra = primeira etapa operacional não concluída (compras → produção → instalação); o financeiro corre em paralelo.
+      const atual = etapas.find(e => !e.concluida && ['compras', 'producao', 'instalacao'].includes(e.id))
+      const fin = etapas.find(e => e.id === 'financeiro')
       const linhas = etapas.map(e => `${e.concluida ? '✓' : '•'} ${e.nome}: ${e.detalhe}${colPorSetor.get(e.id) ? ` · Kanban: ${colPorSetor.get(e.id)}` : ''}`)
-      return json({ texto: atual ? `A obra está na etapa de ${atual.nome}.` : 'Todas as etapas desta venda estão concluídas.', linhas, orcamento: refV, links: [{ rotulo: 'Abrir a venda', href: `/clientes/${cliente.id}/vendas/${vendaAlvo.id}` }] })
+      return json({ texto: (atual ? `A obra está na etapa de ${atual.nome}.` : 'Compras, produção e instalação estão concluídas.') + (fin && !fin.concluida ? ` Financeiro: ${fin.detalhe}.` : ''), linhas, orcamento: refV, links: [{ rotulo: 'Abrir a venda', href: `/clientes/${cliente.id}/vendas/${vendaAlvo.id}` }] })
     }
 
     if (!alvo) return json({ texto: 'Não encontrei orçamento importado do W.Vetro para este cliente. As listas de perfis, acessórios e cortes vêm dessa importação.' })

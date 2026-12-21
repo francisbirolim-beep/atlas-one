@@ -43,7 +43,8 @@ export async function responderProcessoAcademy(p: { empresaId: string; role: str
     supabaseAdmin.from('academy_setores').select('id,nome,setores_atlas').eq('empresa_id', p.empresaId).eq('ativo', true),
     supabaseAdmin.from('academy_processos').select('id,setor_id,titulo,resumo,passos,video_url,restrito,status').eq('empresa_id', p.empresaId).limit(1000),
   ])
-  const visiveis = (processos || []).filter((x: any) => (x.status === 'publicado' || gestor) && (!x.restrito || p.role === 'master'))
+  // Rascunho também entra na busca: para quem não é gestor, a resposta só avisa que o passo a passo está em revisão.
+  const visiveis = (processos || []).filter((x: any) => !x.restrito || p.role === 'master')
   if (!visiveis.length) return null
   const esp = especialistaDoModulo(p.modulo)
   const nomeSetor = new Map((setores || []).map((s: any) => [s.id, String(s.nome || '')]))
@@ -57,10 +58,11 @@ export async function responderProcessoAcademy(p: { empresaId: string; role: str
   const ordenados = visiveis.map((x: any) => ({ x, pts: pontuar(x) })).sort((a, b) => b.pts - a.pts)
   const melhor = ordenados[0]
   if (!melhor || melhor.pts < 10) {
-    const doModulo = visiveis.filter((x: any) => doSetor.has(x.setor_id)).slice(0, 12)
+    const doModulo = visiveis.filter((x: any) => doSetor.has(x.setor_id) && (gestor || x.status === 'publicado')).slice(0, 12)
     if (!doModulo.length) return null
     return { texto: `Não achei um processo no Atlas Academy com esse assunto. Os processos deste setor são:\n${doModulo.map((x: any) => '• ' + x.titulo).join('\n')}\n\nPergunte "como faço" + o nome de um deles.`, processo: null }
   }
+  if (melhor.x.status !== 'publicado' && !gestor) return { texto: `O passo a passo "${melhor.x.titulo}" está no Atlas Academy, mas ainda está em revisão pelo gestor. Assim que for publicado, eu explico aqui.`, processo: null }
   const proc: ProcessoAcademy = { id: melhor.x.id, titulo: melhor.x.titulo, resumo: String(melhor.x.resumo || ''), setor: nomeSetor.get(melhor.x.setor_id) || '', rascunho: melhor.x.status !== 'publicado', passos: passosDe(melhor.x.passos), video_url: melhor.x.video_url }
   if (!proc.passos.length) return { texto: `O processo "${proc.titulo}" existe no Atlas Academy (${proc.setor}), mas os passos ainda não foram escritos.${gestor ? ' Dá para preencher em Academy.' : ' Peça ao gestor para preencher no Academy.'}`, processo: null }
   return { texto: textoDoProcesso(proc), processo: proc }
