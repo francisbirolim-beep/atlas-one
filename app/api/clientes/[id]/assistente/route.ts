@@ -13,6 +13,7 @@ import type { ResultadoRelatorio } from '@/lib/relatoriosFinanceiro'
 import { avaliarFluxoVenda } from '@/lib/vendaFluxoResumo'
 import { codigosCitados, perguntaSemCodigos, mesmoCodigo, type IntencaoAssistente } from '@/lib/assistenteObra'
 import { responderLivreCliente360 } from '@/lib/assistenteObraIA'
+import { registrarMensagemAssistente, historicoDoUsuario } from '@/lib/assistenteHistorico'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -71,7 +72,8 @@ export async function GET(req: NextRequest, { params }: { params: { id: string }
     const { data: vendas } = orcamentos.length ? await supabaseAdmin.from('vendas_obras').select('orcamento_id').eq('empresa_id', c.usuario.empresa_id).eq('cliente_id', c.cliente.id).is('excluida_em', null) : { data: [] as any[] }
     const vendidos = new Set((vendas || []).map((v: any) => v.orcamento_id))
     const lista = orcamentos.filter(o => o.revisao_atual !== false).reverse().map(o => ({ id: o.id, rotulo: rotuloOrc(o) + (vendidos.has(o.id) ? ' · vendido' : ''), temWvetro: temPayload(o), vendido: vendidos.has(o.id) }))
-    return json({ ok: true, cliente: c.cliente.nome, orcamentos: lista, sugestoes: SUGESTOES_ASSISTENTE.filter(s => intencaoLiberada(c.pode, detectarIntencao(s.pergunta))) })
+    const historico = await historicoDoUsuario(c.usuario.empresa_id, c.usuario.id, c.cliente.id)
+    return json({ ok: true, cliente: c.cliente.nome, orcamentos: lista, sugestoes: SUGESTOES_ASSISTENTE.filter(s => intencaoLiberada(c.pode, detectarIntencao(s.pergunta))), historico })
   } catch (e) {
     console.error('Assistente Cliente 360 (GET)', e)
     return json({ error: 'Não foi possível abrir o assistente.' }, 500)
@@ -87,6 +89,11 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
     const pergunta = String(body?.pergunta || '').slice(0, 500)
     const orcamentoEscolhido = uuid.test(String(body?.orcamentoId || '')) ? String(body.orcamentoId) : ''
     const intencao = detectarIntencao(pergunta)
+    // Toda resposta desta pergunta fica no histórico do usuário (o Master vê todas).
+    const json = async (r: Resposta | Record<string, unknown>, status = 200) => {
+      if (status === 200 && pergunta.trim()) await registrarMensagemAssistente({ empresaId: usuario.empresa_id, usuarioId: usuario.id, usuarioNome: usuario.nome || null, clienteId: cliente.id, clienteNome: cliente.nome, orcamentoId: orcamentoEscolhido || null, pergunta, intencao, resposta: r })
+      return NextResponse.json(r, { status, headers: { 'Cache-Control': 'private, no-store' } })
+    }
     const primeiroNome = String(usuario.nome || '').trim().split(/\s+/)[0]
 
     if (!intencao && pergunta.trim().length >= 4) {
