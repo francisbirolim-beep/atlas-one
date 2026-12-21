@@ -1,6 +1,6 @@
 // Teste do clone W.Vetro com dados fictícios: aprende fórmulas conhecidas e confere cálculo e comparação.
 import assert from 'node:assert/strict'
-import { aprender, calcularItem, comparar, linhasWvetro, opcaoMedida, opcoesDoItem, opcaoModulos, descreverMedida, descreverQuantidade, descreverVariantes, type Amostra } from '../lib/cloneWvetro'
+import { aprender, calcularItem, comparar, linhasWvetro, opcaoMedida, opcoesDoItem, opcaoModulos, opcaoInformada, descreverMedida, descreverQuantidade, descreverVariantes, type Amostra } from '../lib/cloneWvetro'
 
 const medidas = [[800, 1000], [1000, 1200], [1200, 1000], [1500, 1100], [1600, 1200], [2000, 1000], [1100, 600], [1300, 1400]]
 const amostras: Amostra[] = medidas.map(([L, H], i) => {
@@ -218,6 +218,70 @@ for (const [regras, itens] of [[bx, box], [vn, venez.slice(0, 10)], [cl, clara]]
   assert.ok(c.every(l => l.situacao === 'igual'), a.itemId + ': ' + JSON.stringify(c.filter(l => l.situacao !== 'igual')))
 }
 console.log('OK clone W.Vetro: medida padrão por faixa de altura, réguas, medida escolhida e consumo fino')
+
+// Janela fictícia com grade: o marco comum (MMSUP) sai e entra o marco da grade (MMGRA). O último item é um pedido
+// fora do padrão sem marco nenhum, que não pode impedir a troca.
+const grade: Amostra[] = Array.from({ length: 80 }, (_, i) => {
+  const L = 900 + 37 * i, H = 1000 + ((i * 5) % 12) * 60, comGrade = [1, 5, 9].includes(i), semMarco = i === 79
+  return {
+    itemId: 'gra-' + i, orcamentoId: 'g-' + i, largura: L, altura: H, quantidade: 1,
+    composicao: { perfis: [
+      ...(comGrade ? [{ Codigo: 'MMGRA', Nome: 'MARCO DA GRADE', Posicao: 'L', Corte: '90/90', Medida: String((L - 30) / 1000), Qtde: '1' }]
+        : semMarco ? [] : [{ Codigo: 'MMSUP', Nome: 'MARCO SUPERIOR', Posicao: 'L', Corte: '90/90', Medida: String((L - 30) / 1000), Qtde: '1' }]),
+      { Codigo: 'MMFOL', Nome: 'FOLHA', Posicao: 'H', Corte: '90/90', Medida: String((H - 54) / 1000), Qtde: '2' },
+    ] },
+  }
+})
+const gr = aprender(grade)
+const marco = gr.componentes.find(c => c.codigo === 'MMSUP')!, marcoGrade = gr.componentes.find(c => c.codigo === 'MMGRA')!
+assert.equal(marco.regra.opcao, undefined)
+assert.equal(marco.regra.saiCom, marcoGrade.chave)
+const marcos = (o?: Set<string>) => calcularItem(gr.componentes, 1500, 1200, o).filter(l => l.codigo !== 'MMFOL').map(l => l.codigo)
+assert.deepEqual([marcos(), marcos(new Set()), marcos(new Set([marcoGrade.chave]))], [['MMSUP'], ['MMSUP'], ['MMGRA']])
+for (const a of grade.slice(0, 79)) {
+  const c = comparar(calcularItem(gr.componentes, a.largura, a.altura, opcoesDoItem(gr.componentes, a.composicao, 1)), linhasWvetro(a.composicao, 1))
+  assert.ok(c.every(l => l.situacao === 'igual'), a.itemId + ': ' + JSON.stringify(c.filter(l => l.situacao !== 'igual')))
+}
+
+// Maxim-ar fictício com peitoril fixo: a altura da folha é escolhida no orçamento; o fixo completa o vão
+// (H − folha − 83) e o vidro da folha acompanha a folha (folha − 43).
+const maxim: Amostra[] = [[600, 1500, 450], [800, 1700, 1300], [1000, 1500, 450], [1300, 1471, 1218], [650, 1800, 850], [1200, 1400, 600], [900, 2000, 1500], [700, 1600, 1000]].map(([L, H, F], i) => ({
+  itemId: 'max-' + i, orcamentoId: 'm-' + i, largura: L, altura: H, quantidade: 1,
+  composicao: {
+    perfis: [
+      { Codigo: 'MXMAR', Nome: 'MARCO', Posicao: 'L', Corte: '45/45', Medida: String((L - 4) / 1000), Qtde: '2' },
+      { Codigo: 'MXFOL', Nome: 'MONTANTE DA FOLHA', Posicao: 'H', Corte: '45/45', Medida: String(F / 1000), Qtde: '2' },
+      { Codigo: 'MXFIX', Nome: 'INVERSOR DO FIXO', Posicao: 'H', Corte: '90/90', Medida: String((H - F - 83) / 1000), Qtde: '2' },
+    ],
+    vidros: [{ Codigo: 'VIDRO', Posicao: '1', Largura: L - 102, Altura: F - 43, Qtde: '1' }],
+  },
+}))
+const mx = aprender(maxim)
+const mc = (cod: string) => mx.componentes.find(c => c.codigo === cod)!
+assert.equal(mc('MXFOL').regra.informada, true)
+assert.equal(descreverMedida(mc('MXFIX').regra.medida), 'H − medida informada − 83')
+assert.equal(descreverMedida(mc('VIDRO').regra.altura), 'medida informada − 43')
+assert.deepEqual([mx.acerto.perfil, mx.acerto.vidro], [100, 100])
+const comFolha = calcularItem(mx.componentes, 1000, 1600, new Set([opcaoInformada(mc('MXFOL').chave, 700)]))
+assert.deepEqual(comFolha.map(l => [l.codigo, l.medida ?? l.altura]), [['MXMAR', 996], ['MXFOL', 700], ['MXFIX', 817], ['VIDRO', 657]])
+// Sem informar, vale a fórmula aprendida da própria folha e o fixo continua fechando o vão.
+const semFolha = calcularItem(mx.componentes, 1000, 1600)
+const f0 = semFolha.find(l => l.codigo === 'MXFOL')!.medida!
+assert.equal(semFolha.find(l => l.codigo === 'MXFIX')!.medida, 1600 - f0 - 83)
+for (const a of maxim) {
+  const c = comparar(calcularItem(mx.componentes, a.largura, a.altura, opcoesDoItem(mx.componentes, a.composicao, 1)), linhasWvetro(a.composicao, 1))
+  assert.ok(c.every(l => l.situacao === 'igual'), a.itemId + ': ' + JSON.stringify(c.filter(l => l.situacao !== 'igual')))
+}
+// Peças que só acompanham uma medida sem fórmula (sem completar o vão) não viram medida informada.
+assert.ok(!aprender(maxim.map(a => ({ ...a, composicao: { ...a.composicao, perfis: a.composicao.perfis!.filter(p => p.Codigo !== 'MXFIX') } }))).componentes.some(c => c.regra.informada))
+
+// Porta fictícia de 8 folhas: folha = (L − 432) ÷ 8.
+const oito: Amostra[] = [9000, 10200, 11240, 10122, 9500, 12500].map((L, i) => ({
+  itemId: 'oito-' + i, largura: L, altura: 3000, quantidade: 1,
+  composicao: { perfis: [{ Codigo: 'OIFOL', Nome: 'FOLHA', Posicao: 'L', Corte: '90/90', Medida: String(Math.floor((L - 432) / 8) / 1000), Qtde: '8' }] },
+}))
+assert.equal(descreverMedida(aprender(oito).componentes[0].regra.medida), 'L/8 − 54')
+console.log('OK clone W.Vetro: troca de peça por opção, medida informada no orçamento e folha de 8 folhas')
 
 // Plano de corte: 2 janelas, marco 1370 mm (2 por janela), barra de 6000 mm → cabem 4 em 1 barra.
 import { planoDeCorte } from '../lib/cloneWvetroPlano'

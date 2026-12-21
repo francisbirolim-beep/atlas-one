@@ -1,3 +1,10 @@
+## 2026-12-21 — Clone W.Vetro: depois de troca de peça, medida informada e 8 folhas
+
+1. Publicar na ordem #1269, #1279 e o PR desta data; depois rodar "Revisar agora" em Engenharia › Clone W.Vetro.
+2. Francis confirmar: no orçamento 291 (4 itens de *SUCB-JC2-01-EF, cerca de 80 peças) todos os cortes saem 24 mm menores — a medida foi digitada já com o contramarco? É hoje o maior erro dessa tipologia.
+3. *SUCB-JC2-10-EF (persiana integrada): a caixa da persiana muda 18 mm entre "com recolhedor/motor" e "acionamento"; com 15 itens o clone ainda não separa. Precisa saber qual opção do W.Vetro muda isso.
+4. Próximas com mais peças erradas: *SUCB-PC2-01-EF (duas versões do cadastro), VENKO-PCR401, DEC-PRASB-JCR200.
+
 ## 2026-12-20 — Clone W.Vetro: depois de box, claraboia e venezianas
 
 1. Publicar o #1269 e depois o PR desta data; em seguida rodar "Revisar agora" em Engenharia › Clone W.Vetro.

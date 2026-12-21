@@ -19,7 +19,8 @@ export type Amostra = {
 export type Base = 'L' | 'H'
 // multiplo: medida padrão de fábrica, arredondada para cima até o próximo múltiplo (ex.: box de 50 em 50 mm).
 // porModulo: a base é dividida pelo nº de módulos do item; desvios guarda o desvio de cada nº de módulos.
-export type RegraMedida = { base: Base; fator: number; desvio: number; porModulo?: boolean; desvios?: Record<string, number>; multiplo?: number }
+// informada: soma (1) ou desconta (−1) a medida informada no orçamento (ex.: fixo = H − altura da folha − 83).
+export type RegraMedida = { base: Base; fator: number; desvio: number; porModulo?: boolean; desvios?: Record<string, number>; multiplo?: number; informada?: number }
 // porModulo: a regra vale para 1 módulo (eixo dividido pelo nº de módulos) e o resultado é multiplicado por ele.
 export type RegraQuantidade = { porModulo?: Base } & (
   | { tipo: 'fixo'; valor: number }
@@ -46,6 +47,9 @@ export type Regra = {
   // A opção é identificada pela peça principal do grupo que sempre aparece junto.
   opcao?: string
   opcaoNome?: string
+  // Peça quase sempre presente que sai quando outra opção entra no lugar (ex.: marco comum trocado pelo marco da grade).
+  saiCom?: string
+  saiComNome?: string
   medida?: RegraMedida
   largura?: RegraMedida
   altura?: RegraMedida
@@ -53,6 +57,9 @@ export type Regra = {
   modulos?: RegraModulos
   // Peça cuja medida não depende do vão e é escolhida no orçamento (ex.: altura da ventilação 10, 100 ou 500 mm).
   escolhas?: { padrao: number; vistos: number[] }
+  // Peça cuja medida é informada no orçamento (ex.: altura da folha do maxim-ar com peitoril fixo) e define
+  // a medida de outras peças. Sem informar, vale a fórmula aprendida dela.
+  informada?: boolean
   // A primeira variante que vale substitui a fórmula principal.
   variantes?: Variante[]
 }
@@ -107,7 +114,8 @@ export type LinhaComparacao = {
 }
 
 const TOL_MM = 1
-const FATORES = [1, 1 / 2, 1 / 3, 1 / 4, 1 / 5, 1 / 6]
+// Até 8 folhas (porta de correr de 8 folhas: (L − 432) ÷ 8).
+const FATORES = [1, 1 / 2, 1 / 3, 1 / 4, 1 / 5, 1 / 6, 1 / 7, 1 / 8]
 
 export function num(v: unknown): number {
   if (typeof v === 'number') return Number.isFinite(v) ? v : NaN
@@ -666,7 +674,9 @@ export function aprender(amostras: Amostra[]): ResultadoAprendizado {
     })
   })
   marcarOpcoes(componentes, porChave, validas.length)
+  marcarTrocas(componentes, porChave, validas.map(a => a.itemId))
   aprenderVariantes(componentes, porChave, eixo)
+  marcarInformada(componentes, porChave, validas.length)
   for (const c of componentes) { totais[c.categoria].ok += c.acertos; totais[c.categoria].n += c.amostras }
   const pct = (c: Categoria) => (totais[c].n ? arred((100 * totais[c].ok) / totais[c].n, 1) : null)
   return { amostras: validas.length, componentes, acerto: { perfil: pct('perfil'), vidro: pct('vidro'), acessorio: pct('acessorio') } }
@@ -694,6 +704,93 @@ function marcarOpcoes(componentes: ComponenteAprendido[], porChave: Map<string, 
   }
 }
 
+// Troca de peça: a peça nunca aparece junto com uma opção (marco comum x marco com grade). Exige a opção em
+// pelo menos MIN_LADO itens, todos sem a peça, e que ela explique a maior parte dos itens em que a peça falta.
+function marcarTrocas(componentes: ComponenteAprendido[], porChave: Map<string, Ponto[]>, itens: string[]) {
+  const itensDe = (chave: string) => new Set((porChave.get(chave) || []).map(p => p.item || ''))
+  const lideres = componentes.filter(c => c.regra.opcao === c.chave).map(c => ({ c, itens: itensDe(c.chave) }))
+  for (const c of componentes) {
+    if (c.regra.opcao) continue
+    const tem = itensDe(c.chave)
+    const sem = itens.filter(i => !tem.has(i))
+    if (sem.length < MIN_LADO) continue
+    let melhor: { c: ComponenteAprendido; n: number } | null = null
+    for (const l of lideres) {
+      if (l.itens.size < MIN_LADO || l.itens.size < sem.length * 0.5 || [...l.itens].some(i => tem.has(i))) continue
+      if (!melhor || l.itens.size > melhor.n) melhor = { c: l.c, n: l.itens.size }
+    }
+    if (melhor) { c.regra.saiCom = melhor.c.chave; c.regra.saiComNome = melhor.c.nome || melhor.c.codigo }
+  }
+}
+
+// Medida informada no orçamento: uma peça sempre presente cuja medida não segue o vão (acerta menos de 70%)
+// e com pelo menos 4 medidas diferentes passa a ser digitada no orçamento quando ela explica a medida de
+// pelo menos duas outras peças e uma delas completa o vão (folha + fixo = H − 83). Cada peça só muda com ganho claro.
+const MIN_INFORMADA = 4
+function marcarInformada(componentes: ComponenteAprendido[], porChave: Map<string, Ponto[]>, total: number) {
+  type Mudanca = { c: ComponenteAprendido; formulas: Partial<Record<'medida' | 'largura' | 'altura', RegraMedida>>; acertos: number }
+  let melhor: { ref: ComponenteAprendido; mudancas: Mudanca[]; ganho: number } | null = null
+  for (const ref of componentes) {
+    const pts = porChave.get(ref.chave)!
+    if (ref.categoria !== 'perfil' || ref.regra.opcao || ref.regra.variantes || ref.regra.escolhas || ref.regra.medida?.porModulo) continue
+    if (pts.length < MIN_DEGRAUS || (100 * pts.length) / total < PRESENCA_SEMPRE || ref.acertos >= pts.length * 0.7) continue
+    const x = new Map(pts.filter(p => Number.isFinite(p.o.medida)).map(p => [p.item, p.o.medida as number]))
+    if (new Set(x.values()).size < MIN_INFORMADA) continue
+    const mudancas: Mudanca[] = []
+    for (const c of componentes) {
+      if (c === ref || c.categoria === 'acessorio' || c.regra.variantes || c.regra.escolhas || c.acertos === c.amostras) continue
+      const cpts = porChave.get(c.chave)!
+      const campos = c.categoria === 'perfil' ? (['medida'] as const) : (['largura', 'altura'] as const)
+      const formulas: Mudanca['formulas'] = {}
+      const confere = (p: Ponto, campo: 'medida' | 'largura' | 'altura', r?: RegraMedida) =>
+        !!r && (!r.informada || x.has(p.item)) && quaseIgual(p.o[campo] ?? NaN, aplicarMedida(r, p.L, p.H, p.n, x.get(p.item)), TOL_MM)
+      for (const campo of campos) {
+        const atual = c.regra[campo]
+        if (!atual || atual.porModulo || atual.multiplo) continue
+        let escolhida = atual, ok = cpts.filter(p => confere(p, campo, atual)).length
+        const comX = cpts.filter(p => x.has(p.item) && Number.isFinite(p.o[campo]))
+        for (const informada of [1, -1]) for (const [base, fator] of [['L', 0], ['L', 1], ['H', 1]] as const) {
+          const desvio = moda(comX.map(p => (p.o[campo] as number) - informada * x.get(p.item)! - fator * (base === 'L' ? p.L : p.H)))
+          const r: RegraMedida = { base, fator, desvio, informada }
+          const n = cpts.filter(p => confere(p, campo, r)).length
+          if (n > ok) { ok = n; escolhida = r }
+        }
+        if (escolhida !== atual) formulas[campo] = escolhida
+      }
+      if (!Object.keys(formulas).length) continue
+      const f = { ...c.regra, ...formulas }
+      const acertos = cpts.filter(p => quaseIgual(p.o.qtd, calcularQuantidade(f.quantidade, p.L, p.H, p.n, p.metros), tolQtd(p.o.qtd))
+        && campos.every(campo => confere(p, campo, f[campo]))).length
+      if (acertos - c.acertos >= Math.max(MIN_LADO, c.amostras * 0.05)) mudancas.push({ c, formulas, acertos })
+    }
+    // Divisão do vão: pelo menos uma peça completa o vão (H − medida informada). Peças que só acompanham a
+    // referência (+ medida informada) indicam fórmula ainda não descoberta, não uma escolha do orçamento.
+    const complementa = mudancas.some(m => Object.values(m.formulas).some(r => r?.informada === -1 && r.fator === 1))
+    if (mudancas.length < 2 || !complementa) continue
+    const ganho = mudancas.reduce((t, m) => t + m.acertos - m.c.acertos, 0) + pts.length - ref.acertos
+    if (!melhor || ganho > melhor.ganho) melhor = { ref, mudancas, ganho }
+  }
+  if (!melhor) return
+  melhor.ref.regra.informada = true
+  melhor.ref.acertos = melhor.ref.amostras
+  for (const m of melhor.mudancas) { Object.assign(m.c.regra, m.formulas); m.c.acertos = m.acertos }
+}
+
+// Medida informada no orçamento, no formato "informada:1218|<chave da peça>".
+const PREFIXO_INFORMADA = 'informada:'
+export const opcaoInformada = (chave: string, medida: number) => `${PREFIXO_INFORMADA}${medida}|${chave}`
+// Medida informada (ou, sem informar, a calculada pela fórmula da própria peça).
+export function medidaInformada(componentes: ComponenteRegra[], L: number, H: number, opcoes?: Set<string>, modulos = 1): { chave: string; medida: number } | null {
+  const ref = componentes.find(c => c.regra.informada)
+  if (!ref) return null
+  for (const o of opcoes || []) {
+    if (!o.startsWith(PREFIXO_INFORMADA) || o.slice(o.indexOf('|') + 1) !== ref.chave) continue
+    const v = Number(o.slice(PREFIXO_INFORMADA.length, o.indexOf('|')))
+    if (Number.isFinite(v) && v > 0) return { chave: ref.chave, medida: v }
+  }
+  return ref.regra.medida ? { chave: ref.chave, medida: aplicarMedida(ref.regra.medida, L, H, modulos) } : null
+}
+
 // O nº de módulos viaja junto das opções, no formato "modulos:2".
 const PREFIXO_MODULOS = 'modulos:'
 export const opcaoModulos = (n: number) => PREFIXO_MODULOS + n
@@ -719,8 +816,8 @@ export function opcoesDoItem(componentes: ComponenteRegra[], comp: ComposicaoWve
   const out = new Set<string>()
   for (const c of componentes) if (c.regra.opcao && c.regra.opcao === c.chave && chaves.has(c.chave)) out.add(c.chave)
   for (const c of componentes) {
-    const medida = c.regra.escolhas && ocorrencias.find(o => o.chave === c.chave)?.medida
-    if (medida) out.add(opcaoMedida(c.chave, medida))
+    const medida = (c.regra.escolhas || c.regra.informada) && ocorrencias.find(o => o.chave === c.chave)?.medida
+    if (medida) out.add(c.regra.informada ? opcaoInformada(c.chave, medida) : opcaoMedida(c.chave, medida))
   }
   const revela = componentes.find(c => c.regra.modulos)
   const peca = revela && ocorrencias.find(o => o.chave === revela.chave)
@@ -733,10 +830,10 @@ export function opcoesDoItem(componentes: ComponenteRegra[], comp: ComposicaoWve
 
 // ---------- cálculo pelo clone ----------
 
-export function aplicarMedida(r: RegraMedida, L: number, H: number, modulos = 1) {
+export function aplicarMedida(r: RegraMedida, L: number, H: number, modulos = 1, informada = 0) {
   const n = r.porModulo && modulos > 0 ? modulos : 1
   const desvio = r.porModulo ? r.desvios?.[String(n)] ?? r.desvio : r.desvio
-  const v = Math.round(((r.fator * (r.base === 'L' ? L : H)) / n + desvio) * 10) / 10
+  const v = Math.round(((r.fator * (r.base === 'L' ? L : H)) / n + desvio + (r.informada || 0) * informada) * 10) / 10
   return r.multiplo ? Math.ceil(v / r.multiplo - 1e-6) * r.multiplo : v
 }
 
@@ -763,18 +860,20 @@ export function calcularItem(componentes: ComponenteRegra[], L: number, H: numbe
     return ligada(opcao)
   }
   const metros = new Map<string, number>()
+  const informada = medidaInformada(componentes, L, H, opcoes, modulos)
+  const x = informada?.medida ?? 0
   // Regras por metros de outras peças ficam por último: dependem dos perfis já calculados.
-  const ativas = componentes.filter(c => !c.regra.opcao || ligada(c.regra.opcao, c.presenca))
+  const ativas = componentes.filter(c => (!c.regra.opcao || ligada(c.regra.opcao, c.presenca)) && !(c.regra.saiCom && ligada(c.regra.saiCom)))
     .map(c => ({ c, f: (c.regra.variantes?.find(v => vale(v.opcao) === v.presente) || c.regra) as Formulas }))
   const ordem = new Map(componentes.map((c, i) => [c.chave, i]))
   for (const { c, f } of [...ativas].sort((a, b) => Number(a.f.quantidade.tipo === 'metros') - Number(b.f.quantidade.tipo === 'metros'))) {
     const quantidade = arred(calcularQuantidade(f.quantidade, L, H, modulos, metros), 4)
     if (!(quantidade > 0)) continue
     const linha: LinhaCalculada = { categoria: c.categoria, chave: c.chave, codigo: c.codigo, nome: c.nome, posicao: c.posicao, corte: c.corte, quantidade }
-    if (c.categoria === 'perfil' && f.medida) linha.medida = medidaEscolhida(c, opcoes) ?? aplicarMedida(f.medida, L, H, modulos)
+    if (c.categoria === 'perfil' && f.medida) linha.medida = (informada?.chave === c.chave ? informada.medida : undefined) ?? medidaEscolhida(c, opcoes) ?? aplicarMedida(f.medida, L, H, modulos, x)
     if (c.categoria === 'vidro') {
-      if (f.largura) linha.largura = aplicarMedida(f.largura, L, H, modulos)
-      if (f.altura) linha.altura = aplicarMedida(f.altura, L, H, modulos)
+      if (f.largura) linha.largura = aplicarMedida(f.largura, L, H, modulos, x)
+      if (f.altura) linha.altura = aplicarMedida(f.altura, L, H, modulos, x)
     }
     if (linha.medida) metros.set(c.codigo, (metros.get(c.codigo) || 0) + (quantidade * linha.medida) / 1000)
     out.push(linha)
@@ -817,6 +916,11 @@ export function comparar(atlas: LinhaCalculada[], wvetro: LinhaCalculada[]): Lin
 // Texto curto da regra, para a tela ("L - 30", "L/2 - 70", "2 un", "1,2 × perímetro").
 export function descreverMedida(r?: RegraMedida): string {
   if (!r) return '—'
+  if (r.informada) {
+    const resto = r.fator ? descreverMedida({ ...r, informada: undefined, desvio: 0 }) + ' ' : ''
+    const sinal = r.informada > 0 ? (resto ? '+ ' : '') : '− '
+    return `${resto}${sinal}medida informada${r.desvio ? ` ${r.desvio > 0 ? '+' : '−'} ${String(Math.abs(r.desvio)).replace('.', ',')}` : ''}`
+  }
   if (!r.fator) return `${String(r.desvio).replace('.', ',')} fixo`
   const base = r.porModulo ? `${r.base}/módulos` : r.base
   const fr = r.fator === 1 ? base : `${base}/${Math.round(1 / r.fator)}`
