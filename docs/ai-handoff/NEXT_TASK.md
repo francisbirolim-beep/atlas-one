@@ -788,3 +788,9 @@ Branch feat/wvetro-validacao-por-item-20261016. Cada esquadria importada no Kanb
 - Validar no W.Vetro a mão-amiga larga (o PDF do teste não mudou) e as outras opções de reforço; CM060/CM174.
 - Decidir se a regra de contramarco do módulo de contramarco (L-50/H-25) deve seguir o W.Vetro (L-48/H-24) para porta.
 - Levar o mesmo modelo (contramarco por desconto, arredondamento por peça) para as outras portas de correr Suprema.
+
+## 22/12/2026 — PC4 Suprema reforço interno + externo (branch feat/pc4-reforco-interno-externo, NÃO publicado)
+- PR 1288 já está publicado (dpl_EjTamjMF8gJ6Xk7EvM3w5YwqsN7S).
+- Pronto na branch: migration 20261222120000_pc4_reforco_interno_externo_v1 (receita v5: comum com reforço interno e externo = SU047 + SU049, NYL357 = 12) e teste scripts/test-pc4-suprema-reforco-ie-wvetro.cjs.
+- Francis pediu para NÃO publicar ainda: juntar com os próximos testes (comum só reforço interno, largo com reforço interno) e publicar tudo de uma vez. Migration ainda não aplicada no banco; fazer backup antes (backup.*_pc4reforco_20261222).
+- Regra do Francis: o reforço só troca o código do perfil (não muda folga). Vale para todas as portas de correr Suprema de 2 a 6 folhas; acima de 6 muda trilho/modelo. As portas de 2, 3, 5 e 6 folhas precisam de pelo menos um teste do W.Vetro cada.
