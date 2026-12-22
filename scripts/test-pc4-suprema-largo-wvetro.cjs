@@ -43,12 +43,12 @@ for (const [nome, a] of Object.entries(amostras)) {
     : { perfil_contramarco: 'sem_contramarco', arremate: 'sem', largura_inferior_folha: 'perfil_su246', montante_mao_amigo: 'comum_reforco_externo' })
 }
 // 2) Mão-de-amigo largo com reforço externo bate com o W.Vetro, sem e com contramarco CM200.
-conferir('largo 2500x2500 sem contramarco', largos.largo_2500x2500_sem, largos.largo_2500x2500_sem.opcoes)
-// Com contramarco o teste do W.Vetro saiu sem arremate mas listou NYL190 (botão do arremate): ponto em aberto com o Francis.
-conferir('largo 2500x2500 com contramarco', largos.largo_2500x2500_com, largos.largo_2500x2500_com.opcoes, ['NYL190'])
+// Com contramarco os testes do W.Vetro saíram sem arremate mas listaram NYL190 (botões do arremate). No Atlas, com
+// contramarco o arremate é obrigatório e os botões entram junto (confirmado pelo Francis em 21/12), então o NYL190 não é comparado aqui.
+for (const [nome, a] of Object.entries(largos)) conferir(nome, a, a.opcoes, a.contramarco ? ['NYL190'] : [])
 // 3) Sem respostas continua igual à receita antiga.
 const padrao = calcularFormulasCorte({ tipologia_id: 'pc4', variaveis: [], pecas: receita.pecas, folgas }, 2500, 2500, {})
 assert.ok(padrao.some(p => p.codigo === 'SU225') && padrao.some(p => p.codigo === 'SU041') && padrao.some(p => p.codigo === 'SU040'))
 // 4) Largo sem reforço / reforço interno ainda não validados: a receita avisa em vez de inventar o perfil.
 assert.throws(() => calcularFormulasCorte({ tipologia_id: 'pc4', variaveis: [], pecas: receita.pecas, folgas }, 2500, 2500, { montante_mao_amigo: 'largo_sem_reforco' }), /codigo de perfil/)
-console.log('OK: receita v4 da PC4 Suprema bate com o W.Vetro no mão-de-amigo largo (2500x2500 sem e com contramarco) e mantém as 6 amostras da v3.')
+console.log(`OK: receita v4 da PC4 Suprema bate com o W.Vetro no mão-de-amigo largo (${Object.keys(largos).length} amostras: 2000x2200 e 2500x2500, sem e com contramarco) e mantém as 6 amostras da v3.`)

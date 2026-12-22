@@ -325,6 +325,331 @@
     "altura": 2356
    },
    "observacao": "No W.Vetro este teste saiu sem arremate (sem MP347), mas com NYL190 (botão do arremate) 15 un. No Atlas o NYL190 só entra com arremate. Com contramarco o Atlas exige arremate (regra do Francis)."
+  },
+  "largo_2000x2200_sem": {
+   "fonte": "W.Vetro orçamento 1455, 21/12/2026 — mão-de-amigo largo com reforço externo",
+   "largura": 2000,
+   "altura": 2200,
+   "contramarco": false,
+   "opcoes": {
+    "perfil_contramarco": "sem_contramarco",
+    "arremate": "sem",
+    "largura_inferior_folha": "perfil_su246",
+    "montante_mao_amigo": "largo_reforco_externo",
+    "montante_lateral_movel": "largo_reforco_aba"
+   },
+   "perfis": [
+    {
+     "codigo": "SU008",
+     "qtde": 2,
+     "tamanho": 2183
+    },
+    {
+     "codigo": "SU053",
+     "qtde": 4,
+     "tamanho": 433
+    },
+    {
+     "codigo": "SU102",
+     "qtde": 8,
+     "tamanho": 433
+    },
+    {
+     "codigo": "SU102",
+     "qtde": 8,
+     "tamanho": 2050
+    },
+    {
+     "codigo": "SU121",
+     "qtde": 1,
+     "tamanho": 1970
+    },
+    {
+     "codigo": "SU123",
+     "qtde": 2,
+     "tamanho": 2196
+    },
+    {
+     "codigo": "SU243",
+     "qtde": 3,
+     "tamanho": 2166
+    },
+    {
+     "codigo": "SU246",
+     "qtde": 4,
+     "tamanho": 433
+    },
+    {
+     "codigo": "SU280",
+     "qtde": 2,
+     "tamanho": 2166
+    },
+    {
+     "codigo": "SU290",
+     "qtde": 3,
+     "tamanho": 2166
+    },
+    {
+     "codigo": "TMC",
+     "qtde": 4,
+     "tamanho": 1970
+    }
+   ],
+   "acessorios": [
+    {
+     "codigo": "BUC755",
+     "qtde": 14.0
+    },
+    {
+     "codigo": "CON409",
+     "qtde": 2.0
+    },
+    {
+     "codigo": "FIT206",
+     "qtde": 6.498
+    },
+    {
+     "codigo": "FIT212",
+     "qtde": 8.0
+    },
+    {
+     "codigo": "FIT246",
+     "qtde": 8.664
+    },
+    {
+     "codigo": "FRA820",
+     "qtde": 2.0
+    },
+    {
+     "codigo": "GUA171",
+     "qtde": 3.4688
+    },
+    {
+     "codigo": "GUA258",
+     "qtde": 17.328
+    },
+    {
+     "codigo": "GUA259",
+     "qtde": 20.7968
+    },
+    {
+     "codigo": "NYL042",
+     "qtde": 16.0
+    },
+    {
+     "codigo": "NYL332",
+     "qtde": 16.0
+    },
+    {
+     "codigo": "NYL335",
+     "qtde": 3.0
+    },
+    {
+     "codigo": "NYL357",
+     "qtde": 6.0
+    },
+    {
+     "codigo": "NYL414",
+     "qtde": 12.0
+    },
+    {
+     "codigo": "PAR1023",
+     "qtde": 12.0
+    },
+    {
+     "codigo": "PAR1037",
+     "qtde": 14.0
+    },
+    {
+     "codigo": "PAR435",
+     "qtde": 32.0
+    },
+    {
+     "codigo": "RPCS100",
+     "qtde": 8.0
+    },
+    {
+     "codigo": "SIL-PU",
+     "qtde": 1.4
+    }
+   ],
+   "vidro": {
+    "qtde": 4,
+    "largura": 427,
+    "altura": 2068
+   }
+  },
+  "largo_2000x2200_com": {
+   "fonte": "W.Vetro orçamento 1455, 21/12/2026 — mão-de-amigo largo com reforço externo e contramarco CM200",
+   "largura": 2000,
+   "altura": 2200,
+   "contramarco": true,
+   "opcoes": {
+    "perfil_contramarco": "cm200",
+    "montagem_contramarco": "conector_plastico",
+    "arremate": "sem",
+    "largura_inferior_folha": "perfil_su246",
+    "montante_mao_amigo": "largo_reforco_externo",
+    "montante_lateral_movel": "largo_reforco_aba"
+   },
+   "perfis": [
+    {
+     "codigo": "CM200",
+     "qtde": 1,
+     "tamanho": 1952
+    },
+    {
+     "codigo": "CM200",
+     "qtde": 2,
+     "tamanho": 2176
+    },
+    {
+     "codigo": "SU008",
+     "qtde": 2,
+     "tamanho": 2171
+    },
+    {
+     "codigo": "SU053",
+     "qtde": 4,
+     "tamanho": 427
+    },
+    {
+     "codigo": "SU102",
+     "qtde": 8,
+     "tamanho": 427
+    },
+    {
+     "codigo": "SU102",
+     "qtde": 8,
+     "tamanho": 2038
+    },
+    {
+     "codigo": "SU121",
+     "qtde": 1,
+     "tamanho": 1946
+    },
+    {
+     "codigo": "SU123",
+     "qtde": 2,
+     "tamanho": 2184
+    },
+    {
+     "codigo": "SU243",
+     "qtde": 3,
+     "tamanho": 2154
+    },
+    {
+     "codigo": "SU246",
+     "qtde": 4,
+     "tamanho": 427
+    },
+    {
+     "codigo": "SU280",
+     "qtde": 2,
+     "tamanho": 2154
+    },
+    {
+     "codigo": "SU290",
+     "qtde": 3,
+     "tamanho": 2154
+    },
+    {
+     "codigo": "TMC",
+     "qtde": 4,
+     "tamanho": 1946
+    }
+   ],
+   "acessorios": [
+    {
+     "codigo": "CHU838",
+     "qtde": 14.0
+    },
+    {
+     "codigo": "CON409",
+     "qtde": 2.0
+    },
+    {
+     "codigo": "FIT206",
+     "qtde": 6.462
+    },
+    {
+     "codigo": "FIT212",
+     "qtde": 7.904
+    },
+    {
+     "codigo": "FIT246",
+     "qtde": 8.616
+    },
+    {
+     "codigo": "FRA820",
+     "qtde": 2.0
+    },
+    {
+     "codigo": "GUA171",
+     "qtde": 3.4208
+    },
+    {
+     "codigo": "GUA258",
+     "qtde": 17.232
+    },
+    {
+     "codigo": "GUA259",
+     "qtde": 20.6528
+    },
+    {
+     "codigo": "NYL-10002",
+     "qtde": 2.0
+    },
+    {
+     "codigo": "NYL042",
+     "qtde": 16.0
+    },
+    {
+     "codigo": "NYL190",
+     "qtde": 14.0
+    },
+    {
+     "codigo": "NYL332",
+     "qtde": 16.0
+    },
+    {
+     "codigo": "NYL335",
+     "qtde": 3.0
+    },
+    {
+     "codigo": "NYL357",
+     "qtde": 6.0
+    },
+    {
+     "codigo": "NYL414",
+     "qtde": 12.0
+    },
+    {
+     "codigo": "PAR1023",
+     "qtde": 12.0
+    },
+    {
+     "codigo": "PAR1025",
+     "qtde": 14.0
+    },
+    {
+     "codigo": "PAR435",
+     "qtde": 32.0
+    },
+    {
+     "codigo": "RPCS100",
+     "qtde": 8.0
+    },
+    {
+     "codigo": "SIL-PU",
+     "qtde": 1.384
+    }
+   ],
+   "vidro": {
+    "qtde": 4,
+    "largura": 421,
+    "altura": 2056
+   }
   }
  }
 }
