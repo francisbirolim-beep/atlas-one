@@ -352,7 +352,7 @@ export default function UsuariosSenhasPage() {
     const modulos=Object.fromEntries(itens.map(item=>[item.id,nivel])) as Record<string,NivelPermissao>
     const acoes=Object.fromEntries(itens.flatMap(item=>item.acoes.map(acao=>[acao.id,nivel]))) as Record<string,NivelPermissao>
     setAcessoConfig(prev=>({
-      ...prev, cliente360:matrizCompletaCliente360(nivel),
+      ...prev, cliente360:matrizCompletaCliente360(nivel,prev.cliente360),
       modulos:{...prev.modulos,...modulos},
       acoes:{...prev.acoes,...acoes,...Object.fromEntries(IDS_IA_RELATORIOS.map(id=>[id,nivel]))},
     }))

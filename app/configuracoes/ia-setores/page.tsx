@@ -6,6 +6,7 @@ import Link from 'next/link'
 import { supabase } from '@/lib/supabase'
 import { usuarioAtual } from '@/lib/auth'
 import { agruparSetores, GRUPOS_ORDEM } from '@/lib/setores'
+import LimiteIAMensal from '@/components/LimiteIAMensal'
 import { listarVersoes, salvarNovaVersao, restaurarVersao, VersaoInstrucoes } from '@/lib/promptVersoes'
 
 export default function IaSetoresPage() {
@@ -120,6 +121,8 @@ export default function IaSetoresPage() {
       </header>
 
       <main className="max-w-3xl mx-auto px-4 py-6 space-y-6">
+        <LimiteIAMensal />
+
         <p className="text-sm text-slate-500">
           Defina instrucoes especificas que o Agente IA vai seguir quando ajudar usuarios de cada setor.
           O agente so responde sobre o sistema Atlas One e so ajuda com os setores que o usuario tem acesso.

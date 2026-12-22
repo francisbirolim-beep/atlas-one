@@ -1,0 +1,1592 @@
+{
+ "fonte": "W.Vetro orçamento 1455 (21/12/2026), *SUCB-PC4-02-EF, montante lateral largo c/ reforço de aba, mão-amiga comum c/ reforço externo, travessa inferior SU246",
+ "receita": {
+  "pecas": [
+   {
+    "eixo": "L",
+    "codigo": "CM200",
+    "formula": "Largura - 48",
+    "descricao": "Contramarco horizontal",
+    "quantidade": 1,
+    "condicao_ativa": {
+     "perfil_contramarco": [
+      "cm200"
+     ]
+    }
+   },
+   {
+    "eixo": "H",
+    "codigo": "CM200",
+    "formula": "Altura - 24",
+    "descricao": "Contramarco vertical",
+    "quantidade": 2,
+    "condicao_ativa": {
+     "perfil_contramarco": [
+      "cm200"
+     ]
+    }
+   },
+   {
+    "eixo": "L",
+    "codigo": "MP347",
+    "formula": "LF + 48",
+    "condicoes": [
+     {
+      "quando": {
+       "perfil_contramarco": [
+        "cm200"
+       ]
+      },
+      "formula": "LF + 24"
+     }
+    ],
+    "descricao": "Arremate interno horizontal",
+    "quantidade": 1,
+    "condicao_ativa": {
+     "arremate": [
+      "face_interna",
+      "arremate_face_interna_reto"
+     ]
+    }
+   },
+   {
+    "eixo": "H",
+    "codigo": "MP347",
+    "formula": "HF + 26",
+    "condicoes": [
+     {
+      "quando": {
+       "perfil_contramarco": [
+        "cm200"
+       ]
+      },
+      "formula": "HF + 14"
+     }
+    ],
+    "descricao": "Arremate interno vertical",
+    "quantidade": 2,
+    "condicao_ativa": {
+     "arremate": [
+      "face_interna",
+      "arremate_face_interna_reto"
+     ]
+    }
+   },
+   {
+    "eixo": "L",
+    "codigo": "SU121",
+    "formula": "LF - 26",
+    "condicoes": [
+     {
+      "quando": {
+       "perfil_contramarco": [
+        "cm200"
+       ]
+      },
+      "formula": "LF - 50"
+     }
+    ],
+    "descricao": "Marco superior / correr 4",
+    "quantidade": 1
+   },
+   {
+    "eixo": "L",
+    "codigo": "TMC",
+    "formula": "LF - 26",
+    "condicoes": [
+     {
+      "quando": {
+       "perfil_contramarco": [
+        "cm200"
+       ]
+      },
+      "formula": "LF - 50"
+     }
+    ],
+    "descricao": "Trilho macarrão embutido",
+    "quantidade": 4
+   },
+   {
+    "eixo": "H",
+    "codigo": "SU123",
+    "formula": "HF",
+    "condicoes": [
+     {
+      "quando": {
+       "perfil_contramarco": [
+        "cm200"
+       ]
+      },
+      "formula": "HF - 12"
+     }
+    ],
+    "descricao": "Marco lateral / correr 4",
+    "quantidade": 2
+   },
+   {
+    "eixo": "H",
+    "codigo": "SU008",
+    "formula": "HF - 13",
+    "condicoes": [
+     {
+      "quando": {
+       "perfil_contramarco": [
+        "cm200"
+       ]
+      },
+      "formula": "HF - 25"
+     }
+    ],
+    "descricao": "Mata-junta / complemento do marco",
+    "quantidade": 2
+   },
+   {
+    "eixo": "L",
+    "codigo": "SU053",
+    "formula": "(LF - 198.8) / 4",
+    "condicoes": [
+     {
+      "quando": {
+       "perfil_contramarco": [
+        "cm200"
+       ]
+      },
+      "formula": "(LF - 222.8) / 4"
+     }
+    ],
+    "descricao": "Travessa superior da folha",
+    "quantidade": 4,
+    "arredondamento": "truncar"
+   },
+   {
+    "eixo": "L",
+    "grupo": "travessa_inferior",
+    "variaveis_chave": [
+     "largura_inferior_folha"
+    ],
+    "mapa_codigo": {
+     "": "SU225",
+     "perfil_su225": "SU225",
+     "perfil_su246": "SU246"
+    },
+    "formula": "(LF - 198.8) / 4",
+    "condicoes": [
+     {
+      "quando": {
+       "perfil_contramarco": [
+        "cm200"
+       ]
+      },
+      "formula": "(LF - 222.8) / 4"
+     }
+    ],
+    "descricao": "Travessa inferior da folha",
+    "quantidade": 4,
+    "arredondamento": "truncar"
+   },
+   {
+    "eixo": "H",
+    "codigo": "SU280",
+    "formula": "HF - 30",
+    "condicoes": [
+     {
+      "quando": {
+       "perfil_contramarco": [
+        "cm200"
+       ]
+      },
+      "formula": "HF - 42"
+     }
+    ],
+    "descricao": "Montante lateral com reforço de aba",
+    "quantidade": 2
+   },
+   {
+    "eixo": "H",
+    "codigo": "SU040",
+    "formula": "HF - 30",
+    "condicoes": [
+     {
+      "quando": {
+       "perfil_contramarco": [
+        "cm200"
+       ]
+      },
+      "formula": "HF - 42"
+     }
+    ],
+    "descricao": "Mão-amiga interna comum",
+    "quantidade": 3
+   },
+   {
+    "eixo": "H",
+    "grupo": "mao_amiga_externa",
+    "variaveis_chave": [
+     "montante_mao_amigo"
+    ],
+    "mapa_codigo": {
+     "": "SU041",
+     "comum_sem_reforco": "SU041",
+     "comum_reforco_externo": "SU049"
+    },
+    "formula": "HF - 30",
+    "condicoes": [
+     {
+      "quando": {
+       "perfil_contramarco": [
+        "cm200"
+       ]
+      },
+      "formula": "HF - 42"
+     }
+    ],
+    "descricao": "Mão-amiga externa comum",
+    "quantidade": 3
+   },
+   {
+    "eixo": "L",
+    "codigo": "SU102",
+    "formula": "(LF - 198.8) / 4",
+    "condicoes": [
+     {
+      "quando": {
+       "perfil_contramarco": [
+        "cm200"
+       ]
+      },
+      "formula": "(LF - 222.8) / 4"
+     }
+    ],
+    "descricao": "Baguete horizontal",
+    "quantidade": 8,
+    "arredondamento": "truncar"
+   },
+   {
+    "eixo": "H",
+    "codigo": "SU102",
+    "formula": "HF - 181",
+    "condicoes": [
+     {
+      "quando": {
+       "perfil_contramarco": [
+        "cm200"
+       ]
+      },
+      "formula": "HF - 193"
+     },
+     {
+      "quando": {
+       "largura_inferior_folha": [
+        "perfil_su246"
+       ]
+      },
+      "formula": "HF - 146"
+     },
+     {
+      "quando": {
+       "perfil_contramarco": [
+        "cm200"
+       ],
+       "largura_inferior_folha": [
+        "perfil_su246"
+       ]
+      },
+      "formula": "HF - 158"
+     }
+    ],
+    "descricao": "Baguete vertical",
+    "quantidade": 8
+   }
+  ],
+  "vidro": {
+   "quantidade": 4,
+   "formula_largura": "FLOOR((LF - 222.8) / 4)",
+   "condicoes_largura": [
+    {
+     "quando": {
+      "perfil_contramarco": [
+       "cm200"
+      ]
+     },
+     "formula": "FLOOR((LF - 246.8) / 4)"
+    }
+   ],
+   "formula_altura": "HF - 163",
+   "condicoes_altura": [
+    {
+     "quando": {
+      "perfil_contramarco": [
+       "cm200"
+      ]
+     },
+     "formula": "HF - 175"
+    },
+    {
+     "quando": {
+      "largura_inferior_folha": [
+       "perfil_su246"
+      ]
+     },
+     "formula": "HF - 128"
+    },
+    {
+     "quando": {
+      "perfil_contramarco": [
+       "cm200"
+      ],
+      "largura_inferior_folha": [
+       "perfil_su246"
+      ]
+     },
+     "formula": "HF - 140"
+    }
+   ]
+  },
+  "acessorios": [
+   {
+    "codigo": "NYL335",
+    "status": "validada",
+    "descricao": "Vedação superior",
+    "formula_quantidade": "3"
+   },
+   {
+    "codigo": "NYL332",
+    "status": "validada",
+    "descricao": "Guia deslizante com placa",
+    "formula_quantidade": "16"
+   },
+   {
+    "codigo": "NYL414",
+    "status": "validada",
+    "descricao": "Batedeira BAT-FLEX",
+    "formula_quantidade": "12"
+   },
+   {
+    "codigo": "FRA820",
+    "status": "validada",
+    "descricao": "Fechadura bico de papagaio",
+    "formula_quantidade": "2"
+   },
+   {
+    "codigo": "CON409",
+    "status": "validada",
+    "descricao": "Contrafecho lateral",
+    "formula_quantidade": "2"
+   },
+   {
+    "codigo": "RPCS100",
+    "status": "validada",
+    "descricao": "Roldana 100 kg",
+    "formula_quantidade": "8"
+   },
+   {
+    "codigo": "FIT206",
+    "status": "validada",
+    "descricao": "Fita 5 x 6 mm",
+    "formula_quantidade": "SU280 * 3 / 1000"
+   },
+   {
+    "codigo": "FIT246",
+    "status": "validada",
+    "descricao": "Fita 7,6 x 6 mm",
+    "formula_quantidade": "SU280 * 4 / 1000"
+   },
+   {
+    "codigo": "FIT212",
+    "status": "validada",
+    "descricao": "Fita 5 x 8 mm",
+    "formula_quantidade": "Largura * 4 / 1000",
+    "condicoes": [
+     {
+      "quando": {
+       "perfil_contramarco": [
+        "cm200"
+       ]
+      },
+      "formula": "(Largura - 24) * 4 / 1000"
+     }
+    ]
+   },
+   {
+    "codigo": "GUA171",
+    "status": "validada",
+    "descricao": "Guarnição espuma 11 x 3,2 mm",
+    "formula_quantidade": "(SU121 - 170.6) * 2 / 1000"
+   },
+   {
+    "codigo": "GUA258",
+    "status": "validada",
+    "descricao": "Guarnição espuma 11 x 4,8 mm",
+    "formula_quantidade": "SU280 * 8 / 1000"
+   },
+   {
+    "codigo": "GUA259",
+    "status": "validada",
+    "descricao": "Guarnição cunha do vidro",
+    "formula_quantidade": "GUA258 + GUA171"
+   },
+   {
+    "codigo": "PAR435",
+    "status": "validada",
+    "descricao": "Parafuso de marco/montagem das folhas",
+    "formula_quantidade": "32"
+   },
+   {
+    "codigo": "NYL042",
+    "status": "validada",
+    "descricao": "Botão tampa-furo",
+    "formula_quantidade": "16"
+   },
+   {
+    "codigo": "PAR1023",
+    "status": "validada",
+    "descricao": "Parafuso mata-junta",
+    "formula_quantidade": "2 * (CEIL(Altura / 500) + 1)"
+   },
+   {
+    "codigo": "NYL357",
+    "status": "validada",
+    "descricao": "Tampa da mão de amigo",
+    "formula_quantidade": "6"
+   },
+   {
+    "codigo": "NYL190",
+    "status": "validada",
+    "descricao": "Botão de fixação do arremate",
+    "formula_quantidade": "CEIL(Largura / 500) + 2 * CEIL(Altura / 500)",
+    "condicao_ativa": {
+     "arremate": [
+      "face_interna",
+      "arremate_face_interna_reto"
+     ]
+    }
+   },
+   {
+    "codigo": "PAR1025",
+    "status": "validada",
+    "descricao": "Parafuso do contramarco/arremate",
+    "formula_quantidade": "CEIL(Largura / 500) + 2 * CEIL(Altura / 500)",
+    "condicao_ativa": {
+     "perfil_contramarco": [
+      "cm200"
+     ]
+    }
+   },
+   {
+    "codigo": "CHU838",
+    "status": "validada",
+    "descricao": "Chumbador de alumínio multiuso",
+    "formula_quantidade": "CEIL(Largura / 500) + 2 * CEIL(Altura / 500)",
+    "condicao_ativa": {
+     "perfil_contramarco": [
+      "cm200"
+     ]
+    }
+   },
+   {
+    "codigo": "NYL-10002",
+    "status": "validada",
+    "descricao": "Conexão de nylon para contramarco CM",
+    "formula_quantidade": "2",
+    "condicao_ativa": {
+     "perfil_contramarco": [
+      "cm200"
+     ],
+     "montagem_contramarco": [
+      "conector_plastico"
+     ]
+    }
+   },
+   {
+    "codigo": "PAR1037",
+    "status": "validada",
+    "descricao": "Parafuso de fixação",
+    "formula_quantidade": "CEIL(Largura / 500) + 2 * CEIL(Altura / 500)",
+    "condicao_inativa": {
+     "perfil_contramarco": [
+      "cm200"
+     ]
+    }
+   },
+   {
+    "codigo": "BUC755",
+    "status": "validada",
+    "descricao": "Bucha S-8",
+    "formula_quantidade": "CEIL(Largura / 500) + 2 * CEIL(Altura / 500)",
+    "condicao_inativa": {
+     "perfil_contramarco": [
+      "cm200"
+     ]
+    }
+   },
+   {
+    "codigo": "SIL-PU",
+    "status": "validada",
+    "descricao": "Silicone PU",
+    "formula_quantidade": "(Largura * 2 + Altura * 2) / 6000",
+    "condicoes": [
+     {
+      "quando": {
+       "perfil_contramarco": [
+        "cm200"
+       ]
+      },
+      "formula": "((Largura - 24) * 2 + (Altura - 24) * 2) / 6000"
+     }
+    ]
+   }
+  ]
+ },
+ "amostras": {
+  "2000x2200_sem": {
+   "largura": 2000,
+   "altura": 2200,
+   "contramarco": false,
+   "perfis": [
+    {
+     "codigo": "SU121",
+     "pos": "L",
+     "tamanho": 1970,
+     "qtde": 1
+    },
+    {
+     "codigo": "TMC",
+     "pos": "L",
+     "tamanho": 1970,
+     "qtde": 4
+    },
+    {
+     "codigo": "SU123",
+     "pos": "H",
+     "tamanho": 2196,
+     "qtde": 2
+    },
+    {
+     "codigo": "SU008",
+     "pos": "H",
+     "tamanho": 2183,
+     "qtde": 2
+    },
+    {
+     "codigo": "SU053",
+     "pos": "L",
+     "tamanho": 449,
+     "qtde": 4
+    },
+    {
+     "codigo": "SU246",
+     "pos": "L",
+     "tamanho": 449,
+     "qtde": 4
+    },
+    {
+     "codigo": "SU280",
+     "pos": "H",
+     "tamanho": 2166,
+     "qtde": 2
+    },
+    {
+     "codigo": "SU040",
+     "pos": "H",
+     "tamanho": 2166,
+     "qtde": 3
+    },
+    {
+     "codigo": "SU049",
+     "pos": "H",
+     "tamanho": 2166,
+     "qtde": 3
+    },
+    {
+     "codigo": "SU102",
+     "pos": "L",
+     "tamanho": 449,
+     "qtde": 8
+    },
+    {
+     "codigo": "SU102",
+     "pos": "H",
+     "tamanho": 2050,
+     "qtde": 8
+    }
+   ],
+   "acessorios": [
+    {
+     "codigo": "BUC755",
+     "qtde": 14.0
+    },
+    {
+     "codigo": "CON409",
+     "qtde": 2.0
+    },
+    {
+     "codigo": "FIT206",
+     "qtde": 6.498
+    },
+    {
+     "codigo": "FIT212",
+     "qtde": 8.0
+    },
+    {
+     "codigo": "FIT246",
+     "qtde": 8.664
+    },
+    {
+     "codigo": "FRA820",
+     "qtde": 2.0
+    },
+    {
+     "codigo": "GUA171",
+     "qtde": 3.5988
+    },
+    {
+     "codigo": "GUA258",
+     "qtde": 17.328
+    },
+    {
+     "codigo": "GUA259",
+     "qtde": 20.9268
+    },
+    {
+     "codigo": "NYL042",
+     "qtde": 16.0
+    },
+    {
+     "codigo": "NYL332",
+     "qtde": 16.0
+    },
+    {
+     "codigo": "NYL335",
+     "qtde": 3.0
+    },
+    {
+     "codigo": "NYL357",
+     "qtde": 6.0
+    },
+    {
+     "codigo": "NYL414",
+     "qtde": 12.0
+    },
+    {
+     "codigo": "PAR1023",
+     "qtde": 12.0
+    },
+    {
+     "codigo": "PAR1037",
+     "qtde": 14.0
+    },
+    {
+     "codigo": "PAR435",
+     "qtde": 32.0
+    },
+    {
+     "codigo": "RPCS100",
+     "qtde": 8.0
+    },
+    {
+     "codigo": "SIL-PU",
+     "qtde": 1.4
+    }
+   ],
+   "vidro": {
+    "largura": 443,
+    "altura": 2068,
+    "qtde": 4
+   }
+  },
+  "2500x2500_sem": {
+   "largura": 2500,
+   "altura": 2500,
+   "contramarco": false,
+   "perfis": [
+    {
+     "codigo": "SU121",
+     "pos": "L",
+     "tamanho": 2470,
+     "qtde": 1
+    },
+    {
+     "codigo": "TMC",
+     "pos": "L",
+     "tamanho": 2470,
+     "qtde": 4
+    },
+    {
+     "codigo": "SU123",
+     "pos": "H",
+     "tamanho": 2496,
+     "qtde": 2
+    },
+    {
+     "codigo": "SU008",
+     "pos": "H",
+     "tamanho": 2483,
+     "qtde": 2
+    },
+    {
+     "codigo": "SU053",
+     "pos": "L",
+     "tamanho": 574,
+     "qtde": 4
+    },
+    {
+     "codigo": "SU246",
+     "pos": "L",
+     "tamanho": 574,
+     "qtde": 4
+    },
+    {
+     "codigo": "SU280",
+     "pos": "H",
+     "tamanho": 2466,
+     "qtde": 2
+    },
+    {
+     "codigo": "SU040",
+     "pos": "H",
+     "tamanho": 2466,
+     "qtde": 3
+    },
+    {
+     "codigo": "SU049",
+     "pos": "H",
+     "tamanho": 2466,
+     "qtde": 3
+    },
+    {
+     "codigo": "SU102",
+     "pos": "L",
+     "tamanho": 574,
+     "qtde": 8
+    },
+    {
+     "codigo": "SU102",
+     "pos": "H",
+     "tamanho": 2350,
+     "qtde": 8
+    }
+   ],
+   "acessorios": [
+    {
+     "codigo": "BUC755",
+     "qtde": 15.0
+    },
+    {
+     "codigo": "CON409",
+     "qtde": 2.0
+    },
+    {
+     "codigo": "FIT206",
+     "qtde": 7.398
+    },
+    {
+     "codigo": "FIT212",
+     "qtde": 10.0
+    },
+    {
+     "codigo": "FIT246",
+     "qtde": 9.864
+    },
+    {
+     "codigo": "FRA820",
+     "qtde": 2.0
+    },
+    {
+     "codigo": "GUA171",
+     "qtde": 4.5988
+    },
+    {
+     "codigo": "GUA258",
+     "qtde": 19.728
+    },
+    {
+     "codigo": "GUA259",
+     "qtde": 24.3268
+    },
+    {
+     "codigo": "NYL042",
+     "qtde": 16.0
+    },
+    {
+     "codigo": "NYL332",
+     "qtde": 16.0
+    },
+    {
+     "codigo": "NYL335",
+     "qtde": 3.0
+    },
+    {
+     "codigo": "NYL357",
+     "qtde": 6.0
+    },
+    {
+     "codigo": "NYL414",
+     "qtde": 12.0
+    },
+    {
+     "codigo": "PAR1023",
+     "qtde": 12.0
+    },
+    {
+     "codigo": "PAR1037",
+     "qtde": 15.0
+    },
+    {
+     "codigo": "PAR435",
+     "qtde": 32.0
+    },
+    {
+     "codigo": "RPCS100",
+     "qtde": 8.0
+    },
+    {
+     "codigo": "SIL-PU",
+     "qtde": 1.66667
+    }
+   ],
+   "vidro": {
+    "largura": 568,
+    "altura": 2368,
+    "qtde": 4
+   }
+  },
+  "3000x2800_sem": {
+   "largura": 3000,
+   "altura": 2800,
+   "contramarco": false,
+   "perfis": [
+    {
+     "codigo": "SU121",
+     "pos": "L",
+     "tamanho": 2970,
+     "qtde": 1
+    },
+    {
+     "codigo": "TMC",
+     "pos": "L",
+     "tamanho": 2970,
+     "qtde": 4
+    },
+    {
+     "codigo": "SU123",
+     "pos": "H",
+     "tamanho": 2796,
+     "qtde": 2
+    },
+    {
+     "codigo": "SU008",
+     "pos": "H",
+     "tamanho": 2783,
+     "qtde": 2
+    },
+    {
+     "codigo": "SU053",
+     "pos": "L",
+     "tamanho": 699,
+     "qtde": 4
+    },
+    {
+     "codigo": "SU246",
+     "pos": "L",
+     "tamanho": 699,
+     "qtde": 4
+    },
+    {
+     "codigo": "SU280",
+     "pos": "H",
+     "tamanho": 2766,
+     "qtde": 2
+    },
+    {
+     "codigo": "SU040",
+     "pos": "H",
+     "tamanho": 2766,
+     "qtde": 3
+    },
+    {
+     "codigo": "SU049",
+     "pos": "H",
+     "tamanho": 2766,
+     "qtde": 3
+    },
+    {
+     "codigo": "SU102",
+     "pos": "L",
+     "tamanho": 699,
+     "qtde": 8
+    },
+    {
+     "codigo": "SU102",
+     "pos": "H",
+     "tamanho": 2650,
+     "qtde": 8
+    }
+   ],
+   "acessorios": [
+    {
+     "codigo": "BUC755",
+     "qtde": 18.0
+    },
+    {
+     "codigo": "CON409",
+     "qtde": 2.0
+    },
+    {
+     "codigo": "FIT206",
+     "qtde": 8.298
+    },
+    {
+     "codigo": "FIT212",
+     "qtde": 12.0
+    },
+    {
+     "codigo": "FIT246",
+     "qtde": 11.064
+    },
+    {
+     "codigo": "FRA820",
+     "qtde": 2.0
+    },
+    {
+     "codigo": "GUA171",
+     "qtde": 5.5988
+    },
+    {
+     "codigo": "GUA258",
+     "qtde": 22.128
+    },
+    {
+     "codigo": "GUA259",
+     "qtde": 27.7268
+    },
+    {
+     "codigo": "NYL042",
+     "qtde": 16.0
+    },
+    {
+     "codigo": "NYL332",
+     "qtde": 16.0
+    },
+    {
+     "codigo": "NYL335",
+     "qtde": 3.0
+    },
+    {
+     "codigo": "NYL357",
+     "qtde": 6.0
+    },
+    {
+     "codigo": "NYL414",
+     "qtde": 12.0
+    },
+    {
+     "codigo": "PAR1023",
+     "qtde": 14.0
+    },
+    {
+     "codigo": "PAR1037",
+     "qtde": 18.0
+    },
+    {
+     "codigo": "PAR435",
+     "qtde": 32.0
+    },
+    {
+     "codigo": "RPCS100",
+     "qtde": 8.0
+    },
+    {
+     "codigo": "SIL-PU",
+     "qtde": 1.93333
+    }
+   ],
+   "vidro": {
+    "largura": 693,
+    "altura": 2668,
+    "qtde": 4
+   }
+  },
+  "2000x2200_com": {
+   "largura": 2000,
+   "altura": 2200,
+   "contramarco": true,
+   "perfis": [
+    {
+     "codigo": "CM200",
+     "pos": "L",
+     "tamanho": 1952,
+     "qtde": 1
+    },
+    {
+     "codigo": "CM200",
+     "pos": "H",
+     "tamanho": 2176,
+     "qtde": 2
+    },
+    {
+     "codigo": "MP347",
+     "pos": "L",
+     "tamanho": 2020,
+     "qtde": 1
+    },
+    {
+     "codigo": "MP347",
+     "pos": "H",
+     "tamanho": 2210,
+     "qtde": 1
+    },
+    {
+     "codigo": "MP347",
+     "pos": "H",
+     "tamanho": 2210,
+     "qtde": 1
+    },
+    {
+     "codigo": "SU121",
+     "pos": "L",
+     "tamanho": 1946,
+     "qtde": 1
+    },
+    {
+     "codigo": "TMC",
+     "pos": "L",
+     "tamanho": 1946,
+     "qtde": 4
+    },
+    {
+     "codigo": "SU123",
+     "pos": "H",
+     "tamanho": 2184,
+     "qtde": 2
+    },
+    {
+     "codigo": "SU008",
+     "pos": "H",
+     "tamanho": 2171,
+     "qtde": 2
+    },
+    {
+     "codigo": "SU053",
+     "pos": "L",
+     "tamanho": 443,
+     "qtde": 4
+    },
+    {
+     "codigo": "SU246",
+     "pos": "L",
+     "tamanho": 443,
+     "qtde": 4
+    },
+    {
+     "codigo": "SU280",
+     "pos": "H",
+     "tamanho": 2154,
+     "qtde": 2
+    },
+    {
+     "codigo": "SU040",
+     "pos": "H",
+     "tamanho": 2154,
+     "qtde": 3
+    },
+    {
+     "codigo": "SU049",
+     "pos": "H",
+     "tamanho": 2154,
+     "qtde": 3
+    },
+    {
+     "codigo": "SU102",
+     "pos": "L",
+     "tamanho": 443,
+     "qtde": 8
+    },
+    {
+     "codigo": "SU102",
+     "pos": "H",
+     "tamanho": 2038,
+     "qtde": 8
+    }
+   ],
+   "acessorios": [
+    {
+     "codigo": "CHU838",
+     "qtde": 14.0
+    },
+    {
+     "codigo": "CON409",
+     "qtde": 2.0
+    },
+    {
+     "codigo": "FIT206",
+     "qtde": 6.462
+    },
+    {
+     "codigo": "FIT212",
+     "qtde": 7.904
+    },
+    {
+     "codigo": "FIT246",
+     "qtde": 8.616
+    },
+    {
+     "codigo": "FRA820",
+     "qtde": 2.0
+    },
+    {
+     "codigo": "GUA171",
+     "qtde": 3.5508
+    },
+    {
+     "codigo": "GUA258",
+     "qtde": 17.232
+    },
+    {
+     "codigo": "GUA259",
+     "qtde": 20.7828
+    },
+    {
+     "codigo": "NYL-10002",
+     "qtde": 2.0
+    },
+    {
+     "codigo": "NYL042",
+     "qtde": 16.0
+    },
+    {
+     "codigo": "NYL190",
+     "qtde": 14.0
+    },
+    {
+     "codigo": "NYL332",
+     "qtde": 16.0
+    },
+    {
+     "codigo": "NYL335",
+     "qtde": 3.0
+    },
+    {
+     "codigo": "NYL357",
+     "qtde": 6.0
+    },
+    {
+     "codigo": "NYL414",
+     "qtde": 12.0
+    },
+    {
+     "codigo": "PAR1023",
+     "qtde": 12.0
+    },
+    {
+     "codigo": "PAR1025",
+     "qtde": 14.0
+    },
+    {
+     "codigo": "PAR435",
+     "qtde": 32.0
+    },
+    {
+     "codigo": "RPCS100",
+     "qtde": 8.0
+    },
+    {
+     "codigo": "SIL-PU",
+     "qtde": 1.384
+    }
+   ],
+   "vidro": {
+    "largura": 437,
+    "altura": 2056,
+    "qtde": 4
+   }
+  },
+  "2500x2500_com": {
+   "largura": 2500,
+   "altura": 2500,
+   "contramarco": true,
+   "perfis": [
+    {
+     "codigo": "CM200",
+     "pos": "L",
+     "tamanho": 2452,
+     "qtde": 1
+    },
+    {
+     "codigo": "CM200",
+     "pos": "H",
+     "tamanho": 2476,
+     "qtde": 2
+    },
+    {
+     "codigo": "MP347",
+     "pos": "L",
+     "tamanho": 2520,
+     "qtde": 1
+    },
+    {
+     "codigo": "MP347",
+     "pos": "H",
+     "tamanho": 2510,
+     "qtde": 1
+    },
+    {
+     "codigo": "MP347",
+     "pos": "H",
+     "tamanho": 2510,
+     "qtde": 1
+    },
+    {
+     "codigo": "SU121",
+     "pos": "L",
+     "tamanho": 2446,
+     "qtde": 1
+    },
+    {
+     "codigo": "TMC",
+     "pos": "L",
+     "tamanho": 2446,
+     "qtde": 4
+    },
+    {
+     "codigo": "SU123",
+     "pos": "H",
+     "tamanho": 2484,
+     "qtde": 2
+    },
+    {
+     "codigo": "SU008",
+     "pos": "H",
+     "tamanho": 2471,
+     "qtde": 2
+    },
+    {
+     "codigo": "SU053",
+     "pos": "L",
+     "tamanho": 568,
+     "qtde": 4
+    },
+    {
+     "codigo": "SU246",
+     "pos": "L",
+     "tamanho": 568,
+     "qtde": 4
+    },
+    {
+     "codigo": "SU280",
+     "pos": "H",
+     "tamanho": 2454,
+     "qtde": 2
+    },
+    {
+     "codigo": "SU040",
+     "pos": "H",
+     "tamanho": 2454,
+     "qtde": 3
+    },
+    {
+     "codigo": "SU049",
+     "pos": "H",
+     "tamanho": 2454,
+     "qtde": 3
+    },
+    {
+     "codigo": "SU102",
+     "pos": "L",
+     "tamanho": 568,
+     "qtde": 8
+    },
+    {
+     "codigo": "SU102",
+     "pos": "H",
+     "tamanho": 2338,
+     "qtde": 8
+    }
+   ],
+   "acessorios": [
+    {
+     "codigo": "CHU838",
+     "qtde": 15.0
+    },
+    {
+     "codigo": "CON409",
+     "qtde": 2.0
+    },
+    {
+     "codigo": "FIT206",
+     "qtde": 7.362
+    },
+    {
+     "codigo": "FIT212",
+     "qtde": 9.904
+    },
+    {
+     "codigo": "FIT246",
+     "qtde": 9.816
+    },
+    {
+     "codigo": "FRA820",
+     "qtde": 2.0
+    },
+    {
+     "codigo": "GUA171",
+     "qtde": 4.5508
+    },
+    {
+     "codigo": "GUA258",
+     "qtde": 19.632
+    },
+    {
+     "codigo": "GUA259",
+     "qtde": 24.1828
+    },
+    {
+     "codigo": "NYL-10002",
+     "qtde": 2.0
+    },
+    {
+     "codigo": "NYL042",
+     "qtde": 16.0
+    },
+    {
+     "codigo": "NYL190",
+     "qtde": 15.0
+    },
+    {
+     "codigo": "NYL332",
+     "qtde": 16.0
+    },
+    {
+     "codigo": "NYL335",
+     "qtde": 3.0
+    },
+    {
+     "codigo": "NYL357",
+     "qtde": 6.0
+    },
+    {
+     "codigo": "NYL414",
+     "qtde": 12.0
+    },
+    {
+     "codigo": "PAR1023",
+     "qtde": 12.0
+    },
+    {
+     "codigo": "PAR1025",
+     "qtde": 15.0
+    },
+    {
+     "codigo": "PAR435",
+     "qtde": 32.0
+    },
+    {
+     "codigo": "RPCS100",
+     "qtde": 8.0
+    },
+    {
+     "codigo": "SIL-PU",
+     "qtde": 1.65067
+    }
+   ],
+   "vidro": {
+    "largura": 562,
+    "altura": 2356,
+    "qtde": 4
+   }
+  },
+  "3000x2800_com": {
+   "largura": 3000,
+   "altura": 2800,
+   "contramarco": true,
+   "perfis": [
+    {
+     "codigo": "CM200",
+     "pos": "L",
+     "tamanho": 2952,
+     "qtde": 1
+    },
+    {
+     "codigo": "CM200",
+     "pos": "H",
+     "tamanho": 2776,
+     "qtde": 2
+    },
+    {
+     "codigo": "MP347",
+     "pos": "L",
+     "tamanho": 3020,
+     "qtde": 1
+    },
+    {
+     "codigo": "MP347",
+     "pos": "H",
+     "tamanho": 2810,
+     "qtde": 1
+    },
+    {
+     "codigo": "MP347",
+     "pos": "H",
+     "tamanho": 2810,
+     "qtde": 1
+    },
+    {
+     "codigo": "SU121",
+     "pos": "L",
+     "tamanho": 2946,
+     "qtde": 1
+    },
+    {
+     "codigo": "TMC",
+     "pos": "L",
+     "tamanho": 2946,
+     "qtde": 4
+    },
+    {
+     "codigo": "SU123",
+     "pos": "H",
+     "tamanho": 2784,
+     "qtde": 2
+    },
+    {
+     "codigo": "SU008",
+     "pos": "H",
+     "tamanho": 2771,
+     "qtde": 2
+    },
+    {
+     "codigo": "SU053",
+     "pos": "L",
+     "tamanho": 693,
+     "qtde": 4
+    },
+    {
+     "codigo": "SU246",
+     "pos": "L",
+     "tamanho": 693,
+     "qtde": 4
+    },
+    {
+     "codigo": "SU280",
+     "pos": "H",
+     "tamanho": 2754,
+     "qtde": 2
+    },
+    {
+     "codigo": "SU040",
+     "pos": "H",
+     "tamanho": 2754,
+     "qtde": 3
+    },
+    {
+     "codigo": "SU049",
+     "pos": "H",
+     "tamanho": 2754,
+     "qtde": 3
+    },
+    {
+     "codigo": "SU102",
+     "pos": "L",
+     "tamanho": 693,
+     "qtde": 8
+    },
+    {
+     "codigo": "SU102",
+     "pos": "H",
+     "tamanho": 2638,
+     "qtde": 8
+    }
+   ],
+   "acessorios": [
+    {
+     "codigo": "CHU838",
+     "qtde": 18.0
+    },
+    {
+     "codigo": "CON409",
+     "qtde": 2.0
+    },
+    {
+     "codigo": "FIT206",
+     "qtde": 8.262
+    },
+    {
+     "codigo": "FIT212",
+     "qtde": 11.904
+    },
+    {
+     "codigo": "FIT246",
+     "qtde": 11.016
+    },
+    {
+     "codigo": "FRA820",
+     "qtde": 2.0
+    },
+    {
+     "codigo": "GUA171",
+     "qtde": 5.5508
+    },
+    {
+     "codigo": "GUA258",
+     "qtde": 22.032
+    },
+    {
+     "codigo": "GUA259",
+     "qtde": 27.5828
+    },
+    {
+     "codigo": "NYL-10002",
+     "qtde": 2.0
+    },
+    {
+     "codigo": "NYL042",
+     "qtde": 16.0
+    },
+    {
+     "codigo": "NYL190",
+     "qtde": 18.0
+    },
+    {
+     "codigo": "NYL332",
+     "qtde": 16.0
+    },
+    {
+     "codigo": "NYL335",
+     "qtde": 3.0
+    },
+    {
+     "codigo": "NYL357",
+     "qtde": 6.0
+    },
+    {
+     "codigo": "NYL414",
+     "qtde": 12.0
+    },
+    {
+     "codigo": "PAR1023",
+     "qtde": 14.0
+    },
+    {
+     "codigo": "PAR1025",
+     "qtde": 18.0
+    },
+    {
+     "codigo": "PAR435",
+     "qtde": 32.0
+    },
+    {
+     "codigo": "RPCS100",
+     "qtde": 8.0
+    },
+    {
+     "codigo": "SIL-PU",
+     "qtde": 1.91733
+    }
+   ],
+   "vidro": {
+    "largura": 687,
+    "altura": 2656,
+    "qtde": 4
+   }
+  }
+ }
+}

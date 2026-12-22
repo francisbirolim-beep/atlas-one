@@ -11,8 +11,9 @@ import {
 } from '@/lib/assistenteObra'
 import type { ResultadoRelatorio } from '@/lib/relatoriosFinanceiro'
 import { avaliarFluxoVenda } from '@/lib/vendaFluxoResumo'
-import { codigosCitados, perguntaSemCodigos, mesmoCodigo } from '@/lib/assistenteObra'
+import { codigosCitados, perguntaSemCodigos, mesmoCodigo, type IntencaoAssistente } from '@/lib/assistenteObra'
 import { responderLivreCliente360 } from '@/lib/assistenteObraIA'
+import { registrarMensagemAssistente, historicoDoUsuario } from '@/lib/assistenteHistorico'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -23,6 +24,15 @@ type Resposta = { texto: string; linhas?: string[]; relatorio?: ResultadoRelator
 const json = (r: Resposta | Record<string, unknown>, status = 200) => NextResponse.json(r, { status, headers: { 'Cache-Control': 'private, no-store' } })
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const semPermissao = (o: string): Resposta => ({ texto: `Seu usuário não tem acesso a ${o} neste Cliente 360.` })
+// Grupo de perguntas que o Master libera por usuário (Permissões do Cliente 360).
+const GRUPO_INTENCAO: Partial<Record<IntencaoAssistente, RecursoCliente360>> = {
+  em_aberto: 'assistente_financeiro', ultimo_pagamento: 'assistente_financeiro', pagamentos: 'assistente_financeiro', recibo: 'assistente_financeiro',
+  primeiro_orcamento: 'assistente_obra', orcamentos: 'assistente_obra', etapa_obra: 'assistente_obra', prazo_entrega: 'assistente_obra', vidros: 'assistente_obra',
+  tipologias: 'assistente_tecnico', kg_perfil: 'assistente_tecnico', lista_compra: 'assistente_tecnico', acessorios: 'assistente_tecnico', perfis: 'assistente_tecnico', lista_corte: 'assistente_tecnico', plano_corte: 'assistente_tecnico', sobras: 'assistente_tecnico',
+  cmv: 'assistente_custos',
+}
+const ROTULO_GRUPO: Record<string, string> = { assistente_financeiro: 'perguntas de financeiro', assistente_obra: 'perguntas de orçamento e andamento da obra', assistente_tecnico: 'perguntas técnicas da obra', assistente_custos: 'perguntas de custo e CMV' }
+const intencaoLiberada = (pode: (r: RecursoCliente360) => boolean, i: IntencaoAssistente | null) => { const g = i ? GRUPO_INTENCAO[i] : undefined; return !g || pode(g) }
 
 type Orc = { id: string; numero: number | null; created_at: string; valor_estimado: number | null; status: string | null; obra_nome: string | null; revisao_atual: boolean | null; wvetro_numero: string | null; tem_itens: string | null }
 const numeroWvetro = (o: Orc) => String(o?.wvetro_numero || '').trim()
@@ -39,6 +49,7 @@ async function contexto(req: NextRequest, clienteId: string) {
   if (error) throw error
   if (!cliente) return { erro: json({ error: 'Cliente não encontrado.' }, 404) }
   if (!pode('visao') && !pode('orcamentos') && !pode('vendas') && !pode('financeiro')) return { erro: json({ error: 'Cliente 360 não liberado.' }, 403) }
+  if (!pode('assistente')) return { erro: json({ error: 'O assistente não está liberado para o seu usuário. Peça ao Master.' }, 403) }
   return { usuario, pode, cliente }
 }
 
@@ -54,12 +65,15 @@ async function listarOrcamentos(empresaId: string, clienteId: string) {
 export async function GET(req: NextRequest, { params }: { params: { id: string } }) {
   try {
     const c = await contexto(req, params.id)
+    // ?check=1: a tela só pergunta se o botão pode aparecer para este usuário.
+    if (req.nextUrl.searchParams.get('check') === '1') return json({ liberado: !c.erro })
     if (c.erro) return c.erro
     const orcamentos = c.pode('orcamentos') || c.pode('vendas') ? await listarOrcamentos(c.usuario.empresa_id, c.cliente.id) : []
     const { data: vendas } = orcamentos.length ? await supabaseAdmin.from('vendas_obras').select('orcamento_id').eq('empresa_id', c.usuario.empresa_id).eq('cliente_id', c.cliente.id).is('excluida_em', null) : { data: [] as any[] }
     const vendidos = new Set((vendas || []).map((v: any) => v.orcamento_id))
     const lista = orcamentos.filter(o => o.revisao_atual !== false).reverse().map(o => ({ id: o.id, rotulo: rotuloOrc(o) + (vendidos.has(o.id) ? ' · vendido' : ''), temWvetro: temPayload(o), vendido: vendidos.has(o.id) }))
-    return json({ ok: true, cliente: c.cliente.nome, orcamentos: lista, sugestoes: SUGESTOES_ASSISTENTE })
+    const historico = await historicoDoUsuario(c.usuario.empresa_id, c.usuario.id, c.cliente.id)
+    return json({ ok: true, cliente: c.cliente.nome, orcamentos: lista, sugestoes: SUGESTOES_ASSISTENTE.filter(s => intencaoLiberada(c.pode, detectarIntencao(s.pergunta))), historico })
   } catch (e) {
     console.error('Assistente Cliente 360 (GET)', e)
     return json({ error: 'Não foi possível abrir o assistente.' }, 500)
@@ -75,6 +89,11 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
     const pergunta = String(body?.pergunta || '').slice(0, 500)
     const orcamentoEscolhido = uuid.test(String(body?.orcamentoId || '')) ? String(body.orcamentoId) : ''
     const intencao = detectarIntencao(pergunta)
+    // Toda resposta desta pergunta fica no histórico do usuário (o Master vê todas).
+    const json = async (r: Resposta | Record<string, unknown>, status = 200) => {
+      if (status === 200 && pergunta.trim()) await registrarMensagemAssistente({ empresaId: usuario.empresa_id, usuarioId: usuario.id, usuarioNome: usuario.nome || null, clienteId: cliente.id, clienteNome: cliente.nome, orcamentoId: orcamentoEscolhido || null, pergunta, intencao, resposta: r })
+      return NextResponse.json(r, { status, headers: { 'Cache-Control': 'private, no-store' } })
+    }
     const primeiroNome = String(usuario.nome || '').trim().split(/\s+/)[0]
 
     if (!intencao && pergunta.trim().length >= 4) {
@@ -82,9 +101,11 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
       if (livre) return json(livre)
     }
 
+    if (intencao && !intencaoLiberada(pode, intencao)) return json({ texto: `Seu usuário não está liberado para ${ROTULO_GRUPO[GRUPO_INTENCAO[intencao] as string] || 'essa pergunta'} no assistente. Peça ao Master.` })
+    const sugestoesLiberadas = SUGESTOES_ASSISTENTE.filter(s => intencaoLiberada(pode, detectarIntencao(s.pergunta)))
     if (!intencao || intencao === 'ajuda' || intencao === 'saudacao') {
       const inicio = intencao === 'saudacao' ? `Olá${primeiroNome ? ', ' + primeiroNome : ''}! ` : intencao ? '' : 'Ainda não sei responder essa pergunta sozinho. '
-      return json({ texto: inicio + `Sou o assistente do cliente ${cliente.nome}. Respondo na hora, com os dados do Atlas, perguntas como estas:`, sugestoes: SUGESTOES_ASSISTENTE.map(s => s.pergunta) })
+      return json({ texto: inicio + `Sou o assistente do cliente ${cliente.nome}. Respondo na hora, com os dados do Atlas, perguntas como estas:`, sugestoes: sugestoesLiberadas.map(s => s.pergunta) })
     }
 
     // ---------------- Financeiro ----------------

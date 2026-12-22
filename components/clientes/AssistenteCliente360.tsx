@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
-import { Bot, FileDown, FileSpreadsheet, Mic, Send, X } from 'lucide-react'
+import { Bot, FileDown, FileSpreadsheet, Mic, Minus, Send } from 'lucide-react'
 import { tokenAtual } from '@/lib/auth'
 import type { ResultadoRelatorio } from '@/lib/relatoriosFinanceiro'
 
@@ -10,7 +10,8 @@ import type { ResultadoRelatorio } from '@/lib/relatoriosFinanceiro'
 // Voz: usa o reconhecimento de fala do próprio navegador (grátis). Onde não existir, o microfone não aparece.
 type Sugestao = { rotulo: string; pergunta: string }
 type Resposta = { texto: string; linhas?: string[]; relatorio?: ResultadoRelatorio; links?: { rotulo: string; href: string }[]; orcamento?: { id: string; rotulo: string } | null; sugestoes?: string[] }
-type Mensagem = { de: 'voce' | 'atlas'; texto: string; resposta?: Resposta }
+type Mensagem = { de: 'voce' | 'atlas'; texto: string; resposta?: Resposta; antiga?: boolean }
+type Historico = { pergunta: string; resposta: { texto: string; linhas?: string[]; links?: { rotulo: string; href: string }[]; relatorio_titulo?: string | null }; em: string }
 type OrcOpcao = { id: string; rotulo: string; temWvetro: boolean; vendido: boolean }
 
 export default function AssistenteCliente360({ clienteId }: { clienteId: string }) {
@@ -24,11 +25,26 @@ export default function AssistenteCliente360({ clienteId }: { clienteId: string 
   const [ouvindo, setOuvindo] = useState(false)
   const [vozDisponivel, setVozDisponivel] = useState(false)
   const [erroCarga, setErroCarga] = useState('')
+  // Só o Master vê por padrão; os outros usuários só veem se o Master liberar (Permissões do Cliente 360).
+  const [liberado, setLiberado] = useState(false)
   const fimRef = useRef<HTMLDivElement>(null)
   const reconhecRef = useRef<any>(null)
 
   useEffect(() => { setVozDisponivel(typeof window !== 'undefined' && Boolean((window as any).SpeechRecognition || (window as any).webkitSpeechRecognition)) }, [])
-  useEffect(() => { setMensagens([]); setOrcamentoId(''); setOrcamentos([]) }, [clienteId])
+  useEffect(() => { setMensagens([]); setOrcamentoId(''); setOrcamentos([]); setSugestoes([]) }, [clienteId])
+  useEffect(() => {
+    let vivo = true
+    setLiberado(false)
+    ;(async () => {
+      try {
+        const t = await tokenAtual(); if (!t) return
+        const r = await fetch(`/api/clientes/${encodeURIComponent(clienteId)}/assistente?check=1`, { headers: { Authorization: `Bearer ${t}` }, cache: 'no-store' })
+        const j = await r.json().catch(() => ({}))
+        if (vivo) setLiberado(Boolean(r.ok && j?.liberado))
+      } catch { if (vivo) setLiberado(false) }
+    })()
+    return () => { vivo = false }
+  }, [clienteId])
   useEffect(() => { fimRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' }) }, [mensagens, enviando])
 
   useEffect(() => {
@@ -39,7 +55,13 @@ export default function AssistenteCliente360({ clienteId }: { clienteId: string 
         const r = await fetch(`/api/clientes/${encodeURIComponent(clienteId)}/assistente`, { headers: { Authorization: `Bearer ${t}` }, cache: 'no-store' })
         const j = await r.json(); if (!r.ok) throw new Error(j.error || 'Não foi possível abrir o assistente.')
         setOrcamentos(j.orcamentos || []); setSugestoes(j.sugestoes || [])
-        setMensagens(m => m.length ? m : [{ de: 'atlas', texto: `Olá! Sou o assistente de ${j.cliente || 'este cliente'}. Pergunte escrevendo ou falando, ou toque numa das perguntas prontas.` }])
+        // Retoma a última conversa deste usuário com este cliente (guardada no Atlas).
+        const anteriores: Mensagem[] = ((j.historico || []) as Historico[]).flatMap(h => [
+          { de: 'voce' as const, texto: h.pergunta, antiga: true },
+          { de: 'atlas' as const, texto: h.resposta?.texto || '', antiga: true, resposta: { texto: h.resposta?.texto || '', linhas: h.resposta?.linhas, links: h.resposta?.links } },
+        ])
+        const boasVindas: Mensagem = { de: 'atlas', texto: anteriores.length ? 'Conversa anterior acima. Pode continuar perguntando.' : `Olá! Sou o assistente de ${j.cliente || 'este cliente'}. Pergunte escrevendo ou falando, ou toque numa das perguntas prontas.` }
+        setMensagens(m => m.length ? m : [...anteriores, boasVindas])
       } catch (e: any) { setErroCarga(e?.message || 'Não foi possível abrir o assistente.') }
     })()
   }, [aberto, clienteId])
@@ -80,6 +102,8 @@ export default function AssistenteCliente360({ clienteId }: { clienteId: string 
     baixarArquivo(blob, nomeArquivo(rel.titulo, tipo))
   }
 
+  if (!liberado) return null
+
   return (
     <>
       {!aberto && (
@@ -92,8 +116,8 @@ export default function AssistenteCliente360({ clienteId }: { clienteId: string 
         <div className="fixed inset-0 z-[90] flex justify-end bg-black/30 md:bg-transparent md:inset-auto md:bottom-4 md:right-4 md:top-auto" role="dialog" aria-label="Assistente do cliente">
           <div className="flex h-full w-full flex-col bg-white shadow-2xl md:h-[min(640px,85vh)] md:w-[420px] md:rounded-2xl md:border md:border-slate-200">
             <div className="flex items-center justify-between gap-2 border-b px-4 py-3">
-              <div className="flex items-center gap-2"><Bot size={18} className="text-brand-navy" /><div><p className="text-sm font-semibold text-slate-800">Assistente do cliente</p><p className="text-[11px] text-slate-500">Dados do Atlas, sem custo de IA</p></div></div>
-              <button type="button" onClick={() => setAberto(false)} aria-label="Fechar" className="rounded-lg p-2 text-slate-500 hover:bg-slate-100"><X size={18} /></button>
+              <div className="flex items-center gap-2"><Bot size={18} className="text-brand-navy" /><div><p className="text-sm font-semibold text-slate-800">Assistente do cliente</p><p className="text-[11px] text-slate-500">Dados do Atlas · sua conversa fica guardada</p></div></div>
+              <button type="button" onClick={() => setAberto(false)} aria-label="Minimizar" title="Minimizar (a conversa continua guardada)" className="rounded-lg p-2 text-slate-500 hover:bg-slate-100"><Minus size={18} /></button>
             </div>
             {orcamentos.length > 0 && (
               <div className="border-b px-4 py-2">
@@ -109,7 +133,7 @@ export default function AssistenteCliente360({ clienteId }: { clienteId: string 
               {erroCarga && <p className="text-xs text-red-600">{erroCarga}</p>}
               {mensagens.map((m, k) => (
                 <div key={k} className={m.de === 'voce' ? 'flex justify-end' : 'flex justify-start'}>
-                  <div className={`max-w-[88%] rounded-2xl px-3 py-2 text-sm ${m.de === 'voce' ? 'bg-brand-navy text-white' : 'bg-slate-100 text-slate-800'}`}>
+                  <div className={`max-w-[88%] rounded-2xl px-3 py-2 text-sm ${m.de === 'voce' ? 'bg-brand-navy text-white' : 'bg-slate-100 text-slate-800'}${m.antiga ? ' opacity-75' : ''}`}>
                     <p className="whitespace-pre-wrap">{m.texto}</p>
                     {m.resposta?.orcamento && <p className="mt-1 text-[10px] text-slate-500">{m.resposta.orcamento.rotulo}</p>}
                     {!!m.resposta?.linhas?.length && <ul className="mt-2 space-y-0.5 text-xs">{m.resposta.linhas.map((l, i) => <li key={i}>• {l}</li>)}</ul>}

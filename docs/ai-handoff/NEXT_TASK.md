@@ -24,6 +24,22 @@
 2. Decisão do Francis: claraboia CLR-VD-01 tem altura de ventilação escolhida (espaçador de 10, 100 ou 500 mm, com 2, 4 ou 16 venezianas). Virar pergunta no orçamento. Feito no Simular (20/12); falta no orçamento.
 3. Ripado RIP-REVP-01: confirmar quando a ripa DP-074 entra cortada na altura e quando entra em barra de 6 m.
 4. Próximas com mais peças erradas: *SUCB-PC2-01-EF, *SUCB-JC2-01-EF, *SUCB-PC3-01EF, *SUCB-PC4-02-EF, *SUCB-JC3-03-EF e *SUCB-PC3-04-EF.
+## 2026-12-22 — PC4 Suprema: publicar regras, perguntas e vidros por linha quando o Francis liberar
+
+Pronto na branch `feat/pc4-regras-vidros-linha` (PR aberto, sem merge). NÃO publicar até o Francis avisar que terminou os testes do perfil largo.
+
+1. Publicação: backup em `backup.engenharia_tipologia_variaveis_pc4regras_20261222` e `backup.engenharia_tipologia_formulas_corte_pc4regras_20261222` (e variáveis/opções), aplicar a migration 20261222000000 com o mesmo texto e registrar em supabase_migrations, merge, deploy, anotar o deployment anterior para rollback.
+2. Testar CM060 no W.Vetro para validar o contramarco CM060 (hoje aparece como "ainda não validado"); CM174 não aparece na PC4.
+3. Novas medidas que ele mandar: incluir em `scripts/fixtures/pc4-suprema-largo-wvetro-20261221.json`.
+4. Depois de publicar: Francis testar em Engenharia › Perguntas por tipologia e Vidros por linha, e no orçamento sob medida (contramarco geral, vidro da Suprema, Maxim-Ar).
+
+## 2026-12-21 — Limite de IA na tela e venda balcão no fluxo de caixa
+
+Feito em 21/12: o Master muda o limite mensal da pergunta livre com IA em Configurações › IA por setor (mostra quantas já foram usadas no mês; 0 desliga). Fluxo de caixa: venda balcão paga na hora (dinheiro, pix, cartão, outros) agora entra como realizado no dia da venda; boleto e a prazo continuam pela conta a receber. Filtro "Origem da venda" (Obra / orçamento, Balcão, Outras entradas) e a origem aparece embaixo de cada entrada.
+
+1. Francis conferir o fluxo de agosto: as 4 vendas balcão (nº 5 a 8, R$ 1.240 em pix, 26/08) parecem teste; se forem, cancelar no balcão para saírem do fluxo.
+2. Venda avulsa direto no Cliente 360 (ainda falta) — quando existir, marcar a origem "Cliente 360".
+3. Continuam pendentes do dia 20: teste como Master, onde lançar o prazo de entrega, revisar e publicar os processos do Academy com o Francis.
 
 ## 2026-12-20 — Assistente e IA por setor: próximos passos
 
@@ -788,3 +804,13 @@ Causa confirmada no banco: compras_necessidades revoga SELECT de authenticated (
 ## 2026-10-16 — Conferência W.Vetro por esquadria — candidata a prévia
 
 Branch feat/wvetro-validacao-por-item-20261016. Cada esquadria importada no Kanban tem Está certo, Corrigir e ensinar, status próprio e consulta de correções anteriores por modelo + linha. Ambiente, tipo, medidas, quantidade e demais campos conferidos usam diferenças por campo; descrição livre é aceita quando não há tipologia cadastrada. Correções de um item preservam rascunhos dos demais, fotos, anexos, valores e payload bruto. Snapshot invalida conferência após mudança; comparação CAS impede sobrescrever edição concorrente. Autorização usa permissão de edição de orçamento + domínio IA e escopo próprio; feedback filtrado por empresa e usuário quando próprio. Importação forçada com payload idêntico preserva IDs e correções por item. Materialização técnica existente somente após todos conferidos; receitas antigas não são homologadas por troca de nome. Sem migration. Prévia separada para homologação; não publicar em produção sem aprovação desta alteração.
+## Pendente (21/12/2026) — Clone W.Vetro: variáveis
+- Ler as ~70 gravações do observador que estão só na nuvem (Francis vai marcar "Sempre manter neste dispositivo" na pasta FABRICA DE SISTEMAS).
+- Completar as opções das variáveis novas (lado da fechadura, visão, tipo de marco etc.) abrindo as listas no W.Vetro com o observador ligado.
+- Decidir em quais tipologias do Atlas entram os painéis fixos de canto e de junta seca, e se as perguntas da porta de correr 04 folhas devem ir para as outras portas de correr Suprema.
+- Ligar as respostas às peças (variantes de componentes) para mudar lista de corte e acessórios.
+
+## Pendente (21/12/2026) — PC4 Suprema
+- Validar no W.Vetro a mão-amiga larga (o PDF do teste não mudou) e as outras opções de reforço; CM060/CM174.
+- Decidir se a regra de contramarco do módulo de contramarco (L-50/H-25) deve seguir o W.Vetro (L-48/H-24) para porta.
+- Levar o mesmo modelo (contramarco por desconto, arredondamento por peça) para as outras portas de correr Suprema.

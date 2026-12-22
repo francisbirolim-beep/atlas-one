@@ -6,7 +6,7 @@ export default function Cliente360PermissoesEditor({valor,onChange}:{valor?:Matr
     <h3 className="text-sm font-bold text-slate-900">Cliente 360 — abas e ações</h3>
     <p className="mt-1 text-xs text-slate-500">Defina o que este usuário pode abrir e executar. As autorizações do setor continuam sendo necessárias.</p>
     <div className="my-3 flex flex-wrap gap-2">
-      {([['edicao','Liberar tudo'],['consulta','Somente leitura'],['oculto','Bloquear tudo']] as const).map(([nivel,label])=><button type="button" key={nivel} onClick={()=>onChange(matrizCompletaCliente360(nivel))} className="rounded-lg border px-3 py-1.5 text-xs">{label}</button>)}
+      {([['edicao','Liberar tudo'],['consulta','Somente leitura'],['oculto','Bloquear tudo']] as const).map(([nivel,label])=><button type="button" key={nivel} onClick={()=>onChange(matrizCompletaCliente360(nivel,valor))} className="rounded-lg border px-3 py-1.5 text-xs">{label}</button>)}
       <button type="button" onClick={()=>onChange(undefined)} className="rounded-lg border px-3 py-1.5 text-xs">Herdar regras atuais</button>
     </div>
     <div className="grid gap-2 sm:grid-cols-2">

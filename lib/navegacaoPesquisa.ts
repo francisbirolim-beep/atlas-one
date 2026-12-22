@@ -65,7 +65,7 @@ export const ATALHOS_PESQUISA_ATLAS: AtalhoPesquisaAtlas[] = [
   { href:'/atlas-ia/especialistas', label:'Especialistas da IA', grupo:'Inteligência Artificial', descricao:'Especialistas e agentes do Atlas', palavras:'ia especialista especialistas agente agentes setor' },
   { href:'/atlas-ia/pessoas', label:'Pessoas na IA', grupo:'Inteligência Artificial', descricao:'Configurações de pessoas e IA', palavras:'ia pessoas usuario usuários equipe colaborador' },
   { href:'/administracao/ia', label:'Controle Master · Atlas IA', grupo:'Administração', descricao:'Permissões, auditoria e uso da IA', palavras:'ia master administracao administração auditoria permissao permissão uso usuario', masterOnly:true },
-  { href:'/configuracoes/ia-setores', label:'IA por setor', grupo:'Administração', descricao:'Configurar IA para cada setor', palavras:'ia setor setores configuracao configuração especialista agente', masterOnly:true },
+  { href:'/configuracoes/ia-setores', label:'IA por setor', grupo:'Administração', descricao:'Configurar IA para cada setor', palavras:'ia setor setores configuracao configuração especialista agente limite mensal perguntas livres', masterOnly:true },
 
   { href:'/configuracoes/automacoes-fluxo', label:'Automações de fluxo', grupo:'Configurações', descricao:'Regras automáticas, avisos e responsáveis', palavras:'automacao automação fluxo aviso tarefa notificar responsavel configuração', masterOnly:true },
   { href:'/configuracoes/notificacoes', label:'Notificações', grupo:'Configurações', descricao:'Configurar notificações do Atlas', palavras:'notificacao notificação aviso alerta push configuração', masterOnly:true },
