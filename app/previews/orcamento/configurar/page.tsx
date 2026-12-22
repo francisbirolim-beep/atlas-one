@@ -15,12 +15,12 @@ import FotoTipologiaPreview from '@/components/previews/FotoTipologiaPreview'
 import IdentificacaoOrcamentoPreview, { identificacaoVazia, type IdentificacaoOrcamento } from '@/components/previews/IdentificacaoOrcamentoPreview'
 import CondicoesPagamentoOrcamentoPreview from '@/components/previews/CondicoesPagamentoOrcamentoPreview'
 import { resumoPagamentoOrcamento, type DestinoSaldoOrcamento } from '@/lib/previews/pagamentoOrcamento'
-import VariaveisTipologiaPreview, { type CatalogoEngenharia } from '@/components/previews/VariaveisTipologiaPreview'
+import VariaveisTipologiaPreview, { avaliarSelecoesTipologia, type CatalogoEngenharia } from '@/components/previews/VariaveisTipologiaPreview'
 import OrcamentoDocumentoPreview, { type OrcamentoDocumento, type ProdutoDocumento, type TipologiaDocumento } from '@/components/previews/OrcamentoDocumentoPreview'
 import { type DadosPrecosAluminio, type SimulacaoPrecoAluminio, lerSimulacaoPreco, precoCorEfetivo } from '@/lib/previews/precificacaoAluminio'
 
 type TipologiaCatalogo=Tipologia & {foto_url?:string|null;linhaIds:string[]}
-type Vidro={id:string;descricao:string;produtoAtlasId:string|null;referenciaNaoPrecificada:boolean}
+type Vidro={id:string;descricao:string;produtoAtlasId:string|null;referenciaNaoPrecificada:boolean;permitido?:boolean;padrao?:boolean;ordemPermitido?:number|null}
 type Produto={id:string;codigo:string;nome:string;descricao:string;unidade:string;categoria:string;linha:string|null;fotoUrl:string|null;fotoCandidataUrl?:string|null;preco:number|null;precoPromocional:number|null}
 type Item={produto:Produto;quantidade:number;precoUnitario:number|null}
 type Medida={id:string;tipologia:TipologiaCatalogo;largura:number;altura:number;cor:string;corId:string;linha:string;vidro:string;vidroId:string;contramarco:string;quantidade:number;variaveis:{nome:string;valor:string}[];pendentes:number}
@@ -54,6 +54,11 @@ export default function ConfiguradorOrcamentoSobMedida(){
   const [tipologiaId,setTipologiaId]=useState('')
   const [vidroId,setVidroId]=useState('')
   const [contramarco,setContramarco]=useState('')
+  // Contramarco geral da obra: vale para todas as tipologias, mas cada uma pode ser trocada.
+  const [contramarcoGeral,setContramarcoGeral]=useState('')
+  const [vidrosRestritos,setVidrosRestritos]=useState(false)
+  const [podeLiberarVidro,setPodeLiberarVidro]=useState(false)
+  const [mostrarTodosVidros,setMostrarTodosVidros]=useState(false)
   const [catalogo,setCatalogo]=useState<CatalogoEngenharia|null>(null)
   const [variaveisCarregando,setVariaveisCarregando]=useState(false)
   const [erroVariaveis,setErroVariaveis]=useState('')
@@ -131,14 +136,26 @@ export default function ConfiguradorOrcamentoSobMedida(){
     void (async()=>{
       try{
         const token=await tokenAtual();if(!token)return
-        const r=await fetch('/api/previews/engenharia?tipo=vidros',{headers:{Authorization:'Bearer '+token},signal:ctrl.signal,cache:'no-store'})
+        // A lista vem filtrada pela linha (e tipologia) escolhida: vidros permitidos por linha.
+        const params=new URLSearchParams({tipo:'vidros'})
+        if(filtroLinhaTipologia)params.set('linhaId',filtroLinhaTipologia)
+        if(tipologiaId)params.set('tipologiaId',tipologiaId)
+        const r=await fetch('/api/previews/engenharia?'+params.toString(),{headers:{Authorization:'Bearer '+token},signal:ctrl.signal,cache:'no-store'})
         const data=await r.json()
         if(!r.ok)throw Error(data.error||'Vidros indisponíveis.')
-        if(!ctrl.signal.aborted)setVidros(data.vidros||[])
+        if(!ctrl.signal.aborted){
+          const lista:Vidro[]=data.vidros||[]
+          setVidros(lista);setVidrosRestritos(!!data.restrito);setPodeLiberarVidro(!!data.podeLiberar)
+          if(data.restrito)setVidroId(atual=>{
+            const escolhido=lista.find(v=>v.id===atual)
+            if(escolhido?.permitido)return atual
+            return lista.find(v=>v.padrao)?.id||''
+          })
+        }
       }catch(e){if(!ctrl.signal.aborted)setErroReferencias(e instanceof Error?e.message:'Erro ao consultar vidros.')}
     })()
     return()=>ctrl.abort()
-  },[])
+  },[filtroLinhaTipologia,tipologiaId])
   useEffect(()=>{
     if(!tipologiaId){setCatalogo(null);return}
     const ctrl=new AbortController()
@@ -148,7 +165,7 @@ export default function ConfiguradorOrcamentoSobMedida(){
         const token=await tokenAtual();if(!token)throw Error('Sessão expirada.')
         const r=await fetch('/api/previews/engenharia?tipo=variaveis&tipologiaId='+encodeURIComponent(tipologiaId),{headers:{Authorization:'Bearer '+token},signal:ctrl.signal,cache:'no-store'})
         const data=await r.json();if(!r.ok)throw Error(data.error||'Falha nas variáveis.')
-        if(!ctrl.signal.aborted)setCatalogo({variaveis:data.variaveis||[],vinculadas:data.vinculadas||[]})
+        if(!ctrl.signal.aborted)setCatalogo({variaveis:data.variaveis||[],vinculadas:data.vinculadas||[],regras:data.regras||[]})
       }catch(e){if(!ctrl.signal.aborted){setErroVariaveis(e instanceof Error?e.message:'Erro no catálogo técnico.');setCatalogo(null)}}
       finally{if(!ctrl.signal.aborted)setVariaveisCarregando(false)}
     })()
@@ -182,6 +199,10 @@ export default function ConfiguradorOrcamentoSobMedida(){
   const tipologiasFiltradas=todasFiltradas.slice(0,140)
   const linhaSelecionada=linhasTecnicas.find(l=>l.id===filtroLinhaTipologia)
   const vidroSelecionado=vidros.find(v=>v.id===vidroId)
+  const vidrosVisiveis=vidrosRestritos&&!mostrarTodosVidros
+    ?vidros.filter(v=>v.permitido||v.id===vidroId).sort((a,b)=>(a.ordemPermitido??999)-(b.ordemPermitido??999))
+    :vidros
+  const vidroForaDaLinha=vidrosRestritos&&!!vidroSelecionado&&vidroSelecionado.permitido===false
   const folhas=tipologia?.label.match(/\b0?(\d{1,2})\s*folhas?\b/i)?.[1]||null
   const subtotal=itens.reduce((s,i)=>s+(i.precoUnitario||0)*i.quantidade,0)
   const pendentesPreco=itens.filter(i=>(valorUnitario(i.produto)??0)<=0).length
@@ -223,11 +244,14 @@ export default function ConfiguradorOrcamentoSobMedida(){
   ]
   const temPendencias=pendencias.length>0
   // As variáveis vêm do vínculo no cadastro da tipologia; não são criadas no orçamento.
+  // Perguntas ocultas pelas regras (ex.: montagem do contramarco quando é sem contramarco) não contam.
+  const estadosPerguntas=useMemo(()=>avaliarSelecoesTipologia(catalogo,valores,contramarco).porId,[catalogo,valores,contramarco])
   const variaveisDisponiveis=useMemo(()=>
     (catalogo?.vinculadas||[]).map(v=>{
       const variavel=catalogo?.variaveis.find(x=>x.id===v.variavelId)
-      return variavel&&variavel.chave!=='folhas'?{id:'atlas:'+variavel.id,nome:variavel.label,obrigatoria:v.obrigatorio}:null
-    }).filter((v):v is {id:string;nome:string;obrigatoria:boolean}=>v!==null),[catalogo])
+      const id=variavel?'atlas:'+variavel.id:''
+      return variavel&&variavel.chave!=='folhas'&&!estadosPerguntas[id]?.oculta?{id,nome:estadosPerguntas[id]?.rotulo||variavel.label,obrigatoria:v.obrigatorio}:null
+    }).filter((v):v is {id:string;nome:string;obrigatoria:boolean}=>v!==null),[catalogo,estadosPerguntas])
 
   function avancarMedidas(){
     if(!corId||!corSelecionada){setAviso('Selecione uma cor cadastrada para a esquadria.');return}
@@ -247,6 +271,9 @@ export default function ConfiguradorOrcamentoSobMedida(){
     if(contramarco!=='com'&&contramarco!=='sem'){
       setAviso('Informe se a tipologia é com ou sem contramarco.');return
     }
+    if(vidroForaDaLinha&&!podeLiberarVidro){
+      setAviso('Este vidro não é permitido para esta linha. Escolha um vidro da lista ou peça liberação ao Master.');return
+    }
     setEtapa(3);setAviso('')
   }
   function incluirTipologia(){
@@ -259,7 +286,7 @@ export default function ConfiguradorOrcamentoSobMedida(){
       vidro:vidroSelecionado?.descricao||'',vidroId,contramarco,quantidade:Number(quantidade),
       variaveis:escolhas,pendentes
     }])
-    setEtapa(1);setLargura('');setAltura('');setCorId('');setQuantidade('1');setTipologiaId('');setVidroId('');setContramarco('');setBuscaTipologia('');setValores({})
+    setEtapa(1);setLargura('');setAltura('');setCorId('');setQuantidade('1');setTipologiaId('');setVidroId('');setContramarco(contramarcoGeral);setBuscaTipologia('');setValores({});setMostrarTodosVidros(false)
     setAviso('Tipologia adicionada. Configure outra ou revise o orçamento.')
   }
   function adicionarProduto(p:Produto){
@@ -421,19 +448,37 @@ export default function ConfiguradorOrcamentoSobMedida(){
           </div>
         </div>}
         <div className="mt-4 grid gap-3 md:grid-cols-2">
-          <label className="text-xs font-bold">Vidro / espelho e espessura
-            <select className={input+' mt-1'} value={vidroId} onChange={e=>setVidroId(e.target.value)}>
-              <option value="">A definir / sem vidro</option>
-              {vidros.map(v=><option key={v.id} value={v.id}>{v.descricao}</option>)}
-            </select>
-          </label>
-          <label className="text-xs font-bold">Contramarco
-            <select className={input+' mt-1'} value={contramarco} onChange={e=>setContramarco(e.target.value)}>
-              <option value="" disabled>Escolha com ou sem contramarco</option>
-              <option value="com">Com contramarco</option>
-              <option value="sem">Sem contramarco</option>
-            </select>
-          </label>
+          <div>
+            <label className="block text-xs font-bold">Vidro / espelho e espessura
+              <select className={input+' mt-1'} value={vidroId} onChange={e=>setVidroId(e.target.value)}>
+                <option value="">A definir / sem vidro</option>
+                {vidrosVisiveis.map(v=><option key={v.id} value={v.id}>{v.descricao}{v.padrao?' (padrão da linha)':''}{vidrosRestritos&&v.permitido===false?' (fora da linha)':''}</option>)}
+              </select>
+            </label>
+            {vidrosRestritos&&<p className="mt-1 text-[11px] text-slate-500">Mostrando só os vidros permitidos para {linhaSelecionada?.nome||'esta linha'}.</p>}
+            {vidrosRestritos&&podeLiberarVidro&&<label className="mt-2 flex min-h-[40px] items-center gap-2 text-[11px] font-semibold text-slate-700">
+              <input type="checkbox" className="h-4 w-4" checked={mostrarTodosVidros} onChange={e=>setMostrarTodosVidros(e.target.checked)}/>
+              Mostrar vidros fora da linha (liberação Master/autorizado)
+            </label>}
+            {vidroForaDaLinha&&<p role="alert" className="mt-2 rounded-lg bg-amber-50 p-2 text-[11px] font-semibold text-amber-800">Vidro fora da lista desta linha.{podeLiberarVidro?' Liberado pelo seu acesso; confira com a engenharia.':' Peça liberação ao Master.'}</p>}
+          </div>
+          <div className="space-y-3">
+            <label className="block text-xs font-bold">Contramarco geral da obra
+              <select className={input+' mt-1'} value={contramarcoGeral} onChange={e=>{setContramarcoGeral(e.target.value);setContramarco(e.target.value)}}>
+                <option value="">Não definido</option>
+                <option value="com">Obra com contramarco</option>
+                <option value="sem">Obra sem contramarco</option>
+              </select>
+            </label>
+            <label className="block text-xs font-bold">Contramarco desta tipologia
+              <select className={input+' mt-1'} value={contramarco} onChange={e=>setContramarco(e.target.value)}>
+                <option value="" disabled>Escolha com ou sem contramarco</option>
+                <option value="com">Com contramarco</option>
+                <option value="sem">Sem contramarco</option>
+              </select>
+            </label>
+            {!!contramarcoGeral&&!!contramarco&&contramarco!==contramarcoGeral&&<p className="text-[11px] font-semibold text-sky-600">Esta tipologia ficou diferente do geral da obra.</p>}
+          </div>
         </div>
         {tipologia&&<p className="mt-3 rounded-lg bg-blue-50 p-3 text-xs text-blue-800">
           {linhasVinculadas.length?String(linhasVinculadas.length)+' linha(s) cadastrada(s) para esta tipologia. A linha definida no filtro superior será usada em todo o orçamento.':'Esta tipologia não tem linha cadastrada. Ela precisa ser vinculada na engenharia antes de selecionar uma linha.'}
@@ -446,7 +491,7 @@ export default function ConfiguradorOrcamentoSobMedida(){
         <div className="mb-4 rounded-xl bg-indigo-50 p-3 text-xs"><b>{tipologia.label}</b> · {largura} × {altura} mm · {linhaSelecionada?.nome||'Linha a definir'} · {cor||'Cor a definir'}</div>
         <VariaveisTipologiaPreview key={tipologia.id} tipologiaId={tipologia.id} tipologiaNome={tipologia.label}
           master={false} catalogo={catalogo} rascunhos={[]} onChangeRascunhos={()=>{}}
-          selecoes={valores} onChangeSelecoes={setValores} carregando={variaveisCarregando} erro={erroVariaveis}/>
+          selecoes={valores} onChangeSelecoes={setValores} carregando={variaveisCarregando} erro={erroVariaveis} contramarco={contramarco}/>
         <p className="mt-4 rounded-lg bg-amber-50 p-3 text-xs text-amber-800"><b>Formulação posterior:</b> custos, composição, perdas, cortes e margem própria da tipologia ainda dependem de regras técnicas validadas. A margem unitária não será aplicada automaticamente.</p>
         <div className="mt-4 flex flex-wrap justify-between gap-2"><button type="button" onClick={()=>setEtapa(2)} className="rounded-xl border px-4 py-3 text-sm font-bold">Voltar à tipologia</button><button type="button" onClick={incluirTipologia} className="inline-flex items-center gap-2 rounded-xl bg-indigo-700 px-5 py-3 text-sm font-bold text-white"><Plus size={17}/> Adicionar tipologia configurada</button></div>
       </section>}

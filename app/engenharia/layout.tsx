@@ -1,5 +1,5 @@
 import Link from 'next/link'
-import { Beaker, Calculator, History, LayoutDashboard, PackageOpen, Settings2, Wrench } from 'lucide-react'
+import { Beaker, Calculator, GlassWater, History, LayoutDashboard, ListOrdered, PackageOpen, Settings2, Wrench } from 'lucide-react'
 
 export default function EngenhariaLayout({ children }: { children: React.ReactNode }) {
   return (
@@ -27,6 +27,12 @@ export default function EngenhariaLayout({ children }: { children: React.ReactNo
           </Link>
           <Link href="/engenharia/configuracoes-orcamento" className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-700 hover:border-emerald-300 hover:bg-emerald-50 hover:text-emerald-800">
             <Settings2 size={16} /> Configurações de orçamento
+          </Link>
+          <Link href="/engenharia/perguntas-tipologia" className="inline-flex items-center gap-2 rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-2 text-sm font-semibold text-indigo-800 hover:bg-indigo-100">
+            <ListOrdered size={16} /> Perguntas por tipologia
+          </Link>
+          <Link href="/engenharia/vidros-por-linha" className="inline-flex items-center gap-2 rounded-lg border border-sky-200 bg-sky-50 px-3 py-2 text-sm font-semibold text-sky-800 hover:bg-sky-100">
+            <GlassWater size={16} /> Vidros por linha
           </Link>
         </div>
       </nav>

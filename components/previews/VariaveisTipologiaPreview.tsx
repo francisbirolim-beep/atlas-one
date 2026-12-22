@@ -1,12 +1,13 @@
 'use client'
 
-import { useMemo, useState } from 'react'
-import { Check, ChevronDown, ClipboardList, Link2, Pencil, Plus, Save, Settings2, Trash2 } from 'lucide-react'
+import { useEffect, useMemo, useState } from 'react'
+import { AlertTriangle, Check, ChevronDown, ClipboardList, Link2, Pencil, Plus, Save, Settings2, Trash2 } from 'lucide-react'
+import { AVISO_NAO_VALIDADO, CHAVE_CONTRAMARCO, aplicarRegrasNasRespostas, opcaoNaoValidada, opcaoPermitida, type EstadoPergunta, type RegraTipologia } from '@/lib/engenhariaRegrasTipologia'
 
 export type OpcaoTecnica={id:string;chave:string;label:string;ordem:number}
 export type VariavelTecnica={id:string;chave:string;label:string;ordem:number;opcoes:OpcaoTecnica[]}
 export type VinculoTecnico={variavelId:string;ordem:number;obrigatorio:boolean}
-export type CatalogoEngenharia={variaveis:VariavelTecnica[];vinculadas:VinculoTecnico[]}
+export type CatalogoEngenharia={variaveis:VariavelTecnica[];vinculadas:VinculoTecnico[];regras?:RegraTipologia[]}
 export type TipoVariavel='opcoes'|'numero'|'texto'
 export type RascunhoVariavel={
   id:string;tipologiaId:string;nome:string;tipo:TipoVariavel;opcoes:string[];
@@ -24,16 +25,47 @@ const exemplos:{nome:string;tipo:TipoVariavel;opcoes:string[]}[]=[
   {nome:'Perfil',tipo:'opcoes',opcoes:['Largo','Estreito']},
   {nome:'Travessa',tipo:'opcoes',opcoes:['Com travessa','Sem travessa']}
 ]
+// Aplica as regras do cadastro (contramarco, fechadura, reforço de aba...) às respostas da tela.
+// As respostas da tela são guardadas pelo nome da opção; as regras trabalham com a chave.
+export function avaliarSelecoesTipologia(catalogo:CatalogoEngenharia|null,selecoes:Record<string,string>,contramarco:string){
+  const estados:Record<string,EstadoPergunta>={}
+  if(!catalogo)return {selecoes,estados,porId:estados}
+  const vinc=catalogo.vinculadas.map(v=>catalogo.variaveis.find(x=>x.id===v.variavelId)).filter((v):v is VariavelTecnica=>!!v)
+  const respostas:Record<string,string>={}
+  const opcoesPorChave:Record<string,string[]>={}
+  for(const v of vinc){
+    if(!v.opcoes.length)continue
+    opcoesPorChave[v.chave]=v.opcoes.map(o=>o.chave)
+    const label=selecoes['atlas:'+v.id]
+    const op=v.opcoes.find(o=>o.label===label)
+    if(op)respostas[v.chave]=op.chave
+  }
+  if(contramarco==='com'||contramarco==='sem')respostas[CHAVE_CONTRAMARCO]=contramarco
+  const r=aplicarRegrasNasRespostas(catalogo.regras||[],respostas,opcoesPorChave)
+  const novas={...selecoes}
+  const porId:Record<string,EstadoPergunta>={}
+  for(const v of vinc){
+    const id='atlas:'+v.id
+    if(r.estados[v.chave])porId[id]=r.estados[v.chave]
+    if(!v.opcoes.length)continue
+    const chave=r.respostas[v.chave]
+    const label=v.opcoes.find(o=>o.chave===chave)?.label
+    if(label)novas[id]=label;else if(r.estados[v.chave]&&novas[id])delete novas[id]
+  }
+  return {selecoes:novas,estados:r.estados,porId}
+}
+const mesmo=(a:Record<string,string>,b:Record<string,string>)=>{const ka=Object.keys(a).filter(k=>a[k]),kb=Object.keys(b).filter(k=>b[k]);return ka.length===kb.length&&ka.every(k=>a[k]===b[k])}
+
 const novaId=()=>('rascunho:'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,8))
 export default function VariaveisTipologiaPreview({
   tipologiaId,tipologiaNome,master,catalogo,rascunhos,onChangeRascunhos,
-  selecoes,onChangeSelecoes,carregando,erro
+  selecoes,onChangeSelecoes,carregando,erro,contramarco=''
 }:{
   tipologiaId:string;tipologiaNome:string;master:boolean;
   catalogo:CatalogoEngenharia|null;rascunhos:RascunhoVariavel[];
   onChangeRascunhos:(val:RascunhoVariavel[])=>void;
   selecoes:Record<string,string>;onChangeSelecoes:(val:Record<string,string>)=>void;
-  carregando:boolean;erro:string
+  carregando:boolean;erro:string;contramarco?:string
 }){
   const [gerenciar,setGerenciar]=useState(false)
   const [editando,setEditando]=useState<string|null>(null)
@@ -43,21 +75,31 @@ export default function VariaveisTipologiaPreview({
   const [obrigatoria,setObrigatoria]=useState(false)
   const [fonteId,setFonteId]=useState('')
   const [formErro,setFormErro]=useState('')
+  const avaliacao=useMemo(()=>avaliarSelecoesTipologia(catalogo,selecoes,contramarco),[catalogo,selecoes,contramarco])
+  // Corrige escolhas que ficaram proibidas e preenche os padrões do cadastro.
+  useEffect(()=>{if(!mesmo(avaliacao.selecoes,selecoes))onChangeSelecoes(avaliacao.selecoes)},[avaliacao,selecoes,onChangeSelecoes])
   const vinculadas=useMemo(()=>catalogo?.vinculadas
     .map(v=>({vinculo:v,variavel:catalogo.variaveis.find(x=>x.id===v.variavelId)}))
     .filter(x=>!!x.variavel&&x.variavel.chave!=='folhas')||[],[catalogo])
   const definicoes=useMemo(()=>{
-    const originais=vinculadas.map(v=>({
-      id:'atlas:'+v.variavel!.id,
-      nome:v.variavel!.label,
-      tipo:(v.variavel!.opcoes.length?'opcoes':'numero') as TipoVariavel,
-      opcoes:v.variavel!.opcoes.map(o=>o.label),
-      obrigatoria:v.vinculo.obrigatorio,origem:'atlas' as const
-    }))
+    const originais=vinculadas.filter(v=>!avaliacao.porId['atlas:'+v.variavel!.id]?.oculta).map(v=>{
+      const estado=avaliacao.porId['atlas:'+v.variavel!.id]
+      const ops=v.variavel!.opcoes.filter(o=>opcaoPermitida(estado,o.chave))
+      return {
+        id:'atlas:'+v.variavel!.id,
+        nome:estado?.rotulo||v.variavel!.label,
+        tipo:(v.variavel!.opcoes.length?'opcoes':'numero') as TipoVariavel,
+        opcoes:ops.map(o=>o.label),
+        naoValidadas:ops.filter(o=>opcaoNaoValidada(estado,o.chave)).map(o=>o.label),
+        mensagens:estado?.mensagens||[],
+        bloqueada:!!estado?.permitidas&&ops.length===1,
+        obrigatoria:v.vinculo.obrigatorio,origem:'atlas' as const
+      }
+    })
     const complementares=rascunhos.filter(r=>r.tipologiaId===tipologiaId)
-      .map(r=>({...r,origem:'rascunho' as const}))
+      .map(r=>({...r,naoValidadas:[] as string[],mensagens:[] as string[],bloqueada:false,origem:'rascunho' as const}))
     return [...originais,...complementares]
-  },[rascunhos,tipologiaId,vinculadas])
+  },[rascunhos,tipologiaId,vinculadas,avaliacao])
   const pendentes=definicoes.filter(d=>d.obrigatoria&&!String(selecoes[d.id]||'').trim())
   const disponiveis=useMemo(()=>catalogo?.variaveis.filter(v=>v.chave!=='folhas'&&!vinculadas.some(x=>x.variavel?.id===v.id)&&!rascunhos.some(r=>r.tipologiaId===tipologiaId&&r.fonteId===v.id))||[],[catalogo,vinculadas,rascunhos,tipologiaId])
 
@@ -118,9 +160,11 @@ export default function VariaveisTipologiaPreview({
             <button type="button" onClick={()=>onChangeRascunhos(rascunhos.filter(x=>x.id!==d.id))} aria-label={'Excluir '+d.nome} className="rounded-lg border p-1.5 text-red-700"><Trash2 size={13}/></button>
           </div>}
         </div>
-        {d.tipo==='opcoes'?<select className={input} value={selecoes[d.id]||''} onChange={e=>mudar(d.id,e.target.value)}>
-          <option value="">Selecione uma opção</option>{d.opcoes.map((o,i)=><option key={i} value={o}>{o}</option>)}
+        {d.tipo==='opcoes'?<select className={input+(d.bloqueada?' bg-slate-100':'')} value={selecoes[d.id]||''} disabled={d.bloqueada} onChange={e=>mudar(d.id,e.target.value)}>
+          {!d.bloqueada&&<option value="">Selecione uma opção</option>}{d.opcoes.map((o,i)=><option key={i} value={o}>{o}{d.naoValidadas.includes(o)?' ('+AVISO_NAO_VALIDADO+')':''}</option>)}
         </select>:<input type={d.tipo==='numero'?'number':'text'} step={d.tipo==='numero'?'any':undefined} className={input} value={selecoes[d.id]||''} onChange={e=>mudar(d.id,e.target.value)} placeholder={d.tipo==='numero'?'Informe o valor numérico':'Informe a configuração'}/>}
+        {d.mensagens.map(m=><p key={m} className="mt-2 text-[11px] font-semibold text-sky-600">{m}</p>)}
+        {!!selecoes[d.id]&&d.naoValidadas.includes(selecoes[d.id])&&<p className="mt-2 flex items-start gap-1 rounded-lg bg-amber-50 p-2 text-[11px] font-semibold text-amber-800"><AlertTriangle size={13} className="mt-0.5 shrink-0"/> Esta opção está {AVISO_NAO_VALIDADO}. O cálculo dela ainda não foi conferido.</p>}
       </div>)}
     </div>
     {!!pendentes.length&&<p className="text-[11px] font-semibold text-amber-800">{pendentes.length} variável(is) obrigatória(s) ainda sem seleção. É possível guardar a tipologia como configuração pendente nesta prévia; ela não será precificada automaticamente.</p>}
