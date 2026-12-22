@@ -791,6 +791,7 @@ Branch feat/wvetro-validacao-por-item-20261016. Cada esquadria importada no Kanb
 
 ## 22/12/2026 — PC4 Suprema reforço interno + externo (branch feat/pc4-reforco-interno-externo, NÃO publicado)
 - PR 1288 já está publicado (dpl_EjTamjMF8gJ6Xk7EvM3w5YwqsN7S).
-- Pronto na branch: migration 20261222120000_pc4_reforco_interno_externo_v1 (receita v5: comum com reforço interno e externo = SU047 + SU049, NYL357 = 12) e teste scripts/test-pc4-suprema-reforco-ie-wvetro.cjs.
-- Francis pediu para NÃO publicar ainda: juntar com os próximos testes (comum só reforço interno, largo com reforço interno) e publicar tudo de uma vez. Migration ainda não aplicada no banco; fazer backup antes (backup.*_pc4reforco_20261222).
+- Pronto na branch: migration 20261222120000_pc4_reforco_interno_externo_v1 (receita v5: comum interno+externo = SU047 + SU049; largo interno+externo = SU289 + SU290, mesmas folgas do largo externo; NYL357 = 12 com os dois reforços; comum só interno = SU047 + SU041 pela regra do Francis) e teste scripts/test-pc4-suprema-reforco-ie-wvetro.cjs.
+- Falta: largo só com reforço interno e largo sem reforço precisam do código do mão-de-amigo EXTERNO largo sem reforço (não apareceu em nenhum teste).
+- Francis pediu para NÃO publicar ainda: juntar com o que faltar e publicar tudo de uma vez. Migration ainda não aplicada no banco; fazer backup antes (backup.*_pc4reforco_20261222).
 - Regra do Francis: o reforço só troca o código do perfil (não muda folga). Vale para todas as portas de correr Suprema de 2 a 6 folhas; acima de 6 muda trilho/modelo. As portas de 2, 3, 5 e 6 folhas precisam de pelo menos um teste do W.Vetro cada.

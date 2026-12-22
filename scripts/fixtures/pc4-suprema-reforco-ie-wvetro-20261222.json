@@ -152,6 +152,159 @@
     "largura": 443,
     "altura": 2068
    }
+  },
+  "largo_ie_2000x2200_sem": {
+   "fonte": "W.Vetro orçamento 1455, 22/12/2026 08:14 — mão-de-amigo largo com reforço interno e externo, R$ 5.365,24",
+   "largura": 2000,
+   "altura": 2200,
+   "contramarco": false,
+   "opcoes": {
+    "perfil_contramarco": "sem_contramarco",
+    "arremate": "sem",
+    "largura_inferior_folha": "perfil_su246",
+    "montante_mao_amigo": "largo_reforco_interno_externo",
+    "montante_lateral_movel": "largo_reforco_aba"
+   },
+   "perfis": [
+    {
+     "codigo": "SU008",
+     "qtde": 2,
+     "tamanho": 2183
+    },
+    {
+     "codigo": "SU053",
+     "qtde": 4,
+     "tamanho": 433
+    },
+    {
+     "codigo": "SU102",
+     "qtde": 8,
+     "tamanho": 433
+    },
+    {
+     "codigo": "SU102",
+     "qtde": 8,
+     "tamanho": 2050
+    },
+    {
+     "codigo": "SU121",
+     "qtde": 1,
+     "tamanho": 1970
+    },
+    {
+     "codigo": "SU123",
+     "qtde": 2,
+     "tamanho": 2196
+    },
+    {
+     "codigo": "SU246",
+     "qtde": 4,
+     "tamanho": 433
+    },
+    {
+     "codigo": "SU280",
+     "qtde": 2,
+     "tamanho": 2166
+    },
+    {
+     "codigo": "SU289",
+     "qtde": 3,
+     "tamanho": 2166
+    },
+    {
+     "codigo": "SU290",
+     "qtde": 3,
+     "tamanho": 2166
+    },
+    {
+     "codigo": "TMC",
+     "qtde": 4,
+     "tamanho": 1970
+    }
+   ],
+   "acessorios": [
+    {
+     "codigo": "BUC755",
+     "qtde": 14
+    },
+    {
+     "codigo": "CON409",
+     "qtde": 2
+    },
+    {
+     "codigo": "FIT206",
+     "qtde": 6.498
+    },
+    {
+     "codigo": "FIT212",
+     "qtde": 8
+    },
+    {
+     "codigo": "FIT246",
+     "qtde": 8.664
+    },
+    {
+     "codigo": "FRA820",
+     "qtde": 2
+    },
+    {
+     "codigo": "GUA171",
+     "qtde": 3.4688
+    },
+    {
+     "codigo": "GUA258",
+     "qtde": 17.328
+    },
+    {
+     "codigo": "GUA259",
+     "qtde": 20.7968
+    },
+    {
+     "codigo": "NYL042",
+     "qtde": 16
+    },
+    {
+     "codigo": "NYL332",
+     "qtde": 16
+    },
+    {
+     "codigo": "NYL335",
+     "qtde": 3
+    },
+    {
+     "codigo": "NYL357",
+     "qtde": 12
+    },
+    {
+     "codigo": "NYL414",
+     "qtde": 12
+    },
+    {
+     "codigo": "PAR1023",
+     "qtde": 12
+    },
+    {
+     "codigo": "PAR1037",
+     "qtde": 14
+    },
+    {
+     "codigo": "PAR435",
+     "qtde": 32
+    },
+    {
+     "codigo": "RPCS100",
+     "qtde": 8
+    },
+    {
+     "codigo": "SIL-PU",
+     "qtde": 1.4
+    }
+   ],
+   "vidro": {
+    "qtde": 4,
+    "largura": 427,
+    "altura": 2068
+   }
   }
  }
 }
