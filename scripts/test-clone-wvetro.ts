@@ -283,6 +283,34 @@ const oito: Amostra[] = [9000, 10200, 11240, 10122, 9500, 12500].map((L, i) => (
 assert.equal(descreverMedida(aprender(oito).componentes[0].regra.medida), 'L/8 − 54')
 console.log('OK clone W.Vetro: troca de peça por opção, medida informada no orçamento e folha de 8 folhas')
 
+// Janela fictícia com arremate opcional: a borracha GGXX acompanha quase sempre o arremate (ARR), mas na verdade só sai
+// quando entra a borracha GGYY. Ela não pode ficar presa ao grupo do arremate: passa a "sempre, menos com GGYY".
+const borracha: Amostra[] = Array.from({ length: 40 }, (_, i) => {
+  const L = 1000 + 25 * i, H = 900 + ((i * 7) % 10) * 50, comArremate = i % 4 !== 0, trocada = i % 4 === 0 && i <= 20
+  return {
+    itemId: 'bor-' + i, orcamentoId: 'b-' + i, largura: L, altura: H, quantidade: 1,
+    composicao: {
+      perfis: [
+        { Codigo: 'BBMAR', Nome: 'MARCO', Posicao: 'L', Corte: '90/90', Medida: String((L - 30) / 1000), Qtde: '2' },
+        ...(comArremate ? [{ Codigo: 'ARR', Nome: 'ARREMATE', Posicao: 'L', Corte: '45/45', Medida: String((L + 44) / 1000), Qtde: '2' }] : []),
+      ],
+      acessorios: [trocada ? { Codigo: 'GGYY', Nome: 'BORRACHA LARGA', Qtde: String(L / 1000) } : { Codigo: 'GGXX', Nome: 'BORRACHA', Qtde: String((L + 2 * H) / 1000) }],
+    },
+  }
+})
+const bo = aprender(borracha)
+const gx = bo.componentes.find(c => c.codigo === 'GGXX')!, gy = bo.componentes.find(c => c.codigo === 'GGYY')!
+assert.equal(gx.regra.opcao, undefined)
+assert.equal(gx.regra.saiCom, gy.chave)
+for (const a of borracha) {
+  const c = comparar(calcularItem(bo.componentes, a.largura, a.altura, opcoesDoItem(bo.componentes, a.composicao, 1)), linhasWvetro(a.composicao, 1))
+  assert.ok(c.every(l => l.situacao === 'igual'), a.itemId + ': ' + JSON.stringify(c.filter(l => l.situacao !== 'igual')))
+}
+// Se o grupo erra pouco a mais que a troca (menos de 3 itens), a peça continua no grupo do arremate.
+const poucos = borracha.filter((_, i) => !(i % 4 === 0 && i > 20) || i === 24)
+assert.equal(aprender(poucos).componentes.find(c => c.codigo === 'GGXX')!.regra.saiCom, undefined)
+console.log('OK clone W.Vetro: peça presa ao grupo errado sai por troca')
+
 // Plano de corte: 2 janelas, marco 1370 mm (2 por janela), barra de 6000 mm → cabem 4 em 1 barra.
 import { planoDeCorte } from '../lib/cloneWvetroPlano'
 const planoT = planoDeCorte([{ categoria: 'perfil', codigo: 'SU001', nome: 'MARCO', quantidade: 2, medida: 1370, chave: 'k' }], { SU001: { id: 'p1', tamanho_barra_mm: 6000 } }, 2, 0, 0)

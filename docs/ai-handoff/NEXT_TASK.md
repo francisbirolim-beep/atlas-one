@@ -1,3 +1,10 @@
+## 2026-12-22 — Clone W.Vetro: peça presa ao grupo errado
+
+1. Publicar na ordem #1269, #1279, #1282 e o PR desta data; depois rodar "Revisar agora" em Engenharia › Clone W.Vetro.
+2. Francis confirmar: em *SUCB-JC3-03-EF a mata-junta SU008 sai H − 29 nos orçamentos 310, 311, 314 e 347 e H − 38 nos demais, com a mesma composição. Foi ajuste manual no W.Vetro?
+3. Francis confirmar: em *SUCB-PC4-02-EF o reforço de aba SU280 falta em 3 portas grandes (L 3743 e 4950) e aparece em outras parecidas. É opção escolhida pelo vendedor?
+4. Continuam abertas as perguntas do dia 21 (orçamento 291 e caixa da persiana da *SUCB-JC2-10-EF).
+
 ## 2026-12-21 — Clone W.Vetro: depois de troca de peça, medida informada e 8 folhas
 
 1. Publicar na ordem #1269, #1279 e o PR desta data; depois rodar "Revisar agora" em Engenharia › Clone W.Vetro.

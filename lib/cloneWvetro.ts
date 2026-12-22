@@ -709,17 +709,28 @@ function marcarOpcoes(componentes: ComponenteAprendido[], porChave: Map<string, 
 function marcarTrocas(componentes: ComponenteAprendido[], porChave: Map<string, Ponto[]>, itens: string[]) {
   const itensDe = (chave: string) => new Set((porChave.get(chave) || []).map(p => p.item || ''))
   const lideres = componentes.filter(c => c.regra.opcao === c.chave).map(c => ({ c, itens: itensDe(c.chave) }))
+  const lider = new Map(lideres.map(l => [l.c.chave, l]))
   for (const c of componentes) {
-    if (c.regra.opcao) continue
+    // Peça que só acompanha o grupo de outra opção (ex.: borracha agrupada com o arremate) também é testada:
+    // se a troca explica a presença dela com menos erros do que o grupo, ela sai do grupo.
+    const grupo = c.regra.opcao && c.regra.opcao !== c.chave ? lider.get(c.regra.opcao) : undefined
+    if (c.regra.opcao && !grupo) continue
     const tem = itensDe(c.chave)
     const sem = itens.filter(i => !tem.has(i))
     if (sem.length < MIN_LADO) continue
     let melhor: { c: ComponenteAprendido; n: number } | null = null
     for (const l of lideres) {
-      if (l.itens.size < MIN_LADO || l.itens.size < sem.length * 0.5 || [...l.itens].some(i => tem.has(i))) continue
+      if (l.c === c || l.c === grupo?.c || l.itens.size < MIN_LADO || l.itens.size < sem.length * 0.5 || [...l.itens].some(i => tem.has(i))) continue
       if (!melhor || l.itens.size > melhor.n) melhor = { c: l.c, n: l.itens.size }
     }
-    if (melhor) { c.regra.saiCom = melhor.c.chave; c.regra.saiComNome = melhor.c.nome || melhor.c.codigo }
+    if (!melhor) continue
+    if (grupo) {
+      const errosGrupo = itens.filter(i => tem.has(i) !== grupo.itens.has(i)).length
+      const errosTroca = sem.filter(i => !lider.get(melhor!.c.chave)!.itens.has(i)).length
+      if (errosGrupo - errosTroca < MIN_LADO) continue
+      delete c.regra.opcao; delete c.regra.opcaoNome
+    }
+    c.regra.saiCom = melhor.c.chave; c.regra.saiComNome = melhor.c.nome || melhor.c.codigo
   }
 }
 
