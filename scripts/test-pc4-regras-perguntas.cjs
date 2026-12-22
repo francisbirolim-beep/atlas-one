@@ -49,6 +49,11 @@ assert.equal(r.respostas.montagem_contramarco, 'conector_plastico')
 r = aplicarRegrasNasRespostas(regras, { _contramarco: 'com', arremate: 'sem' }, opcoes)
 assert.equal(r.respostas.arremate, 'face_interna')
 
+// 1b) Contramarco: só CM200 e CM060 nesta tipologia (CM174 fica fora); CM060 ainda não validado.
+assert.deepEqual(r.estados.perfil_contramarco.permitidas, ['cm200', 'cm060'])
+assert.equal(opcaoPermitida(r.estados.perfil_contramarco, 'cm174'), false)
+assert.equal(opcaoNaoValidada(r.estados.perfil_contramarco, 'cm060'), true)
+assert.equal(opcaoPermitida(avaliarRegrasTipologia(regras, {}).perfil_contramarco, 'cm174'), false, 'sem resposta de contramarco o CM174 também não aparece')
 // 2) Sem contramarco: perfil sem contramarco, montagem do contramarco some, pergunta "quer manter o arremate?".
 r = aplicarRegrasNasRespostas(regras, { _contramarco: 'sem', montagem_contramarco: 'conector_plastico' }, opcoes)
 assert.equal(r.respostas.perfil_contramarco, 'sem_contramarco')

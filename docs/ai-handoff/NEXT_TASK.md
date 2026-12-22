@@ -3,7 +3,7 @@
 Pronto na branch `feat/pc4-regras-vidros-linha` (PR aberto, sem merge). NÃO publicar até o Francis avisar que terminou os testes do perfil largo.
 
 1. Publicação: backup em `backup.engenharia_tipologia_variaveis_pc4regras_20261222` e `backup.engenharia_tipologia_formulas_corte_pc4regras_20261222` (e variáveis/opções), aplicar a migration 20261222000000 com o mesmo texto e registrar em supabase_migrations, merge, deploy, anotar o deployment anterior para rollback.
-2. Francis confirmar o NYL190 no caso com contramarco sem arremate (W.Vetro listou o botão sem o arremate).
+2. Testar CM060 no W.Vetro para validar o contramarco CM060 (hoje aparece como "ainda não validado"); CM174 não aparece na PC4.
 3. Novas medidas que ele mandar: incluir em `scripts/fixtures/pc4-suprema-largo-wvetro-20261221.json`.
 4. Depois de publicar: Francis testar em Engenharia › Perguntas por tipologia e Vidros por linha, e no orçamento sob medida (contramarco geral, vidro da Suprema, Maxim-Ar).
 

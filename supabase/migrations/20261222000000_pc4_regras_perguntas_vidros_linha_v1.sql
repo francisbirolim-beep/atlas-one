@@ -79,7 +79,9 @@ select 'ee553629-edd9-46bb-a68f-35eb0b9f3ef4', r.tipo, r.quando::jsonb, r.variav
 from (values
   ('permitir', '{"_contramarco":["sem"]}', 'perfil_contramarco', array['sem_contramarco'], 'sem_contramarco', null, 10),
   ('ocultar',  '{"_contramarco":["sem"]}', 'montagem_contramarco', array[]::text[], null, null, 11),
-  ('permitir', '{"_contramarco":["com"]}', 'perfil_contramarco', array['cm200','cm060','cm174'], 'cm200', null, 12),
+  -- Contramarcos que a empresa usa nesta tipologia: CM060 e CM200 (CM174 continua no catálogo, só não aparece aqui).
+  ('permitir', '{}', 'perfil_contramarco', array['sem_contramarco','cm200','cm060'], null, null, 9),
+  ('permitir', '{"_contramarco":["com"]}', 'perfil_contramarco', array['cm200','cm060'], 'cm200', null, 12),
   ('permitir', '{"_contramarco":["com"]}', 'arremate', array['face_interna','arremate_face_interna_reto'], 'face_interna', 'Com contramarco o arremate é obrigatório.', 13),
   ('pergunta', '{"_contramarco":["sem"]}', 'arremate', array[]::text[], null, 'Sem contramarco: quer manter o arremate?', 14),
   ('permitir', '{"fechadura":["sim"]}', 'montante_lateral_movel', array['largo_sem_reforco','largo_reforco_aba','largo_reforco_tubular'], 'largo_reforco_aba', 'Com fechadura o perfil lateral tem que ser largo.', 20),
