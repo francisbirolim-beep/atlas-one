@@ -23,6 +23,7 @@ assert.deepEqual(real.regimes, ['real']); assert.ok(real.itens.some(i => i.id ==
 assert.ok(B.responderPelaBase('O que muda no RH?').itens.every(i => i.area === 'rh'))
 assert.equal(B.responderPelaBase('Posso abater o frete da obra?'), null)
 for (const i of B.O_QUE_MUDA) assert.ok(/^https:\/\//.test(i.url) && i.fazer && i.regimes.length, i.id)
+for (const c of B.CLAUSULAS) assert.ok(/^https:\/\//.test(c.url) && c.cuidado && c.porque, c.id)
 // Empresa completa
 const pr = { ...T.PREMISSAS_PADRAO, rbt12: 1200000, folhaMes: 12000, proLaboreMes: 3000 }, d = { receita: 100000, cmv: 40000, despesasOp: 15000, despesasFin: 0, tributosPagos: 0 }
 const e = T.empresaCompleta(pr, d)
