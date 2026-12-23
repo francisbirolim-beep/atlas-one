@@ -2,12 +2,10 @@
 
 Roda o código real do Atlas com um banco em memória. Não grava nada em produção.
 
-- `orcamento.cjs <dados.json> <cenarios.json> <saida.json>`: responde as perguntas da tipologia, calcula custo e venda, compara com a amostra do W.Vetro.
-- `financeiro-pagar.cjs <saida.json>`: conta a pagar, fluxo de caixa, pagamento, reabertura e permissão.
-- `pdf.cjs <orcamento.json|-> <financeiro.json|-> <pasta>`: gera os PDFs.
+- Tela do Master: Configurações › Testes (`/configuracoes/testes`, rota `/api/testes`). Hoje: orçamento sob medida e conta a pagar com fluxo de caixa. Resultado na tela e em PDF.
+- Linha de comando: `node scripts/testador/rodar.cjs financeiro` ou `orcamento <dados.json> <cenarios.json> [saida.json]` (dados extraídos do banco não vão para o repositório).
+- `gerarPacote.cjs` junta os arquivos do Atlas usados nos testes em `lib/testador/atlas.gerado.js` (fora do git). Roda sozinho antes do dev, do typecheck e do build.
 
-`dados.json` é uma extração somente leitura do Supabase e **não vai para o repositório** (tem custos). Chaves: `engenharia_tipologia_formulas_corte`, `produtos` (inclusive códigos citados em `mapa_codigo`), `configuracoes_precificacao`, `configuracoes_gerais`, `catalogo_custos_tecnicos`, `referencias` (`wvetro_tipologia_componentes` da tipologia), `variaveis` (perguntas com opções), `regras`, `tipologia`, `extraido_em`.
+Para um teste novo: incluir a rota ou lib em `ENTRADAS` (gerarPacote.cjs), criar `lib/testador/<teste>.ts`, tratar em `/api/testes` e acrescentar a opção na tela. O que o banco em memória ainda não souber fazer dá erro claro.
 
-Cada cenário: `id, nome, contramarco (com|sem), largura, altura, cor, vidro, margem_pct, respostas, wvetro (amostra opcional)`.
-
-Não cobre: telas, RLS e funções do banco. Uma função nova usada pelo código testado gera erro claro em `bancoMemoria.cjs`.
+Não cobre: cliques nas telas, RLS e funções do banco.

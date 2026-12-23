@@ -47,3 +47,6 @@ Thumbs.db
 *.temp
 *.swp
 pw-tmp/
+
+# Testador (gerado no build)
+lib/testador/atlas.gerado.js

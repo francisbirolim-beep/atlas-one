@@ -1,8 +1,12 @@
 // Testador do financeiro: conta a pagar -> fluxo de caixa -> pagamento -> reabertura.
-// Usa as rotas reais do Atlas com banco em memória. Uso: node scripts/testador/financeiro-pagar.cjs <saida.json>
-const fs = require('node:fs')
-const { criarBanco } = require('./bancoMemoria.cjs')
-const { prepararAtlas } = require('./carregarAtlas.cjs')
+// Usa as rotas reais do Atlas com banco em memória e uma empresa fictícia.
+import * as nextServer from 'next/server'
+import { criarBanco } from './bancoMemoria'
+import { criarAtlas } from './atlas.gerado'
+
+export type PassoTeste = { titulo: string; comoFazer: string; esperado: string; obtido: string; ok: boolean }
+
+export async function testarFinanceiroPagar(): Promise<{ passos: PassoTeste[] }> {
 const E = 'empresa-teste'
 const banco = criarBanco({
   financeiro_contas_pagar: [{ id: 'cp-1', empresa_id: E, fornecedor_nome: 'FORNECEDOR TESTE', descricao: 'Compra de perfis (teste)', valor: 1000, status: 'aberto', vencimento: '2026-12-28', data_pagamento: null, valor_pago: null }],
@@ -10,23 +14,22 @@ const banco = criarBanco({
   financeiro_conta_classificacoes: [{ id: 'cl-1', empresa_id: E, conta_pagar_id: 'cp-1', plano_conta_id: 'pc-1' }],
 })
 let perfil = { id: 'testador', empresa_id: E, role: 'master' }, liberado = true
-const atlas = prepararAtlas(banco.cliente, {
+const atlas = criarAtlas({ trocas: {
   'lib/supabaseAdmin.ts': { supabaseAdmin: banco.cliente },
-  'lib/comprasServer.ts': { autenticarCompras: async () => perfil, limiteSeguro: (v, p) => Number(v) || p },
+  'lib/comprasServer.ts': { autenticarCompras: async () => perfil, limiteSeguro: (v: any, p: number) => Number(v) || p },
   'lib/acessoUsuarioServer.ts': { usuarioPodeAcaoServer: async () => liberado },
   'lib/financeiroTelasPermissao.ts': { ACOES_FINANCEIRO_TELAS: { consultaFluxo: 'x' }, podeFinanceiroTela: async () => liberado },
-})
+}, externos: { 'next/server': nextServer } })
 const pagar = atlas('app/api/financeiro/contas-pagar/route.ts')
 const fluxoRota = atlas('app/api/financeiro/fluxo-caixa/route.ts')
-const { NextRequest } = require('next/server')
+const { NextRequest } = nextServer
 const fluxo = async () => (await fluxoRota.GET(new NextRequest('http://teste/api?inicio=2026-12-01&fim=2026-12-31'))).json()
-const acao = async corpo => { const r = await pagar.PATCH(new NextRequest('http://teste/api', { method: 'PATCH', body: JSON.stringify({ id: 'cp-1', ...corpo }) })); return { status: r.status, corpo: await r.json() } }
-const passos = []
-const passo = (titulo, comoFazer, esperado, obtido, ok) => passos.push({ titulo, comoFazer, esperado, obtido, ok })
-const R = v => Number(v).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }).replace(/\u00a0/g, ' ')
-const resumo = f => `previsto ${R(f.resumo.saidasPrevistas)}, realizado ${R(f.resumo.saidasRealizadas)}`
+const acao = async (corpo: any) => { const r = await pagar.PATCH(new NextRequest('http://teste/api', { method: 'PATCH', body: JSON.stringify({ id: 'cp-1', ...corpo }) })); return { status: r.status, corpo: await r.json() } }
+const passos: PassoTeste[] = []
+const passo = (titulo: string, comoFazer: string, esperado: string, obtido: string, ok: boolean) => passos.push({ titulo, comoFazer, esperado, obtido, ok })
+const R = (v: any) => Number(v).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }).replace(/\u00a0/g, ' ')
+const resumo = (f: any) => `previsto ${R(f.resumo.saidasPrevistas)}, realizado ${R(f.resumo.saidasRealizadas)}`
 
-;(async () => {
   let f = await fluxo()
   passo('Conta em aberto aparece como prevista', 'Financeiro › Fluxo de caixa: escolha o período de dezembro.', 'previsto R$ 1.000,00, realizado R$ 0,00', resumo(f), f.resumo.saidasPrevistas === 1000 && f.resumo.saidasRealizadas === 0)
   let r = await acao({ acao: 'pagar', valorEntregue: 900, dataPagamento: '2026-12-22', formaPagamento: 'pix' })
@@ -44,7 +47,5 @@ const resumo = f => `previsto ${R(f.resumo.saidasPrevistas)}, realizado ${R(f.re
   liberado = false; perfil = { ...perfil, role: 'funcionario' }
   r = await acao({ acao: 'pagar', valorEntregue: 1000, dataPagamento: '2026-12-22', formaPagamento: 'pix' })
   passo('Sem permissão não paga', 'Entre com um usuário sem a permissão de pagar e tente.', 'recusar', r.status === 403 ? 'recusou' : 'aceitou', r.status === 403)
-  fs.writeFileSync(process.argv[2], JSON.stringify({ passos }, null, 1))
-  for (const p of passos) console.log(p.ok ? 'OK' : 'FALHOU', p.titulo, '|', p.obtido)
-  if (passos.some(p => !p.ok)) process.exitCode = 1
-})()
+  return { passos }
+}
