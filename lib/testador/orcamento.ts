@@ -14,7 +14,7 @@ export async function testarOrcamento(dados: any, cenario: CenarioOrcamento) {
 const num = (v: any) => v == null ? null : Number(v)
 const referencias: Record<string, { componentes: any[] }> = { [dados.tipologia.id]: { componentes: (dados.referencias || []).map((c: any) => ({
   tipo: c.tipo, produtoId: c.produto_atlas_id, codigo: c.codigo || c.codigo_wvetro, codigoWvetro: c.codigo_wvetro, nome: c.nome,
-  custoUltimo: num(c.custo_ultimo), medidaMin: num(c.medida_min), medidaMax: num(c.medida_max),
+  custoUltimo: num(c.custo_ultimo), custoMin: num(c.custo_min), custoMax: num(c.custo_max), medidaMin: num(c.medida_min), medidaMax: num(c.medida_max),
   quantidadeMin: num(c.quantidade_min), quantidadeMax: num(c.quantidade_max), ultimoCustoEm: c.ultimo_custo_em })) } }
   // O pacote recebe window/fetch próprios, sem mexer no servidor do Atlas.
   const atlas = criarAtlas({
@@ -28,7 +28,7 @@ const referencias: Record<string, { componentes: any[] }> = { [dados.tipologia.i
       return { ok: true, json: async () => ({ ok: true, referencias }) }
     },
   })
-  const { gerarBasePrecificacao, carregarPrecificacaoOrcamento } = atlas('lib/orcamentoPrecificacao.ts')
+  const { gerarBasePrecificacao, carregarPrecificacaoOrcamento, valorM2Vidro } = atlas('lib/orcamentoPrecificacao.ts')
   const regrasLib = atlas('lib/engenhariaRegrasTipologia.ts')
   const nFolhas = Number(/(\d+)\s*folhas?/i.exec(dados.tipologia.label)?.[1]) || 1
 
@@ -88,13 +88,12 @@ function responder() {
   // Preço do vidro escolhido, pela referência dele mesmo.
   const vidroComp = comps.find((c: any) => c.categoria === 'vidro')
   const vidroCerto = referencias[dados.tipologia.id].componentes.find((c: any) => c.tipo === 'vidro' && c.nome === cenario.vidro)
-  const vidroM2Certo = vidroCerto ? vidroCerto.custoUltimo / vidroCerto.medidaMax : null
+  const vidroM2Certo = vidroCerto ? valorM2Vidro(vidroCerto).valor || null : null
   const ajusteVidro = vidroComp && vidroM2Certo ? (vidroM2Certo - Number(vidroComp.custo_unitario)) * Number(vidroComp.quantidade) : 0
   if (q.trocadas.length) falhas.push(`As regras trocaram a resposta pedida em: ${q.trocadas.join(', ')}`)
   if (pendentes.length) falhas.push(`${pendentes.length} peça(s) ficaram SEM CUSTO: ${[...new Set(pendentes.map((c: any) => c.codigo || c.descricao))].join(', ')}`)
-  const vidroRef = referencias[dados.tipologia.id].componentes.find((c: any) => c.tipo === 'vidro')
-  if (vidroRef && comps.some((c: any) => c.categoria === 'vidro') && vidroRef.nome !== cenario.vidro)
-    falhas.push(`Vidro: escolhido "${cenario.vidro}", mas o preço usado foi o de "${vidroRef.nome}"`)
+  if (vidroComp && vidroM2Certo && !vidroComp.custo_pendente && Math.abs(Number(vidroComp.custo_unitario) - vidroM2Certo) > 0.01)
+    falhas.push(`Vidro "${cenario.vidro}": usado ${Number(vidroComp.custo_unitario).toFixed(2)}/m², esperado ${vidroM2Certo.toFixed(2)}/m²`)
   const esperado = custo * (1 + cenario.margem_pct / 100) + (politica.cobrar_sobra ? Number(politica.custo_sobra) : 0)
   if (Math.abs(esperado - Number(politica.preco_venda)) > 0.01) falhas.push(`Venda calculada ${politica.preco_venda}, esperado ${esperado}`)
   // Conferência com o W.Vetro quando existe amostra da mesma configuração.

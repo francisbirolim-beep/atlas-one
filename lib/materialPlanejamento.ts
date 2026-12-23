@@ -161,8 +161,35 @@ function folhasDoItem(item: any) {
   return 1
 }
 
+// "SU246" na receita e "SU 246" no cadastro são o mesmo código.
+function codigoSemEspaco(v?: string | null) {
+  return codigoKey(v).replace(/\s+/g, '')
+}
+function variantesCodigo(codigo: string) {
+  const junto = codigoSemEspaco(codigo)
+  return [codigo, junto, junto.replace(/^([A-Z]+)(\d)/, '$1 $2')]
+}
+
+/** Acha o produto pelo código exato; se não houver, pelo código sem espaços (só quando for um único produto). */
+class MapaProdutos extends Map<string, ProdutoTecnico> {
+  private semEspaco = new Map<string, ProdutoTecnico | null>()
+  constructor(produtos: ProdutoTecnico[]) {
+    super()
+    for (const p of produtos) {
+      if (!p.codigo) continue
+      super.set(codigoKey(p.codigo), p)
+      const k = codigoSemEspaco(p.codigo)
+      const atual = this.semEspaco.get(k)
+      this.semEspaco.set(k, atual === undefined || atual?.id === p.id ? p : null)
+    }
+  }
+  get(codigo: string) {
+    return super.get(codigo) || this.semEspaco.get(codigoSemEspaco(codigo)) || undefined
+  }
+}
+
 async function carregarProdutosTecnicos(codigos?: string[], db: typeof supabase = supabase) {
-  const codigosUnicos = Array.from(new Set((codigos || []).map(codigoKey).filter(Boolean)))
+  const codigosUnicos = Array.from(new Set((codigos || []).map(codigoKey).filter(Boolean).flatMap(variantesCodigo)))
   const produtos: ProdutoTecnico[] = []
 
   // O catálogo da Esquadrifácio já passa de 1.000 itens. Uma leitura sem filtro
@@ -196,9 +223,7 @@ async function carregarProdutosTecnicos(codigos?: string[], db: typeof supabase 
     }
   }
 
-  const mapa = new Map<string, ProdutoTecnico>()
-  produtos.forEach(p => { if (p.codigo) mapa.set(codigoKey(p.codigo), p) })
-  return mapa
+  return new MapaProdutos(produtos)
 }
 
 async function estadoAtualDoOrcamento(orcamento: any, origem: PacoteTecnico['origem'], medicaoId?: string, db: typeof supabase = supabase) {
@@ -552,7 +577,11 @@ export async function gerarPacoteTecnico(
     }
   }
   const codigosFormula = Array.from(formulaMapa.values()).flatMap(formula => [
-    ...(Array.isArray(formula.pecas) ? formula.pecas.map((p: any) => String(p?.codigo || '')) : []),
+    ...(Array.isArray(formula.pecas) ? formula.pecas.flatMap((p: any) => [
+      String(p?.codigo || ''),
+      // Peças cujo código depende da resposta (ex.: mão de amigo, travessa inferior).
+      ...Object.values(p?.mapa_codigo || {}).map(c => String(c || '')),
+    ]) : []),
     ...(Array.isArray(formula.acessorios) ? formula.acessorios.map((a: any) => String(a?.codigo || '')) : []),
   ]).filter(Boolean)
   const codigosWvetro = itens.flatMap((item: any) => {
