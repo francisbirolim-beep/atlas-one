@@ -31,6 +31,16 @@
 2. Decisão do Francis: claraboia CLR-VD-01 tem altura de ventilação escolhida (espaçador de 10, 100 ou 500 mm, com 2, 4 ou 16 venezianas). Virar pergunta no orçamento. Feito no Simular (20/12); falta no orçamento.
 3. Ripado RIP-REVP-01: confirmar quando a ripa DP-074 entra cortada na altura e quando entra em barra de 6 m.
 4. Próximas com mais peças erradas: *SUCB-PC2-01-EF, *SUCB-JC2-01-EF, *SUCB-PC3-01EF, *SUCB-PC4-02-EF, *SUCB-JC3-03-EF e *SUCB-PC3-04-EF.
+
+## 2026-12-22 — Testador automático e o que ele achou na PC4
+
+No PR 1290, NÃO publicado: tela do Master em Configurações › Testes (orçamento e conta a pagar), sem migration. Ver scripts/testador/README.md.
+
+1. Corrigir: `gerarPacoteTecnico` (lib/materialPlanejamento.ts) monta `codigosFormula` só com `p.codigo`; os códigos de `mapa_codigo` (SU040/041/049/225/243/246/290) ficam sem produto e com custo zero.
+2. Corrigir cadastro: produto "SU 246" (com espaço, sem tamanho de barra) precisa casar com SU246.
+3. Corrigir: `referenciaComponenteWvetro` pega o primeiro vidro da tipologia (código sempre "VIDRO"), não o vidro escolhido.
+4. Largo sem reforço: receita antiga v3 (em validação) usa SU243 interno e SU242 externo; confirmar com o teste do W.Vetro.
+5. Próximos testes: fluxo de venda, contas a receber, venda balcão, telas no navegador.
 ## 2026-12-22 — PC4 Suprema: publicar regras, perguntas e vidros por linha quando o Francis liberar
 
 Pronto na branch `feat/pc4-regras-vidros-linha` (PR aberto, sem merge). NÃO publicar até o Francis avisar que terminou os testes do perfil largo.
