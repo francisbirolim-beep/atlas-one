@@ -3,6 +3,12 @@
   "version": "1.0.0",
   "private": true,
   "scripts": {
+    "testador:gerar": "node scripts/testador/gerarPacote.cjs",
+    "test:testador-financeiro": "node scripts/testador/rodar.cjs financeiro",
+    "predev": "npm run testador:gerar",
+    "predev:lan": "npm run testador:gerar",
+    "pretypecheck": "npm run testador:gerar",
+    "prebuild": "npm run testador:gerar",
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
