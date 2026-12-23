@@ -1,3 +1,11 @@
+## 2026-12-22 — Vigia de leis e empresa completa: publicar
+
+1. Backup não é necessário (só cria vigia_alertas e vigia_rodadas). Aplicar a migration 20261223020000 com o mesmo texto e registrar a versão; merge; deploy. Rollback: deployment anterior e DROP das duas tabelas.
+2. Depois de publicar, tocar em "Consultar agora" e ver se as cinco fontes respondem do servidor da Vercel (não foi possível testar fora dela).
+3. Francis: PGDAS, folha e pró-labore com o contador; salvar Premissas. Definir a convenção coletiva da empresa.
+4. Conferir a decisão do Plenário do STF sobre o início da CBS em 01/03/2027 e a orientação para o Simples; atualizar lib/vigia/base.ts.
+5. Próximo: fontes do DOU e da SEFAZ-SP; revisão de NCM (466 inválidos).
+
 ## 2026-12-22 — Testador automático e o que ele achou na PC4
 
 No PR 1290, NÃO publicado: tela do Master em Configurações › Testes (orçamento e conta a pagar), sem migration. Ver scripts/testador/README.md.

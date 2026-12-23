@@ -2,7 +2,7 @@
 import { supabaseAdmin } from '@/lib/supabaseAdmin'
 import { calcularDre } from '@/lib/financeiroDre'
 import { enviarResumoTributarioMaster, montarResumo } from './whatsapp'
-import { LIMITE_SIMPLES, PREMISSAS_PADRAO, compararRegimes, type Dre, type Premissas, type Resultado } from './motor'
+import { LIMITE_SIMPLES, PREMISSAS_PADRAO, anoRegra, compararRegimes, type Dre, type Premissas, type Resultado } from './motor'
 
 export type Alerta = { nivel: 'info' | 'atencao' | 'critico'; texto: string }
 const brl = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
@@ -22,8 +22,9 @@ export function gerarAlertas(p: Premissas, res: Resultado[], rbt12: number, ante
 
 // Roda para uma empresa: último mês fechado, RBT12 e comparativo. Salva (upsert por dia).
 export async function diagnosticoEmpresa(empresaId: string, premissasSalvas: Partial<Premissas>, hoje = new Date()) {
-  const p: Premissas = { ...PREMISSAS_PADRAO, ...premissasSalvas, ano: hoje.getFullYear() >= 2027 ? hoje.getFullYear() : PREMISSAS_PADRAO.ano }
   const fimMes = new Date(Date.UTC(hoje.getUTCFullYear(), hoje.getUTCMonth(), 0)), iniMes = new Date(Date.UTC(fimMes.getUTCFullYear(), fimMes.getUTCMonth(), 1))
+  // A regra vale pela competência analisada, não pela data de hoje.
+  const p: Premissas = { ...PREMISSAS_PADRAO, ...premissasSalvas, ano: anoRegra(ymd(iniMes).slice(0, 7)) }
   const ini12 = new Date(Date.UTC(fimMes.getUTCFullYear(), fimMes.getUTCMonth() - 11, 1))
   const [m, a] = await Promise.all([calcularDre(empresaId, ymd(iniMes), ymd(fimMes)), calcularDre(empresaId, ymd(ini12), ymd(fimMes))])
   const rbt12 = a.linhas.receita_bruta - a.linhas.descontos

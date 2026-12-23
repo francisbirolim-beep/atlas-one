@@ -5,12 +5,12 @@ import { PREMISSAS_PADRAO } from '@/lib/tributario/motor'
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
 const H = { 'Cache-Control': 'private, no-store' }
-const ATIV = ['industria', 'comercio', 'servico'], ANX = ['I', 'II', 'III', 'IV', 'V']
+const ATIV = ['industria', 'comercio', 'servico'], ANX = ['I', 'II', 'III', 'IV', 'V'], REG = ['simples', 'hibrido', 'presumido', 'real']
 function limpar(b: any) {
   const o: any = { ...PREMISSAS_PADRAO }
   for (const k of Object.keys(PREMISSAS_PADRAO) as (keyof typeof PREMISSAS_PADRAO)[]) {
     if (b?.[k] === undefined) continue
-    if (k === 'atividade') { if (ATIV.includes(b[k])) o[k] = b[k] } else if (k === 'anexo') { if (ANX.includes(b[k])) o[k] = b[k] }
+    if (k === 'atividade') { if (ATIV.includes(b[k])) o[k] = b[k] } else if (k === 'anexo') { if (ANX.includes(b[k])) o[k] = b[k] } else if (k === 'regimeAtual') { if (REG.includes(b[k])) o[k] = b[k] }
     else { const x = Number(b[k]); if (Number.isFinite(x) && x >= 0 && x < 1e12) o[k] = x }
   }
   return o
