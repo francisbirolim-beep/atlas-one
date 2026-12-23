@@ -21,6 +21,10 @@
       "schedule": "5 * * * *"
     },
     {
+      "path": "/api/vigia/diario",
+      "schedule": "20 9 * * *"
+    },
+    {
       "path": "/api/tributario/diario",
       "schedule": "10 9 * * *"
     },
