@@ -1,3 +1,11 @@
+## 2026-12-22 — Testador automático (scripts/testador) e o que ele achou na PC4
+
+1. Corrigir: `gerarPacoteTecnico` (lib/materialPlanejamento.ts) monta `codigosFormula` só com `p.codigo`; os códigos de `mapa_codigo` (SU040/041/049/225/243/246/290) ficam sem produto e com custo zero.
+2. Corrigir cadastro: produto "SU 246" (com espaço, sem tamanho de barra) precisa casar com SU246.
+3. Corrigir: `referenciaComponenteWvetro` pega o primeiro vidro da tipologia (código sempre "VIDRO"), não o vidro escolhido.
+4. Largo sem reforço: receita antiga v3 (em validação) usa SU243 interno e SU242 externo; confirmar com o teste do W.Vetro.
+5. Próximos testes: contas a receber, venda balcão, telas no navegador.
+
 ## 2026-12-22 — PC4 Suprema: publicar regras, perguntas e vidros por linha quando o Francis liberar
 
 Pronto na branch `feat/pc4-regras-vidros-linha` (PR aberto, sem merge). NÃO publicar até o Francis avisar que terminou os testes do perfil largo.
