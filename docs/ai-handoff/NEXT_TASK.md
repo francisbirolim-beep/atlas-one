@@ -1,3 +1,17 @@
+## 2026-12-23 — Custo por quilo, vidro certo e acessório sugerido (aguardando liberação do Francis)
+
+Branch `fix/custo-perfis-kg-vidro-acessorios`, sem migration e sem alterar cadastro. NÃO publicar sem o ok dele.
+
+- Perfis de `mapa_codigo` agora acham o produto; "SU246" casa com "SU 246". Regra do Francis: alumínio sempre por quilo; por barra só como exceção marcada.
+- Perfil com peso e sem tamanho de barra calcula o custo; a pendência da barra continua no pacote técnico (sobra e compra).
+- Vidro: preço por m² do vidro escolhido; antes usava o primeiro da tipologia e dividia o último custo pela maior medida.
+- Acessório sem custo: entra o último custo do W.Vetro como "Ref. W.Vetro", para validar ou corrigir na tela de precificação.
+
+Pendente:
+1. Cadastro do SU 246: colocar o tamanho da barra (sem ele a sobra não é calculada).
+2. Perfis importados com peso em gramas (ex.: F08-042 = 225): ficam fora do cálculo por quilo; converter com autorização.
+3. Marcação "por barra" no cadastro para as exceções (precisa de campo novo).
+4. Arremate MP347: nas amostras largas com contramarco, a regra troca "sem arremate"; conferir com o Francis.
 ## 2026-12-22 — Vigia de leis e empresa completa: publicar
 
 1. Backup não é necessário (só cria vigia_alertas e vigia_rodadas). Aplicar a migration 20261223020000 com o mesmo texto e registrar a versão; merge; deploy. Rollback: deployment anterior e DROP das duas tabelas.
