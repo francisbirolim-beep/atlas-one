@@ -638,8 +638,22 @@ function aprenderVariantes(componentes: ComponenteAprendido[], porChave: Map<str
   }
 }
 
+// Aprende em duas passadas: se algum item foi orçado com a medida do vão (folga descontada pelo W.Vetro),
+// reaprende com a medida que o W.Vetro usou nesse item, para ele não puxar as fórmulas dos outros.
 export function aprender(amostras: Amostra[]): ResultadoAprendizado {
   const validas = amostras.filter(a => a.largura > 0 && a.altura > 0 && a.composicao)
+  const primeira = aprenderBase(validas)
+  let achou = false
+  const ajustadas = validas.map(a => {
+    const f = descobrirFolga(primeira.componentes, a.composicao, a.quantidade, a.largura, a.altura)
+    if (!f) return a
+    achou = true
+    return { ...a, largura: a.largura - f.dL, altura: a.altura - f.dH }
+  })
+  return achou ? aprenderBase(ajustadas) : primeira
+}
+
+function aprenderBase(validas: Amostra[]): ResultadoAprendizado {
   const porChave = new Map<string, Ponto[]>()
   const ordemChave: string[] = []
   for (const a of validas) {
@@ -820,8 +834,50 @@ export function medidaEscolhida(c?: ComponenteRegra, opcoes?: Set<string>): numb
   return vistos.find(v => opcoes?.has(opcaoMedida(c.chave, v))) ?? padrao
 }
 
+// Folga do vão: o orçamento foi digitado com a medida do vão e o W.Vetro descontou a folga, calculando a
+// esquadria com (L − dL) × (H − dH). Janela desconta nos 4 lados (dH = dL); porta não tem folga embaixo
+// (dH = dL ÷ 2). Viaja nas opções como "folga:25|12.5". Sem a opção, nada muda.
+const PREFIXO_FOLGA = 'folga:'
+export const opcaoFolga = (dL: number, dH: number) => `${PREFIXO_FOLGA}${dL}|${dH}`
+export function folgaDe(opcoes?: Set<string>): { dL: number; dH: number } {
+  for (const o of opcoes || []) {
+    if (!o.startsWith(PREFIXO_FOLGA)) continue
+    const [dL, dH] = o.slice(PREFIXO_FOLGA.length).split('|').map(Number)
+    if (Number.isFinite(dL) && Number.isFinite(dH) && dL >= 0 && dH >= 0 && dL <= 200 && dH <= 200) return { dL, dH }
+  }
+  return { dL: 0, dH: 0 }
+}
+// Folga por lado testada (mm). Só aceita quando a folga explica quase todas as peças erradas do item.
+const FOLGAS_LADO = Array.from({ length: 51 }, (_, i) => 5 + i * 0.5)
+const MIN_ERROS_FOLGA = 4
+const SOBRA_FOLGA = 0.4
+export function descobrirFolga(componentes: ComponenteRegra[], comp: ComposicaoWvetro, quantidadeItem: number, L: number, H: number, opcoes?: Set<string>): { dL: number; dH: number } | null {
+  if (!componentes.length || !(L > 0) || !(H > 0)) return null
+  const op = opcoes ?? opcoesDoItem(componentes, comp, quantidadeItem)
+  const w = linhasWvetro(comp, quantidadeItem)
+  const erros = (dL: number, dH: number) => comparar(calcularItem(componentes, L - dL, H - dH, op), w).filter(l => l.situacao !== 'igual').length
+  const e0 = erros(0, 0)
+  if (e0 < MIN_ERROS_FOLGA) return null
+  // Janela (4 lados) e porta (3 lados). Várias folgas seguidas acertam por causa da tolerância de 1 mm:
+  // fica a do meio da faixa.
+  let melhor: { dL: number; dH: number; e: number } | null = null
+  for (const porta of [false, true]) {
+    let e = Infinity, lados: number[] = []
+    for (const lado of FOLGAS_LADO) {
+      const x = erros(2 * lado, porta ? lado : 2 * lado)
+      if (x < e) { e = x; lados = [lado] } else if (x === e) lados.push(lado)
+    }
+    const lado = Math.round(mediana(lados) * 2) / 2
+    if (!melhor || e < melhor.e) melhor = { dL: 2 * lado, dH: porta ? lado : 2 * lado, e }
+  }
+  if (!melhor || melhor.e > e0 * SOBRA_FOLGA || e0 - melhor.e < MIN_ERROS_FOLGA) return null
+  if (erros(melhor.dL, melhor.dH) > melhor.e) return null
+  return { dL: melhor.dL, dH: melhor.dH }
+}
+
 // Opções presentes num item W.Vetro: o grupo está ligado quando a peça principal aparece.
-export function opcoesDoItem(componentes: ComponenteRegra[], comp: ComposicaoWvetro, quantidadeItem: number): Set<string> {
+// Com a medida do item (L e H), também descobre se ele foi orçado com a folga do vão.
+export function opcoesDoItem(componentes: ComponenteRegra[], comp: ComposicaoWvetro, quantidadeItem: number, L?: number, H?: number): Set<string> {
   const ocorrencias = ocorrenciasDoItem(comp, quantidadeItem)
   const chaves = new Set(ocorrencias.map(o => o.chave))
   const out = new Set<string>()
@@ -835,6 +891,10 @@ export function opcoesDoItem(componentes: ComponenteRegra[], comp: ComposicaoWve
   if (peca) {
     const n = peca.qtd / revela!.regra.modulos!.divisor
     if (n >= 1 && Math.abs(n - Math.round(n)) < 1e-6) out.add(opcaoModulos(Math.round(n)))
+  }
+  if (L !== undefined && H !== undefined) {
+    const f = descobrirFolga(componentes, comp, quantidadeItem, L, H, out)
+    if (f) out.add(opcaoFolga(f.dL, f.dH))
   }
   return out
 }
@@ -855,6 +915,9 @@ export const PRESENCA_MINIMA = 50
 export type ComponenteRegra = Pick<ComponenteAprendido, 'categoria' | 'chave' | 'codigo' | 'nome' | 'posicao' | 'corte' | 'regra' | 'presenca'>
 
 export function calcularItem(componentes: ComponenteRegra[], L: number, H: number, opcoes?: Set<string>): LinhaCalculada[] {
+  const folga = folgaDe(opcoes)
+  L -= folga.dL
+  H -= folga.dH
   const out: LinhaCalculada[] = []
   const lider = new Map(componentes.map(c => [c.chave, c]))
   const modulos = modulosDe(componentes, opcoes)

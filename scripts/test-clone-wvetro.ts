@@ -1,6 +1,6 @@
 // Teste do clone W.Vetro com dados fictícios: aprende fórmulas conhecidas e confere cálculo e comparação.
 import assert from 'node:assert/strict'
-import { aprender, calcularItem, comparar, linhasWvetro, opcaoMedida, opcoesDoItem, opcaoModulos, opcaoInformada, descreverMedida, descreverQuantidade, descreverVariantes, type Amostra } from '../lib/cloneWvetro'
+import { aprender, calcularItem, comparar, linhasWvetro, opcaoMedida, opcoesDoItem, opcaoModulos, opcaoInformada, opcaoFolga, folgaDe, descreverMedida, descreverQuantidade, descreverVariantes, type Amostra } from '../lib/cloneWvetro'
 
 const medidas = [[800, 1000], [1000, 1200], [1200, 1000], [1500, 1100], [1600, 1200], [2000, 1000], [1100, 600], [1300, 1400]]
 const amostras: Amostra[] = medidas.map(([L, H], i) => {
@@ -310,6 +310,40 @@ for (const a of borracha) {
 const poucos = borracha.filter((_, i) => !(i % 4 === 0 && i > 20) || i === 24)
 assert.equal(aprender(poucos).componentes.find(c => c.codigo === 'GGXX')!.regra.saiCom, undefined)
 console.log('OK clone W.Vetro: peça presa ao grupo errado sai por troca')
+
+// Folga do vão: janela fictícia em que 2 orçamentos foram digitados com a medida do vão e o W.Vetro descontou 24 mm
+// (12 por lado) na largura e na altura. O clone descobre a folga no item, aprende as fórmulas sem ser puxado por eles
+// e, com a opção, bate peça por peça. Sem a opção, o cálculo é o de sempre.
+const janelaFolga = (L: number, H: number) => ({
+  perfis: [
+    { Codigo: 'FFMAR', Nome: 'MARCO', Posicao: 'L', Corte: '90/90', Medida: String((L - 30) / 1000), Qtde: '2' },
+    { Codigo: 'FFMON', Nome: 'MONTANTE', Posicao: 'H', Corte: '90/90', Medida: String((H - 54) / 1000), Qtde: '2' },
+    { Codigo: 'FFTRV', Nome: 'TRAVESSA', Posicao: 'L', Corte: '90/90', Medida: String((L / 2 - 70) / 1000), Qtde: '4' },
+    { Codigo: 'FFLAT', Nome: 'LATERAL', Posicao: 'H', Corte: '90/90', Medida: String((H - 80) / 1000), Qtde: '4' },
+  ],
+  vidros: [{ Codigo: 'VIDRO', Especificacao: 'INCOLOR', Posicao: '1', Largura: L / 2 - 76, Altura: H - 138, Qtde: '2' }],
+})
+const comFolgaVao: Amostra[] = Array.from({ length: 12 }, (_, i) => {
+  const L = 900 + 70 * i, H = 1000 + ((i * 3) % 7) * 60, vao = i === 2 || i === 7
+  return { itemId: 'fol-' + i, orcamentoId: 'f-' + i, largura: L, altura: H, quantidade: 1, composicao: vao ? janelaFolga(L - 24, H - 24) : janelaFolga(L, H) }
+})
+const fo = aprender(comFolgaVao)
+assert.equal(descreverMedida(fo.componentes.find(c => c.codigo === 'FFMAR')!.regra.medida), 'L − 30')
+for (const a of comFolgaVao) {
+  const op = opcoesDoItem(fo.componentes, a.composicao, 1, a.largura, a.altura)
+  assert.equal([...op].some(o => o.startsWith('folga:')), a.itemId === 'fol-2' || a.itemId === 'fol-7', a.itemId)
+  const c = comparar(calcularItem(fo.componentes, a.largura, a.altura, op), linhasWvetro(a.composicao, 1))
+  assert.ok(c.every(l => l.situacao === 'igual'), a.itemId + ': ' + JSON.stringify(c.filter(l => l.situacao !== 'igual')))
+}
+assert.equal([...opcoesDoItem(fo.componentes, comFolgaVao[2].composicao, 1, 1040, 1360)].find(o => o.startsWith('folga:')), opcaoFolga(24, 24))
+// Porta: sem folga embaixo, desconta só metade na altura.
+const portaVao = janelaFolga(1476, 2188)
+assert.equal([...opcoesDoItem(fo.componentes, portaVao, 1, 1500, 2200)].find(o => o.startsWith('folga:')), opcaoFolga(24, 12))
+assert.deepEqual(folgaDe(new Set([opcaoFolga(24, 12)])), { dL: 24, dH: 12 })
+assert.deepEqual(calcularItem(fo.componentes, 1500, 2200, new Set([opcaoFolga(24, 12)])), calcularItem(fo.componentes, 1476, 2188, new Set()))
+// Erro pequeno (menos de 4 peças) não vira folga.
+assert.equal([...opcoesDoItem(fo.componentes, janelaFolga(1500, 1200), 1, 1503, 1200)].some(o => o.startsWith('folga:')), false)
+console.log('OK clone W.Vetro: folga do vão descontada pelo W.Vetro')
 
 // Plano de corte: 2 janelas, marco 1370 mm (2 por janela), barra de 6000 mm → cabem 4 em 1 barra.
 import { planoDeCorte } from '../lib/cloneWvetroPlano'

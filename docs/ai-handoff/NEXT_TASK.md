@@ -1,3 +1,10 @@
+## 2026-12-23 — Clone W.Vetro: folga do vão
+
+1. Publicar na ordem #1269, #1279, #1282, #1289 e o PR desta data; depois rodar "Revisar agora" em Engenharia › Clone W.Vetro.
+2. Francis confirmar: nos orçamentos 153, 279, 291 e 322 a medida foi digitada do vão e o W.Vetro descontou a folga (24 mm na largura; 24 na altura em janela e 12 em porta)? Se sim, o orçamento pelo Atlas precisa perguntar "medida do vão ou da esquadria" e a folga vira configuração da empresa (não fixa no código).
+3. Medida diferente entre Atlas e W.Vetro: em 3 itens a medida do item no Atlas não é a que o W.Vetro usou (orç. 186 *SUCB-PC3-04-EF 1502 × 1921 de largura; orç. 300 30-PG1-03 altura 2560 × 256; orç. 627 VT-BXC-01 1900 × 2200 contra 636 × 2400). Proposta: a função clone_wvetro_amostras usar a Largura/Altura do próprio item W.Vetro (precisa de migration, não feita).
+4. Próximas com mais peças erradas: *SUCB-PC2-01-EF, *SUCB-PC3-01EF, *SUCB-JC2-10-EF, DEC-PRASB-JCR200 (vidro e travessa com duas configurações em 8 itens) e 30-PG1-03 (lambril/parafusos).
+
 ## 2026-12-22 — Clone W.Vetro: peça presa ao grupo errado
 
 1. Publicar na ordem #1269, #1279, #1282 e o PR desta data; depois rodar "Revisar agora" em Engenharia › Clone W.Vetro.

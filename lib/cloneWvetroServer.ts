@@ -113,7 +113,7 @@ export type ResultadoComparacao = {
 
 // Calcula um item já orçado no W.Vetro pelo clone e compara peça por peça.
 export function compararAmostra(componentes: ComponenteRegra[], a: Amostra): ResultadoComparacao {
-  const opcoes = opcoesDoItem(componentes, a.composicao, a.quantidade)
+  const opcoes = opcoesDoItem(componentes, a.composicao, a.quantidade, a.largura, a.altura)
   const linhas = comparar(calcularItem(componentes, a.largura, a.altura, opcoes), linhasWvetro(a.composicao, a.quantidade))
   const resumo = { igual: 0, diferente: 0, so_wvetro: 0, so_atlas: 0 }
   for (const l of linhas) resumo[l.situacao]++
