@@ -1,3 +1,8 @@
+## 2026-12-24 — RH: pendências dos funcionários (aguardando publicação)
+
+1. Publicar o PR (só código; volta pelo deployment anterior).
+2. Na tela: cadastrar os turnos em RH › Turnos, depois abrir "Só pendentes" e completar cada funcionário. No primeiro horário, informar a data em que passa a valer (Francis: 06/01/2027); os próximos já vêm com ela.
+
 ## 2026-12-23 — RH: publicar horários e documentos, depois folha de ponto
 
 1. Publicar: a migration 20261223140000 só cria tabelas novas e um bucket. Aplicar com o mesmo texto, registrar a versão, merge, deploy. Rollback: deployment anterior; as tabelas podem ficar.

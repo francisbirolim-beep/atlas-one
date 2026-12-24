@@ -4,13 +4,15 @@ import { Loader2, X } from 'lucide-react'
 import { supabase } from '@/lib/supabase'
 import { hojeBrasil, jornadaNaData, resumoJornada, semanaPadrao, type DiaJornada, type Jornada, type Turno } from '@/lib/rhJornada'
 import EditorSemana, { campoRH } from './EditorSemana'
+import AvisoPendencias from './AvisoPendencias'
+import type { ItemPendente } from '@/lib/rhPendencias'
 import { apiRH, dataBR, mensagemErro } from './apiRH'
 
 type Documento = { id: string; tipo: 'contrato' | 'aditivo' | 'outro'; titulo: string; data_documento: string | null; observacoes: string | null; arquivo_nome: string | null; criado_por_nome: string | null; created_at: string }
 const TIPOS = { contrato: 'Contrato', aditivo: 'Aditivo', outro: 'Outro' }
 const docVazio = { tipo: 'contrato' as Documento['tipo'], titulo: '', data_documento: '', observacoes: '' }
 
-export default function PainelColaborador({ pessoa, turnos, podeEditar, aoMudar, fechar }: { pessoa: { id: string; nome: string; tipo: string }; turnos: Turno[]; podeEditar: boolean; aoMudar: () => Promise<void>; fechar: () => void }) {
+export default function PainelColaborador({ pessoa, turnos, podeEditar, aoMudar, fechar, pendencias = [], inicioSugerido = '', aoCompletarCadastro }: { pessoa: { id: string; nome: string; tipo: string }; turnos: Turno[]; podeEditar: boolean; aoMudar: () => Promise<void>; fechar: () => void; pendencias?: ItemPendente[]; inicioSugerido?: string; aoCompletarCadastro?: () => void }) {
   const [jornadas, setJornadas] = useState<Jornada[]>([]), [docs, setDocs] = useState<Documento[]>([])
   const [carregando, setCarregando] = useState(true), [erro, setErro] = useState(''), [aviso, setAviso] = useState(''), [ocupado, setOcupado] = useState(false)
   const [novo, setNovo] = useState(false), [turnoId, setTurnoId] = useState(''), [desde, setDesde] = useState(hojeBrasil()), [motivo, setMotivo] = useState('')
@@ -30,7 +32,7 @@ export default function PainelColaborador({ pessoa, turnos, podeEditar, aoMudar,
     try { await f(); await carregar(); await aoMudar(); setAviso(ok) } catch (e) { setErro(mensagemErro(e)) } finally { setOcupado(false); setConfirmar('') }
   }
   function abrirNovo() {
-    setTurnoId(''); setDesde(hoje); setMotivo(''); setDias(atual?.dias || semanaPadrao()); setTolerancia(String(atual?.tolerancia_min ?? 5)); setNovo(true)
+    setTurnoId(''); setDesde(jornadas.length ? hoje : inicioSugerido); setMotivo(''); setDias(atual?.dias || semanaPadrao()); setTolerancia(String(atual?.tolerancia_min ?? 5)); setNovo(true)
   }
   function escolherTurno(id: string) {
     setTurnoId(id)
@@ -64,6 +66,7 @@ export default function PainelColaborador({ pessoa, turnos, podeEditar, aoMudar,
     <header className="flex items-start justify-between gap-3"><div className="min-w-0"><h2 className="break-words text-xl font-bold">{pessoa.nome}</h2><p className="text-sm text-slate-600">Horário e documentos</p></div><button onClick={fechar} title="Fechar" className="rounded-lg border p-2"><X size={18} /></button></header>
     {erro && <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-800">{erro}</p>}
     {aviso && <p role="status" className="rounded-xl bg-blue-50 p-3 text-sm text-blue-800">{aviso}</p>}
+    <AvisoPendencias itens={pendencias}>{podeEditar && aoCompletarCadastro && pendencias.some(p => p.onde === 'cadastro') && <button onClick={aoCompletarCadastro} className="rounded-lg bg-blue-900 px-4 py-2 text-sm font-bold text-white">Completar cadastro</button>}</AvisoPendencias>
     {carregando ? <p className="flex items-center gap-2 text-sm text-slate-600"><Loader2 className="animate-spin" size={17} />Carregando...</p> : <>
       {pessoa.tipo === 'funcionario' && <section className="space-y-3"><h3 className="font-bold">Horário de trabalho</h3>
         <p className="rounded-xl bg-slate-50 p-3 text-sm">{atual ? <><strong>{atual.turno_nome || 'Horário próprio'}</strong><br />{resumoJornada(atual.dias)}<br /><span className="text-xs text-slate-600">Desde {dataBR(atual.vigente_desde)} · tolerância de {atual.tolerancia_min} min por batida</span></> : 'Nenhum horário valendo hoje.'}</p>
