@@ -66,6 +66,7 @@ async function main() {
   const cfg = lerConfig(readFileSync(arqConfig, 'utf8'))
   const falta = OBRIGATORIOS.filter(k => !cfg[k]); if (falta.length) throw new Error('Configuração incompleta: ' + falta.join(', '))
   const destino = resolve(cfg.DESTINO)
+  if (/\s$/.test(cfg.DESTINO)) throw new Error('O nome da pasta de backup termina com espaço, e o OneDrive muda esse nome sozinho. Tire o espaço.')
   if (!existsSync(destino)) throw new Error(`A pasta de destino não existe: ${destino}`)
   if (arqConfig.startsWith(destino + sep)) throw new Error('A configuração tem senhas e não pode ficar dentro da pasta de backup.')
   const pg = n => cfg.PG_BIN ? join(cfg.PG_BIN, n) : n
@@ -75,6 +76,9 @@ async function main() {
   // Tudo é montado e conferido fora do OneDrive e só depois copiado para lá.
   const local = resolve(cfg.PASTA_TRABALHO || join(homedir(), '.atlas-backup-trabalho')); mkdirSync(local, { recursive: true })
   const guardar = async (origem, alvo) => {
+    // Nunca recria a pasta de destino: se ela sumiu ou mudou de nome, a cópia iria para o lugar errado.
+    if (!existsSync(destino)) throw new Error('a pasta de backup sumiu ou mudou de nome')
+    mkdirSync(dirname(alvo), { recursive: true })
     await comPrazo(copyFile(origem, alvo), PRAZO, alvo.split(/[\\/]/).pop())
     if (statSync(alvo).size !== statSync(origem).size) throw new Error('a cópia ficou com tamanho diferente')
   }
@@ -110,7 +114,6 @@ async function main() {
       for (let n = 1; ; n++) try {
         const r = await fetch(url, { headers: { apikey: cfg.SUPABASE_SECRET_KEY, Authorization: `Bearer ${cfg.SUPABASE_SECRET_KEY}` }, signal: AbortSignal.timeout(300_000) })
         if (!r.ok || !r.body) throw new Error('HTTP ' + r.status)
-        mkdirSync(dirname(alvo), { recursive: true })
         await pipeline(Readable.fromWeb(r.body), createWriteStream(tmp))
         if (statSync(tmp).size !== Number(i.tam)) throw new Error('tamanho diferente')
         await guardar(tmp, alvo); rmSync(tmp, { force: true }); novos++; return
