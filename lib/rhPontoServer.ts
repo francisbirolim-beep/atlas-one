@@ -4,18 +4,19 @@ import { ehMaster } from '@/lib/perfilAcesso'
 import { erroRH } from '@/lib/rhRotaServer'
 import { hojeBrasil, type Jornada } from '@/lib/rhJornada'
 import { apurarMes, limitesMes, type Decisao, type Marcacao } from '@/lib/rhPonto'
-import { supabaseAdmin } from '@/lib/supabaseAdmin'
+import { supabaseAdmin, usuarioDoTokenPara } from '@/lib/supabaseAdmin'
+import { MARCA_TESTE, type AppTeste } from '@/lib/testeLogin'
 
-export type UsuarioPonto = { id: string; nome: string; role: string; empresa_id: string; soPonto?: boolean }
+export type UsuarioPonto = { id: string; nome: string; role: string; empresa_id: string; soPonto?: boolean; teste?: boolean }
 export const PAPEL_PONTO = 'atlas_ponto'
 export type Participante = { id: string; rh_pessoa_id: string; usuario_id: string; desde: string; ativo: boolean; encerrado_em: string | null; aviso_foto_local_em?: string | null }
 type Negado = { negado: NextResponse; u?: undefined }
 
 // Bater ponto não depende de setor liberado: basta ter login. O que cada um vê é filtrado pelo próprio usuário.
-export async function autenticarPonto(req: NextRequest, gravar = false): Promise<{ u: UsuarioPonto; negado?: undefined } | Negado> {
+export async function autenticarPonto(req: NextRequest, gravar = false, apps: AppTeste[] = ['ponto']): Promise<{ u: UsuarioPonto; negado?: undefined } | Negado> {
   const token = (req.headers.get('authorization') || '').replace(/^Bearer\s+/i, '').trim()
   if (!token) return { negado: erroRH('Sessão inválida.', 401) }
-  const { data, error } = await supabaseAdmin.auth.getUser(token)
+  const { data, error } = await usuarioDoTokenPara(token, apps)
   if (error || !data?.user) return { negado: erroRH('Sessão inválida.', 401) }
   const { data: u } = await supabaseAdmin.from('usuarios').select('id,nome,role,empresa_id').eq('id', data.user.id).maybeSingle()
   if (!u?.empresa_id) {
@@ -27,7 +28,7 @@ export async function autenticarPonto(req: NextRequest, gravar = false): Promise
     return { u: { id: data.user.id, nome: pessoa?.nome || 'Colaborador', role: 'ponto', empresa_id: l.data.empresa_id, soPonto: true } }
   }
   if (gravar && process.env.VERCEL_ENV === 'preview') return { negado: erroRH('Homologação somente leitura: nada foi gravado.', 423) }
-  return { u: u as UsuarioPonto }
+  return { u: data.user.app_metadata?.[MARCA_TESTE] ? { ...(u as UsuarioPonto), teste: true } : u as UsuarioPonto }
 }
 
 export const podeAprovarPonto = async (u: UsuarioPonto) => !u.soPonto && usuarioPodeAcaoServer({ usuarioId: u.id, empresaId: u.empresa_id, role: u.role, setorId: 'rh', acaoId: 'rh.ponto.aprovar', minimo: 'edicao' })

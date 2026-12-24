@@ -1,4 +1,5 @@
-import { createClient } from '@supabase/supabase-js'
+import { AuthError, createClient, type User } from '@supabase/supabase-js'
+import { MARCA_TESTE, testeLibera, type AppTeste, type Teste } from './testeLogin'
 
 // Cliente administrativo — SÓ pode ser usado em código de servidor (API routes),
 // nunca em componentes 'use client'. Usa a chave secreta do Supabase.
@@ -36,3 +37,27 @@ export const supabaseAdmin = createClient(supabaseUrl, secretKey, {
   auth: { autoRefreshToken: false, persistSession: false },
   global: { fetch: fetchComUsuario },
 })
+
+// ── Login de teste com prazo ──
+// Toda rota confere o login por supabaseAdmin.auth.getUser. Por isso a trava do prazo fica aqui, num lugar só.
+// Quem não tem a etiqueta de teste segue exatamente como antes, sem consulta a mais.
+const getUserOriginal = supabaseAdmin.auth.getUser.bind(supabaseAdmin.auth)
+const ehTeste = (u: User | null | undefined) => Boolean(u?.app_metadata?.[MARCA_TESTE])
+
+async function conferirTeste(token: string | undefined, apps: AppTeste[]) {
+  const r = await getUserOriginal(token)
+  if (!r.data?.user || !ehTeste(r.data.user)) return r
+  const { data, error } = await supabaseAdmin.from('usuarios_teste')
+    .select('expira_em,apps,encerrado_em,convertido_em').eq('usuario_id', r.data.user.id).maybeSingle()
+  // Na dúvida, o login de teste não entra.
+  if (!error && data && testeLibera(data as Teste, apps)) return r
+  return { data: { user: null }, error: new AuthError('Período de teste encerrado ou aplicativo não liberado.', 401) } as unknown as typeof r
+}
+
+supabaseAdmin.auth.getUser = ((token?: string) => conferirTeste(token, ['sistema'])) as typeof supabaseAdmin.auth.getUser
+
+/** Como getUser, para rotas que também atendem quem só tem o Ponto ou o Chat no teste. */
+export const usuarioDoTokenPara = (token: string, apps: AppTeste[]) => conferirTeste(token, apps)
+
+/** Sem a trava do prazo: só para dizer à própria pessoa a situação do teste e para o Master administrar. */
+export const usuarioDoTokenSemPrazo = (token: string) => getUserOriginal(token)

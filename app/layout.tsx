@@ -15,6 +15,7 @@ import AuthGate from '@/components/AuthGate'
 import SincronizadorOffline from '@/components/SincronizadorOffline'
 import UppercaseInputProvider from '@/components/system/UppercaseInputProvider'
 import FechamentoAutomatico from '@/components/FechamentoAutomatico'
+import GuardaTeste from '@/components/GuardaTeste'
 import BotaoChatGlobal from '@/components/BotaoChatGlobal'
 import AtlasChatAtalhoPiloto from '@/components/AtlasChatAtalhoPiloto'
 
@@ -54,6 +55,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <UppercaseInputProvider>
           <AuthGate>{children}</AuthGate>
         </UppercaseInputProvider>
+        <GuardaTeste />
         <BotaoChatGlobal />
         <AtlasChatAtalhoPiloto />
         <SincronizadorOffline />

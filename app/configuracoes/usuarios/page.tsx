@@ -52,6 +52,8 @@ import Cliente360PermissoesEditor from '@/components/Cliente360PermissoesEditor'
 import { matrizCompletaCliente360 } from '@/lib/cliente360Permissoes'
 import { acaoAutorizadaNoModulo, acaoExigeEdicao, opcoesSetorMaster } from '@/lib/permissoesModeloMaster'
 import WhatsAppUsuarioPermissoes from '@/components/WhatsAppUsuarioPermissoes'
+import { CamposTeste, GestaoTeste, NOVO_TESTE, SeloTeste, type NovoTeste, type TesteLinha } from '@/components/LoginTeste'
+import { fetchTeste } from '@/lib/testeLoginApi'
 import KanbanColunasPermissoesEditor from '@/components/KanbanColunasPermissoesEditor'
 
 function normalizar(valor: string) {
@@ -92,6 +94,8 @@ export default function UsuariosSenhasPage() {
   const [salvandoPerfil, setSalvandoPerfil] = useState(false)
   const [msgPerfil, setMsgPerfil] = useState('')
 
+  const [testes, setTestes] = useState<Record<string, TesteLinha>>({})
+  const [novoTeste, setNovoTeste] = useState<NovoTeste | null>(null)
   const [novoAberto, setNovoAberto] = useState(false)
   const [novoNome, setNovoNome] = useState('')
   const [novoEmail, setNovoEmail] = useState('')
@@ -104,6 +108,14 @@ export default function UsuariosSenhasPage() {
   const [criandoUsuario, setCriandoUsuario] = useState(false)
   const [erroNovo, setErroNovo] = useState('')
   const [sucessoNovo, setSucessoNovo] = useState('')
+
+  // Falha aqui não atrapalha a lista de usuários.
+  async function carregarTestes() {
+    try {
+      const { testes: lista } = await fetchTeste() as { testes: TesteLinha[] }
+      setTestes(Object.fromEntries(lista.map(x => [x.usuario_id, x])))
+    } catch (e) { console.error('Logins de teste', e) }
+  }
 
   async function carregar() {
     setCarregando(true)
@@ -118,6 +130,7 @@ export default function UsuariosSenhasPage() {
       ])
       setUsuarios((data as Usuario[]) || [])
       setSetores(setoresLista)
+      void carregarTestes()
     }
 
     setCarregando(false)
@@ -452,6 +465,11 @@ export default function UsuariosSenhasPage() {
       return
     }
 
+    if (novoTeste) {
+      if (!novoTeste.apps.length) { setErroNovo('Escolha o que a pessoa vai usar no teste.'); return }
+      if (novoTeste.apps.some(a => a !== 'ponto') && !novoTeste.ciente) { setErroNovo('Marque que você entendeu que a pessoa verá dados reais desta empresa.'); return }
+    }
+
     setCriandoUsuario(true)
     const token = await tokenAtual()
     if (!token) {
@@ -469,6 +487,7 @@ export default function UsuariosSenhasPage() {
         whatsapp: novoWhatsapp,
         senha: novoSenha,
         role: novoRole,
+        ...(novoTeste ? { teste: { quantidade: Number(novoTeste.quantidade), unidade: novoTeste.unidade, apps: novoTeste.apps } } : {}),
       }),
     })
     const json = await resp.json()
@@ -490,6 +509,8 @@ export default function UsuariosSenhasPage() {
     const { data } = await supabase.from('usuarios').select('*').order('nome', { ascending: true })
     const lista = (data as Usuario[]) || []
     setUsuarios(lista)
+    if (novoTeste) await carregarTestes()
+    setNovoTeste(null)
     setCriandoUsuario(false)
     setSucessoNovo(
       `${novoNome} criado com sucesso.${json.emailGerado ? ` Login gerado: ${json.email}.` : ''}${homeOk && cadastrosOk ? ' A tela inicial e os Cadastros 360 também foram configurados.' : ' O usuário foi criado, mas alguma configuração de acesso precisa ser salva novamente.'}`
@@ -550,15 +571,23 @@ export default function UsuariosSenhasPage() {
             <div className="mb-4 flex items-start justify-between gap-3"><div><h2 className="flex items-center gap-2 font-semibold text-slate-900"><Plus size={17} className="text-emerald-600"/> Criar usuário</h2><p className="mt-1 text-xs text-slate-500">Já escolha o que vai aparecer na Home deste usuário.</p></div><button type="button" onClick={fecharNovo} className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100"><X size={17}/></button></div>
             <form onSubmit={criarUsuario} className="grid gap-5 xl:grid-cols-[360px_minmax(0,1fr)]">
               <div className="space-y-3">
+                <fieldset><legend className="mb-2 text-xs font-semibold text-slate-600">Esse login é para quê?</legend>
+                  <div className="grid gap-2">
+                    <label className={`flex min-h-11 cursor-pointer items-center gap-3 rounded-xl border p-3 text-sm ${novoTeste ? 'border-slate-300' : 'border-emerald-400 bg-emerald-50'}`}><input type="radio" name="tipo-login" checked={!novoTeste} onChange={() => { setNovoTeste(null); mudarRoleNovo(novoRole) }} /><span><b className={`block ${novoTeste ? 'text-slate-800' : 'text-emerald-900'}`}>Vai usar de verdade</b><span className={`text-xs ${novoTeste ? 'text-slate-500' : 'text-emerald-800'}`}>Colaborador, vendedor, gerente. Sem prazo.</span></span></label>
+                    <label className={`flex min-h-11 cursor-pointer items-center gap-3 rounded-xl border p-3 text-sm ${novoTeste ? 'border-amber-400 bg-amber-50' : 'border-slate-300'}`}><input type="radio" name="tipo-login" checked={Boolean(novoTeste)} onChange={() => { setNovoTeste(NOVO_TESTE); mudarRoleNovo('funcionario'); setNovaHome(h => ({ ...h, modulos: [], dashboards: ['pessoal'], dashboardPrincipal: 'pessoal' })); setNovosCadastros({ visiveis: [] }) }} /><span><b className={`block ${novoTeste ? 'text-amber-900' : 'text-slate-800'}`}>Teste</b><span className={`text-xs ${novoTeste ? 'text-amber-800' : 'text-slate-500'}`}>Por algumas horas ou dias. Depois o acesso para sozinho.</span></span></label>
+                  </div>
+                </fieldset>
+                {novoTeste && <CamposTeste valor={novoTeste} mudar={setNovoTeste} />}
                 <input value={novoNome} onChange={e => setNovoNome(e.target.value)} placeholder="Nome *" className="w-full rounded-xl border border-slate-300 p-3 text-sm" />
                 <input type="email" value={novoEmail} onChange={e => setNovoEmail(e.target.value)} placeholder="E-mail (opcional; o Atlas pode gerar)" className="w-full rounded-xl border border-slate-300 p-3 text-sm" />
                 <input value={novoWhatsapp} onChange={e => setNovoWhatsapp(e.target.value)} placeholder="WhatsApp (opcional)" className="w-full rounded-xl border border-slate-300 p-3 text-sm" />
-                <select value={novoRole} onChange={e => mudarRoleNovo(e.target.value as Usuario['role'])} className="w-full rounded-xl border border-slate-300 p-3 text-sm"><option value="funcionario">Funcionário</option><option value="acesso_total">Acesso total (gerente, sem excluir)</option><option value="master">Master</option></select>
+                {!novoTeste && <select value={novoRole} onChange={e => mudarRoleNovo(e.target.value as Usuario['role'])} className="w-full rounded-xl border border-slate-300 p-3 text-sm"><option value="funcionario">Funcionário</option><option value="acesso_total">Acesso total (gerente, sem excluir)</option><option value="master">Master</option></select>}
                 <input type="password" value={novoSenha} onChange={e => setNovoSenha(e.target.value)} placeholder="Senha *" autoComplete="new-password" className="w-full rounded-xl border border-slate-300 p-3 text-sm" />
                 <input type="password" value={novoConfirmacao} onChange={e => setNovoConfirmacao(e.target.value)} placeholder="Confirmar senha *" autoComplete="new-password" className="w-full rounded-xl border border-slate-300 p-3 text-sm" />
               </div>
 
               <div>
+                <div className={novoTeste && !novoTeste.apps.includes('sistema') ? 'hidden' : undefined}>
                 <div className="mb-3 flex items-center gap-2"><LayoutDashboard size={17} className="text-emerald-600"/><div><p className="text-sm font-semibold text-slate-800">Tela inicial</p><p className="text-xs text-slate-500">Marque os módulos que essa pessoa deve enxergar na Home.</p></div></div>
                 <label className="mb-3 block rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm font-semibold text-emerald-900">Página ao entrar no Atlas
                   <select aria-label="Página inicial do novo usuário" value={novaHome.paginaInicial||'padrao'} onChange={e=>setNovaHome({...novaHome,paginaInicial:e.target.value as HomeUsuarioConfig['paginaInicial']})} className="mt-2 block w-full rounded-lg border border-emerald-200 bg-white px-3 py-2 text-sm text-slate-800">
@@ -594,15 +623,16 @@ export default function UsuariosSenhasPage() {
                 {novaHome.modulos.includes('assistencias') && !temAcessoTotal(novoRole) && (
                   <div className="mt-3 rounded-xl border border-amber-200 bg-amber-50 p-3"><p className="text-xs font-semibold text-amber-900">Assistências que o usuário poderá acompanhar</p><div className="mt-2 flex flex-wrap gap-4 text-sm text-amber-900"><label className="flex items-center gap-2"><input type="radio" checked={novaHome.assistenciasEscopo === 'proprias'} onChange={() => setNovaHome({ ...novaHome, assistenciasEscopo: 'proprias' })}/>Somente as que ele abriu</label><label className="flex items-center gap-2"><input type="radio" checked={novaHome.assistenciasEscopo === 'todas'} onChange={() => setNovaHome({ ...novaHome, assistenciasEscopo: 'todas' })}/>Todas as assistências</label></div></div>
                 )}
+                </div>
                 {erroNovo && <p className="mt-3 text-sm text-red-600">{erroNovo}</p>}
                 {sucessoNovo && <p className="mt-3 text-sm text-emerald-700">{sucessoNovo}</p>}
-                <button type="submit" disabled={criandoUsuario} className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl bg-brand-navy py-3 text-sm font-semibold text-white transition hover:bg-brand-navyDark disabled:opacity-50">{criandoUsuario ? <Loader2 size={17} className="animate-spin"/> : <UserPlus size={17}/>} {criandoUsuario ? 'Criando...' : 'Criar usuário com esta tela'}</button>
+                <button type="submit" disabled={criandoUsuario} className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl bg-brand-navy py-3 text-sm font-semibold text-white transition hover:bg-brand-navyDark disabled:opacity-50">{criandoUsuario ? <Loader2 size={17} className="animate-spin"/> : <UserPlus size={17}/>} {criandoUsuario ? 'Criando...' : novoTeste ? 'Criar login de teste' : 'Criar usuário com esta tela'}</button>
               </div>
             </form>
           </section>
         )}
 
-        <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_560px]">
+        <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_560px]">
           <section className="rounded-2xl border border-slate-200 bg-white p-5">
             <div className="relative mb-4"><Search className="absolute left-3 top-3 text-slate-400" size={17} /><input value={busca} onChange={e => setBusca(e.target.value)} placeholder="Buscar usuário por nome ou e-mail" className="w-full rounded-xl border border-slate-300 py-2.5 pl-10 pr-3 text-sm" /></div>
             <div className="space-y-2">
@@ -610,7 +640,7 @@ export default function UsuariosSenhasPage() {
                 const ativo = usuario.id === usuarioId
                 return (
                   <button key={usuario.id} type="button" onClick={() => void selecionarUsuario(usuario.id)} className={`w-full rounded-xl border p-4 text-left transition ${ativo ? 'border-brand-navy bg-brand-navyLight/50 ring-2 ring-brand-navy/10' : 'border-slate-200 hover:border-slate-300 hover:bg-slate-50'}`}>
-                    <div className="flex items-center justify-between gap-3"><div className="min-w-0"><p className="truncate font-semibold text-slate-800">{usuario.nome}</p><p className="truncate text-xs text-slate-500">{usuario.email}</p></div><span className="shrink-0 rounded-full bg-slate-100 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wide text-slate-500">{usuario.role}</span></div>
+                    <div className="flex items-center justify-between gap-3"><div className="min-w-0"><p className="truncate font-semibold text-slate-800">{usuario.nome}</p><p className="truncate text-xs text-slate-500">{usuario.email}</p><SeloTeste teste={testes[usuario.id]} /></div><span className="shrink-0 rounded-full bg-slate-100 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wide text-slate-500">{usuario.role}</span></div>
                   </button>
                 )
               })}
@@ -623,6 +653,7 @@ export default function UsuariosSenhasPage() {
               <div className="rounded-2xl border border-slate-200 bg-white p-5 py-10 text-center"><KeyRound className="mx-auto mb-3 text-slate-300" size={38} /><p className="font-medium text-slate-700">Selecione um usuário</p><p className="mt-1 text-xs leading-relaxed text-slate-500">Depois você poderá editar dados, setor, função, permissões, senha e tela inicial.</p></div>
             ) : (
               <>
+                {testes[usuarioSelecionado.id] && <GestaoTeste key={usuarioSelecionado.id} teste={testes[usuarioSelecionado.id]} nome={usuarioSelecionado.nome.split(' ')[0]} aoMudar={carregarTestes} />}
                 <section className="rounded-2xl border border-slate-200 bg-white p-5">
                   <div className="mb-4 flex items-start gap-2"><Briefcase size={18} className="mt-0.5 text-brand-navy"/><div><h2 className="font-semibold text-slate-900">Perfil de {usuarioSelecionado.nome.split(' ')[0]}</h2><p className="text-xs text-slate-500">Quem é esta pessoa dentro da empresa.</p></div></div>
                   <div className="space-y-3">
