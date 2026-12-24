@@ -116,6 +116,8 @@ export type LinhaComparacao = {
 const TOL_MM = 1
 // Até 8 folhas (porta de correr de 8 folhas: (L − 432) ÷ 8).
 const FATORES = [1, 1 / 2, 1 / 3, 1 / 4, 1 / 5, 1 / 6, 1 / 7, 1 / 8]
+const FATOR_DOBRO = 2
+const MIN_DOBRO = 3
 
 export function num(v: unknown): number {
   if (typeof v === 'number') return Number.isFinite(v) ? v : NaN
@@ -249,6 +251,13 @@ function aprenderMedida(pontos: { L: number; H: number; v: number; n?: number }[
   const okFixa = validos.filter(p => quaseIgual(p.v, fixa, TOL_MM)).length
   if (melhor && okFixa > melhor.ok) melhor = { regra: { base: bases[0], fator: 0, desvio: fixa }, ok: okFixa }
   melhor = medidaPadrao(validos, bases, melhor?.ok ?? 0) || melhor
+  // Dobro da medida: porta de correr que some atrás da parede (trilho e tubo superior = 2 × L + desvio).
+  // Só entra com folga clara sobre as outras fórmulas, para não pegar coincidência em tipologia com poucos itens.
+  for (const base of bases) {
+    const desvio = moda(validos.map(p => p.v - FATOR_DOBRO * (base === 'L' ? p.L : p.H)))
+    const ok = validos.filter(p => quaseIgual(p.v, FATOR_DOBRO * (base === 'L' ? p.L : p.H) + desvio, TOL_MM)).length
+    if (ok >= MIN_DOBRO && ok >= (melhor?.ok ?? 0) + 2) melhor = { regra: { base, fator: FATOR_DOBRO, desvio }, ok }
+  }
   if (eixo && melhor && melhor.ok < validos.length && validos.some(p => p.n !== validos[0].n)) {
     let pontosMelhor = melhor.ok
     for (const fator of FATORES) {
@@ -997,7 +1006,7 @@ export function descreverMedida(r?: RegraMedida): string {
   }
   if (!r.fator) return `${String(r.desvio).replace('.', ',')} fixo`
   const base = r.porModulo ? `${r.base}/módulos` : r.base
-  const fr = r.fator === 1 ? base : `${base}/${Math.round(1 / r.fator)}`
+  const fr = r.fator === 1 ? base : r.fator > 1 ? `${String(r.fator).replace('.', ',')} × ${base}` : `${base}/${Math.round(1 / r.fator)}`
   const texto = r.desvio ? `${fr} ${r.desvio > 0 ? '+' : '−'} ${String(Math.abs(r.desvio)).replace('.', ',')}` : fr
   return r.multiplo ? `${texto} (sobe para múltiplo de ${r.multiplo})` : texto
 }

@@ -345,6 +345,27 @@ assert.deepEqual(calcularItem(fo.componentes, 1500, 2200, new Set([opcaoFolga(24
 assert.equal([...opcoesDoItem(fo.componentes, janelaFolga(1500, 1200), 1, 1503, 1200)].some(o => o.startsWith('folga:')), false)
 console.log('OK clone W.Vetro: folga do vão descontada pelo W.Vetro')
 
+// Porta fictícia de 1 folha que corre atrás da parede: o tubo superior e o trilho têm o dobro do vão
+// (2 × L + 38 e 2 × L), a travessa continua L − 35.
+const portaParede = (L: number, H: number) => ({
+  perfis: [
+    { Codigo: 'TBX', Nome: 'TUBO SUPERIOR', Posicao: 'L', Corte: '45/90', Medida: String((2 * L + 38) / 1000), Qtde: '1', CustoVlr: '10' },
+    { Codigo: 'TRX', Nome: 'TRILHO SUPERIOR', Posicao: 'L', Corte: '90/90', Medida: String((2 * L) / 1000), Qtde: '1', CustoVlr: '10' },
+    { Codigo: 'TVX', Nome: 'TRAVESSA', Posicao: 'L', Corte: '90/90', Medida: String((L - 35) / 1000), Qtde: '2', CustoVlr: '10' },
+    { Codigo: 'MTX', Nome: 'MONTANTE', Posicao: 'H', Corte: '90/90', Medida: String((H - 40) / 1000), Qtde: '2', CustoVlr: '10' },
+  ],
+})
+const parede: Amostra[] = [[710, 2100], [740, 1950], [800, 2100], [900, 2100], [1100, 2200], [1200, 2650]].map(([L, H], i) => (
+  { itemId: 'par-' + i, orcamentoId: 'p-' + i, largura: L, altura: H, quantidade: 1, composicao: portaParede(L, H) }))
+const pa = aprender(parede)
+assert.equal(descreverMedida(pa.componentes.find(c => c.codigo === 'TBX')!.regra.medida), '2 × L + 38')
+assert.equal(descreverMedida(pa.componentes.find(c => c.codigo === 'TRX')!.regra.medida), '2 × L')
+assert.equal(descreverMedida(pa.componentes.find(c => c.codigo === 'TVX')!.regra.medida), 'L − 35')
+for (const a of parede) assert.ok(comparar(calcularItem(pa.componentes, a.largura, a.altura, new Set()), linhasWvetro(a.composicao, 1)).every(l => l.situacao === 'igual'), a.itemId)
+// Com 2 itens só não dá para separar o dobro de coincidência: continua a fórmula comum.
+assert.notEqual(aprender(parede.slice(0, 2)).componentes.find(c => c.codigo === 'TRX')!.regra.medida!.fator, 2)
+console.log('OK clone W.Vetro: dobro do vão (porta que corre atrás da parede)')
+
 // Plano de corte: 2 janelas, marco 1370 mm (2 por janela), barra de 6000 mm → cabem 4 em 1 barra.
 import { planoDeCorte } from '../lib/cloneWvetroPlano'
 const planoT = planoDeCorte([{ categoria: 'perfil', codigo: 'SU001', nome: 'MARCO', quantidade: 2, medida: 1370, chave: 'k' }], { SU001: { id: 'p1', tamanho_barra_mm: 6000 } }, 2, 0, 0)

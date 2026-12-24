@@ -27,6 +27,14 @@ Pendente:
 4. Conferir a decisão do Plenário do STF sobre o início da CBS em 01/03/2027 e a orientação para o Simples; atualizar lib/vigia/base.ts.
 5. Próximo: fontes do DOU e da SEFAZ-SP; revisão de NCM (466 inválidos).
 
+## 2026-12-24 — Clone W.Vetro: dobro do vão
+
+1. Publicar na ordem #1269, #1279, #1282, #1289, #1292 e o PR desta data; depois rodar "Revisar agora" em Engenharia › Clone W.Vetro.
+2. Francis confirmar: na porta de 1 folha que corre atrás da parede (*SUCB-PC1-01-EF* e *SUCB-PC1-04-EF*), o tubo superior é sempre 2 × L + 38 e o trilho 2 × L? No orçamento 304 (PC1-04 com tubo TQ017) sai 2 × L + 166 e trilho SU271 2 × L + 65, nos outros 2 × L + 154 e 2 × L + 53; é outra configuração?
+3. *SUCB-PC2-01-EF continua com 12 itens na "versão nova" (travessa L/2 − 81,5, PAR435 16, NYL042 12) sem nada na composição que diga qual é; o nome do item não separa. Segue a pergunta do dia 17.
+4. *SUCB-PC3-04-EF: 2 itens sem travessa central (folha inteira: baguete H − 185 e o dobro de réguas de veneziana). Com mais 1 ou 2 orçamentos assim o clone aprende sozinho.
+5. Próximas com mais peças erradas: *SUCB-PC2-01-EF, *SUCB-PC3-01EF, *SUCB-JC2-10-EF, DEC-PRASB-JCR200, 30-PG1-03.
+
 ## 2026-12-23 — Clone W.Vetro: folga do vão
 
 1. Publicar na ordem #1269, #1279, #1282, #1289 e o PR desta data; depois rodar "Revisar agora" em Engenharia › Clone W.Vetro.
