@@ -2,13 +2,14 @@
 // Backup completo do Atlas para uma pasta (ex.: OneDrive): banco, arquivos, código e instruções de volta.
 // Só lê o Atlas; nunca grava nem apaga nada nele. Uso e configuração: scripts/backup-completo/LEIA-ME.md
 import { spawnSync } from 'node:child_process'
-import { createWriteStream, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync, copyFileSync } from 'node:fs'
+import { createWriteStream, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { createHash } from 'node:crypto'
 import { homedir } from 'node:os'
 import { dirname, join, resolve, sep } from 'node:path'
 import { pipeline } from 'node:stream/promises'
 import { Readable } from 'node:stream'
 import { fileURLToPath } from 'node:url'
+import { copyFile, rm } from 'node:fs/promises'
 
 const AQUI = dirname(fileURLToPath(import.meta.url))
 const ESQUEMAS = ['public', 'private', 'backup', 'auth', 'storage', 'supabase_migrations', 'cron']
@@ -53,6 +54,12 @@ function rodar(cmd, args, extra = {}) {
   return r.stdout
 }
 
+/** O OneDrive às vezes segura uma gravação sem responder: melhor registrar o erro do que ficar parado. */
+export function comPrazo(promessa, ms, oque) {
+  let t; return Promise.race([promessa, new Promise((_, falha) => { t = setTimeout(() => falha(new Error(`${oque}: a pasta não respondeu em ${Math.round(ms / 60000)} min. Confira se o OneDrive está aberto.`)), ms) })]).finally(() => clearTimeout(t))
+}
+const PRAZO = 10 * 60_000
+
 async function main() {
   const arqConfig = resolve(process.argv[2] || join(homedir(), '.atlas-backup.env'))
   if (!existsSync(arqConfig)) throw new Error(`Falta a configuração em ${arqConfig}. Veja o LEIA-ME.`)
@@ -65,61 +72,75 @@ async function main() {
   const env = { ...process.env, PGHOST: cfg.DB_HOST, PGPORT: cfg.DB_PORT || '5432', PGUSER: cfg.DB_USER, PGDATABASE: cfg.DB_NOME || 'postgres', PGPASSWORD: cfg.DB_SENHA, PGSSLMODE: cfg.DB_SSL || 'require', PGOPTIONS: '-c default_transaction_read_only=on' }
   const dia = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' })
   const pasta = join(destino, 'banco', dia), rel = [], erros = []
+  // Tudo é montado e conferido fora do OneDrive e só depois copiado para lá.
+  const local = resolve(cfg.PASTA_TRABALHO || join(homedir(), '.atlas-backup-trabalho')); mkdirSync(local, { recursive: true })
+  const guardar = async (origem, alvo) => {
+    await comPrazo(copyFile(origem, alvo), PRAZO, alvo.split(/[\\/]/).pop())
+    if (statSync(alvo).size !== statSync(origem).size) throw new Error('a cópia ficou com tamanho diferente')
+  }
   mkdirSync(pasta, { recursive: true }); mkdirSync(join(destino, 'arquivos'), { recursive: true }); mkdirSync(join(destino, 'codigo'), { recursive: true })
   const etapa = async (nome, f) => { try { const t = await f(); rel.push(`OK    ${nome}: ${t}`) } catch (e) { erros.push(nome); rel.push(`ERRO  ${nome}: ${e.message}`) } console.log(rel.at(-1)) }
 
-  await etapa('Banco', () => {
-    const fim = join(pasta, 'atlas.dump'), tmp = fim + '.parcial'
+  await etapa('Banco', async () => {
+    const hora = new Date().toLocaleTimeString('pt-BR', { timeZone: 'America/Sao_Paulo', hour: '2-digit', minute: '2-digit' }).replace(':', 'h')
+    const tmp = join(local, 'atlas.dump'), nome = `atlas-${hora}.dump`
     rodar(pg('pg_dump'), ['--format=custom', '--no-owner', ...ESQUEMAS.map(s => '--schema=' + s), '--file=' + tmp], { env })
     const lista = rodar(pg('pg_restore'), ['--list', tmp])
     const dados = (lista.match(/ TABLE DATA public /g) || []).length
     const reais = Number(rodar(pg('psql'), ['-XAtc', "select count(*) from pg_class where relnamespace='public'::regnamespace and relkind='r'"], { env }))
     if (!dados || dados < reais) throw new Error(`cópia incompleta: ${dados} de ${reais} tabelas`)
-    renameSync(tmp, fim)
-    writeFileSync(join(pasta, 'extensoes.txt'), rodar(pg('psql'), ['-XAtc', "select extname||' '||extversion from pg_extension order by 1"], { env }))
-    return `${dados} tabelas, ${(statSync(fim).size / 1048576).toFixed(1)} MB`
+    const antigos = readdirSync(pasta).filter(n => /^atlas.*\.dump(\.parcial)?$/.test(n) && n !== nome)
+    await guardar(tmp, join(pasta, nome))
+    const ext = join(local, 'extensoes.txt'); writeFileSync(ext, rodar(pg('psql'), ['-XAtc', "select extname||' '||extversion from pg_extension order by 1"], { env })); await guardar(ext, join(pasta, 'extensoes.txt'))
+    // Fica o mais novo de cada dia. Se não der para apagar o anterior, não é erro: só sobra um a mais.
+    for (const n of antigos) await comPrazo(rm(join(pasta, n), { force: true }), 60_000, n).catch(() => {})
+    const mb = (statSync(tmp).size / 1048576).toFixed(1); rmSync(tmp, { force: true })
+    return `${dados} tabelas, ${mb} MB`
   })
 
   await etapa('Arquivos', async () => {
     const itens = JSON.parse(rodar(pg('psql'), ['-XAtc', "select coalesce(json_agg(json_build_object('bucket',bucket_id,'nome',name,'tam',(metadata->>'size')::bigint,'em',updated_at,'tipo',metadata->>'mimetype') order by bucket_id,name),'[]') from storage.objects where metadata is not null"], { env }))
-    const listaArq = join(destino, 'arquivos', 'arquivos.json')
-    const antes = new Map((existsSync(listaArq) ? JSON.parse(readFileSync(listaArq, 'utf8')) : []).map(x => [x.arquivo, x]))
+    const listaArq = join(destino, 'arquivos', 'arquivos.json'), listaLocal = join(local, 'arquivos.json')
+    const antes = new Map((existsSync(listaLocal) ? JSON.parse(readFileSync(listaLocal, 'utf8')) : existsSync(listaArq) ? JSON.parse(readFileSync(listaArq, 'utf8')) : []).map(x => [x.arquivo, x]))
     let novos = 0; const falhas = [], fila = itens.map(i => ({ ...i, arquivo: caminhoSeguro(i.bucket, i.nome) }))
     const baixar = async i => {
-      const alvo = join(destino, 'arquivos', i.arquivo), velho = antes.get(i.arquivo)
+      const alvo = join(destino, 'arquivos', i.arquivo), velho = antes.get(i.arquivo), tmp = join(local, createHash('sha1').update(i.arquivo).digest('hex'))
       if (velho?.em === i.em && existsSync(alvo) && statSync(alvo).size === Number(i.tam)) return
       const url = `${cfg.SUPABASE_URL.replace(/\/$/, '')}/storage/v1/object/${encodeURIComponent(i.bucket)}/${i.nome.split('/').map(encodeURIComponent).join('/')}`
       for (let n = 1; ; n++) try {
         const r = await fetch(url, { headers: { apikey: cfg.SUPABASE_SECRET_KEY, Authorization: `Bearer ${cfg.SUPABASE_SECRET_KEY}` }, signal: AbortSignal.timeout(300_000) })
         if (!r.ok || !r.body) throw new Error('HTTP ' + r.status)
         mkdirSync(dirname(alvo), { recursive: true })
-        await pipeline(Readable.fromWeb(r.body), createWriteStream(alvo + '.parcial'))
-        if (statSync(alvo + '.parcial').size !== Number(i.tam)) throw new Error('tamanho diferente')
-        renameSync(alvo + '.parcial', alvo); novos++; return
-      } catch (e) { if (n === 3) { rmSync(alvo + '.parcial', { force: true }); falhas.push(i.arquivo); return } await new Promise(r => setTimeout(r, n * 1500)) }
+        await pipeline(Readable.fromWeb(r.body), createWriteStream(tmp))
+        if (statSync(tmp).size !== Number(i.tam)) throw new Error('tamanho diferente')
+        await guardar(tmp, alvo); rmSync(tmp, { force: true }); novos++; return
+      } catch (e) { if (n === 3) { rmSync(tmp, { force: true }); falhas.push(i.arquivo); return } await new Promise(r => setTimeout(r, n * 1500)) }
     }
     const pend = [...fila]; await Promise.all(Array.from({ length: 6 }, async () => { for (let i; (i = pend.shift());) await baixar(i) }))
     // Arquivo apagado no Atlas continua no backup e na lista, marcado como removido.
     const ruins = new Set(falhas), atuais = new Set(fila.map(i => i.arquivo))
     const lista = [...fila.filter(i => !ruins.has(i.arquivo)), ...[...antes.values()].filter(x => !atuais.has(x.arquivo) || ruins.has(x.arquivo)).map(x => atuais.has(x.arquivo) ? x : { ...x, removido: true })]
-    writeFileSync(listaArq + '.parcial', JSON.stringify(lista, null, 1)); renameSync(listaArq + '.parcial', listaArq)
+    writeFileSync(listaLocal + '.parcial', JSON.stringify(lista, null, 1)); renameSync(listaLocal + '.parcial', listaLocal); await guardar(listaLocal, listaArq)
     if (falhas.length) throw new Error(`${falhas.length} de ${fila.length} não baixaram, por exemplo ${falhas[0]}`)
     return `${fila.length} guardados, ${novos} novos ou alterados`
   })
 
-  await etapa('Código', () => {
+  await etapa('Código', async () => {
     const espelho = resolve(cfg.PASTA_CODIGO || join(homedir(), '.atlas-backup-codigo.git')), g = { env: { ...process.env, GIT_TERMINAL_PROMPT: '0' } }
     if (existsSync(espelho)) rodar('git', ['-C', espelho, 'remote', 'update', '--prune'], g); else rodar('git', ['clone', '--mirror', cfg.REPOSITORIO, espelho], g)
-    const fim = join(destino, 'codigo', 'atlas-one.bundle')
-    rodar('git', ['-C', espelho, 'bundle', 'create', fim + '.parcial', '--all'], g); rodar('git', ['-C', espelho, 'bundle', 'verify', fim + '.parcial'], g); renameSync(fim + '.parcial', fim)
+    const pacote = join(local, 'atlas-one.bundle'), zip = join(local, 'atlas-one-codigo-e-documentos.zip')
+    rodar('git', ['-C', espelho, 'bundle', 'create', pacote, '--all'], g); rodar('git', ['-C', espelho, 'bundle', 'verify', pacote], g)
     const ramo = rodar('git', ['-C', espelho, 'symbolic-ref', '--short', 'HEAD'], g).trim()
-    rodar('git', ['-C', espelho, 'archive', '--format=zip', '-o', join(destino, 'codigo', 'atlas-one-codigo-e-documentos.zip'), ramo], g)
+    rodar('git', ['-C', espelho, 'archive', '--format=zip', '-o', zip, ramo], g)
+    for (const f of [pacote, zip]) { await guardar(f, join(destino, 'codigo', f.split(/[\\/]/).pop())); rmSync(f, { force: true }) }
     return `versão ${rodar('git', ['-C', espelho, 'rev-parse', '--short', ramo], g).trim()}, com o histórico`
   })
 
-  copyFileSync(join(AQUI, 'LEIA-ME.md'), join(destino, 'LEIA-ME.md'))
-  if (!erros.length) for (const d of paraApagar(readdirSync(join(destino, 'banco')), Number(cfg.MANTER_DIAS) || 30)) rmSync(join(destino, 'banco', d), { recursive: true, force: true })
-  writeFileSync(join(destino, 'ULTIMO-BACKUP.txt'), [erros.length ? 'ATENÇÃO: BACKUP COM ERRO' : 'BACKUP COMPLETO', new Date().toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' }), '', ...rel, ''].join('\n'))
-  if (erros.length) process.exitCode = 1
+  await etapa('Instruções', async () => { await guardar(join(AQUI, 'LEIA-ME.md'), join(destino, 'LEIA-ME.md')); return 'LEIA-ME atualizado' })
+  if (!erros.length) for (const d of paraApagar(readdirSync(join(destino, 'banco')), Number(cfg.MANTER_DIAS) || 30)) await comPrazo(rm(join(destino, 'banco', d), { recursive: true, force: true }), 60_000, d).catch(() => {})
+  const aviso = join(local, 'ULTIMO-BACKUP.txt')
+  writeFileSync(aviso, [erros.length ? 'ATENÇÃO: BACKUP COM ERRO' : 'BACKUP COMPLETO', new Date().toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' }), '', ...rel, ''].join('\n'))
+  await guardar(aviso, join(destino, 'ULTIMO-BACKUP.txt'))
+  process.exit(erros.length ? 1 : 0)
 }
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) main().catch(e => { console.error('ERRO ' + e.message); process.exitCode = 1 })
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) main().catch(e => { console.error('ERRO ' + e.message); process.exit(1) })
