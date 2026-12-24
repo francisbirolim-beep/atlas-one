@@ -44,3 +44,12 @@ export const MODULO_DO_GRUPO_MENU: Record<string, AIModulo> = {
   RH: 'rh',
   'Assistência': 'instalacao',
 }
+
+const ARTIGO_DO_GRUPO: Record<string, string> = { Compras: 'de', Engenharia: 'da', 'Produção': 'da', 'Assistência': 'da' }
+
+/** Item de IA no fim de cada setor. O mesmo no menu do computador e no do celular. */
+export function itemIADoGrupo(grupo: string): { href: string; label: string; modulo: AIModulo } | null {
+  const modulo = MODULO_DO_GRUPO_MENU[grupo]
+  if (!modulo) return null
+  return { modulo, href: `/atlas-ia/especialistas?modulo=${modulo}`, label: `IA ${ARTIGO_DO_GRUPO[grupo] || 'do'} ${grupo}` }
+}

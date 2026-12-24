@@ -8,6 +8,8 @@ import {
   Bot,
   BarChart3,
   BookOpen,
+  ChevronDown,
+  ChevronRight,
   Columns3,
   Eye,
   Home,
@@ -34,6 +36,7 @@ import { podeExecutarAcao, permissaoDaRotaProducao } from '@/lib/producaoPermiss
 import { carregarAcessoCadastro, podeAcaoCadastro } from '@/lib/acessoCadastroOperacional'
 import { ITENS_ADMIN } from '@/lib/navegacaoAdmin'
 import { ATALHOS_PESQUISA_ATLAS, correspondePesquisaAtlas } from '@/lib/navegacaoPesquisa'
+import { itemIADoGrupo } from '@/lib/ai/roteadorSetor'
 import type { Guia } from '@/lib/guias'
 import type { NivelPermissao, Setor, Usuario } from '@/lib/tipos'
 
@@ -63,6 +66,7 @@ export default function MobileNavigationControls() {
   const router = useRouter()
   const [menuAberto, setMenuAberto] = useState(false)
   const [busca, setBusca] = useState('')
+  const [gruposAbertos, setGruposAbertos] = useState<Record<string, boolean>>({})
   const [usuario, setUsuario] = useState<Usuario | null>(null)
   const [tema, setTema] = useState<TemaAtlas>('escuro')
   const [setores, setSetores] = useState<Setor[]>([])
@@ -129,6 +133,14 @@ export default function MobileNavigationControls() {
       window.removeEventListener('keydown', fecharComEscape)
     }
   }, [menuAberto])
+
+  // Igual ao computador: o setor da tela atual já vem aberto.
+  useEffect(() => {
+    const grupo = GUIAS
+      .filter(g => g.grupo !== 'Geral' && (pathname === g.href || pathname.startsWith(`${g.href}/`)))
+      .sort((a, b) => b.href.length - a.href.length)[0]?.grupo
+    if (grupo) setGruposAbertos(prev => ({ ...prev, [grupo]: true }))
+  }, [pathname])
 
   function ativo(href: string) {
     if (href === '/') return pathname === '/'
@@ -371,12 +383,46 @@ export default function MobileNavigationControls() {
                     </div>
                   </section>
                 )}
-                {gruposVisiveis.map(grupo => (
+                {gruposVisiveis.filter(grupo => grupo.grupo === 'Geral').map(grupo => (
                   <section key={grupo.grupo}>
                     <p className="mb-1.5 px-3 text-[10px] font-semibold uppercase tracking-[0.16em] text-slate-500">{grupo.grupo}</p>
                     <div className="space-y-1">{grupo.itens.map(linkMenu)}</div>
                   </section>
                 ))}
+                <div className="space-y-1">
+                  {gruposVisiveis.filter(grupo => grupo.grupo !== 'Geral').map(grupo => {
+                    const aberto = !!termo || !!gruposAbertos[grupo.grupo]
+                    const iaSetor = itemIADoGrupo(grupo.grupo)
+                    return (
+                      <section key={grupo.grupo}>
+                        <button
+                          type="button"
+                          aria-expanded={aberto}
+                          onClick={() => setGruposAbertos(prev => ({ ...prev, [grupo.grupo]: !prev[grupo.grupo] }))}
+                          className="flex min-h-12 w-full items-center justify-between rounded-xl px-3 py-3 text-left text-sm font-bold text-slate-800 active:bg-slate-100"
+                        >
+                          <span>{grupo.grupo}</span>
+                          {aberto ? <ChevronDown size={18} className="shrink-0"/> : <ChevronRight size={18} className="shrink-0"/>}
+                        </button>
+                        {aberto && (
+                          <div className="mb-2 ml-3 space-y-1 border-l border-slate-200 pl-2">
+                            {grupo.itens.map(linkMenu)}
+                            {iaSetor && (
+                              <Link
+                                href={iaSetor.href}
+                                onClick={fecharMenu}
+                                className="flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-semibold text-slate-600 transition active:bg-slate-100"
+                              >
+                                <Bot size={19} className="shrink-0" />
+                                <span>{iaSetor.label}</span>
+                              </Link>
+                            )}
+                          </div>
+                        )}
+                      </section>
+                    )
+                  })}
+                </div>
 
                 {setoresExtras.length > 0 && (
                   <section>
