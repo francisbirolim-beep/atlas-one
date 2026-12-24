@@ -187,3 +187,8 @@ A aba **Instalação da venda** acompanha exatamente as tipologias do snapshot d
 - Batida fora do local permitido não é bloqueada: entra e fica pendente de aprovação.
 - Fotos e registros do ponto ficam guardados por 5 anos (confirmar com o advogado). Não criar limpeza automática antes disso.
 - Horários novos valem a partir de 06/01/2027. Quem fica em cada turma será preenchido no RH.
+
+## 2026-12-24 — Login de teste
+- Rotas do servidor conferem o login só por `supabaseAdmin.auth.getUser` ou `usuarioDoTokenPara`; outro caminho fura o prazo (o teste `test:login-teste` barra).
+- Toda tabela nova em `public` com leitura para `authenticated` precisa da regra restritiva `teste_prazo` (copiar da migration 20261224230000).
+- Teste com Atlas Sistema usa os dados reais da empresa. Para gente de fora, só depois da empresa de demonstração.

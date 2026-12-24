@@ -71,7 +71,7 @@ function carregar(a) {
   new Function('require', 'module', 'exports', compilar(a))(x => {
     if (x === 'next/server') return { NextResponse: { json: (body, o) => ({ body, status: o?.status || 200 }) } }
     if (x.endsWith('acessoUsuarioServer')) return { usuarioPodeAcaoServer: async p => { assert.equal(p.acaoId, 'rh.ponto.aprovar'); assert.equal(p.minimo, 'edicao'); return aprova } }
-    if (x.endsWith('supabaseAdmin')) return { supabaseAdmin: db }
+    if (x.endsWith('supabaseAdmin')) return { supabaseAdmin: db, usuarioDoTokenPara: t => db.auth.getUser(t) }
     if (x.endsWith('comprasServer')) return { autenticarCompras: async () => usuario }
     if (x.endsWith('rhAcessoServer')) return { acessoRHServer: async () => ({ consultar: aprova, editar: aprova }) }
     if (x.startsWith('@/lib/')) return carregar(x.slice(2) + '.ts')

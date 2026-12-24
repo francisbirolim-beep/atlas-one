@@ -1,5 +1,6 @@
 import { supabase } from './supabase'
 import { Usuario } from './tipos'
+import { MARCA_TESTE, type AppTeste, type Situacao } from './testeLogin'
 
 const CHAVE_USUARIO_OFFLINE = 'atlas_usuario_offline_v1'
 
@@ -223,4 +224,25 @@ export async function usuarioAtual(): Promise<Usuario | null> {
 export async function tokenAtual(): Promise<string | null> {
   const session = await sessaoAtualValida()
   return session?.access_token || null
+}
+
+
+/** O login aberto neste aparelho é de teste? Lê a etiqueta da sessão, sem consulta. */
+export async function loginDeTeste(): Promise<boolean> {
+  try {
+    const { data } = await supabase.auth.getSession()
+    return Boolean(data.session?.user?.app_metadata?.[MARCA_TESTE])
+  } catch { return false }
+}
+
+export type SituacaoDoTeste = { situacao: Situacao; expira_em: string; apps: AppTeste[] }
+/** Situação do login de teste, conferida no servidor. null para quem não é teste ou sem resposta. */
+export async function situacaoDoTeste(): Promise<SituacaoDoTeste | null> {
+  if (!await loginDeTeste()) return null
+  try {
+    const token = await tokenAtual()
+    if (!token) return null
+    const r = await fetch('/api/teste/situacao', { cache: 'no-store', headers: { Authorization: `Bearer ${token}` } })
+    return r.ok ? await r.json() as SituacaoDoTeste : null
+  } catch { return null }
 }

@@ -5,7 +5,8 @@ import { parametrosAtlasChat } from '@/supabase/functions/_shared/atlasChatNotif
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { ArrowLeft, Eye, EyeOff, LogIn, Mail, KeyRound } from 'lucide-react'
-import { login, solicitarRedefinicaoSenha } from '@/lib/auth'
+import { login, logout, situacaoDoTeste, solicitarRedefinicaoSenha } from '@/lib/auth'
+import AvisoTesteEncerrado from '@/components/AvisoTesteEncerrado'
 
 export default function Login() {
   const [identificador, setIdentificador] = useState('')
@@ -50,6 +51,13 @@ export default function Login() {
           ? 'O Atlas está temporariamente sem conexão com o servidor. Sua senha não foi considerada errada. Tente novamente em instantes.'
           : 'Usuário ou senha incorretos'
       )
+      return
+    }
+    // Login de teste vencido: avisa aqui mesmo, sem abrir o Atlas.
+    const teste = await situacaoDoTeste()
+    if (teste?.situacao === 'encerrado') {
+      await logout()
+      setErro('Seu período de teste acabou. Para continuar, fale com quem criou o seu acesso.')
       return
     }
     const params = new URLSearchParams(window.location.search)
@@ -147,6 +155,7 @@ export default function Login() {
         ) : (
           <form onSubmit={entrar} className="space-y-3">
             {saiuSozinho && <p className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800">O Atlas fechou sozinho por falta de uso. Entre de novo para continuar.</p>}
+            {!erro && <AvisoTesteEncerrado />}
             <input
               type="text"
               value={identificador}

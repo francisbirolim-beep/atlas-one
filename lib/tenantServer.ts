@@ -1,5 +1,6 @@
 import { NextRequest } from 'next/server'
-import { supabaseAdmin } from '@/lib/supabaseAdmin'
+import { supabaseAdmin, usuarioDoTokenPara } from '@/lib/supabaseAdmin'
+import { appsDaRota } from '@/lib/testeLogin'
 
 export type UsuarioTenant = {
   id: string
@@ -12,7 +13,7 @@ export async function autenticarTenant(req: NextRequest): Promise<UsuarioTenant 
   const token = (req.headers.get('authorization') || '').replace(/^Bearer\s+/i, '').trim()
   if (!token) return null
 
-  const { data, error } = await supabaseAdmin.auth.getUser(token)
+  const { data, error } = await usuarioDoTokenPara(token, appsDaRota(req.nextUrl.pathname))
   if (error || !data?.user) return null
 
   const { data: usuario, error: perfilError } = await supabaseAdmin
