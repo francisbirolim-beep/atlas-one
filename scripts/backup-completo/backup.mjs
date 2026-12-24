@@ -5,7 +5,7 @@ import { spawnSync } from 'node:child_process'
 import { createWriteStream, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync, copyFileSync } from 'node:fs'
 import { createHash } from 'node:crypto'
 import { homedir } from 'node:os'
-import { dirname, join, resolve } from 'node:path'
+import { dirname, join, resolve, sep } from 'node:path'
 import { pipeline } from 'node:stream/promises'
 import { Readable } from 'node:stream'
 import { fileURLToPath } from 'node:url'
@@ -54,7 +54,7 @@ async function main() {
   const falta = OBRIGATORIOS.filter(k => !cfg[k]); if (falta.length) throw new Error('Configuração incompleta: ' + falta.join(', '))
   const destino = resolve(cfg.DESTINO)
   if (!existsSync(destino)) throw new Error(`A pasta de destino não existe: ${destino}`)
-  if (arqConfig.startsWith(destino)) throw new Error('A configuração tem senhas e não pode ficar dentro da pasta de backup.')
+  if (arqConfig.startsWith(destino + sep)) throw new Error('A configuração tem senhas e não pode ficar dentro da pasta de backup.')
   const pg = n => cfg.PG_BIN ? join(cfg.PG_BIN, n) : n
   const env = { ...process.env, PGHOST: cfg.DB_HOST, PGPORT: cfg.DB_PORT || '5432', PGUSER: cfg.DB_USER, PGDATABASE: cfg.DB_NOME || 'postgres', PGPASSWORD: cfg.DB_SENHA, PGSSLMODE: cfg.DB_SSL || 'require', PGOPTIONS: '-c default_transaction_read_only=on' }
   const dia = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' })
