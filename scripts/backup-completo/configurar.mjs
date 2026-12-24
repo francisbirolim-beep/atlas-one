@@ -19,17 +19,19 @@ const PERGUNTAS = [
 const rl = createInterface({ input: process.stdin, output: process.stdout, terminal: true })
 let esconder = false; const escrever = rl._writeToOutput.bind(rl)
 rl._writeToOutput = t => { if (!esconder) escrever(t) }
+// O texto da pergunta sai antes de esconder; depois disso nada do que for digitado aparece.
 const perguntar = (texto, secreto) => new Promise(ok => {
-  process.stdout.write(texto + ': '); esconder = Boolean(secreto)
-  rl.question('', r => { esconder = false; if (secreto) process.stdout.write('\n'); ok(r.trim()) })
+  rl.question(texto + ': ', r => { esconder = false; if (secreto) process.stdout.write(`\n   Recebida: ${r.trim().length} caracteres.\n\n`); ok(r.trim()) })
+  esconder = Boolean(secreto)
 })
+const recusar = { SUPABASE_SECRET_KEY: v => /^(sb_secret_|eyJ)/.test(v) ? '' : 'Esta não é a chave secreta. Ela começa com sb_secret_.', DB_SENHA: v => /^sb_(secret|publishable)_/.test(v) ? 'Esta é uma chave. Aqui vai a senha do banco.' : '' }
 const c = { DB_PORT: '5432', MANTER_DIAS: '30', ...atual }
 // --senhas: pergunta só as senhas; o restante já precisa estar no arquivo.
 const soSenhas = process.argv.includes('--senhas')
 for (const [k, texto, secreto] of PERGUNTAS) {
   if (soSenhas && !secreto && atual[k]) continue
   const padrao = atual[k] ? (secreto ? ' [Enter mantém a que já está]' : ` [${atual[k]}]`) : ''
-  while (true) { const r = await perguntar(texto + padrao, secreto) || atual[k]; if (r) { c[k] = r; break } }
+  while (true) { const r = await perguntar(texto + padrao, secreto) || atual[k]; const motivo = r && recusar[k]?.(r); if (motivo) { console.log('   ' + motivo); continue }; if (r) { c[k] = r; break } }
 }
 rl.close()
 if (arq.startsWith(resolve(c.DESTINO) + sep)) throw new Error('A pasta de backup não pode conter o arquivo de senhas.')
