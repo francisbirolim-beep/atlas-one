@@ -1,3 +1,10 @@
+## 2026-12-23 — RH: publicar horários e documentos, depois folha de ponto
+
+1. Publicar: a migration 20261223140000 só cria tabelas novas e um bucket. Aplicar com o mesmo texto, registrar a versão, merge, deploy. Rollback: deployment anterior; as tabelas podem ficar.
+2. Depois: cadastrar na tela os turnos da empresa e a data de início de cada colaborador; Master libera `rh.ponto.aprovar` para quem vai aprovar.
+3. Folha de ponto (próxima etapa), regras definidas pelo Francis: até a tolerância entra normal; fora dela a batida é gravada e fica pendente; aprovada vira hora extra; recusada usa o horário previsto na folha, com motivo, quem decidiu e quando.
+4. Portaria MTP 671/2021: nunca bloquear a batida, nunca apagar nem alterar a marcação original, não exigir autorização prévia para hora extra. Só recusar quando não houve trabalho. Validar com o advogado antes de usar. O aplicativo de ponto (REP-P) exige ainda registro no INPI, atestado técnico, comprovante e arquivos AFD/AEJ.
+
 ## 2026-12-23 — Custo por quilo, vidro certo e acessório sugerido (aguardando liberação do Francis)
 
 Branch `fix/custo-perfis-kg-vidro-acessorios`, sem migration e sem alterar cadastro. NÃO publicar sem o ok dele.
