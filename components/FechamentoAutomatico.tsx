@@ -58,7 +58,7 @@ export default function FechamentoAutomatico() {
       setAvisando(d === 'avisar')
       if (d === 'sair') {
         encerrando = true
-        const destino = pathname.startsWith('/atlas-chat/app') ? 'destino=atlas-chat-app&' : ''
+        const destino = pathname.startsWith('/atlas-chat/app') ? 'destino=atlas-chat-app&' : /^\/ponto(\/|$)/.test(pathname) ? 'destino=ponto&' : ''
         logoutPorInatividade().finally(() => window.location.assign(`/login?${destino}motivo=inatividade`))
       } else if (d === 'atualizar') {
         encerrando = true
