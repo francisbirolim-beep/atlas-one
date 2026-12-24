@@ -7,6 +7,7 @@
     "test:ponto-isolamento": "node scripts/test-ponto-isolamento.cjs",
     "test:rh-ponto": "node scripts/test-rh-ponto.cjs",
     "test:rh-jornada": "node scripts/test-rh-jornada.cjs",
+    "test:rh-pendencias": "node scripts/test-rh-pendencias.cjs",
     "test:vigia-leis": "node scripts/test-vigia-leis.cjs",
     "test:testador-financeiro": "node scripts/testador/rodar.cjs financeiro",
     "predev": "npm run testador:gerar",

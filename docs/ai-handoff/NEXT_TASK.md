@@ -12,6 +12,10 @@
 3. Definir o prazo de guarda das fotos e coordenadas e criar a limpeza (rh_ponto_evidencias e bucket rh-ponto-fotos; a marcação não é tocada).
 4. Antes do uso oficial: parecer do advogado, registro do programa no INPI, atestado técnico, assinatura ICP-Brasil, AFD, AEJ, comprovante assinado em PDF e conferência dos arts. 74 a 91 da Portaria 671 no texto oficial (o PDF do gov.br não abriu daqui).
 5. Falta calcular: feriado, falta, férias, atestado, banco de horas, adicional noturno e turno que vira o dia. Fuso fixo em America/Sao_Paulo.
+## 2026-12-24 — RH: pendências dos funcionários (aguardando publicação)
+
+1. Publicar o PR (só código; volta pelo deployment anterior).
+2. Na tela: cadastrar os turnos em RH › Turnos, depois abrir "Só pendentes" e completar cada funcionário. No primeiro horário, informar a data em que passa a valer (Francis: 06/01/2027); os próximos já vêm com ela.
 
 ## 2026-12-23 — RH: publicar horários e documentos, depois folha de ponto
 

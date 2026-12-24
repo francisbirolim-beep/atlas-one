@@ -8,7 +8,7 @@ export const dynamic = 'force-dynamic'
 const TIPOS = ['contrato', 'aditivo', 'outro']
 const EXTENSOES: Record<string, string> = { 'application/pdf': 'pdf', 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' }
 
-// ?pessoa= lista; ?abrir= devolve um link que vale 5 minutos.
+// ?pessoa= lista; ?contratos=1 diz quem já tem contrato guardado; ?abrir= devolve um link que vale 5 minutos.
 export async function GET(req: NextRequest) {
   const a = await autorizarRH(req, false); if (a.negado) return a.negado
   const abrir = req.nextUrl.searchParams.get('abrir'), pessoa = req.nextUrl.searchParams.get('pessoa')
@@ -21,6 +21,11 @@ export async function GET(req: NextRequest) {
       const s = await supabaseAdmin.storage.from(BUCKET_RH).createSignedUrl(d.data.arquivo_path, 300)
       if (s.error) throw s.error
       return okRH({ url: s.data.signedUrl })
+    }
+    if (req.nextUrl.searchParams.get('contratos') === '1') {
+      const c = await supabaseAdmin.from('rh_documentos').select('rh_pessoa_id').eq('empresa_id', a.u.empresa_id).eq('tipo', 'contrato').is('removido_em', null).limit(1000)
+      if (c.error) throw c.error
+      return okRH({ pessoas: [...new Set((c.data || []).map(d => d.rh_pessoa_id))] })
     }
     if (!uuidRH(pessoa)) return erroRH('Colaborador inválido.')
     const { data, error } = await supabaseAdmin.from('rh_documentos').select('id,tipo,titulo,data_documento,observacoes,arquivo_nome,criado_por_nome,created_at')
