@@ -4,7 +4,7 @@ import { chmodSync, existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join, resolve, sep } from 'node:path'
 import { createInterface } from 'node:readline'
-import { lerConfig } from './backup.mjs'
+import { lerConfig, semRepetir } from './backup.mjs'
 
 const arq = join(homedir(), '.atlas-backup.env'), atual = existsSync(arq) ? lerConfig(readFileSync(arq, 'utf8')) : {}
 const PERGUNTAS = [
@@ -21,7 +21,12 @@ let esconder = false; const escrever = rl._writeToOutput.bind(rl)
 rl._writeToOutput = t => { if (!esconder) escrever(t) }
 // O texto da pergunta sai antes de esconder; depois disso nada do que for digitado aparece.
 const perguntar = (texto, secreto) => new Promise(ok => {
-  rl.question(texto + ': ', r => { esconder = false; if (secreto) process.stdout.write(`\n   Recebida: ${r.trim().length} caracteres.\n\n`); ok(r.trim()) })
+  rl.question(texto + ': ', r => {
+    esconder = false
+    const v = secreto ? semRepetir(r.trim()) : r.trim()
+    if (secreto) process.stdout.write(`\n   Recebida: ${v.length} caracteres${v === r.trim() ? '' : ', colada mais de uma vez; ficou só uma'}.\n\n`)
+    ok(v)
+  })
   esconder = Boolean(secreto)
 })
 const recusar = { SUPABASE_SECRET_KEY: v => /^(sb_secret_|eyJ)/.test(v) ? '' : 'Esta não é a chave secreta. Ela começa com sb_secret_.', DB_SENHA: v => /^sb_(secret|publishable)_/.test(v) ? 'Esta é uma chave. Aqui vai a senha do banco.' : '' }

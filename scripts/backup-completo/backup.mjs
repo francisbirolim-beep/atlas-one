@@ -20,6 +20,12 @@ export function lerConfig(texto) {
   return c
 }
 
+/** Sem ver o que cola, a pessoa costuma colar a senha mais de uma vez: fica com uma só. */
+export function semRepetir(s) {
+  for (let n = 1; n <= s.length / 2; n++) if (n >= 8 && s.length % n === 0 && s.slice(0, n).repeat(s.length / n) === s) return s.slice(0, n)
+  return s
+}
+
 /** Nome que o Windows, o Mac e o OneDrive aceitam. O nome original fica na lista arquivos.json. */
 export function caminhoSeguro(bucket, nome) {
   const partes = [bucket, ...nome.split('/')].map(p => {
