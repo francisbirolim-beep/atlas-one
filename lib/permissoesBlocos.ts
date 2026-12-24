@@ -36,6 +36,7 @@ export const ACOES_CMV_DELEGACAO_EXPLICITA = [
  'rh.holerites.gerenciar',
  'rh.adiantamentos.consultar',
  'rh.adiantamentos.gerenciar',
+ 'rh.ponto.aprovar',
 ] as const
 const DELEGACOES_EXPLICITAS = new Set<string>(ACOES_CMV_DELEGACAO_EXPLICITA)
 export function fallbackAcaoPermissao(id:string,setor:NivelPermissao):NivelPermissao {
@@ -407,6 +408,7 @@ const MODULOS:ItemPermissaoBloco[] = [
     a('rh.adiantamentos.gerenciar','Gerenciar recibos de adiantamento','Criar, editar e emitir recibos de adiantamento.'),
     a('rh.ponto.consultar','Consultar cartão de ponto','Ver registros de ponto.'),
     a('rh.ponto.editar','Ajustar cartão de ponto','Corrigir/validar marcações.'),
+    a('rh.ponto.aprovar','Aprovar pontos fora do horário','Aceitar ou recusar, com motivo, marcações fora da tolerância.'),
     a('rh.banco_horas.consultar','Consultar banco de horas','Ver saldo e movimentações.'),
     a('rh.banco_horas.editar','Ajustar banco de horas','Lançar/ajustar saldo.'),
     a('rh.beneficios.consultar','Consultar benefícios','Ver VA, prêmios e demais benefícios.'),

@@ -5,6 +5,10 @@ import { Loader2, Plus, RefreshCw, UsersRound, X } from 'lucide-react'
 import { tokenAtual } from '@/lib/auth'
 import { correspondeBuscaAtlas } from '@/lib/buscaAtlas'
 import { formatarTextoMonetarioBR, lerMoedaDigitada } from '@/lib/rhMoeda'
+import { hojeBrasil, jornadaNaData, resumoJornada, type Jornada, type Turno } from '@/lib/rhJornada'
+import PainelColaborador from '@/components/rh/PainelColaborador'
+import TurnosRH from '@/components/rh/TurnosRH'
+import { apiRH } from '@/components/rh/apiRH'
 
 type Tipo='funcionario'|'prestador'|'terceiro'|'fornecedor'
 type Pessoa={id:string;nome:string;tipo:Tipo;cpf_cnpj:string|null;telefone:string|null;email:string|null;endereco:string|null;cargo:string|null;setor:string|null;data_admissao:string|null;salario_base:number|null;observacoes:string|null;ativo:boolean;created_at?:string}
@@ -20,6 +24,8 @@ export default function PessoasRH(){
  const[busca,setBusca]=useState(''),[filtro,setFiltro]=useState<Tipo|'todos'>('todos'),[inativos,setInativos]=useState(false)
  const[aberto,setAberto]=useState(false),[editando,setEditando]=useState('')
  const[form,setForm]=useState<FormPessoa>(vazio)
+ const[turnos,setTurnos]=useState<Turno[]>([]),[jornadas,setJornadas]=useState<Jornada[]>([]),[erroHorarios,setErroHorarios]=useState('')
+ const[painel,setPainel]=useState<Pessoa|null>(null),[verTurnos,setVerTurnos]=useState(false)
  const mudar=(campo:keyof FormPessoa,valor:string|boolean)=>setForm(p=>({...p,[campo]:valor}))
  async function carregar(){
   setCarregando(true);setErro('')
@@ -33,7 +39,15 @@ export default function PessoasRH(){
   }catch(e){setErro(e instanceof Error?e.message:'Falha ao consultar RH.')}
   finally{setCarregando(false)}
  }
- useEffect(()=>{void carregar()},[])
+ // Separado do cadastro: se os horários falharem, a lista de pessoas continua funcionando.
+ async function carregarHorarios(){
+  try{
+   const [t,j]=await Promise.all([apiRH<{turnos:Turno[]}>('turnos'),apiRH<{jornadas:Jornada[]}>('jornadas')])
+   setTurnos(t.turnos);setJornadas(j.jornadas);setErroHorarios('')
+  }catch{setErroHorarios('Não foi possível carregar os horários. O cadastro de pessoas continua funcionando.')}
+ }
+ const horarioDe=(id:string)=>{const j=jornadaNaData(jornadas.filter(x=>x.rh_pessoa_id===id),hojeBrasil());return j?[j.turno_nome,resumoJornada(j.dias)].filter(Boolean).join(' · '):'Não definido'}
+ useEffect(()=>{void carregar();void carregarHorarios()},[])
  function iniciar(p?:Pessoa){
   setErro('');setAviso('');setEditando(p?.id||'')
   setForm(p?{nome:p.nome,tipo:p.tipo,cpf_cnpj:p.cpf_cnpj||'',telefone:p.telefone||'',email:p.email||'',endereco:p.endereco||'',cargo:p.cargo||'',setor:p.setor||'',data_admissao:p.data_admissao||'',salario_base:p.salario_base==null?'':String(p.salario_base),observacoes:p.observacoes||'',ativo:p.ativo}:vazio())
@@ -55,14 +69,17 @@ export default function PessoasRH(){
  }
  return <main className="min-h-screen bg-slate-50 p-4 sm:p-6"><div className="mx-auto max-w-6xl space-y-5">
   <header className="flex flex-wrap items-start justify-between gap-3"><div><p className="text-xs font-bold uppercase tracking-widest text-slate-500">Recursos Humanos</p><h1 className="mt-1 text-2xl font-bold text-slate-900">Cadastro de pessoas</h1><p className="mt-1 text-sm text-slate-600">Funcionários, prestadores, terceiros e fornecedores, sem criar usuário ou senha de acesso.</p></div>
-   <div className="flex flex-wrap gap-2"><Link href="/rh/holerites" className="inline-flex items-center rounded-xl border bg-white px-4 py-2.5 text-sm font-bold">Gerar holerite</Link><button onClick={()=>void carregar()} title="Atualizar" className="rounded-xl border bg-white p-2.5"><RefreshCw size={18}/></button>{podeEditar&&<button onClick={()=>iniciar()} className="inline-flex items-center gap-2 rounded-xl bg-blue-900 px-4 py-2.5 text-sm font-bold text-white"><Plus size={16}/>Novo cadastro</button>}</div>
+   <div className="flex flex-wrap gap-2"><Link href="/rh/holerites" className="inline-flex items-center rounded-xl border bg-white px-4 py-2.5 text-sm font-bold">Gerar holerite</Link><button onClick={()=>setVerTurnos(true)} className="rounded-xl border bg-white px-4 py-2.5 text-sm font-bold">Turnos</button><button onClick={()=>{void carregar();void carregarHorarios()}} title="Atualizar" className="rounded-xl border bg-white p-2.5"><RefreshCw size={18}/></button>{podeEditar&&<button onClick={()=>iniciar()} className="inline-flex items-center gap-2 rounded-xl bg-blue-900 px-4 py-2.5 text-sm font-bold text-white"><Plus size={16}/>Novo cadastro</button>}</div>
   </header>
   <div className="grid grid-cols-3 gap-3">{[['Ativos',totais.ativos],['Funcionários',totais.funcionarios],['Prestadores',totais.prestadores]].map(([rotulo,valor])=><div key={rotulo} className="rounded-xl border bg-white p-4"><p className="text-xs text-slate-500">{rotulo}</p><p className="text-2xl font-bold text-slate-900">{valor}</p></div>)}</div>
   <div className="rounded-xl border bg-white p-4"><div className="flex flex-wrap items-end gap-3"><label className="min-w-48 flex-1 text-xs font-semibold text-slate-600">Pesquisar<input value={busca} onChange={e=>setBusca(e.target.value)} placeholder="Nome, CPF/CNPJ, cargo ou setor" className={campo}/></label><label className="text-xs font-semibold text-slate-600">Tipo<select value={filtro} onChange={e=>setFiltro(e.target.value as Tipo|'todos')} className={campo}><option value="todos">Todos os tipos</option>{Object.entries(tipos).map(([id,nome])=><option key={id} value={id}>{nome}</option>)}</select></label><label className="flex items-center gap-2 pb-2 text-xs"><input type="checkbox" checked={inativos} onChange={e=>setInativos(e.target.checked)}/>Mostrar inativos</label></div></div>
   {aviso&&<p role="status" className="rounded-xl bg-blue-50 p-3 text-sm text-blue-800">{aviso}</p>}
   {erro&&<p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-800">{erro}</p>}
-  {carregando?<p className="flex items-center gap-2 text-sm text-slate-500"><Loader2 className="animate-spin" size={17}/>Carregando RH...</p>:<div className="overflow-x-auto rounded-xl border bg-white"><table className="min-w-full text-left text-sm"><thead className="bg-slate-50 text-xs text-slate-600"><tr><th className="p-3">Nome</th><th className="p-3">Vínculo</th><th className="p-3">Cargo / setor</th><th className="p-3">Contato</th><th className="p-3">Situação</th><th className="p-3 text-right">Ação</th></tr></thead><tbody>{filtradas.map(p=><tr key={p.id} className="border-t"><td className="p-3 font-semibold">{p.nome}<div className="text-xs font-normal text-slate-500">{p.cpf_cnpj||'Documento não informado'}</div></td><td className="p-3">{tipos[p.tipo]}</td><td className="p-3">{[p.cargo,p.setor].filter(Boolean).join(' · ')||'—'}</td><td className="p-3">{p.telefone||p.email||'—'}</td><td className="p-3">{p.ativo?'Ativo':'Inativo'}</td><td className="p-3 text-right">{podeEditar?<button onClick={()=>iniciar(p)} className="rounded-lg border px-3 py-1.5 text-xs font-bold">Editar</button>:<span className="text-xs text-slate-500">Consulta</span>}</td></tr>)}</tbody></table>{!filtradas.length&&<p className="p-8 text-center text-sm text-slate-500">Nenhum cadastro encontrado.</p>}</div>}
+  {erroHorarios&&<p role="status" className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900">{erroHorarios}</p>}
+  {carregando?<p className="flex items-center gap-2 text-sm text-slate-500"><Loader2 className="animate-spin" size={17}/>Carregando RH...</p>:<div className="overflow-x-auto rounded-xl border bg-white"><table className="min-w-full text-left text-sm"><thead className="bg-slate-50 text-xs text-slate-600"><tr><th className="p-3">Nome</th><th className="p-3">Vínculo</th><th className="p-3">Cargo / setor</th><th className="p-3">Horário</th><th className="p-3">Contato</th><th className="p-3">Situação</th><th className="p-3 text-right">Ação</th></tr></thead><tbody>{filtradas.map(p=><tr key={p.id} className="border-t"><td className="p-3 font-semibold">{p.nome}<div className="text-xs font-normal text-slate-500">{p.cpf_cnpj||'Documento não informado'}</div></td><td className="p-3">{tipos[p.tipo]}</td><td className="p-3">{[p.cargo,p.setor].filter(Boolean).join(' · ')||'—'}</td><td className="p-3 text-xs">{p.tipo==='funcionario'&&!erroHorarios?horarioDe(p.id):'—'}</td><td className="p-3">{p.telefone||p.email||'—'}</td><td className="p-3">{p.ativo?'Ativo':'Inativo'}</td><td className="p-3 text-right"><div className="flex flex-wrap justify-end gap-2"><button onClick={()=>setPainel(p)} className="rounded-lg border px-3 py-1.5 text-xs font-bold">{p.tipo==='funcionario'?'Horário e contrato':'Documentos'}</button>{podeEditar?<button onClick={()=>iniciar(p)} className="rounded-lg border px-3 py-1.5 text-xs font-bold">Editar</button>:<span className="text-xs text-slate-500">Consulta</span>}</div></td></tr>)}</tbody></table>{!filtradas.length&&<p className="p-8 text-center text-sm text-slate-500">Nenhum cadastro encontrado.</p>}</div>}
   <p className="text-xs text-slate-500">Dados de salário e admissão ficam restritos ao RH/Master. Para criar títulos, use <Link className="font-semibold text-blue-700 underline" href="/financeiro/contas-pagar">Contas a Pagar</Link> ou <Link className="font-semibold text-blue-700 underline" href="/financeiro/contas-receber">Contas a Receber</Link>.</p>
+  {painel&&<PainelColaborador pessoa={painel} turnos={turnos} podeEditar={podeEditar} aoMudar={carregarHorarios} fechar={()=>setPainel(null)}/>}
+  {verTurnos&&<TurnosRH turnos={turnos} podeEditar={podeEditar} aoMudar={carregarHorarios} fechar={()=>setVerTurnos(false)}/>}
   {podeEditar&&aberto&&<div role="dialog" aria-modal="true" aria-label="Cadastro de pessoa" className="fixed inset-0 z-[70] overflow-y-auto bg-slate-950/60 p-3 sm:p-8"><section className="mx-auto max-w-3xl rounded-2xl border bg-white p-5 shadow-xl"><header className="mb-4 flex items-center justify-between"><h2 className="text-xl font-bold">{editando?'Editar cadastro':'Cadastrar pessoa'}</h2><button onClick={()=>setAberto(false)} title="Fechar" className="rounded-lg border p-2"><X size={18}/></button></header><form onSubmit={salvar} className="grid gap-3 sm:grid-cols-2">
    <label className="text-xs font-semibold">Nome completo / razão social *<input required minLength={3} value={form.nome} onChange={e=>mudar('nome',e.target.value)} className={campo}/></label>
    <label className="text-xs font-semibold">Tipo de vínculo *<select value={form.tipo} onChange={e=>mudar('tipo',e.target.value)} className={campo}>{Object.entries(tipos).map(([v,t])=><option key={v} value={v}>{t}</option>)}</select></label>
