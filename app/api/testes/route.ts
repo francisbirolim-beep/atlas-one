@@ -50,7 +50,7 @@ async function dadosTipologia(id: string, empresa: string) {
     ler<any[]>(supabaseAdmin.from('configuracoes_precificacao').select('chave,valor').eq('empresa_id', empresa)),
     ler<any[]>(supabaseAdmin.from('configuracoes_gerais').select('chave,valor').eq('empresa_id', empresa).eq('chave', 'regra_sobra_orcamento')),
     ler<any[]>(supabaseAdmin.from('catalogo_custos_tecnicos').select('*').eq('empresa_id', empresa).eq('ativo', true)),
-    todas((a, b) => supabaseAdmin.from('produtos').select('id,codigo,nome,categoria,unidade,unidade_origem,custo,preco,peso_kg_m,tamanho_barra_mm,tamanho_barra_mm_origem,dados_origem,ativo').eq('empresa_id', empresa).eq('ativo', true).not('codigo', 'is', null).order('id').range(a, b)),
+    todas((a, b) => supabaseAdmin.from('produtos').select('id,codigo,nome,categoria,unidade,unidade_origem,custo,custo_wvetro_ultimo,custo_wvetro_atualizado_em,preco,peso_kg_m,tamanho_barra_mm,tamanho_barra_mm_origem,dados_origem,ativo').eq('empresa_id', empresa).eq('ativo', true).not('codigo', 'is', null).order('id').range(a, b)),
   ])
   return {
     tipologia, engenharia_tipologia_formulas_corte: formulas, regras, referencias, produtos,

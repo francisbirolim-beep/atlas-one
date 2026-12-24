@@ -18,11 +18,17 @@ export type Premissas = {
   creditoComprasPct: number// % das compras que dão crédito (fornecedores regulares)
   presuncaoIrpjPct: number // 8 (indústria/comércio) ou 32 (serviço)
   presuncaoCsllPct: number // 12 ou 32
-  cbsPct: number           // referência 2027: 8,8
+  cbsPct: number           // cobrança em 2027: 10,4 (referência de 10,5 da Resolução do Senado 61/2026, menos 0,1)
   ibsPct: number           // referência 2027: 0,1
   pisCofinsPresumidoPct: number // 3,65 (cumulativo)
   pisCofinsRealPct: number // 9,25 (não cumulativo)
   avisoWhatsapp: number    // 1 = enviar o resumo diário ao WhatsApp do Master (opt-in)
+  regimeAtual: 'simples' | 'hibrido' | 'presumido' | 'real'
+  beneficiosMes: number    // vale-transporte, alimentação, plano etc. (R$ no mês)
+  folhaNasDespesas: number // 1 = salários, FGTS e benefícios já estão nas despesas do DRE
+  contadorSimplesMes: number
+  contadorPresumidoMes: number
+  contadorRealMes: number
   parcelaPisCofinsNoDas: number // fração da alíquota efetiva do DAS que é PIS/Cofins (aprox., a confirmar)
 }
 export type Dre = { receita: number; cmv: number; despesasOp: number; despesasFin: number; tributosPagos: number }
@@ -35,8 +41,9 @@ export type Resultado = {
 export const PREMISSAS_PADRAO: Premissas = {
   ano: 2027, atividade: 'industria', anexo: 'II', rbt12: 0, folha12: 0, folhaMes: 0, proLaboreMes: 0,
   ratPct: 3, terceirosPct: 5.8, inssPatronalPct: 20, icmsPct: 18, issPct: 3, creditoComprasPct: 100,
-  presuncaoIrpjPct: 8, presuncaoCsllPct: 12, cbsPct: 8.8, ibsPct: 0.1,
-  pisCofinsPresumidoPct: 3.65, pisCofinsRealPct: 9.25, parcelaPisCofinsNoDas: 0.15, avisoWhatsapp: 0
+  presuncaoIrpjPct: 8, presuncaoCsllPct: 12, cbsPct: 10.4, ibsPct: 0.1,
+  pisCofinsPresumidoPct: 3.65, pisCofinsRealPct: 9.25, parcelaPisCofinsNoDas: 0.15, avisoWhatsapp: 0,
+  regimeAtual: 'simples', beneficiosMes: 0, folhaNasDespesas: 0, contadorSimplesMes: 0, contadorPresumidoMes: 0, contadorRealMes: 0
 }
 
 // Simples Nacional — LC 123/2006 (anexos vigentes): [limite RBT12, alíquota nominal %, parcela a deduzir]
@@ -145,4 +152,23 @@ export function custoColaborador(p: Premissas, salario: number): CustoColaborado
   const totalSimples = base + fgts + (anexoEfetivo(p) === 'IV' ? inss + rat + terc : 0), totalRegular = base + fgts + inss + rat + terc
   return { salario: r2(salario), provisoes: r2(prov), fgts: r2(fgts), inssPatronal: r2(inss), rat: r2(rat), terceiros: r2(terc), totalSimples: r2(totalSimples), totalRegular: r2(totalRegular),
     diferenca: r2(totalRegular - totalSimples), difPct: totalSimples > 0 ? r2((totalRegular - totalSimples) / totalSimples * 100) : 0 }
+}
+
+// Início da cobrança da CBS e da nova alíquota do IBS (acordo homologado no STF em 21/12/2026). Antes disso valem PIS e Cofins.
+export const INICIO_CBS = '2027-03'
+export const anoRegra = (mes: string): number => (mes >= INICIO_CBS ? Number(mes.slice(0, 4)) : 2026)
+
+// Empresa completa: o que sobra de lucro em cada regime depois de compras, despesas, pessoal, contador e impostos.
+export type EmpresaCompleta = { regime: string; receita: number; compras: number; despesas: number; pessoal: number; encargosExtras: number; contador: number; impostos: number; lucro: number; margemPct: number }
+export function empresaCompleta(p: Premissas, d: Dre, rfb?: Retorno): EmpresaCompleta[] {
+  // Por mês: 12 salários + 13º + 1/3 de férias = 13,33 salários no ano. FGTS de 8% em qualquer regime.
+  const folha = p.folhaMes * (12 + 1 + 1 / 3) / 12
+  const pessoal = p.folhaNasDespesas === 1 ? 0 : folha * 1.08 + p.proLaboreMes + p.beneficiosMes
+  const contador = [p.contadorSimplesMes, p.contadorSimplesMes, p.contadorPresumidoMes || p.contadorSimplesMes, p.contadorRealMes || p.contadorSimplesMes]
+  return [simplesNacional, simplesHibrido, lucroPresumido, lucroReal].map((calcular, i) => {
+    const r = calcular({ ...p, folhaMes: folha }, { ...d, despesasOp: d.despesasOp + pessoal + contador[i] }, rfb)
+    const impostos = r.tributosReceita + r.irpjCsll, despesas = d.despesasOp + d.despesasFin
+    const lucro = d.receita - d.cmv - despesas - pessoal - contador[i] - r.encargosFolha - impostos
+    return { regime: r.regime, receita: r2(d.receita), compras: r2(d.cmv), despesas: r2(despesas), pessoal: r2(pessoal), encargosExtras: r2(r.encargosFolha), contador: r2(contador[i]), impostos: r2(impostos), lucro: r2(lucro), margemPct: d.receita > 0 ? r2(lucro / d.receita * 100) : 0 }
+  })
 }

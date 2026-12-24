@@ -122,7 +122,7 @@ async function carregarProdutosAtivosPaginados() {
   for (let inicio = 0; ; inicio += tamanhoPagina) {
     const { data, error } = await supabase
       .from('produtos')
-      .select('id,codigo,nome,categoria,unidade,unidade_origem,custo,preco,peso_kg_m,tamanho_barra_mm,tamanho_barra_mm_origem,dados_origem')
+      .select('id,codigo,nome,categoria,unidade,unidade_origem,custo,custo_wvetro_ultimo,custo_wvetro_atualizado_em,preco,peso_kg_m,tamanho_barra_mm,tamanho_barra_mm_origem,dados_origem')
       .eq('ativo', true)
       .order('id')
       .range(inicio, inicio + tamanhoPagina - 1)
@@ -148,6 +148,8 @@ type ReferenciaWvetroPrecificacao = {
     pesoKgM?: number | null
     tamanhoBarraMm?: number | null
     custoUltimo?: number | null
+    custoMin?: number | null
+    custoMax?: number | null
     vendaUltimo?: number | null
     medidaMin?: number | null
     medidaMax?: number | null
@@ -183,8 +185,9 @@ function referenciaComponenteWvetro(
   tipologiaId: string | null | undefined,
   categoria: string,
   codigo?: string | null,
+  nome?: string | null,
 ) {
-  if (!tipologiaId) return null
+  if (!tipologiaId || categoria === 'vidro') return null
   const lista = referencias[String(tipologiaId)]?.componentes || []
   const codigoBuscado = codigoKey(codigo)
   return lista.find(c => {
@@ -192,12 +195,47 @@ function referenciaComponenteWvetro(
     const categoriaCompativel =
       categoria === 'contramarco' ? tipo === 'perfil' :
       categoria === 'perfil' ? tipo === 'perfil' :
-      categoria === 'acessorio' ? tipo === 'acessorio' :
-      categoria === 'vidro' ? tipo === 'vidro' : false
+      categoria === 'acessorio' ? tipo === 'acessorio' : false
     if (!categoriaCompativel) return false
-    if (categoria === 'vidro') return !codigoBuscado || codigoKey(c.codigo) === codigoBuscado || codigoKey(c.codigoWvetro) === codigoBuscado
+    // Sem código, só vale o mesmo nome (antes pegava o primeiro item sem código da lista).
+    if (!codigoBuscado) return !!nomeKey(nome) && nomeKey(c.nome) === nomeKey(nome)
     return codigoKey(c.codigo) === codigoBuscado || codigoKey(c.codigoWvetro) === codigoBuscado
   }) || null
+}
+
+function nomeKey(v?: string | null) {
+  return (v || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/[^A-Z0-9]+/g, ' ').trim()
+}
+
+/** R$/m² de um vidro da referência W.Vetro. custoUltimo é o total da última peça, de medida
+ *  desconhecida: só dá para dividir quando ele é o da maior ou o da menor peça. Fora disso,
+ *  vale maior custo ÷ maior medida. Peça abaixo de 1 m² tem cobrança mínima e não serve de base. */
+export function valorM2Vidro(c: { custoUltimo?: number | null; custoMin?: number | null; custoMax?: number | null; medidaMin?: number | null; medidaMax?: number | null }) {
+  const ultimo = num(c.custoUltimo), menor = num(c.custoMin), maior = num(c.custoMax) || ultimo
+  const m2Menor = num(c.medidaMin), m2Maior = num(c.medidaMax) || m2Menor
+  const usarMenor = ultimo > 0 && ultimo === menor && menor < maior && m2Menor >= 1
+  const custo = usarMenor ? menor : maior
+  const m2 = usarMenor ? m2Menor : m2Maior
+  return { custo, m2, valor: custo > 0 && m2 > 0 ? custo / m2 : 0 }
+}
+
+/** Preço do vidro escolhido (pelo nome), nunca de outro vidro da mesma tipologia. */
+function custoM2VidroWvetro(
+  referencias: Record<string, ReferenciaWvetroPrecificacao>,
+  tipologiaId: string | null | undefined,
+  vidro?: string | null,
+) {
+  const nome = nomeKey(vidro)
+  if (!nome) return null
+  const achar = (r?: ReferenciaWvetroPrecificacao) => (r?.componentes || [])
+    .filter(c => c.tipo === 'vidro' && nomeKey(c.nome) === nome)
+    .map(c => ({ c, ...valorM2Vidro(c) }))
+    .filter(x => x.valor > 0)
+  const daTipologia = achar(tipologiaId ? referencias[String(tipologiaId)] : undefined)
+  // Sem referência nesta tipologia, usa o mesmo vidro de outra: a mais recente.
+  const lista = daTipologia.length ? daTipologia : Object.values(referencias).flatMap(achar)
+  lista.sort((a, b) => String(b.c.ultimoCustoEm || '').localeCompare(String(a.c.ultimoCustoEm || '')))
+  return lista[0] ? { ...lista[0], outraTipologia: !daTipologia.length } : null
 }
 
 async function carregarConfigs() {
@@ -402,7 +440,7 @@ async function gerarComponentesDoPacote(orcamentoId: string, pacoteId: string, r
       motivo: string | null
     } = await custoMaterial(m, produto, cat, cfg)
     const tipologiaId = m.item_ref ? tipologiaPorItemRef.get(String(m.item_ref)) : null
-    const referencia = referenciaComponenteWvetro(referenciasWvetro, tipologiaId, m.categoria, m.codigo)
+    const referencia = referenciaComponenteWvetro(referenciasWvetro, tipologiaId, m.categoria, m.codigo, m.descricao)
     const custoDiretoWvetro = retirarCustoDiretoWvetro(custosWvetro, m.item_ref, m.categoria, m.codigo)
     let referenciaCustoUnitario: number | null = null
     let referenciaDados: Record<string, unknown> = {}
@@ -422,27 +460,56 @@ async function gerarComponentesDoPacote(orcamentoId: string, pacoteId: string, r
 
     // No orçamento comercial o vidro pode usar a referência histórica W.Vetro
     // em R$/m². Isso NÃO transforma o valor em custo oficial de compra/produção.
-    if (!custoDiretoWvetro && m.categoria === 'vidro' && custo.pendente && referencia) {
-      const custoHistoricoTotal = num(referencia.custoUltimo)
-      const medidaHistoricaM2 = num(referencia.medidaMax) || num(referencia.medidaMin)
-      if (custoHistoricoTotal > 0 && medidaHistoricaM2 > 0 && unidadeKey(m.unidade) === 'M2') {
-        referenciaCustoUnitario = custoHistoricoTotal / medidaHistoricaM2
+    if (!custoDiretoWvetro && m.categoria === 'vidro' && custo.pendente && unidadeKey(m.unidade) === 'M2') {
+      // Receita guarda o vidro em cor_ref; composição copiada do W.Vetro guarda na descrição.
+      const vidro = custoM2VidroWvetro(referenciasWvetro, tipologiaId, m.cor_ref) || custoM2VidroWvetro(referenciasWvetro, tipologiaId, m.descricao)
+      if (vidro) {
+        referenciaCustoUnitario = vidro.valor
         custo = {
-          custo: referenciaCustoUnitario,
+          custo: vidro.valor,
           origem: 'calculado' as const,
           pendente: false,
-          motivo: 'Custo comercial provisório calculado pela referência W.Vetro em R$/m². Não libera compra/corte para produção.',
+          motivo: `Custo comercial provisório do vidro ${vidro.c.nome} pela referência W.Vetro em R$/m²${vidro.outraTipologia ? ' (de outra tipologia)' : ''}. Não libera compra/corte para produção.`,
         }
         referenciaDados = {
-          custo_historico_total: custoHistoricoTotal,
-          medida_historica_m2: medidaHistoricaM2,
-          custo_referencia_m2: referenciaCustoUnitario,
-          quantidade_min: referencia.quantidadeMin ?? null,
-          quantidade_max: referencia.quantidadeMax ?? null,
-          ultimo_custo_em: referencia.ultimoCustoEm ?? null,
+          vidro: vidro.c.nome,
+          custo_historico_total: vidro.custo,
+          medida_historica_m2: vidro.m2,
+          custo_referencia_m2: vidro.valor,
+          quantidade_min: vidro.c.quantidadeMin ?? null,
+          quantidade_max: vidro.c.quantidadeMax ?? null,
+          ultimo_custo_em: vidro.c.ultimoCustoEm ?? null,
+        }
+      } else {
+        custo.motivo = m.cor_ref ? `Vidro ${m.cor_ref} ainda sem preço por m².` : 'Escolha o vidro para calcular o preço por m².'
+      }
+    }
+
+    // Acessório sem custo no Atlas: entra o último custo unitário do W.Vetro como sugestão,
+    // marcado "Ref. W.Vetro" até alguém validar ou corrigir.
+    if (!custoDiretoWvetro && m.categoria === 'acessorio' && custo.pendente && num(produto?.custo) <= 0) {
+      const sugerido = num(produto?.custo_wvetro_ultimo) || num(referencia?.custoUltimo)
+      const unidadeSugestao = produto?.unidade_origem || referencia?.unidadeOrigem || produto?.unidade
+      if (sugerido > 0 && unidadeCompativel(m.unidade, unidadeSugestao)) {
+        referenciaCustoUnitario = sugerido
+        custo = {
+          custo: sugerido,
+          origem: 'calculado' as const,
+          pendente: false,
+          motivo: 'Valor sugerido pelo último custo do W.Vetro. Validar ou corrigir.',
+        }
+        referenciaDados = {
+          custo_unitario_wvetro: sugerido,
+          ultimo_custo_em: produto?.custo_wvetro_atualizado_em || referencia?.ultimoCustoEm || null,
         }
       }
     }
+
+    // O perfil é cobrado por quilo: peso e corte bastam. Falta de tamanho de barra
+    // continua pendente no pacote técnico (compra e sobra), mas não zera o custo.
+    const soFaltaBarra = m.status_calculo === 'pendente_formula' && !!m.produto_id && num(m.comprimento_corte_mm) > 0 &&
+      ['perfil', 'contramarco'].includes(m.categoria) && !num(m.comprimento_barra_mm) && custo.origem === 'calculado' && custo.custo > 0
+    const formulaPendente = m.status_calculo === 'pendente_formula' && !soFaltaBarra
 
     const quantidade = Math.max(0, num(m.quantidade_ajustada))
     const custoTotal = custo.custo * quantidade
@@ -462,12 +529,12 @@ async function gerarComponentesDoPacote(orcamentoId: string, pacoteId: string, r
       custo_total: custoTotal,
       margem_pct: margem,
       preco_venda: margemVenda(custoTotal, margem),
-      origem_custo: m.status_calculo === 'pendente_formula' ? 'pendente' : custo.origem,
-      origem_custo_oficial: referenciaCustoUnitario != null ? 'pendente' : (m.status_calculo === 'pendente_formula' || custo.pendente ? 'pendente' : 'atlas'),
+      origem_custo: formulaPendente ? 'pendente' : custo.origem,
+      origem_custo_oficial: referenciaCustoUnitario != null ? 'pendente' : (formulaPendente || custo.pendente ? 'pendente' : 'atlas'),
       referencia_custo_origem: referenciaCustoUnitario != null ? 'wvetro' : null,
       referencia_custo_valor: referenciaCustoUnitario,
       referencia_custo_dados: referenciaDados,
-      custo_pendente: m.status_calculo === 'pendente_formula' || custo.pendente,
+      custo_pendente: formulaPendente || custo.pendente,
       incluido_manual: false,
       excluido: false,
       observacoes: [m.justificativa_ajuste, custo.motivo].filter(Boolean).join(' ') || null,

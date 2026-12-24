@@ -1,3 +1,32 @@
+## 2026-12-23 — RH: publicar horários e documentos, depois folha de ponto
+
+1. Publicar: a migration 20261223140000 só cria tabelas novas e um bucket. Aplicar com o mesmo texto, registrar a versão, merge, deploy. Rollback: deployment anterior; as tabelas podem ficar.
+2. Depois: cadastrar na tela os turnos da empresa e a data de início de cada colaborador; Master libera `rh.ponto.aprovar` para quem vai aprovar.
+3. Folha de ponto (próxima etapa), regras definidas pelo Francis: até a tolerância entra normal; fora dela a batida é gravada e fica pendente; aprovada vira hora extra; recusada usa o horário previsto na folha, com motivo, quem decidiu e quando.
+4. Portaria MTP 671/2021: nunca bloquear a batida, nunca apagar nem alterar a marcação original, não exigir autorização prévia para hora extra. Só recusar quando não houve trabalho. Validar com o advogado antes de usar. O aplicativo de ponto (REP-P) exige ainda registro no INPI, atestado técnico, comprovante e arquivos AFD/AEJ.
+
+## 2026-12-23 — Custo por quilo, vidro certo e acessório sugerido (aguardando liberação do Francis)
+
+Branch `fix/custo-perfis-kg-vidro-acessorios`, sem migration e sem alterar cadastro. NÃO publicar sem o ok dele.
+
+- Perfis de `mapa_codigo` agora acham o produto; "SU246" casa com "SU 246". Regra do Francis: alumínio sempre por quilo; por barra só como exceção marcada.
+- Perfil com peso e sem tamanho de barra calcula o custo; a pendência da barra continua no pacote técnico (sobra e compra).
+- Vidro: preço por m² do vidro escolhido; antes usava o primeiro da tipologia e dividia o último custo pela maior medida.
+- Acessório sem custo: entra o último custo do W.Vetro como "Ref. W.Vetro", para validar ou corrigir na tela de precificação.
+
+Pendente:
+1. Cadastro do SU 246: colocar o tamanho da barra (sem ele a sobra não é calculada).
+2. Perfis importados com peso em gramas (ex.: F08-042 = 225): ficam fora do cálculo por quilo; converter com autorização.
+3. Marcação "por barra" no cadastro para as exceções (precisa de campo novo).
+4. Arremate MP347: nas amostras largas com contramarco, a regra troca "sem arremate"; conferir com o Francis.
+## 2026-12-22 — Vigia de leis e empresa completa: publicar
+
+1. Backup não é necessário (só cria vigia_alertas e vigia_rodadas). Aplicar a migration 20261223020000 com o mesmo texto e registrar a versão; merge; deploy. Rollback: deployment anterior e DROP das duas tabelas.
+2. Depois de publicar, tocar em "Consultar agora" e ver se as cinco fontes respondem do servidor da Vercel (não foi possível testar fora dela).
+3. Francis: PGDAS, folha e pró-labore com o contador; salvar Premissas. Definir a convenção coletiva da empresa.
+4. Conferir a decisão do Plenário do STF sobre o início da CBS em 01/03/2027 e a orientação para o Simples; atualizar lib/vigia/base.ts.
+5. Próximo: fontes do DOU e da SEFAZ-SP; revisão de NCM (466 inválidos).
+
 ## 2026-12-23 — Clone W.Vetro: folga do vão
 
 1. Publicar na ordem #1269, #1279, #1282, #1289 e o PR desta data; depois rodar "Revisar agora" em Engenharia › Clone W.Vetro.

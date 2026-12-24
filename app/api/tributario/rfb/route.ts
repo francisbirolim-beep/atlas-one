@@ -13,7 +13,7 @@ export async function POST(req: NextRequest) {
   const b = await req.json().catch(() => ({}))
   try {
     const r = await calcularCbsIbsRfb({ ano: Math.round(n(b.ano)) || 2027, uf: String(b.uf || 'SP').slice(0, 2).toUpperCase(), municipio: Math.round(n(b.municipio)) || 3550308,
-      receita: n(b.receita), compras: n(b.compras), cbsPct: n(b.cbsPct) || 8.8, ibsPct: n(b.ibsPct) || 0.1, ncm: b.ncm ? String(b.ncm).replace(/\D/g, '').slice(0, 8) : undefined })
+      receita: n(b.receita), compras: n(b.compras), cbsPct: n(b.cbsPct) || 10.4, ibsPct: n(b.ibsPct) || 0.1, ncm: b.ncm ? String(b.ncm).replace(/\D/g, '').slice(0, 8) : undefined })
     return NextResponse.json({ ok: true, retorno: r, origem: RFB_URL }, { headers: H })
   } catch (e) {
     console.error('tributario/rfb: falha', e)
