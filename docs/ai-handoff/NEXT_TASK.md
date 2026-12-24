@@ -27,6 +27,48 @@ Pendente:
 4. Conferir a decisão do Plenário do STF sobre o início da CBS em 01/03/2027 e a orientação para o Simples; atualizar lib/vigia/base.ts.
 5. Próximo: fontes do DOU e da SEFAZ-SP; revisão de NCM (466 inválidos).
 
+## 2026-12-24 — Clone W.Vetro: dobro do vão
+
+1. Publicar na ordem #1269, #1279, #1282, #1289, #1292 e o PR desta data; depois rodar "Revisar agora" em Engenharia › Clone W.Vetro.
+2. Francis confirmar: na porta de 1 folha que corre atrás da parede (*SUCB-PC1-01-EF* e *SUCB-PC1-04-EF*), o tubo superior é sempre 2 × L + 38 e o trilho 2 × L? No orçamento 304 (PC1-04 com tubo TQ017) sai 2 × L + 166 e trilho SU271 2 × L + 65, nos outros 2 × L + 154 e 2 × L + 53; é outra configuração?
+3. *SUCB-PC2-01-EF continua com 12 itens na "versão nova" (travessa L/2 − 81,5, PAR435 16, NYL042 12) sem nada na composição que diga qual é; o nome do item não separa. Segue a pergunta do dia 17.
+4. *SUCB-PC3-04-EF: 2 itens sem travessa central (folha inteira: baguete H − 185 e o dobro de réguas de veneziana). Com mais 1 ou 2 orçamentos assim o clone aprende sozinho.
+5. Próximas com mais peças erradas: *SUCB-PC2-01-EF, *SUCB-PC3-01EF, *SUCB-JC2-10-EF, DEC-PRASB-JCR200, 30-PG1-03.
+
+## 2026-12-23 — Clone W.Vetro: folga do vão
+
+1. Publicar na ordem #1269, #1279, #1282, #1289 e o PR desta data; depois rodar "Revisar agora" em Engenharia › Clone W.Vetro.
+2. Francis confirmar: nos orçamentos 153, 279, 291 e 322 a medida foi digitada do vão e o W.Vetro descontou a folga (24 mm na largura; 24 na altura em janela e 12 em porta)? Se sim, o orçamento pelo Atlas precisa perguntar "medida do vão ou da esquadria" e a folga vira configuração da empresa (não fixa no código).
+3. Medida diferente entre Atlas e W.Vetro: em 3 itens a medida do item no Atlas não é a que o W.Vetro usou (orç. 186 *SUCB-PC3-04-EF 1502 × 1921 de largura; orç. 300 30-PG1-03 altura 2560 × 256; orç. 627 VT-BXC-01 1900 × 2200 contra 636 × 2400). Proposta: a função clone_wvetro_amostras usar a Largura/Altura do próprio item W.Vetro (precisa de migration, não feita).
+4. Próximas com mais peças erradas: *SUCB-PC2-01-EF, *SUCB-PC3-01EF, *SUCB-JC2-10-EF, DEC-PRASB-JCR200 (vidro e travessa com duas configurações em 8 itens) e 30-PG1-03 (lambril/parafusos).
+
+## 2026-12-22 — Clone W.Vetro: peça presa ao grupo errado
+
+1. Publicar na ordem #1269, #1279, #1282 e o PR desta data; depois rodar "Revisar agora" em Engenharia › Clone W.Vetro.
+2. Francis confirmar: em *SUCB-JC3-03-EF a mata-junta SU008 sai H − 29 nos orçamentos 310, 311, 314 e 347 e H − 38 nos demais, com a mesma composição. Foi ajuste manual no W.Vetro?
+3. Francis confirmar: em *SUCB-PC4-02-EF o reforço de aba SU280 falta em 3 portas grandes (L 3743 e 4950) e aparece em outras parecidas. É opção escolhida pelo vendedor?
+4. Continuam abertas as perguntas do dia 21 (orçamento 291 e caixa da persiana da *SUCB-JC2-10-EF).
+
+## 2026-12-21 — Clone W.Vetro: depois de troca de peça, medida informada e 8 folhas
+
+1. Publicar na ordem #1269, #1279 e o PR desta data; depois rodar "Revisar agora" em Engenharia › Clone W.Vetro.
+2. Francis confirmar: no orçamento 291 (4 itens de *SUCB-JC2-01-EF, cerca de 80 peças) todos os cortes saem 24 mm menores — a medida foi digitada já com o contramarco? É hoje o maior erro dessa tipologia.
+3. *SUCB-JC2-10-EF (persiana integrada): a caixa da persiana muda 18 mm entre "com recolhedor/motor" e "acionamento"; com 15 itens o clone ainda não separa. Precisa saber qual opção do W.Vetro muda isso.
+4. Próximas com mais peças erradas: *SUCB-PC2-01-EF (duas versões do cadastro), VENKO-PCR401, DEC-PRASB-JCR200.
+
+## 2026-12-20 — Clone W.Vetro: depois de box, claraboia e venezianas
+
+1. Publicar o #1269 e depois o PR desta data; em seguida rodar "Revisar agora" em Engenharia › Clone W.Vetro.
+2. Confirmar com o Francis: (a) *SUCB-PC2-01-EF e *SUCB-PC3-01EF têm duas configurações misturadas (PC2: 8 ou 12 botões NYL042 e travessa L/2 − 83 ou L/2 − 81; PC3: 12 ou 18 botões); o que muda entre elas? Não parece só troca de cadastro: na PC2 os orçamentos 672 e 683 voltaram a usar a antiga. (b) orçamento 291: cortes 24 mm menores, medida já com contramarco? (c) box de 1900 mm é sempre medida padrão de 50 em 50?
+3. Próximas com mais peças erradas: *SUCB-JC2-01-EF, *SUCB-PC2-01-EF, *SUCB-PC3-01EF, *SUCB-JC3-03-EF, *SUCB-PC4-02-EF e *SUCB-JC2-10-EF.
+
+## 2026-12-17 — Clone W.Vetro: depois de variantes, grade e metros
+
+1. Decisão do Francis: o cadastro da porta de 2 e 3 folhas (*SUCB-PC2-01-EF e *SUCB-PC3-01EF) mudou no W.Vetro por volta dos orçamentos 450 a 500 (travessa da folha de 2 folhas L/2 − 83 → L/2 − 81,5; parafuso PAR435 12 → 16 e tampa NYL042 8 → 12). Confirmar se vale sempre o cadastro novo; se sim, aprender dando preferência aos orçamentos recentes.
+2. Decisão do Francis: claraboia CLR-VD-01 tem altura de ventilação escolhida (espaçador de 10, 100 ou 500 mm, com 2, 4 ou 16 venezianas). Virar pergunta no orçamento. Feito no Simular (20/12); falta no orçamento.
+3. Ripado RIP-REVP-01: confirmar quando a ripa DP-074 entra cortada na altura e quando entra em barra de 6 m.
+4. Próximas com mais peças erradas: *SUCB-PC2-01-EF, *SUCB-JC2-01-EF, *SUCB-PC3-01EF, *SUCB-PC4-02-EF, *SUCB-JC3-03-EF e *SUCB-PC3-04-EF.
+
 ## 2026-12-22 — Testador automático e o que ele achou na PC4
 
 No PR 1290, NÃO publicado: tela do Master em Configurações › Testes (orçamento e conta a pagar), sem migration. Ver scripts/testador/README.md.
@@ -36,7 +78,6 @@ No PR 1290, NÃO publicado: tela do Master em Configurações › Testes (orçam
 3. Corrigir: `referenciaComponenteWvetro` pega o primeiro vidro da tipologia (código sempre "VIDRO"), não o vidro escolhido.
 4. Largo sem reforço: receita antiga v3 (em validação) usa SU243 interno e SU242 externo; confirmar com o teste do W.Vetro.
 5. Próximos testes: fluxo de venda, contas a receber, venda balcão, telas no navegador.
-
 ## 2026-12-22 — PC4 Suprema: publicar regras, perguntas e vidros por linha quando o Francis liberar
 
 Pronto na branch `feat/pc4-regras-vidros-linha` (PR aberto, sem merge). NÃO publicar até o Francis avisar que terminou os testes do perfil largo.
