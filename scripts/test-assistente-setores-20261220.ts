@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { detectarIntencao, codigosCitados, perguntaSemCodigos, mesmoCodigo } from '../lib/assistenteObra'
-import { classificarModulo } from '../lib/ai/roteadorSetor'
+import { classificarModulo, itemIADoGrupo } from '../lib/ai/roteadorSetor'
 import { ehPerguntaProcesso } from '../lib/ai/academyProcesso'
 
 const casos: [string, string | null][] = [
@@ -32,6 +32,14 @@ assert.equal(classificarModulo('quanto falta receber do cliente?', ['comercial',
 assert.equal(classificarModulo('os vidros já foram pedidos ao fornecedor?', ['comercial', 'financeiro', 'compras']), 'compras')
 assert.equal(classificarModulo('como faço uma visita a um lead', ['comercial', 'financeiro']), 'comercial')
 assert.equal(classificarModulo('xyz', ['producao']), 'producao')
+
+// Item da IA no fim de cada setor do menu (computador e celular).
+assert.deepEqual(
+  ['Comercial', 'Produção', 'Engenharia', 'Compras', 'Financeiro', 'RH', 'Assistência'].map(g => itemIADoGrupo(g)?.label),
+  ['IA do Comercial', 'IA da Produção', 'IA da Engenharia', 'IA de Compras', 'IA do Financeiro', 'IA do RH', 'IA da Assistência'],
+)
+assert.equal(itemIADoGrupo('Financeiro')?.href, '/atlas-ia/especialistas?modulo=financeiro')
+assert.equal(itemIADoGrupo('Cadastros'), null)
 
 assert.ok(ehPerguntaProcesso('Como faço um pedido de orçamento?'))
 assert.ok(ehPerguntaProcesso('me ensina o passo a passo da venda'))
