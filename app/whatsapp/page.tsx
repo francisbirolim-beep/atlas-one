@@ -3,6 +3,7 @@
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ClipboardEvent as ReactClipboardEvent } from 'react'
+import { useAnexosAssinados } from '@/lib/chatAnexos'
 import {
   Archive, ArrowLeft, Ban, BriefcaseBusiness, Building2, CalendarDays, CheckCircle2, Clock3,
   BellRing, ExternalLink, Eye, EyeOff, Info, MapPin, MessageCircle, Mic, Paperclip, Search,
@@ -226,7 +227,8 @@ export default function WhatsAppAtendimentoPage() {
   const [usuarioSupervisionado, setUsuarioSupervisionado] = useState('todos')
   const [conversasSupervisao, setConversasSupervisao] = useState<ChatConversa[]>([])
   const [conversaSupervisaoAtiva, setConversaSupervisaoAtiva] = useState<ChatConversa | null>(null)
-  const [mensagensSupervisao, setMensagensSupervisao] = useState<ChatMensagem[]>([])
+  const [mensagensSupervisaoBrutas, setMensagensSupervisao] = useState<ChatMensagem[]>([])
+  const mensagensSupervisao = useAnexosAssinados(mensagensSupervisaoBrutas)
   const [carregandoSupervisao, setCarregandoSupervisao] = useState(false)
   const [midiaAmpliada, setMidiaAmpliada] = useState<Mensagem | null>(null)
   const [imagemEncaminhar, setImagemEncaminhar] = useState<{mensagem: Mensagem; origemId: string} | null>(null)
@@ -271,7 +273,9 @@ export default function WhatsAppAtendimentoPage() {
   const [conversaInternaAberta, setConversaInternaAberta] = useState(false)
   const [conversasInternas, setConversasInternas] = useState<ChatConversa[]>([])
   const [conversaInternaAtiva, setConversaInternaAtiva] = useState<ChatConversa | null>(null)
-  const [mensagensInternas, setMensagensInternas] = useState<ChatMensagem[]>([])
+  const [mensagensInternasBrutas, setMensagensInternas] = useState<ChatMensagem[]>([])
+  // Arquivos do chat interno abrem por link temporário.
+  const mensagensInternas = useAnexosAssinados(mensagensInternasBrutas)
   const [reacoesInternas, setReacoesInternas] = useState<ReacaoInterna[]>([])
   const [reacaoInternaMensagemId, setReacaoInternaMensagemId] = useState<string | null>(null)
   const [reagindoInternoId, setReagindoInternoId] = useState<string | null>(null)

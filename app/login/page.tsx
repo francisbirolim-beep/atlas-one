@@ -2,7 +2,7 @@
 
 import { parametrosAtlasChat } from '@/supabase/functions/_shared/atlasChatNotificacao'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { ArrowLeft, Eye, EyeOff, LogIn, Mail, KeyRound } from 'lucide-react'
 import { login, solicitarRedefinicaoSenha } from '@/lib/auth'
@@ -16,6 +16,11 @@ export default function Login() {
   const [carregando, setCarregando] = useState(false)
   const [modoRecuperar, setModoRecuperar] = useState(false)
   const router = useRouter()
+  const [saiuSozinho, setSaiuSozinho] = useState(false)
+
+  useEffect(() => {
+    setSaiuSozinho(new URLSearchParams(window.location.search).get('motivo') === 'inatividade')
+  }, [])
 
   async function entrar(e: React.FormEvent) {
     e.preventDefault()
@@ -51,7 +56,7 @@ export default function Login() {
     const destinoChat = parametrosAtlasChat(params)
     router.replace(params.get('destino') === 'atlas-chat'
       ? '/atlas-chat' + (destinoChat ? '?'+destinoChat : '')
-      : params.get('destino') === 'atlas-chat-app' ? '/atlas-chat/app' : '/')
+      : params.get('destino') === 'atlas-chat-app' ? '/atlas-chat/app' : params.get('destino') === 'ponto' ? '/ponto' : '/entrada')
   }
 
   async function enviarRecuperacao(e: React.FormEvent) {
@@ -141,6 +146,7 @@ export default function Login() {
           </form>
         ) : (
           <form onSubmit={entrar} className="space-y-3">
+            {saiuSozinho && <p className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800">O Atlas fechou sozinho por falta de uso. Entre de novo para continuar.</p>}
             <input
               type="text"
               value={identificador}

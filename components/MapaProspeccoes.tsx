@@ -1,5 +1,6 @@
 'use client'
 
+import { fetchAutenticado } from '@/lib/fetchAutenticado'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import regiaoComercial from '@/lib/dados/regiao-comercial-200km.json'
 import {linkGoogleTerritorio} from '@/lib/territorioComercial'
@@ -190,7 +191,7 @@ export default function MapaProspeccoes({
   useEffect(()=>{
     const abort=new AbortController()
     setMunicipios([]);setMunicipio('');setLimiteMunicipal(null);setAvisoMunicipio('')
-    fetch('/api/geocodificacao/municipios?uf='+ufMunicipio,{signal:abort.signal})
+    fetchAutenticado('/api/geocodificacao/municipios?uf='+ufMunicipio,{signal:abort.signal})
       .then(async r=>{if(!r.ok)throw Error();return r.json()})
       .then((d:{id:string;nome:string}[])=>{if(!abort.signal.aborted){setMunicipios(d);const inicial=municipioPendente.current;if(inicial?.uf===ufMunicipio){municipioPendente.current=undefined;if(d.some(m=>m.id===inicial.id))setMunicipio(inicial.id);else setAvisoMunicipio('Município não encontrado no estado informado.')}}})
       .catch(()=>{if(!abort.signal.aborted)setAvisoMunicipio('Lista do IBGE indisponível. O mapa de obras permanece disponível.')})
@@ -200,7 +201,7 @@ export default function MapaProspeccoes({
     if(!municipio){setConsultandoMunicipio(false);return}
     const abort=new AbortController()
     setConsultandoMunicipio(true);setAvisoMunicipio('')
-    fetch('/api/geocodificacao/municipios?id='+municipio,{signal:abort.signal})
+    fetchAutenticado('/api/geocodificacao/municipios?id='+municipio,{signal:abort.signal})
       .then(async r=>{if(!r.ok)throw Error();return r.json()})
       .then(d=>{if(!abort.signal.aborted)setLimiteMunicipal(d)})
       .catch(()=>{if(!abort.signal.aborted)setAvisoMunicipio('Contorno indisponível. Os pinos existentes foram preservados.')})

@@ -81,6 +81,7 @@ export const GUIAS: Guia[] = [
   { href: '/relatorios?setor=compras', label: 'Relatórios', icon: BarChart3, grupo: 'Compras' },
 
   { href: '/rh/pessoas', label: 'Cadastro de funcionários', icon: Users, grupo: 'RH', masterOnly: true },
+  { href: '/ponto/equipe', label: 'Atlas Ponto (teste)', icon: ClipboardList, grupo: 'RH', masterOnly: true },
   { href: '/rh/holerites', label: 'Holerites manuais', icon: FileText, grupo: 'RH', masterOnly: true },
   { href: '/rh/adiantamentos', label: 'Recibos de adiantamento', icon: ReceiptText, grupo: 'RH', masterOnly: true },
 

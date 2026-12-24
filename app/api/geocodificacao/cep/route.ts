@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { autenticarTenant } from '@/lib/tenantServer'
 import { formatarCep, type CepEnderecoViaCep } from '@/lib/geocodificacaoCep'
 
 export const dynamic = 'force-dynamic'
@@ -8,6 +9,7 @@ type BrasilApiCep = {
 }
 
 export async function GET(request: NextRequest) {
+  if (!(await autenticarTenant(request))) return NextResponse.json({ error: 'Entre no Atlas para usar esta consulta.' }, { status: 401 })
   const cep = formatarCep(request.nextUrl.searchParams.get('cep') || '')
   if (!cep) return NextResponse.json({ error: 'Informe um CEP com oito dígitos.' }, { status: 400 })
   const digitos = cep.replace(/\D/g, '')

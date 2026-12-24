@@ -68,6 +68,7 @@ export async function login(identificador: string, senha: string) {
 
   const resultado = await supabase.auth.signInWithPassword({ email: resolvido.email, password: senha })
   if (!resultado.error && resultado.data.session) {
+    marcarAtividade()
     try { supabase.auth.startAutoRefresh() } catch {}
   }
   return resultado
@@ -93,6 +94,32 @@ export async function solicitarRedefinicaoSenha(identificador: string) {
 
 export async function redefinirMinhaSenha(novaSenha: string) {
   return supabase.auth.updateUser({ password: novaSenha })
+}
+
+const CHAVE_ULTIMA_ATIVIDADE = 'atlas_ultima_atividade_v1'
+
+// Compartilhada entre as abas: mexer em uma mantém todas abertas.
+export function marcarAtividade() {
+  if (typeof window === 'undefined') return
+  try { window.localStorage.setItem(CHAVE_ULTIMA_ATIVIDADE, String(Date.now())) } catch {}
+}
+
+export function ultimaAtividade(): number {
+  if (typeof window === 'undefined') return 0
+  try { return Number(window.localStorage.getItem(CHAVE_ULTIMA_ATIVIDADE)) || 0 } catch { return 0 }
+}
+
+/** Sai só deste aparelho: o celular da pessoa continua conectado quando o computador fecha sozinho. */
+export async function logoutPorInatividade() {
+  try { window.localStorage.removeItem(CHAVE_USUARIO_OFFLINE) } catch {}
+  try {
+    await Promise.race([
+      supabase.auth.signOut({ scope: 'local' }),
+      new Promise(resolve => setTimeout(resolve, 4_000)),
+    ])
+  } catch {}
+  // Se o servidor não respondeu, a sessão guardada no aparelho é apagada do mesmo jeito.
+  prepararLoginLimpo()
 }
 
 export async function logout() {

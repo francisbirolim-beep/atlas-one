@@ -9,6 +9,7 @@ const ROTAS_RH: Record<string,[string,string]> = {
  '/rh/pessoas':['rh.colaboradores.consultar','rh.colaboradores.editar'],
  '/rh/holerites':['rh.holerites.consultar','rh.holerites.gerenciar'],
  '/rh/adiantamentos':['rh.adiantamentos.consultar','rh.adiantamentos.gerenciar'],
+ '/ponto/equipe':['rh.ponto.aprovar','rh.ponto.aprovar'],
 }
 
 // null = página sem módulo catalogado: não altera os fluxos legados específicos.
