@@ -1,5 +1,6 @@
 'use client'
 
+import { fetchAutenticado } from '@/lib/fetchAutenticado'
 import { confirmarMovimentoKanban } from '@/lib/kanbanConfirmacao'
 import { dataVendaEfetivaYmd, mesComercialAtual, vendaPertenceAoMes } from '@/lib/dataVendaComercial'
 import { ehEmAndamento, nomeEtapa } from '@/lib/wvetroEtapaComercial'
@@ -1018,7 +1019,7 @@ setBairroSugerido(null)
 setAvisoBairro('')
 try {
   const [lat, lon] = coordenadas.split(',')
-  const resp = await fetch(`/api/geocodificacao/reversa?lat=${encodeURIComponent(lat)}&lon=${encodeURIComponent(lon)}`, {cache:'no-store'})
+  const resp = await fetchAutenticado(`/api/geocodificacao/reversa?lat=${encodeURIComponent(lat)}&lon=${encodeURIComponent(lon)}`, {cache:'no-store'})
   const dados = await resp.json() as {bairro?:string;error?:string}
   if (!resp.ok) throw new Error(dados.error || 'Falha na busca do bairro.')
   const bairro = dados.bairro?.trim() || ''

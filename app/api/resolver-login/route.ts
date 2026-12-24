@@ -17,7 +17,7 @@ export async function POST(req: NextRequest) {
     const { data } = await supabaseAdmin
       .from('usuarios')
       .select('email')
-      .ilike('nome', identificador)
+      .ilike('nome', identificador.replace(/[\\%_]/g, '\\$&'))
       .maybeSingle()
 
     if (!data?.email) {

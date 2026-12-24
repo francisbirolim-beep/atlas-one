@@ -1,4 +1,5 @@
 'use client'
+import { fetchAutenticado } from '@/lib/fetchAutenticado'
 import {useEffect,useRef,useState} from 'react'
 import {supabase} from '@/lib/supabase'
 import {fontesMunicipais} from '@/lib/fontesTerritoriais'
@@ -13,7 +14,7 @@ export default function ConferenciaTerritorio({cidade,bairro,ufSugerida,cep,onAl
   if(!uf)return
   const abort=new AbortController()
   setIbgeIndisponivel(false)
-  fetch('/api/geocodificacao/municipios?uf='+uf,{signal:abort.signal})
+  fetchAutenticado('/api/geocodificacao/municipios?uf='+uf,{signal:abort.signal})
    .then(async r=>{if(!r.ok)throw Error();return r.json()})
    .then(municipios=>{if(!abort.signal.aborted)setListaOficial({uf,municipios})})
    .catch(()=>{if(!abort.signal.aborted)setIbgeIndisponivel(true)})
@@ -25,7 +26,7 @@ export default function ConferenciaTerritorio({cidade,bairro,ufSugerida,cep,onAl
   if(!oficial)return
   const abort=new AbortController()
   const municipio=oficial.id
-  fetch('/api/geocodificacao/municipios?bairros='+municipio,{signal:abort.signal})
+  fetchAutenticado('/api/geocodificacao/municipios?bairros='+municipio,{signal:abort.signal})
    .then(async r=>{if(!r.ok)throw Error();return r.json()})
    .then(d=>{if(!abort.signal.aborted)setReferenciaBairro({municipio,bairros:d.bairros})})
    .catch(()=>{})
@@ -43,7 +44,7 @@ export default function ConferenciaTerritorio({cidade,bairro,ufSugerida,cep,onAl
   setConsultandoPostal(true)
   const chave=chavePostal
   try{
-   const res=await fetch('/api/geocodificacao/cep?cep='+encodeURIComponent(cep),{cache:'no-store'})
+   const res=await fetchAutenticado('/api/geocodificacao/cep?cep='+encodeURIComponent(cep),{cache:'no-store'})
    const d=await res.json()
    if(!res.ok)throw Error()
    const cidadeOk=d.uf===uf&&chaveTerritorio(d.cidade)===chaveTerritorio(cidade)
