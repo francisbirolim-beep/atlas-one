@@ -114,7 +114,7 @@ export default function BotaoChatGlobal() {
 
   return (<>
     <Link href="/whatsapp" onClick={e=>{if(seletorAtivo){e.preventDefault();void abrir()}}} aria-label="Abrir WhatsApp Atlas" title="WhatsApp Atlas"
-      className="fixed bottom-[calc(env(safe-area-inset-bottom)+7rem)] right-4 z-[80] flex h-14 w-14 items-center justify-center rounded-full bg-emerald-600 text-white shadow-lg ring-1 ring-black/5 transition hover:scale-105 hover:shadow-xl focus:outline-none focus:ring-2 focus:ring-emerald-600 focus:ring-offset-2 sm:bottom-6 sm:right-6">
+      className={(pathname.startsWith('/atlas-ia/especialistas') ? 'max-md:hidden ' : '') + 'fixed bottom-[calc(env(safe-area-inset-bottom)+7rem)] right-4 z-[80] flex h-14 w-14 items-center justify-center rounded-full bg-emerald-600 text-white shadow-lg ring-1 ring-black/5 transition hover:scale-105 hover:shadow-xl focus:outline-none focus:ring-2 focus:ring-emerald-600 focus:ring-offset-2 sm:bottom-6 sm:right-6'}>
       <MessageCircle size={26} aria-hidden="true"/>
       {pendentes>0&&(
         <span className="absolute -right-1 -top-1 grid min-h-5 min-w-5 place-items-center rounded-full bg-red-600 px-1 text-[10px] font-bold text-white">

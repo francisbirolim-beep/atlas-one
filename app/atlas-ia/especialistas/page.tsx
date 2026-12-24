@@ -1,8 +1,9 @@
 'use client'
 
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { ArrowLeft, Bot, Camera, CheckCircle2, ExternalLink, FileText, Loader2, MessageCircle, Mic, Paperclip, PencilLine, Send, ShieldCheck, Sparkles, Square, ThumbsUp, X } from 'lucide-react'
 import Link from 'next/link'
+import { useSearchParams } from 'next/navigation'
 import { tokenAtual, usuarioAtual } from '@/lib/auth'
 import { listarPermissoesUsuario } from '@/lib/setores'
 import { AI_ESPECIALISTAS, type AIEspecialista } from '@/lib/ai/specialists'
@@ -66,6 +67,13 @@ function formatarDuracao(segundos: number) {
 }
 
 export default function AtlasEspecialistasPage() {
+  return <Suspense fallback={null}><AtlasEspecialistas /></Suspense>
+}
+
+function AtlasEspecialistas() {
+  const parametros = useSearchParams()
+  const [acessoLido, setAcessoLido] = useState(false)
+  const [semPermissao, setSemPermissao] = useState('')
   const [usuario, setUsuario] = useState<any>(null)
   const [permissoes, setPermissoes] = useState<Record<string, string>>({})
   const [selecionado, setSelecionado] = useState<AIModulo>('comercial')
@@ -73,7 +81,6 @@ export default function AtlasEspecialistasPage() {
   const [sessoes, setSessoes] = useState<Partial<Record<AIModulo, string>>>({})
   // IA geral: entende a pergunta e encaminha para a IA do setor certo (sem custo para decidir).
   const [roteamento, setRoteamento] = useState(false)
-  const pedidoUrlRef = useRef<string | null>(null)
   const [entrada, setEntrada] = useState('')
   const [carregando, setCarregando] = useState(false)
   const [erro, setErro] = useState('')
@@ -122,11 +129,13 @@ export default function AtlasEspecialistasPage() {
       if (u?.id && u.role !== 'master') {
         setPermissoes(await listarPermissoesUsuario(u.id))
       }
+      setAcessoLido(true)
     })()
   }, [])
 
   useEffect(() => {
-    fimRef.current?.scrollIntoView({ behavior: 'smooth' })
+    // Sem conversa não rola: no celular o título e o aviso sumiam ao abrir.
+    if (bolhas.length || carregando) fimRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
   }, [bolhas, carregando])
 
   useEffect(() => {
@@ -168,19 +177,25 @@ export default function AtlasEspecialistasPage() {
     }
   }, [especialistas, selecionado])
 
+  // O endereço manda: tocar na IA de outro setor no menu troca o especialista mesmo com esta tela aberta.
   useEffect(() => {
-    if (pedidoUrlRef.current !== null) return
-    const params = new URLSearchParams(window.location.search)
-    pedidoUrlRef.current = params.get('modulo') || ''
-    if (params.get('geral') === '1') setRoteamento(true)
-  }, [])
+    if (!acessoLido) return
+    const pedido = parametros.get('modulo') || ''
+    if (!pedido) { if (parametros.get('geral') === '1' && !roteamento) ativarGeral(); return }
+    const especialista = especialistas.find(e => e.modulo === pedido)
+    if (!especialista) {
+      const conhecido = AI_ESPECIALISTAS.find(e => e.modulo === pedido)
+      if (conhecido) setSemPermissao(`Você não tem permissão para usar a IA ${conhecido.nome}. Peça a liberação ao Master.`)
+      return
+    }
+    setSemPermissao('')
+    if (roteamento || selecionado !== especialista.modulo) trocarEspecialista(especialista)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [parametros, acessoLido, especialistas])
 
-  useEffect(() => {
-    const pedido = pedidoUrlRef.current
-    if (!pedido || !especialistas.length) return
-    if (especialistas.some(e => e.modulo === pedido)) { setSelecionado(pedido as AIModulo); setRoteamento(false) }
-    pedidoUrlRef.current = ''
-  }, [especialistas])
+  function escolherNoEndereco(consulta: string) {
+    window.history.replaceState(null, '', '/atlas-ia/especialistas?' + consulta)
+  }
 
   const atual = AI_ESPECIALISTAS.find(e => e.modulo === selecionado) || AI_ESPECIALISTAS[0]
 
@@ -920,7 +935,7 @@ export default function AtlasEspecialistasPage() {
       </header>
 
       <div className="mx-auto grid max-w-7xl gap-4 p-4 lg:grid-cols-[330px_1fr]">
-        <aside className="rounded-2xl border bg-white p-3 shadow-sm">
+        <aside className="order-2 min-w-0 rounded-2xl border bg-white p-3 shadow-sm lg:order-1">
           <div className="mb-3 flex items-center gap-2 px-2 text-sm font-semibold text-slate-700">
             <Sparkles size={17}/> Escolha como conversar
           </div>
@@ -939,7 +954,7 @@ export default function AtlasEspecialistasPage() {
             {especialistas.length > 1 && (
               <button
                 type="button"
-                onClick={ativarGeral}
+                onClick={() => { setSemPermissao(''); ativarGeral(); escolherNoEndereco('geral=1') }}
                 className={'w-full rounded-xl border p-3 text-left transition ' + (roteamento ? 'border-[#182444] bg-[#182444] text-white' : 'border-slate-200 hover:bg-slate-50')}
               >
                 <div className="flex items-center gap-2 text-sm font-semibold"><Sparkles size={16}/> IA geral do Atlas</div>
@@ -954,7 +969,7 @@ export default function AtlasEspecialistasPage() {
             {especialistas.map(e => (
               <button
                 key={e.modulo}
-                onClick={() => trocarEspecialista(e)}
+                onClick={() => { setSemPermissao(''); trocarEspecialista(e); escolherNoEndereco('modulo=' + e.modulo) }}
                 className={'w-full rounded-xl border p-3 text-left transition ' + (!roteamento && selecionado === e.modulo ? 'border-[#182444] bg-[#182444] text-white' : 'border-slate-200 hover:bg-slate-50')}
               >
                 <div className="flex items-center gap-2 text-sm font-semibold">
@@ -977,7 +992,7 @@ export default function AtlasEspecialistasPage() {
           </div>
         </aside>
 
-        <section className="flex min-h-[72vh] flex-col overflow-hidden rounded-2xl border bg-white shadow-sm">
+        <section className="order-1 flex min-w-0 flex-col lg:order-2 lg:min-h-[72vh] overflow-hidden rounded-2xl border bg-white shadow-sm">
           <div className="border-b px-5 py-4">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
@@ -998,9 +1013,10 @@ export default function AtlasEspecialistasPage() {
 
           <div className="flex-1 overflow-y-auto p-5">
             <div className="mx-auto max-w-3xl space-y-4">
-              {!bolhas.length && (
-                <div className="py-16 text-center">
-                  <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-[#182444] text-white">
+              {semPermissao && <div role="alert" className="rounded-xl bg-amber-50 p-3 text-sm text-amber-800">{semPermissao}</div>}
+              {!bolhas.length && !semPermissao && (
+                <div className="py-1 text-center lg:py-16">
+                  <div className="mx-auto mb-4 hidden h-14 w-14 items-center justify-center rounded-2xl bg-[#182444] text-white lg:flex">
                     <Bot size={26}/>
                   </div>
                   <h3 className="font-semibold">Converse com {atual.nome}</h3>
@@ -1206,8 +1222,8 @@ export default function AtlasEspecialistasPage() {
                     }
                   }}
                   rows={1}
-                  placeholder={'Pergunte ao ' + atual.nome + '...'}
-                  className="max-h-36 min-h-10 flex-1 resize-none border-0 px-2 py-2 text-sm outline-none"
+                  placeholder="Pergunte aqui"
+                  className="max-h-36 min-h-10 min-w-0 flex-1 resize-none border-0 px-2 py-2 text-sm outline-none"
                 />
                 <button
                   type="button"
