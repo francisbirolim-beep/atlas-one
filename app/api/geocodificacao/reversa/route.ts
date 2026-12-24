@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { autenticarTenant } from '@/lib/tenantServer'
 import {
   cepCorrespondeAoEndereco, formatarCep, selecionarComplementoViaCep,
   type CepEnderecoViaCep,
@@ -70,6 +71,7 @@ async function pesquisarEndereco(uf: string, cidade: string, rua: string, bairro
 }
 
 export async function GET(request: NextRequest) {
+  if (!(await autenticarTenant(request))) return NextResponse.json({ error: 'Entre no Atlas para usar esta consulta.' }, { status: 401 })
   const lat = request.nextUrl.searchParams.get('lat')
   const lon = request.nextUrl.searchParams.get('lon')
   if (!lat || !lon || !Number.isFinite(Number(lat)) || !Number.isFinite(Number(lon)) ||

@@ -17,6 +17,7 @@ import {
 } from 'lucide-react'
 import { usuarioAtual } from '@/lib/auth'
 import { lerDadosEmpresa, salvarDadosEmpresa, salvarIdentidadeEmpresa } from '@/lib/configGeral'
+import ConfigFechamentoAutomatico from '@/components/ConfigFechamentoAutomatico'
 import { uploadLogoEmpresa } from '@/lib/upload'
 
 const COR_PADRAO = '#059669'
@@ -230,6 +231,8 @@ export default function ConfiguracaoEmpresaPage() {
           {mensagem && <p className="rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-600">{mensagem}</p>}
 
           <button type="button" onClick={salvar} disabled={salvando || enviandoLogo} className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-3 text-sm font-semibold text-white shadow-sm hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-50"><Save size={17} /> {salvando ? 'Salvando...' : 'Salvar dados da empresa'}</button>
+
+          <ConfigFechamentoAutomatico />
         </div>
 
         <aside className="space-y-3 lg:sticky lg:top-32 lg:self-start">

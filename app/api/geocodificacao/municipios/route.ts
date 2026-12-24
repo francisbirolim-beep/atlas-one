@@ -1,8 +1,10 @@
 import {NextRequest,NextResponse} from 'next/server'
+import { autenticarTenant } from '@/lib/tenantServer'
 import bairrosSP from '@/lib/dados/bairros-ibge-sp-2022.json'
 const UFS='AC AL AP AM BA CE DF ES GO MA MT MS MG PA PB PR PE PI RJ RN RS RO RR SC SE SP TO'.split(' ')
 const BASE='https://servicodados.ibge.gov.br/api'
 export async function GET(req:NextRequest){
+  if (!(await autenticarTenant(req))) return NextResponse.json({ error: 'Entre no Atlas para usar esta consulta.' }, { status: 401 })
  const uf=req.nextUrl.searchParams.get('uf')||''
  const id=req.nextUrl.searchParams.get('id')||''
  const bairros=req.nextUrl.searchParams.get('bairros')||''
