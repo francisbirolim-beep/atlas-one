@@ -32,7 +32,7 @@ Ensaie a volta em um projeto vazio pelo menos uma vez por semestre. Backup que n
 ## Como instalar a rotina (Mac ou Windows)
 Precisa de Node 20 ou mais novo, Git com acesso ao repositório e PostgreSQL 17 (só `pg_dump`, `pg_restore` e `psql`).
 
-Criar o arquivo `.atlas-backup.env` na pasta do usuário, **fora do OneDrive**. Quem preenche as senhas é o dono do Atlas:
+Rodar `node scripts/backup-completo/configurar.mjs`. Ele pergunta cada item, sem mostrar as senhas, e grava `.atlas-backup.env` na pasta do usuário, **fora do OneDrive**. Quem digita é o dono do Atlas. O arquivo fica assim:
 
 ```
 DESTINO=/caminho/do/OneDrive/Atlas/Backup
