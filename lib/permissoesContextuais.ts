@@ -4,6 +4,7 @@ import { CLIENTE_360_RECURSOS, type RecursoCliente360 } from './cliente360Permis
 // Ordem importa: rotas específicas vêm antes das gerais.
 const ROTAS: Array<{ prefixo: string; titulo: string; modulos: string[] }> = [
   { prefixo: '/rh/pessoas', titulo: 'Cadastro RH', modulos: ['rh'] },
+  { prefixo: '/ponto/equipe', titulo: 'Ponto da equipe', modulos: ['rh'] },
   { prefixo: '/rh/holerites', titulo: 'Holerites RH', modulos: ['rh'] },
   { prefixo: '/rh/adiantamentos', titulo: 'Recibos de adiantamento RH', modulos: ['rh'] },
   { prefixo: '/financeiro/contas-pagar', titulo: 'Contas a pagar', modulos: ['contas-pagar'] },

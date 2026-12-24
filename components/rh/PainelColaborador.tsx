@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { Loader2, X } from 'lucide-react'
 import { supabase } from '@/lib/supabase'
 import { hojeBrasil, jornadaNaData, resumoJornada, semanaPadrao, type DiaJornada, type Jornada, type Turno } from '@/lib/rhJornada'
+import LocalPonto from './LocalPonto'
 import EditorSemana, { campoRH } from './EditorSemana'
 import { apiRH, dataBR, mensagemErro } from './apiRH'
 
@@ -79,6 +80,7 @@ export default function PainelColaborador({ pessoa, turnos, podeEditar, aoMudar,
         </form>}
         {jornadas.length > 0 && <div><h4 className="text-xs font-bold text-slate-600">Histórico</h4><ul className="divide-y">{jornadas.map(j => <li key={j.id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm"><div className="min-w-0"><p className="font-semibold">A partir de {dataBR(j.vigente_desde)}{j.vigente_desde > hoje && ' (ainda não começou)'}</p><p className="text-xs text-slate-600">{j.turno_nome ? j.turno_nome + ' · ' : ''}{resumoJornada(j.dias)}{j.motivo ? ' · ' + j.motivo : ''}{j.criado_por_nome ? ' · lançado por ' + j.criado_por_nome : ''}</p></div>{podeEditar && botaoConfirmar('j' + j.id, 'Cancelar lançamento', () => void executar(() => apiRH('jornadas?id=' + j.id, 'DELETE'), 'Lançamento cancelado.'))}</li>)}</ul></div>}
       </section>}
+      {pessoa.tipo === 'funcionario' && <LocalPonto pessoaId={pessoa.id} podeEditar={podeEditar} />}
       <section className="space-y-3"><h3 className="font-bold">Contrato e documentos</h3>
         {docs.length ? <ul className="divide-y rounded-xl border">{docs.map(d => <li key={d.id} className="flex flex-wrap items-center justify-between gap-2 p-3 text-sm"><div className="min-w-0"><p className="break-words font-semibold">{d.titulo}</p><p className="text-xs text-slate-600">{TIPOS[d.tipo]}{d.data_documento ? ' de ' + dataBR(d.data_documento) : ''}{d.criado_por_nome ? ' · enviado por ' + d.criado_por_nome : ''}</p>{d.observacoes && <p className="mt-1 whitespace-pre-wrap break-words text-xs">{d.observacoes}</p>}</div><div className="flex flex-wrap gap-2"><button onClick={() => void abrir(d.id)} className="rounded-lg border px-3 py-2 text-xs font-bold">Abrir</button>{podeEditar && botaoConfirmar('d' + d.id, 'Remover', () => void executar(() => apiRH('documentos?id=' + d.id, 'DELETE'), 'Documento removido da lista.'))}</div></li>)}</ul> : <p className="text-sm text-slate-600">Nenhum documento guardado.</p>}
         {podeEditar && <form onSubmit={enviarDocumento} className="grid gap-3 rounded-xl border p-3 sm:grid-cols-2">

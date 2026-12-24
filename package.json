@@ -4,6 +4,7 @@
   "private": true,
   "scripts": {
     "testador:gerar": "node scripts/testador/gerarPacote.cjs",
+    "test:rh-ponto": "node scripts/test-rh-ponto.cjs",
     "test:rh-jornada": "node scripts/test-rh-jornada.cjs",
     "test:vigia-leis": "node scripts/test-vigia-leis.cjs",
     "test:testador-financeiro": "node scripts/testador/rodar.cjs financeiro",

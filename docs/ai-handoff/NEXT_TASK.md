@@ -1,3 +1,11 @@
+## 2026-12-23 — Atlas Ponto (teste): publicar e o que falta para uso oficial
+
+1. Publicar só com ok do Francis: aplicar a migration 20261223230000 com o mesmo texto, registrar a versão, merge, deploy. Rollback: deployment anterior; as tabelas podem ficar.
+2. Preparar: horário e local de cada pessoa no RH, incluir quem testa em `/ponto/equipe`, liberar `rh.ponto.aprovar`.
+3. Definir o prazo de guarda das fotos e coordenadas e criar a limpeza (rh_ponto_evidencias e bucket rh-ponto-fotos; a marcação não é tocada).
+4. Antes do uso oficial: parecer do advogado, registro do programa no INPI, atestado técnico, assinatura ICP-Brasil, AFD, AEJ, comprovante assinado em PDF e conferência dos arts. 74 a 91 da Portaria 671 no texto oficial (o PDF do gov.br não abriu daqui).
+5. Falta calcular: feriado, falta, férias, atestado, banco de horas, adicional noturno e turno que vira o dia. Fuso fixo em America/Sao_Paulo.
+
 ## 2026-12-23 — RH: publicar horários e documentos, depois folha de ponto
 
 1. Publicar: a migration 20261223140000 só cria tabelas novas e um bucket. Aplicar com o mesmo texto, registrar a versão, merge, deploy. Rollback: deployment anterior; as tabelas podem ficar.
