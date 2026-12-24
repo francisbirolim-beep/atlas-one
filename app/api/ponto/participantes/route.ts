@@ -9,14 +9,15 @@ export const dynamic = 'force-dynamic'
 export async function GET(req: NextRequest) {
   const a = await autorizarMaster(req); if (a.negado) return a.negado
   const e = a.u.empresa_id
-  const [p, r, u] = await Promise.all([
+  const [p, r, u, l] = await Promise.all([
     supabaseAdmin.from('rh_ponto_participantes').select(COLUNAS_PARTICIPANTE).eq('empresa_id', e).eq('ativo', true),
     supabaseAdmin.from('rh_pessoas').select('id,nome').eq('empresa_id', e).eq('tipo', 'funcionario').eq('ativo', true).order('nome'),
     supabaseAdmin.from('usuarios').select('id,nome').eq('empresa_id', e).order('nome'),
+    supabaseAdmin.from('atlas_ponto_logins').select('usuario_id,login').eq('empresa_id', e).eq('ativo', true),
   ])
-  const erro = p.error || r.error || u.error
+  const erro = p.error || r.error || u.error || l.error
   if (erro) { console.error('Ponto participantes GET', erro); return erroRH('Não foi possível carregar os participantes.', 500) }
-  return okRH({ participantes: p.data, pessoas: r.data, usuarios: u.data })
+  return okRH({ participantes: p.data, pessoas: r.data, usuarios: u.data, logins: l.data })
 }
 
 export async function POST(req: NextRequest) {

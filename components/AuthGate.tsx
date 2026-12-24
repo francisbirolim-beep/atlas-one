@@ -18,6 +18,7 @@ import { rotaReciboAutenticado } from '@/lib/reciboImpressaoRota'
 export default function AuthGate({ children }: { children: React.ReactNode }) {
   const [checking, setChecking] = useState(true)
   const [autenticado, setAutenticado] = useState(false)
+  const [soPonto, setSoPonto] = useState(false)
   const pathname = usePathname()
   const router = useRouter()
   const rotaPublica = pathname === '/login'
@@ -25,7 +26,8 @@ export default function AuthGate({ children }: { children: React.ReactNode }) {
     || pathname.startsWith('/medicao-final/acesso/')
     || pathname.startsWith('/assistencia/acesso/')
   const appAtlasChat = pathname === '/atlas-chat/app' || pathname.startsWith('/atlas-chat/app/')
-  const loginDestino = pathname === '/atlas-chat'
+  const appPonto = pathname === '/ponto' || pathname.startsWith('/ponto/')
+  const loginDestino = appPonto ? '/login?destino=ponto' : pathname === '/atlas-chat'
     ? '/login?destino=atlas-chat' + (typeof window !== 'undefined' ? '&'+parametrosAtlasChat(new URLSearchParams(window.location.search)) : '')
     : appAtlasChat ? '/login?destino=atlas-chat-app' : '/login'
   const rotaBalcao = pathname === '/balcao'
@@ -62,6 +64,7 @@ export default function AuthGate({ children }: { children: React.ReactNode }) {
       if (!ativo) return
       window.clearTimeout(timeout)
       setChecking(false)
+      setSoPonto(session?.user?.role === 'atlas_ponto')
       if (session) {
         setAutenticado(true)
       } else if (!usuarioEmCache) {
@@ -83,6 +86,7 @@ export default function AuthGate({ children }: { children: React.ReactNode }) {
     const { data: listener } = supabase.auth.onAuthStateChange((event, session) => {
       if (!ativo) return
       if (session) {
+        setSoPonto(session.user?.role === 'atlas_ponto')
         setAutenticado(true)
         return
       }
@@ -101,6 +105,10 @@ export default function AuthGate({ children }: { children: React.ReactNode }) {
     }
   }, [rotaPublica, router, loginDestino])
 
+  // Login exclusivo do ponto só abre as telas do ponto. O bloqueio de verdade está no servidor e no banco; aqui é só a navegação.
+  const foraDoPonto = soPonto && autenticado && !rotaPublica && pathname !== '/ponto' && pathname !== '/ponto/espelho'
+  useEffect(() => { if (foraDoPonto) router.replace('/ponto') }, [foraDoPonto, router])
+
   if (rotaPublica) return <>{children}</>
   if (checking) return (
     <div className="min-h-screen flex items-center justify-center bg-slate-50 px-6">
@@ -117,7 +125,9 @@ export default function AuthGate({ children }: { children: React.ReactNode }) {
       </div>
     </div>
   )
-  if (!autenticado) return null
+  if (!autenticado || foraDoPonto) return null
+  if (pathname === '/entrada') return <>{children}</>
+  if (appPonto) return <SetorRouteGuard>{children}</SetorRouteGuard>
   if (pathname === '/atlas-chat') return <>{children}</>
   // Atlas Chat (aplicativo próprio): sem o menu do Atlas Sistema; cada aba confere a própria permissão.
   if (appAtlasChat) return <>{children}</>

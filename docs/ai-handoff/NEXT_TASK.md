@@ -1,3 +1,10 @@
+## 2026-12-23 — Entrada com três aplicativos: publicar depois do Atlas Ponto
+
+1. Aplicar a migration 20261223233000 depois da 20261223230000. Ela falha de propósito se o papel do ponto alcançar alguma tabela ou função.
+2. Logo após publicar: criar um login de teste só do ponto e confirmar, com o token dele, que a API do Supabase nega `usuarios` e `engenharia_receitas`. O papel do login real não pôde ser testado fora do projeto.
+3. Rollback: deployment anterior. Se houver logins criados, desativar antes. O papel e a tabela podem ficar.
+4. Regra para rotas novas: conferir `usuarios`, nunca só a sessão. Rodar test:ponto-isolamento.
+
 ## 2026-12-23 — Atlas Ponto (teste): publicar e o que falta para uso oficial
 
 1. Publicar só com ok do Francis: aplicar a migration 20261223230000 com o mesmo texto, registrar a versão, merge, deploy. Rollback: deployment anterior; as tabelas podem ficar.

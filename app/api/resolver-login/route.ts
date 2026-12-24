@@ -21,6 +21,9 @@ export async function POST(req: NextRequest) {
       .maybeSingle()
 
     if (!data?.email) {
+      // Login exclusivo do ponto. Se a tabela ainda não existir, segue como não encontrado.
+      const { data: ponto } = await supabaseAdmin.from('atlas_ponto_logins').select('email').eq('login', identificador.toLowerCase()).eq('ativo', true).maybeSingle()
+      if (ponto?.email) return NextResponse.json({ email: ponto.email })
       return NextResponse.json({ error: 'Usuário ou senha incorretos' }, { status: 404 })
     }
 

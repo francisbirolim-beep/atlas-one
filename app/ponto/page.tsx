@@ -1,13 +1,14 @@
 'use client'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
-import { Clock3, Loader2 } from 'lucide-react'
+import { Clock3, LayoutGrid, Loader2, LogOut } from 'lucide-react'
+import { logout } from '@/lib/auth'
 import { apiPonto, mensagem } from '@/components/ponto/apiPonto'
 import CapturaPonto, { type Captura } from '@/components/ponto/CapturaPonto'
 import FolhaPonto, { AvisoTeste, CartaoDia, EscolherMes, nomeMes } from '@/components/ponto/FolhaPonto'
 import type { FolhaMes } from '@/lib/rhPonto'
 
-type Dados = { agora: string; hoje: string; mes: string; nome: string; podeAprovar: boolean; participa: boolean; avisoLido?: boolean; folha: FolhaMes | null }
+type Dados = { agora: string; hoje: string; mes: string; nome: string; podeAprovar: boolean; soPonto: boolean; participa: boolean; avisoLido?: boolean; folha: FolhaMes | null }
 const hora = new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo', hour: '2-digit', minute: '2-digit', second: '2-digit' })
 
 export default function MeuPonto() {
@@ -48,6 +49,7 @@ export default function MeuPonto() {
   const proxima = hoje?.esperadas[hoje.itens.length], rotulo = proxima ? 'Bater: ' + proxima.toLowerCase() : 'Bater ponto'
   return <main className="min-h-screen bg-slate-50 p-4 pb-28 sm:p-6"><div className="mx-auto max-w-xl space-y-4">
     <header className="flex items-start justify-between gap-3"><div><p className="text-xs font-bold uppercase tracking-widest text-slate-600">Atlas Ponto</p><h1 className="text-2xl font-bold text-slate-900">Meu ponto</h1></div>{dados?.podeAprovar && <Link href="/ponto/equipe" className="rounded-xl border bg-white px-4 py-2.5 text-sm font-bold">Equipe</Link>}</header>
+    <nav aria-label="Atalhos" className="flex flex-wrap gap-2 text-sm">{dados && !dados.soPonto && <Link href="/entrada" className="inline-flex min-h-11 items-center gap-2 rounded-lg border bg-white px-3 font-semibold"><LayoutGrid size={16} />Outros aplicativos</Link>}<button onClick={() => void logout()} className="inline-flex min-h-11 items-center gap-2 rounded-lg border bg-white px-3 font-semibold"><LogOut size={16} />Sair</button></nav>
     <AvisoTeste />
     {!dados && !erro && <p className="flex items-center gap-2 text-sm text-slate-600"><Loader2 className="animate-spin" size={17} />Carregando seu ponto...</p>}
     {dados && !dados.participa && <p className="rounded-xl border bg-white p-5 text-sm text-slate-700">Você ainda não participa do teste. O Master inclui cada pessoa na tela Equipe.</p>}

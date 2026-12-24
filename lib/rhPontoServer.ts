@@ -6,7 +6,8 @@ import { hojeBrasil, type Jornada } from '@/lib/rhJornada'
 import { apurarMes, limitesMes, type Decisao, type Marcacao } from '@/lib/rhPonto'
 import { supabaseAdmin } from '@/lib/supabaseAdmin'
 
-export type UsuarioPonto = { id: string; nome: string; role: string; empresa_id: string }
+export type UsuarioPonto = { id: string; nome: string; role: string; empresa_id: string; soPonto?: boolean }
+export const PAPEL_PONTO = 'atlas_ponto'
 export type Participante = { id: string; rh_pessoa_id: string; usuario_id: string; desde: string; ativo: boolean; encerrado_em: string | null; aviso_foto_local_em?: string | null }
 type Negado = { negado: NextResponse; u?: undefined }
 
@@ -17,12 +18,19 @@ export async function autenticarPonto(req: NextRequest, gravar = false): Promise
   const { data, error } = await supabaseAdmin.auth.getUser(token)
   if (error || !data?.user) return { negado: erroRH('Sessão inválida.', 401) }
   const { data: u } = await supabaseAdmin.from('usuarios').select('id,nome,role,empresa_id').eq('id', data.user.id).maybeSingle()
-  if (!u?.empresa_id) return { negado: erroRH('Sessão inválida.', 401) }
+  if (!u?.empresa_id) {
+    // Login exclusivo do ponto: não tem cadastro de usuário do Atlas e só passa por esta função.
+    const l = data.user.role === PAPEL_PONTO ? await supabaseAdmin.from('atlas_ponto_logins').select('empresa_id,rh_pessoas(nome)').eq('usuario_id', data.user.id).eq('ativo', true).maybeSingle() : null
+    if (!l || l.error || !l.data) return { negado: erroRH('Sessão inválida.', 401) }
+    if (gravar && process.env.VERCEL_ENV === 'preview') return { negado: erroRH('Homologação somente leitura: nada foi gravado.', 423) }
+    const pessoa = l.data.rh_pessoas as unknown as { nome: string } | null
+    return { u: { id: data.user.id, nome: pessoa?.nome || 'Colaborador', role: 'ponto', empresa_id: l.data.empresa_id, soPonto: true } }
+  }
   if (gravar && process.env.VERCEL_ENV === 'preview') return { negado: erroRH('Homologação somente leitura: nada foi gravado.', 423) }
   return { u: u as UsuarioPonto }
 }
 
-export const podeAprovarPonto = (u: UsuarioPonto) => usuarioPodeAcaoServer({ usuarioId: u.id, empresaId: u.empresa_id, role: u.role, setorId: 'rh', acaoId: 'rh.ponto.aprovar', minimo: 'edicao' })
+export const podeAprovarPonto = async (u: UsuarioPonto) => !u.soPonto && usuarioPodeAcaoServer({ usuarioId: u.id, empresaId: u.empresa_id, role: u.role, setorId: 'rh', acaoId: 'rh.ponto.aprovar', minimo: 'edicao' })
 
 export async function autorizarAprovador(req: NextRequest, gravar = false): Promise<{ u: UsuarioPonto; negado?: undefined } | Negado> {
   const a = await autenticarPonto(req, gravar); if (a.negado) return a

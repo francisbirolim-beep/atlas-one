@@ -57,10 +57,10 @@ const db = {
   storage: { from: b => ({ upload: async (p, _b, o) => { enviados.push([b, p, o]); return { error: null } }, createSignedUrl: async (p, s) => { assinados.push(s); return { data: { signedUrl: 'url' }, error: null } } }) },
   from(tabela) {
     const c = { tabela, f: {} }; chamadas.push(c); const q = {}
-    for (const k of ['select', 'order', 'limit', 'gte', 'lte', 'in']) q[k] = () => q
+    for (const k of ['select', 'order', 'limit', 'gte', 'lte', 'in', 'ilike']) q[k] = () => q
     q.eq = (k, v) => { c.f[k] = v; return q }; q.is = q.eq
     q.insert = d => { c.insert = d; return q }; q.update = d => { c.update = d; return q }; q.upsert = d => { c.insert = d; return q }
-    const um = async () => tabela === 'usuarios' ? { data: usuario, error: null } : { data: Array.isArray(dados[tabela]) ? dados[tabela][0] : dados[tabela] ?? null, error: null }
+    const um = async () => tabela === 'usuarios' ? { data: c.f.empresa_id && Array.isArray(dados.usuarios) ? null : usuario, error: null } : { data: Array.isArray(dados[tabela]) ? dados[tabela][0] : dados[tabela] ?? null, error: null }
     q.maybeSingle = um; q.single = um; q.then = (a, b) => Promise.resolve({ data: [].concat(dados[tabela] ?? []), error: null }).then(a, b); return q
   },
 }
@@ -123,6 +123,25 @@ const jpg = new Blob([Buffer.concat([Buffer.from([0xff, 0xd8, 0xff]), Buffer.all
   assert.equal((await rota('rh/ponto-local').POST(req({ rh_pessoa_id: O, modo: 'empresa' }))).status, 400)
   assert.equal((await rota('rh/ponto-local').POST(req({ acao: 'local', nome: 'Sede', latitude: '', longitude: '', raio_m: 150 }))).status, 400)
   assert.equal((await rota('rh/ponto-local').POST(req({ acao: 'local', nome: 'Sede', latitude: '-21', longitude: '-49', raio_m: 10 }))).status, 400)
+
+  // Login exclusivo do ponto: papel restrito, desfeito se algo falhar, e nunca aprova.
+  const novo = { rh_pessoa_id: O, login: 'jose.silva', senha: 'senha-de-teste' }
+  let papel = 'atlas_ponto', apagados = [], pedido
+  db.auth.admin = { createUser: async x => { pedido = x; return { data: { user: { id: M, role: papel } }, error: null } }, deleteUser: async i => { apagados.push(i); return { error: null } }, updateUserById: async (i, x) => { pedido = x; return { error: null } } }
+  const prep = () => { zerar(); usuario.role = 'master'; dados.rh_ponto_participantes = null; dados.rh_pessoas = { id: O, tipo: 'funcionario' }; dados.usuarios = []; apagados = []; papel = 'atlas_ponto' }
+  prep(); assert.equal((await rota('ponto/logins').POST(req(novo))).status, 201); assert.equal(pedido.role, 'atlas_ponto'); assert.ok(!chamadas.some(c => c.tabela === 'usuarios' && c.insert), 'Não vira usuário do Atlas')
+  prep(); papel = 'authenticated'; assert.equal((await rota('ponto/logins').POST(req(novo))).status, 500); assert.deepEqual(apagados, [M])
+  for (const x of [{ ...novo, senha: 'curta' }, { ...novo, login: 'José' }]) { prep(); assert.equal((await rota('ponto/logins').POST(req(x))).status, 400) }
+  prep(); usuario.role = 'acesso_total'; assert.equal((await rota('ponto/logins').POST(req(novo))).status, 403)
+  prep(); assert.equal((await rota('ponto/logins').PATCH(req({ acao: 'senha', usuario_id: M, senha: 'outra-senha' }))).status, 404, 'Não alcança usuário comum')
+  prep(); dados.atlas_ponto_logins = { usuario_id: M }; assert.equal((await rota('ponto/logins').PATCH(req({ acao: 'desativar', usuario_id: M }))).status, 200); assert.ok(pedido.ban_duration)
+  const comum = db.auth.getUser; db.auth.getUser = async () => ({ data: { user: { id: U, role: 'atlas_ponto' } }, error: null })
+  const so = () => { zerar(); usuario = null; aprova = true; dados.atlas_ponto_logins = { empresa_id: E, rh_pessoas: { nome: 'José' } } }
+  so(); assert.deepEqual((await rota('entrada').GET(req(null))).body, { ok: true, nome: 'José', sistema: false, chat: false, ponto: true })
+  so(); assert.equal((await rota('ponto/equipe').GET(req(null))).status, 403); so(); assert.equal((await rota('ponto/participantes').GET(req(null))).status, 403); so(); assert.equal((await rota('ponto').GET(req(null, 'mes=2027-01'))).body.podeAprovar, false)
+  so(); dados.atlas_ponto_logins = null; assert.equal((await rota('ponto').GET(req(null))).status, 401, 'Desativado perde o acesso na hora')
+  db.auth.getUser = comum
+  zerar(); dados.rh_ponto_participantes = null; assert.deepEqual((await rota('entrada').GET(req(null))).body, { ok: true, nome: 'Teste', sistema: true, chat: true, ponto: false }, 'Usuário atual continua com Atlas e Chat')
 
   // Sessão, homologação e isolamento por empresa em todas as rotas
   const gravam = [['ponto', { chave: M }], ['ponto/ciencia', {}], ['ponto/decisao', { marcacao_id: M, decisao: 'aprovada' }], ['ponto/participantes', { rh_pessoa_id: O, usuario_id: U }]]

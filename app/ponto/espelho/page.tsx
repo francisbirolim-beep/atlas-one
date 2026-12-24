@@ -1,5 +1,6 @@
 'use client'
 import { useEffect, useState } from 'react'
+import Link from 'next/link'
 import { apiPonto, mensagem } from '@/components/ponto/apiPonto'
 import { AvisoTeste, diaBR, nomeMes, saldoTexto } from '@/components/ponto/FolhaPonto'
 import { formatarMinutos } from '@/lib/rhJornada'
@@ -12,6 +13,7 @@ export default function EspelhoPonto() {
   const [d, setD] = useState<Dados | null>(null), [erro, setErro] = useState('')
   useEffect(() => { apiPonto<Dados>('/espelho' + window.location.search).then(setD).catch(e => setErro(mensagem(e))) }, [])
   return <main className="min-h-screen bg-white p-4 pb-28 text-slate-900 sm:p-6 print:p-0"><div className="mx-auto max-w-5xl space-y-4">
+    <Link href="/ponto" className="inline-flex min-h-11 items-center rounded-lg border px-4 text-sm font-bold print:hidden">Voltar ao ponto</Link>
     {erro && <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-800">{erro}</p>}
     {!d && !erro && <p className="text-sm">Montando a folha...</p>}
     {d && <>
