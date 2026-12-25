@@ -366,6 +366,24 @@ for (const a of parede) assert.ok(comparar(calcularItem(pa.componentes, a.largur
 assert.notEqual(aprender(parede.slice(0, 2)).componentes.find(c => c.codigo === 'TRX')!.regra.medida!.fator, 2)
 console.log('OK clone W.Vetro: dobro do vão (porta que corre atrás da parede)')
 
+// Vidro fictício "L/2 − 66" que o W.Vetro arredonda em 0,5 a 1 mm (nenhum desvio se repete) e 2 itens de
+// outra configuração com desvio exato −62. A moda exata ficava com −62 (2 itens); o desvio denso acha −66 (6 itens).
+const vidroArred: [number, number, number][] = [[695, 282, 477], [1032, 450, 1682], [1035, 451, 1758], [1500, 683, 859], [1200, 535, 880], [1600, 734, 900], [1000, 438, 488], [1080, 478, 493]]
+const correrVd: Amostra[] = vidroArred.map(([L, vl, H], i) => ({
+  itemId: 'vd-' + i, orcamentoId: 'o-vd-' + i, largura: L, altura: H + 120, quantidade: 1,
+  composicao: {
+    perfis: [{ Codigo: 'TRX', Nome: 'TRILHO', Posicao: 'L', Corte: '90/90', Medida: String((L - 28) / 1000), Qtde: '1', CustoVlr: '10' }],
+    vidros: [{ Codigo: 'VIDRO', Especificacao: 'INCOLOR 6MM', Posicao: '', Largura: vl, Altura: H, Qtde: '2', M2: '1', CustoVlr: '100' }],
+  },
+}))
+const vd = aprender(correrVd)
+assert.equal(descreverMedida(vd.componentes.find(c => c.codigo === 'VIDRO')!.regra.largura), 'L/2 − 66')
+const vidrosIguais = correrVd.filter(a => comparar(calcularItem(vd.componentes, a.largura, a.altura, new Set()), linhasWvetro(a.composicao, 1)).every(l => l.situacao === 'igual'))
+assert.equal(vidrosIguais.length, 6)
+// Com todos os desvios iguais, continua a moda de sempre.
+assert.equal(descreverMedida(r.componentes.find(c => c.codigo === 'VIDRO')!.regra.largura), 'L/2 − 76')
+console.log('OK clone W.Vetro: desvio denso com arredondamento do W.Vetro')
+
 // Plano de corte: 2 janelas, marco 1370 mm (2 por janela), barra de 6000 mm → cabem 4 em 1 barra.
 import { planoDeCorte } from '../lib/cloneWvetroPlano'
 const planoT = planoDeCorte([{ categoria: 'perfil', codigo: 'SU001', nome: 'MARCO', quantidade: 2, medida: 1370, chave: 'k' }], { SU001: { id: 'p1', tamanho_barra_mm: 6000 } }, 2, 0, 0)

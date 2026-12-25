@@ -27,6 +27,14 @@ Pendente:
 4. Conferir a decisão do Plenário do STF sobre o início da CBS em 01/03/2027 e a orientação para o Simples; atualizar lib/vigia/base.ts.
 5. Próximo: fontes do DOU e da SEFAZ-SP; revisão de NCM (466 inválidos).
 
+## 2026-12-25 — Clone W.Vetro: desvio denso
+
+1. Publicar na ordem #1269, #1279, #1282, #1289, #1292, #1298 e o PR desta data; depois rodar "Revisar agora" em Engenharia › Clone W.Vetro. A revisão diária de produção está parada em 94,70% desde 19/12 porque nenhum desses PRs foi publicado.
+2. Francis confirmar: *SUCB-PC3-01EF mudou a travessa no W.Vetro entre os orçamentos 448 (03/11) e 497 (09/11): antes (L − 184,4)/3, depois (L − 180,4)/3; o orçamento 590 ainda saiu na versão antiga. Vale a nova para tudo daqui para frente?
+3. *SUCB-PC3-01EF: mata-junta SU008 sai H − 21 em 8 itens e H − 17 nos outros 56, sem peça que separe. Qual a diferença?
+4. *SUCB-JC2-10-EF (persiana): a altura da folha desconta 274 mm em uns itens e 256 mm em outros (MN032 e NYL383 só aparecem com 274). É o tamanho da caixa da persiana? Qual regra?
+5. DEC-PRASB-JCR200: trilho L − 26, L − 28 ou L − 30 conforme o orçamento (173/584, 327/328/332, 594). Folga escolhida no W.Vetro?
+
 ## 2026-12-24 — Clone W.Vetro: dobro do vão
 
 1. Publicar na ordem #1269, #1279, #1282, #1289, #1292 e o PR desta data; depois rodar "Revisar agora" em Engenharia › Clone W.Vetro.

@@ -142,6 +142,20 @@ function moda(valores: number[], passo = 0.5): number {
   }
   return melhor
 }
+// Desvio que acerta mais pontos dentro da tolerância. A moda exata falha quando o W.Vetro arredonda
+// em 0,5 ou 1 mm (ex.: -65,5, -66, -66,5, -67 caem todos em "-66 ± 1", mas nenhum valor se repete).
+// Só troca a moda quando acerta mais; no empate fica a moda, para não mexer no que já funciona.
+function desvioDenso(residuos: number[], tol: number): number {
+  const base = moda(residuos)
+  const contar = (k: number) => residuos.filter(r => quaseIgual(r, k, tol)).length
+  let melhor = base, max = contar(base)
+  for (const r of residuos) for (const k of [r - tol, r - tol / 2, r, r + tol / 2, r + tol]) {
+    const kk = Math.round(k * 2) / 2
+    const c = contar(kk)
+    if (c > max || (c === max && c > contar(base) && Math.abs(kk - base) < Math.abs(melhor - base))) { max = c; melhor = kk }
+  }
+  return melhor
+}
 const mediana = (v: number[]) => {
   const s = v.filter(Number.isFinite).sort((a, b) => a - b)
   if (!s.length) return NaN
@@ -213,7 +227,7 @@ function medidaPorModulo(validos: { L: number; H: number; v: number; n: number }
   const desvios: Record<string, number> = {}
   let ok = 0, maior = 0, desvio = 0
   for (const [n, ds] of grupos) {
-    desvios[String(n)] = moda(ds)
+    desvios[String(n)] = desvioDenso(ds, TOL_MM)
     ok += ds.filter(d => quaseIgual(d, desvios[String(n)], TOL_MM)).length
     if (ds.length > maior) { maior = ds.length; desvio = desvios[String(n)] }
   }
@@ -241,20 +255,20 @@ function aprenderMedida(pontos: { L: number; H: number; v: number; n?: number }[
   const bases: Base[] = basePreferida === 'H' ? ['H', 'L'] : ['L', 'H']
   for (const base of bases) {
     for (const fator of FATORES) {
-      const desvio = moda(validos.map(p => p.v - fator * (base === 'L' ? p.L : p.H)))
+      const desvio = desvioDenso(validos.map(p => p.v - fator * (base === 'L' ? p.L : p.H)), TOL_MM)
       const ok = validos.filter(p => quaseIgual(p.v, fator * (base === 'L' ? p.L : p.H) + desvio, TOL_MM)).length
       if (!melhor || ok > melhor.ok) melhor = { regra: { base, fator: arred(fator, 6), desvio }, ok }
     }
   }
   // Peça de medida constante (conexão, cunha): não depende da largura nem da altura.
-  const fixa = moda(validos.map(p => p.v))
+  const fixa = desvioDenso(validos.map(p => p.v), TOL_MM)
   const okFixa = validos.filter(p => quaseIgual(p.v, fixa, TOL_MM)).length
   if (melhor && okFixa > melhor.ok) melhor = { regra: { base: bases[0], fator: 0, desvio: fixa }, ok: okFixa }
   melhor = medidaPadrao(validos, bases, melhor?.ok ?? 0) || melhor
   // Dobro da medida: porta de correr que some atrás da parede (trilho e tubo superior = 2 × L + desvio).
   // Só entra com folga clara sobre as outras fórmulas, para não pegar coincidência em tipologia com poucos itens.
   for (const base of bases) {
-    const desvio = moda(validos.map(p => p.v - FATOR_DOBRO * (base === 'L' ? p.L : p.H)))
+    const desvio = desvioDenso(validos.map(p => p.v - FATOR_DOBRO * (base === 'L' ? p.L : p.H)), TOL_MM)
     const ok = validos.filter(p => quaseIgual(p.v, FATOR_DOBRO * (base === 'L' ? p.L : p.H) + desvio, TOL_MM)).length
     if (ok >= MIN_DOBRO && ok >= (melhor?.ok ?? 0) + 2) melhor = { regra: { base, fator: FATOR_DOBRO, desvio }, ok }
   }
@@ -784,7 +798,7 @@ function marcarInformada(componentes: ComponenteAprendido[], porChave: Map<strin
         let escolhida = atual, ok = cpts.filter(p => confere(p, campo, atual)).length
         const comX = cpts.filter(p => x.has(p.item) && Number.isFinite(p.o[campo]))
         for (const informada of [1, -1]) for (const [base, fator] of [['L', 0], ['L', 1], ['H', 1]] as const) {
-          const desvio = moda(comX.map(p => (p.o[campo] as number) - informada * x.get(p.item)! - fator * (base === 'L' ? p.L : p.H)))
+          const desvio = desvioDenso(comX.map(p => (p.o[campo] as number) - informada * x.get(p.item)! - fator * (base === 'L' ? p.L : p.H)), TOL_MM)
           const r: RegraMedida = { base, fator, desvio, informada }
           const n = cpts.filter(p => confere(p, campo, r)).length
           if (n > ok) { ok = n; escolhida = r }
