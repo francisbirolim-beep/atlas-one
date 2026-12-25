@@ -6,7 +6,9 @@ import { join, resolve, sep } from 'node:path'
 import { createInterface } from 'node:readline'
 import { lerConfig, semRepetir } from './backup.mjs'
 
-const arq = join(homedir(), '.atlas-backup.env'), atual = existsSync(arq) ? lerConfig(readFileSync(arq, 'utf8')) : {}
+const opcao = n => process.argv.find(x => x.startsWith(n + '='))?.slice(n.length + 1)
+// --arquivo=... usa outra configuração; --so=DB_SENHA pergunta só esse item.
+const arq = opcao('--arquivo') || join(homedir(), '.atlas-backup.env'), atual = existsSync(arq) ? lerConfig(readFileSync(arq, 'utf8')) : {}
 const PERGUNTAS = [
   ['DESTINO', 'Pasta do backup'],
   ['DB_HOST', 'Endereço do banco (Supabase › Connect › Session pooler › host)'],
@@ -34,11 +36,12 @@ const c = { DB_PORT: '5432', MANTER_DIAS: '30', ...atual }
 // --senhas: pergunta só as senhas; o restante já precisa estar no arquivo.
 const soSenhas = process.argv.includes('--senhas')
 for (const [k, texto, secreto] of PERGUNTAS) {
+  if (opcao('--so') && opcao('--so') !== k) continue
   if (soSenhas && !secreto && atual[k]) continue
   const padrao = atual[k] ? (secreto ? ' [Enter mantém a que já está]' : ` [${atual[k]}]`) : ''
   while (true) { const r = await perguntar(texto + padrao, secreto) || atual[k]; const motivo = r && recusar[k]?.(r); if (motivo) { console.log('   ' + motivo); continue }; if (r) { c[k] = r; break } }
 }
 rl.close()
-if (arq.startsWith(resolve(c.DESTINO) + sep)) throw new Error('A pasta de backup não pode conter o arquivo de senhas.')
+if (c.DESTINO && arq.startsWith(resolve(c.DESTINO) + sep)) throw new Error('A pasta de backup não pode conter o arquivo de senhas.')
 writeFileSync(arq, Object.entries(c).map(([k, v]) => `${k}="${v}"`).join('\n') + '\n', { mode: 0o600 }); chmodSync(arq, 0o600)
 console.log('Guardado neste computador, fora do OneDrive. Agora rode o backup.')
