@@ -1,3 +1,9 @@
+## 2026-12-25 — RH: horário por pessoa, turno em lote e alerta (aguardando publicação)
+
+1. Publicar o PR (só código; volta pelo deployment anterior).
+2. Limite conhecido: a lista geral de horários lê até 1.000 lançamentos por empresa. Com muitos funcionários e mudanças será preciso ler só o último de cada um.
+3. O saldo do funcionário soma só dias fechados; feriado, falta, férias, atestado e banco de horas ainda não entram.
+
 ## 2026-12-23 — Entrada com três aplicativos: publicar depois do Atlas Ponto
 
 1. Aplicar a migration 20261223233000 depois da 20261223230000. Ela falha de propósito se o papel do ponto alcançar alguma tabela ou função.

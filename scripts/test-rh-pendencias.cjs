@@ -1,7 +1,7 @@
 // Pendências do cadastro de funcionário e data de início sugerida.
 const assert = require('node:assert/strict'), fs = require('node:fs'), ts = require('typescript')
 require.extensions['.ts'] = (m, a) => m._compile(ts.transpileModule(fs.readFileSync(a, 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 } }).outputText, a)
-const { pendenciasPessoa, inicioSugerido } = require('../lib/rhPendencias.ts')
+const { pendenciasPessoa, inicioSugerido, ficaramParaTras } = require('../lib/rhPendencias.ts')
 const chaves = (...a) => pendenciasPessoa(...a).map(i => i.chave)
 const sim = new Set(['a']), nao = new Set()
 const completa = { id: 'a', tipo: 'funcionario', ativo: true, cpf_cnpj: '1', telefone: '1', endereco: 'Rua', cargo: 'x', setor: 'y', data_admissao: '2026-01-01', salario_base: 100 }
@@ -16,6 +16,15 @@ const j = (vigente_desde, created_at) => ({ vigente_desde, created_at })
 assert.equal(inicioSugerido([], '2026-12-24'), '')
 assert.equal(inicioSugerido([j('2026-12-01', '9')], '2026-12-24'), '')
 assert.equal(inicioSugerido([j('2027-01-06', '2'), j('2027-02-01', '1')], '2026-12-24'), '2027-01-06', 'Vale o último lançamento')
+// Quem ficou para trás na mudança de turno
+const f = (id, x) => ({ id, tipo: 'funcionario', ativo: true, ...x }), h = (rh_pessoa_id, vigente_desde, turno_id = 't') => ({ rh_pessoa_id, vigente_desde, turno_id })
+const time = ['a', 'b', 'c', 'd'].map(x => f(x)), antes = ['a', 'b', 'c', 'd'].map(x => h(x, '2026-01-01'))
+assert.equal(ficaramParaTras(time, antes), null, 'primeiro horário de todos não é mudança')
+assert.equal(ficaramParaTras(time, [...antes, h('a', '2027-01-06')]), null, 'mudar uma pessoa só não acusa o resto')
+assert.equal(ficaramParaTras(time, [...antes, h('a', '2027-01-06', null), h('b', '2027-01-06', null)]), null, 'horário próprio não é mudança de turno')
+assert.deepEqual(ficaramParaTras(time, [...antes, h('a', '2027-01-06'), h('b', '2027-01-06')]), { data: '2027-01-06', ids: ['c', 'd'] })
+assert.deepEqual(ficaramParaTras(time, [...antes, h('a', '2027-01-06'), h('b', '2027-01-06'), h('c', '2027-01-06', null)]).ids, ['d'], 'manter ou alterar tira do aviso')
+assert.equal(ficaramParaTras([f('a'), f('b'), f('c', { ativo: false }), f('d', { tipo: 'prestador' }), f('e')], [...antes, h('a', '2027-01-06'), h('b', '2027-01-06')]), null, 'inativo, prestador e quem não tem horário ficam fora')
 const rota = fs.readFileSync('app/api/rh/documentos/route.ts', 'utf8').split("get('contratos')")[1].split('okRH')[0]
 assert.match(rota, /eq\('empresa_id', a\.u\.empresa_id\)/); assert.match(rota, /is\('removido_em', null\)/)
 console.log('Pendências do RH: ok')

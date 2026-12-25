@@ -14,6 +14,26 @@ export function semanaPadrao(entrada = '', saida = '', intervalo = 60): DiaJorna
   return DIAS_SEMANA.map((_, i) => i >= 1 && i <= 5 ? { trabalha: true, entrada, saida, intervalo_min: intervalo, intervalo_inicio: '' } : { ...FOLGA })
 }
 
+// Horário igual em todos os dias de trabalho: a tela pede uma vez só.
+export function diasIguais(dias: DiaJornada[]) {
+  const t = dias.filter(d => d.trabalha)
+  return t.every(d => d.entrada === t[0].entrada && d.saida === t[0].saida && d.intervalo_min === t[0].intervalo_min && d.intervalo_inicio === t[0].intervalo_inicio)
+}
+export const mudarTodos = (dias: DiaJornada[], m: Partial<DiaJornada>) => dias.map(d => d.trabalha ? { ...d, ...m } : d)
+export const diaIncompleto = (d: DiaJornada) => d.trabalha && (!HORA.test(d.entrada) || !HORA.test(d.saida))
+export function voltaAlmoco(d: DiaJornada) {
+  if (!HORA.test(d.intervalo_inicio) || !Number.isInteger(d.intervalo_min) || d.intervalo_min < 0) return ''
+  const m = (minutos(d.intervalo_inicio) + d.intervalo_min) % 1440
+  return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`
+}
+export function minutosAteVolta(inicio: string, volta: string): number | null {
+  return HORA.test(inicio) && HORA.test(volta) ? (minutos(volta) - minutos(inicio) + 1440) % 1440 : null
+}
+export function nomeSugerido(dias: DiaJornada[]) {
+  const d = dias.find(x => x.trabalha)
+  return d && !diaIncompleto(d) && diasIguais(dias) ? `${d.entrada} às ${d.saida}` : ''
+}
+
 // Saída menor que a entrada significa que o turno termina no dia seguinte.
 function permanencia(d: DiaJornada) {
   if (!HORA.test(d.entrada) || !HORA.test(d.saida)) return 0
@@ -31,6 +51,12 @@ export function resumoJornada(dias: DiaJornada[]) {
   if (!t.length) return 'Sem dia de trabalho'
   const iguais = t.every(d => d.entrada === t[0].entrada && d.saida === t[0].saida && d.intervalo_min === t[0].intervalo_min)
   return `${iguais ? `${t[0].entrada} às ${t[0].saida}, intervalo de ${formatarMinutos(t[0].intervalo_min)}` : 'Horário varia por dia'} · ${formatarMinutos(minutosSemana(dias))} por semana`
+}
+
+// Nome do turno e horário, sem repetir quando o nome já é o próprio horário.
+export function rotuloHorario(j: { turno_nome: string | null; dias: DiaJornada[] }) {
+  const r = resumoJornada(j.dias)
+  return j.turno_nome && !r.startsWith(j.turno_nome) ? `${j.turno_nome} · ${r}` : r
 }
 
 export function lerDias(v: unknown): { dias?: DiaJornada[]; erro?: string } {
