@@ -56,7 +56,9 @@ export async function devolver(itens, pasta, c, aviso = () => {}) {
     if (!b.ok) throw new Error('leitura HTTP ' + b.status)
     const voltou = Buffer.from(await b.arrayBuffer())
     if (sha(voltou) !== sha(corpo)) throw new Error('voltou com conteúdo diferente')
-    if ((b.headers.get('content-type') || '').split(';')[0] !== tipo.split(';')[0]) throw new Error('voltou com tipo diferente')
+    // O Supabase entrega página e XML como texto simples, por segurança. O tipo guardado continua o original.
+    const veio = (b.headers.get('content-type') || '').split(';')[0], era = tipo.split(';')[0]
+    if (veio !== era && !(veio === 'text/plain' && /^(text|application)\/(xml|html|xhtml\+xml)$/.test(era))) throw new Error('voltou com tipo diferente')
     r.bytes += corpo.length
   }
   let feitos = 0
