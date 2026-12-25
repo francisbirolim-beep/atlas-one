@@ -18,7 +18,7 @@ function CamposDia({ dia, mudar }: { dia: DiaJornada; mudar: (m: Partial<DiaJorn
     <label className={rotulo}>Sai para o almoço<input type="time" value={dia.intervalo_inicio} onChange={e => mudar({ intervalo_inicio: e.target.value })} className={campoRH} /></label>
     <label className={rotulo}>Volta do almoço<CampoVolta dia={dia} mudar={mudar} /></label>
     <label className={rotulo}>Saída<input type="time" value={dia.saida} onChange={e => mudar({ saida: e.target.value })} className={campoRH} /></label>
-    <label className={rotulo}>Almoço (minutos)<input type="number" inputMode="numeric" min={0} max={600} value={dia.intervalo_min} onChange={e => mudar({ intervalo_min: Number(e.target.value) })} className={campoRH} /></label>
+    {dia.intervalo_inicio ? <p className={rotulo}>Almoço<span className="mt-1 block py-2 text-sm font-normal">{formatarMinutos(dia.intervalo_min)}</span></p> : <label className={rotulo}>Almoço (minutos)<input type="number" inputMode="numeric" min={0} max={600} value={dia.intervalo_min} onChange={e => mudar({ intervalo_min: Number(e.target.value) })} className={campoRH} /></label>}
   </div>
 }
 

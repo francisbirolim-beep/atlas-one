@@ -1,3 +1,8 @@
+## 2026-12-25 — RH: férias e folgas (aguardando publicação)
+
+1. Aplicar a migration 20261225160000 ANTES do deploy: a folha do ponto passa a ler rh_afastamentos. Volta: deployment anterior; a tabela pode ficar.
+2. Não calcula: saldo de férias por período aquisitivo, meio período, banco de horas, adicional noturno, calendário de feriados automático.
+
 ## 2026-12-25 — RH: horário por pessoa, turno em lote e alerta (aguardando publicação)
 
 1. Publicar o PR (só código; volta pelo deployment anterior).
