@@ -22,7 +22,7 @@ As chaves e senhas (Vercel, WhatsApp, W.Vetro, inteligência artificial, certifi
    - restaurar os usuários (`auth`) antes de criar as chaves estrangeiras de `public`; se aparecer erro de referência, repetir a primeira etapa com `--section=post-data`
    - regras de acesso dos arquivos e a conferência do login de teste: reaplicar as migrations que tratam de `storage.objects` e a linha `alter role authenticator set pgrst.db_pre_request` da migration `20261224230000`
    - tarefas agendadas do banco: esquema `cron`
-3. **Arquivos:** criar os buckets que estão em `storage.buckets` e enviar cada item de `arquivos.json` com o nome original.
+3. **Arquivos:** com os buckets já criados pela volta do banco, rodar `node scripts/backup-completo/restaurar-arquivos.mjs <config do projeto novo> <pasta arquivos>`. Ele envia cada item de `arquivos.json` com o nome original, baixa de volta e compara. `--amostra=60` testa só uma parte.
 4. **Site:** publicar em Vercel ou outro servidor Node, com as variáveis de `.env.example`.
 5. **WhatsApp:** função `supabase/functions/whatsapp-gateway` e o programa `scripts/whatsapp-gateway.mjs`. Será preciso ler o QR Code de novo.
 6. Os endereços de foto gravados no banco apontam para o Supabase antigo; trocar pelo endereço novo.
