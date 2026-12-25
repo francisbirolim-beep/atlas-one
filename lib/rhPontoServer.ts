@@ -3,6 +3,7 @@ import { usuarioPodeAcaoServer } from '@/lib/acessoUsuarioServer'
 import { ehMaster } from '@/lib/perfilAcesso'
 import { erroRH } from '@/lib/rhRotaServer'
 import { hojeBrasil, type Jornada } from '@/lib/rhJornada'
+import type { Afastamento } from '@/lib/rhAfastamento'
 import { apurarMes, limitesMes, type Decisao, type Marcacao } from '@/lib/rhPonto'
 import { supabaseAdmin, usuarioDoTokenPara } from '@/lib/supabaseAdmin'
 import { MARCA_TESTE, type AppTeste } from '@/lib/testeLogin'
@@ -48,12 +49,14 @@ export const COLUNAS_PARTICIPANTE = 'id,rh_pessoa_id,usuario_id,desde,ativo,ence
 
 export async function folhaDaPessoa(empresaId: string, p: Participante, mes: string) {
   const { inicio, fim } = limitesMes(mes)
-  const [m, j] = await Promise.all([
+  const [m, j, f] = await Promise.all([
     supabaseAdmin.from('rh_ponto_marcacoes').select('id,nsr,rh_pessoa_id,marcado_em,data_local,local_situacao,local_nome,distancia_m,rh_ponto_evidencias(foto_recebida_em)').eq('empresa_id', empresaId).eq('rh_pessoa_id', p.rh_pessoa_id).gte('data_local', inicio).lte('data_local', fim).order('nsr').limit(1000),
     supabaseAdmin.from('rh_jornadas').select('id,rh_pessoa_id,vigente_desde,turno_id,turno_nome,dias,tolerancia_min,motivo').eq('empresa_id', empresaId).eq('rh_pessoa_id', p.rh_pessoa_id).is('cancelada_em', null).limit(500),
+    supabaseAdmin.from('rh_afastamentos').select('tipo,inicio,fim').eq('empresa_id', empresaId).eq('rh_pessoa_id', p.rh_pessoa_id).is('cancelado_em', null).lte('inicio', fim).gte('fim', inicio).limit(200),
   ])
   if (m.error) throw m.error
   if (j.error) throw j.error
+  if (f.error) throw f.error
   const marcacoes: Marcacao[] = (m.data || []).map((x: any) => { const { rh_ponto_evidencias: e, ...r } = x, prova = Array.isArray(e) ? e[0] : e; return { ...r, tem_foto: Boolean(prova?.foto_recebida_em) } })
   let decisoes: Decisao[] = []
   // Em blocos: uma lista grande de ids passaria do tamanho máximo da consulta.
@@ -63,5 +66,5 @@ export async function folhaDaPessoa(empresaId: string, p: Participante, mes: str
     decisoes = decisoes.concat((d.data || []) as Decisao[])
   }
   const encerrou = p.encerrado_em ? new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(new Date(p.encerrado_em)) : null
-  return apurarMes(mes, p.desde, encerrou, marcacoes, decisoes, (j.data || []) as Jornada[], hojeBrasil())
+  return apurarMes(mes, p.desde, encerrou, marcacoes, decisoes, (j.data || []) as Jornada[], hojeBrasil(), (f.data || []) as Afastamento[])
 }

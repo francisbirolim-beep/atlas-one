@@ -2,9 +2,9 @@
 import { useState } from 'react'
 import { formatarMinutos } from '@/lib/rhJornada'
 import { abrirFoto, mensagem } from './apiPonto'
-import { horaMin, TEXTO_SITUACAO, type DiaPonto, type FolhaMes, type ItemPonto } from '@/lib/rhPonto'
+import { horaMin, textoSituacao, type DiaPonto, type FolhaMes, type ItemPonto } from '@/lib/rhPonto'
 
-const COR: Record<string, string> = { ok: 'bg-emerald-50 text-emerald-800', pendente: 'bg-amber-100 text-amber-900', incompleto: 'bg-red-50 text-red-800', sem_marcacao: 'bg-red-50 text-red-800', andamento: 'bg-blue-50 text-blue-800' }
+const COR: Record<string, string> = { ok: 'bg-emerald-50 text-emerald-800', pendente: 'bg-amber-100 text-amber-900', incompleto: 'bg-red-50 text-red-800', sem_marcacao: 'bg-red-50 text-red-800', andamento: 'bg-blue-50 text-blue-800', afastado: 'bg-violet-50 text-violet-900', falta: 'bg-red-50 text-red-800' }
 const STATUS: Record<ItemPonto['status'], string> = { normal: '', registrada: '', pendente: 'Pendente', aprovada: 'Aprovada', recusada: 'Corrigida' }
 const semana = new Intl.DateTimeFormat('pt-BR', { weekday: 'short', timeZone: 'UTC' })
 export const diaBR = (d: string) => `${semana.format(new Date(d + 'T12:00:00Z')).replace('.', '')}, ${d.slice(8)}/${d.slice(5, 7)}`
@@ -30,7 +30,7 @@ export function LinhaBatida({ item }: { item: ItemPonto }) {
 }
 export function CartaoDia({ dia }: { dia: DiaPonto }) {
   return <article className="rounded-xl border bg-white p-3">
-    <div className="flex items-center justify-between gap-2"><h3 className="font-bold capitalize text-slate-900">{diaBR(dia.data)}</h3><span className={`rounded-full px-2 py-0.5 text-right text-xs font-bold ${COR[dia.situacao] || 'bg-slate-100 text-slate-700'}`}>{TEXTO_SITUACAO[dia.situacao]}</span></div>
+    <div className="flex items-center justify-between gap-2"><h3 className="font-bold capitalize text-slate-900">{diaBR(dia.data)}</h3><span className={`rounded-full px-2 py-0.5 text-right text-xs font-bold ${COR[dia.situacao] || 'bg-slate-100 text-slate-700'}`}>{textoSituacao(dia)}</span></div>
     {!!dia.itens.length && <ul className="mt-1 divide-y">{dia.itens.map(i => <LinhaBatida key={i.id} item={i} />)}</ul>}
     {dia.saldo !== null && <p className="mt-1 border-t pt-2 text-xs text-slate-700">Trabalhado {formatarMinutos(dia.trabalhado)} · previsto {formatarMinutos(dia.previsto)} · saldo <strong>{saldoTexto(dia.saldo)}</strong></p>}
   </article>
@@ -39,7 +39,7 @@ export default function FolhaPonto({ folha }: { folha: FolhaMes }) {
   const r = folha.resumo
   return <div className="space-y-3">
     <dl className="grid grid-cols-2 gap-2 sm:grid-cols-4">{[['Trabalhado', formatarMinutos(r.trabalhado)], ['Saldo', saldoTexto(r.saldo)], ['Pendentes', r.pendentes], ['Dias a conferir', r.conferir]].map(([t, v]) => <div key={t} className="rounded-xl border bg-white p-3"><dt className="text-xs text-slate-600">{t}</dt><dd className="text-lg font-bold tabular-nums text-slate-900">{v}</dd></div>)}</dl>
-    <p className="text-xs text-slate-600">Trabalhado e saldo {r.fechados === 1 ? 'somam só o dia fechado' : `somam só os ${r.fechados} dias fechados`}. Feriados, faltas, férias e atestados ainda não entram na conta.</p>
+    <p className="text-xs text-slate-600">Trabalhado e saldo {r.fechados === 1 ? 'somam só o dia fechado' : `somam só os ${r.fechados} dias fechados`}. Férias, folga, feriado e atestado não tiram hora. Falta tira.</p>
     {[...folha.dias].reverse().map(d => <CartaoDia key={d.data} dia={d} />)}
     {!folha.dias.length && <p className="rounded-xl border bg-white p-6 text-center text-sm text-slate-600">Nenhuma batida neste mês.</p>}
   </div>
