@@ -12,6 +12,7 @@
     "test:backup-completo": "node scripts/test-backup-completo.mjs",
     "test:rh-jornada": "node scripts/test-rh-jornada.cjs",
     "test:rh-afastamentos": "node scripts/test-rh-afastamentos.cjs",
+    "test:rh-lembretes": "node scripts/test-rh-lembretes.cjs",
     "test:rh-pendencias": "node scripts/test-rh-pendencias.cjs",
     "test:vigia-leis": "node scripts/test-vigia-leis.cjs",
     "test:testador-financeiro": "node scripts/testador/rodar.cjs financeiro",
@@ -69,6 +70,7 @@
     "test:financeiro-cheques": "npx -y tsx scripts/test-financeiro-cheques.ts",
     "test:relatorios-financeiro": "npx -y tsx scripts/test-relatorios-financeiro.ts",
     "test:atlas-chat-app": "node scripts/test-atlas-chat-app.cjs",
+    "test:whatsapp-recesso": "node scripts/test-whatsapp-recesso.cjs",
     "test:whatsapp-automacao": "npx -y tsx scripts/test-whatsapp-automacao.ts",
     "test:wvetro-versao-pendente": "npx -y tsx scripts/test-wvetro-versao-pendente.ts",
     "test:pc4-suprema": "node scripts/test-pc4-suprema-wvetro.cjs && node scripts/test-pc4-suprema-largo-wvetro.cjs && node scripts/test-pc4-regras-perguntas.cjs"

@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { Loader2 } from 'lucide-react'
 import { apiPonto, mensagem } from '@/components/ponto/apiPonto'
 import FolhaPonto, { AvisoTeste, diaBR, EscolherMes, LinhaBatida } from '@/components/ponto/FolhaPonto'
+import ConfigLembretes from '@/components/ponto/ConfigLembretes'
 import DiaSemBatida from '@/components/ponto/DiaSemBatida'
 import ParticipantesPonto from '@/components/ponto/ParticipantesPonto'
 import type { FolhaMes, ItemPonto } from '@/lib/rhPonto'
@@ -50,7 +51,7 @@ export default function EquipePonto() {
         {!pendentes.length && !semBatida.length && <p className="rounded-xl border bg-white p-6 text-center text-sm text-slate-600">Nada pendente neste mês.</p>}
       </section>}
       {aba === 'folha' && (escolhida ? <section className="space-y-3"><label className="block text-xs font-semibold text-slate-600">Colaborador<select value={escolhida.rh_pessoa_id} onChange={e => setPessoa(e.target.value)} className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-base">{dados.equipe.map(p => <option key={p.rh_pessoa_id} value={p.rh_pessoa_id}>{p.nome}{p.ativo ? '' : ' (saiu do teste)'}</option>)}</select></label><Link href={`/ponto/espelho?mes=${dados.mes}&pessoa=${escolhida.rh_pessoa_id}`} className="inline-flex min-h-11 items-center rounded-lg border bg-white px-4 text-sm font-bold">Abrir para imprimir</Link><FolhaPonto folha={escolhida.folha} /></section> : <p className="rounded-xl border bg-white p-6 text-center text-sm text-slate-600">Ninguém participa do teste ainda.</p>)}
-      {aba === 'participantes' && dados.ehMaster && <ParticipantesPonto aoMudar={() => carregar(mes)} />}
+      {aba === 'participantes' && dados.ehMaster && <div className="space-y-3"><ParticipantesPonto aoMudar={() => carregar(mes)} /><ConfigLembretes /></div>}
     </>}
     {recusa && <div role="dialog" aria-modal="true" aria-label="Recusar batida" className="fixed inset-0 !m-0 z-[90] overflow-y-auto bg-slate-950/60 p-4"><form onSubmit={e => { e.preventDefault(); void decidir(recusa.item.id, 'recusada', motivo) }} className="mx-auto mt-10 max-w-md space-y-3 rounded-2xl bg-white p-4">
       <h2 className="text-lg font-bold">Recusar batida de {recusa.nome}</h2><ul><LinhaBatida item={recusa.item} /></ul>
