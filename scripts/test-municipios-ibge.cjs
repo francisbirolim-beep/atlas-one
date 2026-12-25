@@ -5,7 +5,8 @@ const {NextRequest}=require('next/server')
 const route=fs.readFileSync('app/api/geocodificacao/municipios/route.ts','utf8')
 const js=ts.transpileModule(route,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020,esModuleInterop:true}}).outputText
 const mod={exports:{}}
-new Function('require','exports','module',js)(x=>x.startsWith('@/lib/dados/')?require('../lib/dados/'+x.split('/').pop()):require(x),mod.exports,mod)
+new Function('require','exports','module',js)(x=>x==='@/lib/tenantServer'?{autenticarTenant:async()=>logado?{id:'u'}:null}:x.startsWith('@/lib/dados/')?require('../lib/dados/'+x.split('/').pop()):require(x),mod.exports,mod)
+let logado=true
 const get=q=>mod.exports.GET(new NextRequest('http://localhost/api/geocodificacao/municipios?'+q))
 async function main(){
  const orig=global.fetch

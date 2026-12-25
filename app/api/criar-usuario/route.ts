@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { supabaseAdmin } from '@/lib/supabaseAdmin'
+import { lerApps, lerPrazo, MARCA_TESTE, MAX_DIAS_TESTE } from '@/lib/testeLogin'
 
 export async function POST(req: NextRequest) {
   try {
@@ -28,7 +29,14 @@ export async function POST(req: NextRequest) {
     const nome = (body.nome || '').trim()
     const emailInformado = (body.email || '').trim().toLowerCase()
     const senha = (body.senha || '').trim()
-    const role = body.role === 'master' ? 'master' : body.role === 'acesso_total' ? 'acesso_total' : 'funcionario'
+    // Login de teste: tem prazo e é sempre funcionário, sem poder de Master ou gerente.
+    const ehTeste = body.teste !== undefined && body.teste !== null
+    const prazoMs = ehTeste ? lerPrazo(body.teste?.quantidade, body.teste?.unidade) : null
+    const appsTeste = ehTeste ? lerApps(body.teste?.apps) : null
+    if (ehTeste && !prazoMs) return NextResponse.json({ error: `Informe o prazo do teste, de 1 hora até ${MAX_DIAS_TESTE} dias.` }, { status: 400 })
+    if (ehTeste && !appsTeste) return NextResponse.json({ error: 'Escolha pelo menos um aplicativo para o teste.' }, { status: 400 })
+    const etiqueta = ehTeste ? { app_metadata: { [MARCA_TESTE]: true } } : {}
+    const role = ehTeste ? 'funcionario' : body.role === 'master' ? 'master' : body.role === 'acesso_total' ? 'acesso_total' : 'funcionario'
     const whatsapp = (body.whatsapp || '').trim() || null
     const cargo = (body.cargo || '').trim() || null
     const setorPrincipalId = (body.setor_principal_id || '').trim() || null
@@ -71,6 +79,7 @@ export async function POST(req: NextRequest) {
           email: candidato,
           password: senha,
           email_confirm: true,
+          ...etiqueta,
         })
         if (!resultado.error && resultado.data?.user) {
           novo = resultado.data
@@ -85,6 +94,7 @@ export async function POST(req: NextRequest) {
         email: emailFinal,
         password: senha,
         email_confirm: true,
+        ...etiqueta,
       })
       novo = resultado.data
       criarErr = resultado.error
@@ -92,6 +102,19 @@ export async function POST(req: NextRequest) {
 
     if (criarErr || !novo?.user) {
       return NextResponse.json({ error: criarErr?.message || 'Erro ao criar usuário' }, { status: 400 })
+    }
+
+    // O prazo entra antes do cadastro: nunca existe um login de teste sem vencimento.
+    const expiraEm = prazoMs ? new Date(Date.now() + prazoMs).toISOString() : null
+    if (expiraEm) {
+      const { error: testeErr } = await supabaseAdmin.from('usuarios_teste').insert({
+        usuario_id: novo.user.id, empresa_id: perfil.empresa_id, expira_em: expiraEm, apps: appsTeste, criado_por_id: userData.user.id,
+      })
+      if (testeErr) {
+        await supabaseAdmin.auth.admin.deleteUser(novo.user.id)
+        console.error('Login de teste', testeErr)
+        return NextResponse.json({ error: 'Não foi possível criar o login de teste. Nada foi criado.' }, { status: 500 })
+      }
     }
 
     const { error: perfilErr } = await supabaseAdmin.from('usuarios').insert({
@@ -111,7 +134,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: perfilErr.message }, { status: 400 })
     }
 
-    return NextResponse.json({ ok: true, id: novo.user.id, email: emailFinal, emailGerado })
+    return NextResponse.json({ ok: true, id: novo.user.id, email: emailFinal, emailGerado, ...(expiraEm ? { expiraEm } : {}) })
   } catch (e: any) {
     return NextResponse.json({ error: e?.message || 'Erro inesperado' }, { status: 500 })
   }

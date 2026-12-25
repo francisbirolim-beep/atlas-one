@@ -80,6 +80,8 @@ export async function POST(req: NextRequest) {
 
     const { data: userData, error: userErr } = await supabaseAdmin.auth.getUser(token)
     if (userErr || !userData?.user) return NextResponse.json({ error: 'Sessao invalida' }, { status: 401 })
+    const { data: usuarioAtlas } = await supabaseAdmin.from('usuarios').select('id').eq('id', userData.user.id).maybeSingle()
+    if (!usuarioAtlas) return NextResponse.json({ error: 'Sessao invalida' }, { status: 401 })
 
     const form = await req.formData()
     const arquivo = form.get('arquivo')

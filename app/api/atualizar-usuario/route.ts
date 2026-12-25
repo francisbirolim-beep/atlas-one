@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { supabaseAdmin } from '@/lib/supabaseAdmin'
+import { MARCA_TESTE } from '@/lib/testeLogin'
 
 export async function POST(req: NextRequest) {
   try {
@@ -65,6 +66,12 @@ export async function POST(req: NextRequest) {
     }
     if (roleInformado && roleInformado !== 'master' && alvo.id === userData.user.id) {
       return NextResponse.json({ error: 'O usuário Master não pode retirar o próprio acesso Master.' }, { status: 400 })
+    }
+    if (roleInformado && roleInformado !== 'funcionario') {
+      const { data: login } = await supabaseAdmin.auth.admin.getUserById(alvo.id)
+      if (login?.user?.app_metadata?.[MARCA_TESTE]) {
+        return NextResponse.json({ error: 'Este login é de teste. Torne-o definitivo antes de mudar o tipo de acesso.' }, { status: 400 })
+      }
     }
     if (setorPrincipalInformado) {
       const { data: setor } = await supabaseAdmin.from('setores').select('id').eq('id', setorPrincipalInformado).maybeSingle()

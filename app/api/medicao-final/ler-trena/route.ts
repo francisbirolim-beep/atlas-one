@@ -10,7 +10,10 @@ async function autenticado(req: NextRequest): Promise<{ok:boolean;token:string}>
   const token = auth.startsWith('Bearer ') ? auth.slice(7) : ''
   if (!token) return {ok:false,token:''}
   const { data } = await supabaseAdmin.auth.getUser(token)
-  return {ok:!!data.user,token}
+  if (!data.user) return {ok:false,token}
+  // Precisa ser usuário do Atlas: o login exclusivo do ponto não usa esta leitura.
+  const { data: usuario } = await supabaseAdmin.from('usuarios').select('id').eq('id', data.user.id).maybeSingle()
+  return {ok:!!usuario,token}
 }
 
 function parseJsonSeguro(texto: string): any | null {

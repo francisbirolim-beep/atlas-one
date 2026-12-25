@@ -1,5 +1,6 @@
 'use client'
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { useAnexosAssinados } from '@/lib/chatAnexos'
 import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
 import { MessageCircle, Plus, Search, Send, Users, ArrowLeft, ClipboardList, Paperclip, Camera, Mic, Square } from 'lucide-react'
@@ -18,7 +19,7 @@ export default function ChatInternoPage(){
  const nomeGrupoInicial=searchParams.get('nome')||''
  const conversaInicialId=searchParams.get('conversaId')||''
  const [eu,setEu]=useState<UsuarioLista|null>(null),[conversas,setConversas]=useState<ChatConversa[]>([]),[naoLidas,setNaoLidas]=useState<Record<string,number>>({}),[ativa,setAtiva]=useState<ChatConversa|null>(null),[mostrarBuscaMensagem,setMostrarBuscaMensagem]=useState(false),[mostrarListaMobile,setMostrarListaMobile]=useState(true),[carregandoMensagens,setCarregandoMensagens]=useState(false)
- const [mensagens,setMensagens]=useState<ChatMensagem[]>([]),[texto,setTexto]=useState(''),[busca,setBusca]=useState(''),[buscaMensagem,setBuscaMensagem]=useState(''),[respondendo,setRespondendo]=useState<ChatMensagem|null>(null),[copiado,setCopiado]=useState<string|null>(null),[enviando,setEnviando]=useState(false),[criando,setCriando]=useState(false),[carregandoConversas,setCarregandoConversas]=useState(true),[erroCarregamento,setErroCarregamento]=useState(false),[erro,setErro]=useState('')
+ const [mensagensBrutas,setMensagens]=useState<ChatMensagem[]>([]);const mensagens=useAnexosAssinados(mensagensBrutas);const [texto,setTexto]=useState(''),[busca,setBusca]=useState(''),[buscaMensagem,setBuscaMensagem]=useState(''),[respondendo,setRespondendo]=useState<ChatMensagem|null>(null),[copiado,setCopiado]=useState<string|null>(null),[enviando,setEnviando]=useState(false),[criando,setCriando]=useState(false),[carregandoConversas,setCarregandoConversas]=useState(true),[erroCarregamento,setErroCarregamento]=useState(false),[erro,setErro]=useState('')
  const [usuarios,setUsuarios]=useState<UsuarioLista[]>([]),[participantesAtivos,setParticipantesAtivos]=useState<UsuarioLista[]>([]),[buscaUsuario,setBuscaUsuario]=useState(''),[novo,setNovo]=useState(false),[nomeGrupo,setNomeGrupo]=useState(''),[selecionados,setSelecionados]=useState<string[]>([])
  const fimMensagens=useRef<HTMLDivElement|null>(null),campoMensagem=useRef<HTMLTextAreaElement|null>(null),arquivoInput=useRef<HTMLInputElement|null>(null),cameraInput=useRef<HTMLInputElement|null>(null),gravador=useRef<MediaRecorder|null>(null),partesAudio=useRef<Blob[]>([])
  const [enviandoArquivo,setEnviandoArquivo]=useState(false),[gravando,setGravando]=useState(false)

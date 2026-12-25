@@ -1,5 +1,6 @@
 'use client'
 
+import { fetchAutenticado } from '@/lib/fetchAutenticado'
 import { useEffect, useState } from 'react'
 import { ArrowLeft, Calculator, Camera, CheckCircle, Keyboard, Check, ClipboardList, FileText, Info, Ruler, Copy, ChevronDown, ChevronUp, Pencil, Plus, Send, Trash2, WifiOff, X, MapPin, Loader2 } from 'lucide-react'
 import Link from 'next/link'
@@ -644,7 +645,7 @@ export default function OrcamentoRapido() {
     setConsultandoCepObra(true)
     setAvisoLocalizacao('Consultando CEP na base postal...')
     try{
-      const resp=await fetch('/api/geocodificacao/cep?cep='+encodeURIComponent(obraCep))
+      const resp=await fetchAutenticado('/api/geocodificacao/cep?cep='+encodeURIComponent(obraCep))
       const dados=await resp.json() as {cep?:string;rua?:string;bairro?:string;cidade?:string;error?:string}
       if(!resp.ok) throw new Error(dados.error||'CEP não encontrado.')
       limparErroValidacaoAoEditar()
@@ -686,7 +687,7 @@ export default function OrcamentoRapido() {
       setAvisoLocalizacao('Localização capturada. Buscando rua e bairro...')
       try {
         // Reutiliza a geocodificação já usada na prospecção, sem expor token de serviço.
-        const resp = await fetch('/api/geocodificacao/reversa?lat='
+        const resp = await fetchAutenticado('/api/geocodificacao/reversa?lat='
           + encodeURIComponent(pos.coords.latitude) + '&lon='
           + encodeURIComponent(pos.coords.longitude), { cache: 'no-store' })
         if (!resp.ok) throw new Error('Endereço não localizado.')

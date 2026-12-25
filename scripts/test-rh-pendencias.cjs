@@ -1,0 +1,21 @@
+// Pendências do cadastro de funcionário e data de início sugerida.
+const assert = require('node:assert/strict'), fs = require('node:fs'), ts = require('typescript')
+require.extensions['.ts'] = (m, a) => m._compile(ts.transpileModule(fs.readFileSync(a, 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 } }).outputText, a)
+const { pendenciasPessoa, inicioSugerido } = require('../lib/rhPendencias.ts')
+const chaves = (...a) => pendenciasPessoa(...a).map(i => i.chave)
+const sim = new Set(['a']), nao = new Set()
+const completa = { id: 'a', tipo: 'funcionario', ativo: true, cpf_cnpj: '1', telefone: '1', endereco: 'Rua', cargo: 'x', setor: 'y', data_admissao: '2026-01-01', salario_base: 100 }
+assert.deepEqual(chaves(completa, sim, sim), [])
+assert.deepEqual(chaves(completa, nao, nao), ['horario', 'contrato'])
+assert.deepEqual(chaves(completa, null, null), [], 'Falha de consulta não vira pendência')
+assert.deepEqual(chaves({ ...completa, cpf_cnpj: ' ', salario_base: 0, endereco: null }, sim, sim), ['cpf_cnpj', 'endereco', 'salario_base'])
+assert.equal(chaves({ id: 'b', tipo: 'funcionario', ativo: true }, sim, sim).length, 9, 'Só o nome: tudo pendente')
+assert.deepEqual(chaves({ ...completa, ativo: false }, nao, nao), [])
+assert.deepEqual(chaves({ id: 'c', tipo: 'prestador', ativo: true }, nao, nao), [])
+const j = (vigente_desde, created_at) => ({ vigente_desde, created_at })
+assert.equal(inicioSugerido([], '2026-12-24'), '')
+assert.equal(inicioSugerido([j('2026-12-01', '9')], '2026-12-24'), '')
+assert.equal(inicioSugerido([j('2027-01-06', '2'), j('2027-02-01', '1')], '2026-12-24'), '2027-01-06', 'Vale o último lançamento')
+const rota = fs.readFileSync('app/api/rh/documentos/route.ts', 'utf8').split("get('contratos')")[1].split('okRH')[0]
+assert.match(rota, /eq\('empresa_id', a\.u\.empresa_id\)/); assert.match(rota, /is\('removido_em', null\)/)
+console.log('Pendências do RH: ok')

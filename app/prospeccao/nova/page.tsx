@@ -1,5 +1,6 @@
 'use client'
 
+import { fetchAutenticado } from '@/lib/fetchAutenticado'
 import { useState } from 'react'
 import ConferenciaTerritorio from '@/components/comercial/ConferenciaTerritorio'
 import { useRouter } from 'next/navigation'
@@ -49,7 +50,7 @@ export default function NovaProspeccaoPage(){
     setConsultandoCep(true)
     setAvisoEndereco('Consultando a base postal...')
     try{
-      const resposta=await fetch('/api/geocodificacao/cep?cep='+encodeURIComponent(cep))
+      const resposta=await fetchAutenticado('/api/geocodificacao/cep?cep='+encodeURIComponent(cep))
       const dados=await resposta.json() as {cep?:string;rua?:string;bairro?:string;cidade?:string;uf?:string;error?:string}
       if(!resposta.ok) throw new Error(dados.error||'CEP não encontrado.')
       setCep(dados.cep||cep)
@@ -66,7 +67,7 @@ export default function NovaProspeccaoPage(){
   async function preencherEndereco(lat:number,lon:number){
     setAvisoEndereco('Identificando cidade, bairro e rua...')
     try{
-      const response=await fetch(`/api/geocodificacao/reversa?lat=${encodeURIComponent(lat)}&lon=${encodeURIComponent(lon)}`)
+      const response=await fetchAutenticado(`/api/geocodificacao/reversa?lat=${encodeURIComponent(lat)}&lon=${encodeURIComponent(lon)}`)
       if(!response.ok) throw new Error('geocodificacao')
       const dados=await response.json() as {cidade?:string;uf?:string;bairro?:string;rua?:string;numero?:string;cep?:string;cepOrigem?:string|null;cepAviso?:string;cepOpcoes?:OpcaoCep[]}
       if(dados.cidade) setCidade(dados.cidade)
