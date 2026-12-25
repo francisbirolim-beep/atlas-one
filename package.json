@@ -70,6 +70,7 @@
     "test:financeiro-cheques": "npx -y tsx scripts/test-financeiro-cheques.ts",
     "test:relatorios-financeiro": "npx -y tsx scripts/test-relatorios-financeiro.ts",
     "test:atlas-chat-app": "node scripts/test-atlas-chat-app.cjs",
+    "test:whatsapp-recesso": "node scripts/test-whatsapp-recesso.cjs",
     "test:whatsapp-automacao": "npx -y tsx scripts/test-whatsapp-automacao.ts",
     "test:wvetro-versao-pendente": "npx -y tsx scripts/test-wvetro-versao-pendente.ts",
     "test:pc4-suprema": "node scripts/test-pc4-suprema-wvetro.cjs && node scripts/test-pc4-suprema-largo-wvetro.cjs && node scripts/test-pc4-regras-perguntas.cjs"

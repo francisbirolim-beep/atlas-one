@@ -1,7 +1,7 @@
 // Executor das regras automáticas do número principal (chamado pelo cron a cada minuto).
 // Por empresa, a partir da configuração de distribuição; sem nomes fixos.
 import { supabaseAdmin } from '@/lib/supabaseAdmin'
-import { decidir, dentroDoHorario, minutosDesdeAbertura, montarMensagemForaHorario, type ConfigAutomacao, type HorarioSemanal } from '@/lib/whatsappAutomacao'
+import { decidir, dentroDoHorario, inicioRecesso, minutosDesdeAbertura, montarMensagemForaHorario, montarMensagemRecesso, recessoAtivo, type ConfigAutomacao, type HorarioSemanal, type Recesso } from '@/lib/whatsappAutomacao'
 
 const EVENTO_FORA = 'automacao_fora_horario'
 const EVENTO_DEVOLVIDA = 'automacao_devolvida_principal'
@@ -37,20 +37,23 @@ export async function executarAutomacaoWhatsApp(agoraData = new Date()): Promise
     resultados.push(r)
     try {
       const { data: canal } = await supabaseAdmin.from('atendimento_whatsapp_canais')
-        .select('id,numero_declarado,gateway_status,horario_atendimento_ativo,horario_timezone,horario_semanal,mensagem_fora_horario,fechado_manual')
+        .select('id,numero_declarado,gateway_status,horario_atendimento_ativo,horario_timezone,horario_semanal,mensagem_fora_horario,fechado_manual,recesso_inicio,recesso_fim,recesso_mensagem')
         .eq('empresa_id', d.empresa_id).eq('principal', true).eq('ativo', true).maybeSingle()
       if (!canal) continue
       const tz = canal.horario_timezone || 'America/Sao_Paulo'
       const horario = canal.horario_atendimento_ativo ? (canal.horario_semanal as HorarioSemanal) : null
-      const aberto = !canal.fechado_manual && dentroDoHorario(horario, agoraData, tz)
+      const recesso: Recesso | null = canal.recesso_inicio ? { inicio: canal.recesso_inicio, fim: canal.recesso_fim, mensagem: canal.recesso_mensagem } : null
+      const emRecesso = !!d.fora_horario_ativo && recessoAtivo(recesso, agoraData, tz), comecoRecesso = d.fora_horario_ativo ? inicioRecesso(recesso, agoraData, tz) : null
+      const aberto = !emRecesso && !canal.fechado_manual && dentroDoHorario(horario, agoraData, tz)
       const cfg: ConfigAutomacao = {
         aberto, minutosAberto: aberto ? minutosDesdeAbertura(horario, agoraData, tz) : null,
         principalId: d.usuario_principal_id, reservaId: (d.secundarios_ids || [])[0] || null,
         prazoMinutos: Number(d.prazo_minutos) || 5, repasseAutomatico: !!d.repasse_automatico,
-        foraHorarioAtivo: !!d.fora_horario_ativo && !!canal.horario_atendimento_ativo, foraHorarioId: d.responsavel_fora_horario_id,
+        foraHorarioAtivo: !!d.fora_horario_ativo && (emRecesso || !!canal.horario_atendimento_ativo), foraHorarioId: d.responsavel_fora_horario_id,
       }
+      const inicioBusca = Math.min(agora - JANELA_MS, comecoRecesso ?? Infinity)
       // Só mensagens que chegaram depois de salvar as regras: ligar não mexe no que já estava na fila.
-      const desde = new Date(Math.max(agora - JANELA_MS, Date.parse(d.updated_at || '') || 0)).toISOString()
+      const desde = new Date(Math.max(inicioBusca, Date.parse(d.updated_at || '') || 0)).toISOString()
       const { data: conversas, error: e1 } = await supabaseAdmin.from('atendimento_conversas')
         .select('id,telefone,contato_nome,responsavel_id,status,ultima_entrada_em,ultima_saida_em,whatsapp_chat_tipo')
         .eq('empresa_id', d.empresa_id).eq('whatsapp_canal_id', canal.id).eq('status', 'aguardando')
@@ -64,7 +67,7 @@ export async function executarAutomacaoWhatsApp(agoraData = new Date()): Promise
         supabaseAdmin.from('atendimento_eventos').select('conversa_id,tipo,created_at,dados')
           .eq('empresa_id', d.empresa_id).in('conversa_id', ids).like('tipo', 'automacao_%').gte('created_at', desde).order('created_at', { ascending: false }),
         supabaseAdmin.from('atendimento_mensagens').select('conversa_id,created_at,texto,payload')
-          .eq('empresa_id', d.empresa_id).in('conversa_id', ids).eq('direcao', 'saida').gte('created_at', new Date(agora - JANELA_MS - 12 * 3600000).toISOString()),
+          .eq('empresa_id', d.empresa_id).in('conversa_id', ids).eq('direcao', 'saida').gte('created_at', new Date(inicioBusca - 12 * 3600000).toISOString()),
       ])
       const evPor = new Map<string, any[]>()
       for (const e of eventos || []) evPor.set(e.conversa_id, [...(evPor.get(e.conversa_id) || []), e])
@@ -112,11 +115,15 @@ export async function executarAutomacaoWhatsApp(agoraData = new Date()): Promise
                 `${nomeContato} mandou mensagem fora do horário e ainda não teve resposta.`, c.id, agoraIso)
             }
           }
+          // No recesso, uma mensagem só por conversa, e nenhuma para quem já está falando com uma pessoa.
+          const modeloFora = emRecesso ? recesso!.mensagem : canal.mensagem_fora_horario
+          const jaAvisado = emRecesso
+            ? entrada < comecoRecesso! || minhas.some(t => t >= comecoRecesso!) || evs.some(e => e.tipo === EVENTO_MENSAGEM && e.dados?.recesso === recesso!.inicio)
+            : evs.some(e => e.tipo === EVENTO_MENSAGEM && agora - Date.parse(e.created_at) <= 12 * 3600000)
           // Mensagem automática ao cliente fora do horário: uma vez a cada 12 h por conversa.
-          if (!cfg.aberto && cfg.foraHorarioAtivo && canal.mensagem_fora_horario && canal.gateway_status === 'connected' && !respondida) {
-            const ultimaMsg = evs.find(e => e.tipo === EVENTO_MENSAGEM)
-            if (!ultimaMsg || agora - Date.parse(ultimaMsg.created_at) > 12 * 3600000) {
-              const texto = montarMensagemForaHorario(canal.mensagem_fora_horario, canal.horario_semanal as HorarioSemanal, agoraData, tz)
+          if (!cfg.aberto && cfg.foraHorarioAtivo && modeloFora && canal.gateway_status === 'connected' && !respondida) {
+            if (!jaAvisado) {
+              const texto = emRecesso ? montarMensagemRecesso(recesso!, horario) : montarMensagemForaHorario(modeloFora, canal.horario_semanal as HorarioSemanal, agoraData, tz)
               if (texto && c.telefone) {
                 const payload = { transporte: 'qr_gateway', status: 'pendente', chatTipo: 'contato', chatJid: null, automacao: 'fora_horario' }
                 const { data: msg, error: e3 } = await supabaseAdmin.from('atendimento_mensagens').insert({
@@ -131,7 +138,7 @@ export async function executarAutomacaoWhatsApp(agoraData = new Date()): Promise
                 if (e4) throw e4
                 await supabaseAdmin.from('atendimento_eventos').insert({
                   empresa_id: d.empresa_id, conversa_id: c.id, tipo: EVENTO_MENSAGEM, usuario_id: null, usuario_nome: 'Regra automática',
-                  dados: { texto, mensagem_id: msg.id },
+                  dados: { texto, mensagem_id: msg.id, ...(emRecesso ? { recesso: recesso!.inicio } : {}) },
                 })
                 r.mensagens++
               }

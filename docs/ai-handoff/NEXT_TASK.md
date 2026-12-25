@@ -1,3 +1,8 @@
+## 2026-12-25 — WhatsApp: recesso e segundo número só para enviar
+
+1. Recesso: aplicar a migration 20261225200000 junto com a 20261225190000, antes do deploy. Depois o Master liga na tela.
+2. Pedido do Francis, ainda não feito: cobrança de metas sair do WhatsApp dele. NÃO conectar um segundo número antes: lib/metasPdfEnvio.ts e lib/tributario/whatsapp.ts exigem exatamente um canal conectado. Falta escolher o canal por tipo de aviso e um modo "só enviar", que não guarda nem mostra as conversas pessoais dele.
+
 ## 2026-12-25 — RH: desligamento, logins e lembrete do ponto (aguardando publicação)
 
 1. Aplicar a migration 20261225190000 ANTES do deploy: o cadastro do RH passa a ler colunas novas. Volta: deployment anterior; colunas e tabelas podem ficar.
