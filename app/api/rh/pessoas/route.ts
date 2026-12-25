@@ -69,7 +69,7 @@ export async function POST(req:NextRequest) {
    return erro('Já existe uma pessoa com este nome e tipo. Pesquise antes de criar outro cadastro.',409)
   const {data,error}=await supabaseAdmin.from('rh_pessoas')
    .insert({...dados,empresa_id:u.empresa_id,criado_por_id:u.id,criado_por_nome:u.nome})
-   .select('id,nome,tipo').single()
+   .select('id,nome,tipo,cpf_cnpj,telefone,email,endereco,cargo,setor,data_admissao,salario_base,observacoes,ativo').single()
   if(error){if(error.code==='23505')return erro('CPF/CNPJ já cadastrado no RH.',409);throw error}
   return NextResponse.json({ok:true,pessoa:data},{status:201})
  }catch(e){console.error('RH POST',e);return erro('Falha ao cadastrar pessoa no RH.',500)}

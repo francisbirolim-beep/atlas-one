@@ -6,6 +6,7 @@ import { logout } from '@/lib/auth'
 import { apiPonto, mensagem } from '@/components/ponto/apiPonto'
 import CapturaPonto, { type Captura } from '@/components/ponto/CapturaPonto'
 import FolhaPonto, { AvisoTeste, CartaoDia, EscolherMes, nomeMes } from '@/components/ponto/FolhaPonto'
+import ResumoMeuPonto from '@/components/ponto/ResumoMeuPonto'
 import type { FolhaMes } from '@/lib/rhPonto'
 
 type Dados = { agora: string; hoje: string; mes: string; nome: string; podeAprovar: boolean; soPonto: boolean; participa: boolean; avisoLido?: boolean; folha: FolhaMes | null }
@@ -65,7 +66,7 @@ export default function MeuPonto() {
     {aviso && <p role="status" className="rounded-xl bg-emerald-50 p-3 text-sm font-semibold text-emerald-900">{aviso}</p>}
     {erro && <div role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-800">{erro} <button onClick={() => void carregar(mes)} className="font-bold underline">Atualizar</button></div>}
     {hoje && <section className="space-y-2"><h2 className="font-bold text-slate-900">Hoje</h2><CartaoDia dia={hoje} /></section>}
-    {dados?.folha && <section className="space-y-3"><h2 className="font-bold text-slate-900">Folha de {nomeMes(dados.mes)}</h2><div className="flex flex-wrap items-end gap-2"><EscolherMes mes={mes || dados.mes} hoje={dados.hoje} mudar={setMes} /><Link href={`/ponto/espelho?mes=${dados.mes}`} className="inline-flex min-h-11 items-center rounded-lg border bg-white px-4 text-sm font-bold">Abrir para imprimir</Link></div><FolhaPonto folha={dados.folha} /></section>}
+    {dados?.folha && <section className="space-y-3"><h2 className="font-bold text-slate-900">Folha de {nomeMes(dados.mes)}</h2><div className="flex flex-wrap items-end gap-2"><EscolherMes mes={mes || dados.mes} hoje={dados.hoje} mudar={setMes} /><Link href={`/ponto/espelho?mes=${dados.mes}`} className="inline-flex min-h-11 items-center rounded-lg border bg-white px-4 text-sm font-bold">Abrir para imprimir</Link></div><ResumoMeuPonto folha={dados.folha} /><FolhaPonto folha={dados.folha} /></section>}
     {aberta && <CapturaPonto titulo={rotulo} enviando={salvando} erro={erroBatida} confirmar={c => void bater(c)} fechar={() => setAberta(false)} />}
   </div></main>
 }

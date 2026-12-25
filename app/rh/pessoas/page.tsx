@@ -5,8 +5,9 @@ import { Loader2, Plus, RefreshCw, UsersRound, X } from 'lucide-react'
 import { tokenAtual } from '@/lib/auth'
 import { correspondeBuscaAtlas } from '@/lib/buscaAtlas'
 import { formatarTextoMonetarioBR, lerMoedaDigitada } from '@/lib/rhMoeda'
-import { hojeBrasil, jornadaNaData, resumoJornada, type Jornada, type Turno } from '@/lib/rhJornada'
-import { inicioSugerido, pendenciasPessoa, type ItemPendente } from '@/lib/rhPendencias'
+import { hojeBrasil, jornadaNaData, rotuloHorario, type Jornada, type Turno } from '@/lib/rhJornada'
+import { ficaramParaTras, inicioSugerido, pendenciasPessoa, type ItemPendente } from '@/lib/rhPendencias'
+import AlertaHorarios from '@/components/rh/AlertaHorarios'
 import AvisoPendencias from '@/components/rh/AvisoPendencias'
 import PainelColaborador from '@/components/rh/PainelColaborador'
 import TurnosRH from '@/components/rh/TurnosRH'
@@ -27,7 +28,7 @@ export default function PessoasRH(){
  const[aberto,setAberto]=useState(false),[editando,setEditando]=useState('')
  const[form,setForm]=useState<FormPessoa>(vazio)
  const[turnos,setTurnos]=useState<Turno[]>([]),[jornadas,setJornadas]=useState<Jornada[]>([]),[erroHorarios,setErroHorarios]=useState('')
- const[painel,setPainel]=useState<Pessoa|null>(null),[verTurnos,setVerTurnos]=useState(false)
+ const[painel,setPainel]=useState<Pessoa|null>(null),[verTurnos,setVerTurnos]=useState(false),[definirHorario,setDefinirHorario]=useState(false)
  const[soPendentes,setSoPendentes]=useState(false),[horariosProntos,setHorariosProntos]=useState(false),[contratos,setContratos]=useState<string[]|null>(null)
  const mudar=(campo:keyof FormPessoa,valor:string|boolean)=>setForm(p=>({...p,[campo]:valor}))
  async function carregar(){
@@ -50,7 +51,7 @@ export default function PessoasRH(){
   }catch{setHorariosProntos(false);setErroHorarios('Não foi possível carregar os horários. O cadastro de pessoas continua funcionando.')}
   try{setContratos((await apiRH<{pessoas:string[]}>('documentos?contratos=1')).pessoas)}catch{setContratos(null)}
  }
- const horarioDe=(id:string)=>{const j=jornadaNaData(jornadas.filter(x=>x.rh_pessoa_id===id),hojeBrasil());if(j)return [j.turno_nome,resumoJornada(j.dias)].filter(Boolean).join(' · ');const f=jornadas.filter(x=>x.rh_pessoa_id===id).sort((a,b)=>a.vigente_desde.localeCompare(b.vigente_desde))[0];return f?`A partir de ${dataBR(f.vigente_desde)}: ${[f.turno_nome,resumoJornada(f.dias)].filter(Boolean).join(' · ')}`:'Não definido'}
+ const horarioDe=(id:string)=>{const j=jornadaNaData(jornadas.filter(x=>x.rh_pessoa_id===id),hojeBrasil());if(j)return rotuloHorario(j);const f=jornadas.filter(x=>x.rh_pessoa_id===id).sort((a,b)=>a.vigente_desde.localeCompare(b.vigente_desde))[0];return f?`A partir de ${dataBR(f.vigente_desde)}: ${rotuloHorario(f)}`:'Não definido'}
  useEffect(()=>{void carregar();void carregarHorarios()},[])
  function iniciar(p?:Pessoa){
   setErro('');setAviso('');setEditando(p?.id||'')
@@ -62,6 +63,8 @@ export default function PessoasRH(){
   const h=horariosProntos?new Set(jornadas.map(j=>j.rh_pessoa_id)):null,c=contratos?new Set(contratos):null
   return new Map<string,ItemPendente[]>(pessoas.map(p=>[p.id,pendenciasPessoa(p,h,c)]))
  },[pessoas,jornadas,horariosProntos,contratos])
+ const abrirPainel=(p:Pessoa,horario=false)=>{setDefinirHorario(horario);setPainel(p)}
+ const paraTras=useMemo(()=>horariosProntos?ficaramParaTras(pessoas,jornadas):null,[pessoas,jornadas,horariosProntos])
  const pendentesDe=(id:string)=>pendencias.get(id)||[]
  const totalPendentes=useMemo(()=>[...pendencias.values()].filter(x=>x.length).length,[pendencias])
  const faltaNoForm=editando?pendentesDe(editando):[]
@@ -77,6 +80,8 @@ export default function PessoasRH(){
    const r=await fetch('/api/rh/pessoas',{method:editando?'PATCH':'POST',headers:{Authorization:'Bearer '+t,'Content-Type':'application/json'},body:JSON.stringify({...form,id:editando||undefined,salario_base:form.salario_base===''?null:Number(form.salario_base)})})
    const j=await r.json();if(!r.ok)throw new Error(j.error||'Não foi possível salvar.')
    setAberto(false);setAviso('Cadastro salvo com sucesso.');await carregar()
+   // Funcionário novo segue direto para o horário dele.
+   if(!editando&&j.pessoa?.id&&j.pessoa.tipo==='funcionario'&&j.pessoa.ativo)abrirPainel(j.pessoa,true)
   }catch(e){setErro(e instanceof Error?e.message:'Erro ao salvar cadastro.')}
   finally{setSalvando(false)}
  }
@@ -89,10 +94,11 @@ export default function PessoasRH(){
   {aviso&&<p role="status" className="rounded-xl bg-blue-50 p-3 text-sm text-blue-800">{aviso}</p>}
   {erro&&<p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-800">{erro}</p>}
   {erroHorarios&&<p role="status" className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900">{erroHorarios}</p>}
-  {carregando?<p className="flex items-center gap-2 text-sm text-slate-500"><Loader2 className="animate-spin" size={17}/>Carregando RH...</p>:<div className="overflow-x-auto rounded-xl border bg-white"><table className="min-w-full text-left text-sm"><thead className="bg-slate-50 text-xs text-slate-600"><tr><th className="p-3">Nome</th><th className="p-3">Vínculo</th><th className="p-3">Cargo / setor</th><th className="p-3">Horário</th><th className="p-3">Contato</th><th className="p-3">Situação</th><th className="p-3 text-right">Ação</th></tr></thead><tbody>{filtradas.map(p=><tr key={p.id} className="border-t"><td className="min-w-44 p-3 font-semibold">{p.nome}<div className="text-xs font-normal text-slate-500">{p.cpf_cnpj||'Documento não informado'}</div>{pendentesDe(p.id).length>0&&<button type="button" onClick={()=>setPainel(p)} className="mt-1 max-w-56 rounded-lg bg-amber-100 px-2 py-1 text-left text-xs font-semibold text-amber-900">Falta: {pendentesDe(p.id).map(x=>x.rotulo).join(', ')}</button>}</td><td className="p-3">{tipos[p.tipo]}</td><td className="p-3">{[p.cargo,p.setor].filter(Boolean).join(' · ')||'—'}</td><td className="p-3 text-xs">{p.tipo==='funcionario'&&!erroHorarios?horarioDe(p.id):'—'}</td><td className="p-3">{p.telefone||p.email||'—'}</td><td className="p-3">{p.ativo?'Ativo':'Inativo'}</td><td className="p-3 text-right"><div className="flex min-w-60 flex-wrap justify-end gap-2"><button onClick={()=>setPainel(p)} className="rounded-lg border px-3 py-1.5 text-xs font-bold">{p.tipo==='funcionario'?'Horário e contrato':'Documentos'}</button>{podeEditar?<button onClick={()=>iniciar(p)} className="rounded-lg border px-3 py-1.5 text-xs font-bold">Editar</button>:<span className="text-xs text-slate-500">Consulta</span>}</div></td></tr>)}</tbody></table>{!filtradas.length&&<p className="p-8 text-center text-sm text-slate-500">Nenhum cadastro encontrado.</p>}</div>}
+  {paraTras&&!carregando&&<AlertaHorarios data={paraTras.data} podeEditar={podeEditar} aoMudar={carregarHorarios} alterar={id=>{const p=pessoas.find(x=>x.id===id);if(p)abrirPainel(p,true)}} pessoas={paraTras.ids.map(id=>({id,nome:pessoas.find(p=>p.id===id)?.nome||'',horario:horarioDe(id)}))}/>}
+  {carregando?<p className="flex items-center gap-2 text-sm text-slate-500"><Loader2 className="animate-spin" size={17}/>Carregando RH...</p>:<div className="overflow-x-auto rounded-xl border bg-white"><table className="min-w-full text-left text-sm"><thead className="bg-slate-50 text-xs text-slate-600"><tr><th className="p-3">Nome</th><th className="p-3">Vínculo</th><th className="p-3">Cargo / setor</th><th className="p-3">Horário</th><th className="p-3">Contato</th><th className="p-3">Situação</th><th className="p-3 text-right">Ação</th></tr></thead><tbody>{filtradas.map(p=><tr key={p.id} className="border-t"><td className="min-w-44 p-3 font-semibold">{p.nome}<div className="text-xs font-normal text-slate-500">{p.cpf_cnpj||'Documento não informado'}</div>{pendentesDe(p.id).length>0&&<button type="button" onClick={()=>abrirPainel(p)} className="mt-1 max-w-56 rounded-lg bg-amber-100 px-2 py-1 text-left text-xs font-semibold text-amber-900">Falta: {pendentesDe(p.id).map(x=>x.rotulo).join(', ')}</button>}</td><td className="p-3">{tipos[p.tipo]}</td><td className="p-3">{[p.cargo,p.setor].filter(Boolean).join(' · ')||'—'}</td><td className="p-3 text-xs">{p.tipo==='funcionario'&&!erroHorarios?horarioDe(p.id):'—'}</td><td className="p-3">{p.telefone||p.email||'—'}</td><td className="p-3">{p.ativo?'Ativo':'Inativo'}</td><td className="p-3 text-right"><div className="flex min-w-60 flex-wrap justify-end gap-2"><button onClick={()=>abrirPainel(p)} className="rounded-lg border px-3 py-1.5 text-xs font-bold">{p.tipo==='funcionario'?'Horário e contrato':'Documentos'}</button>{podeEditar?<button onClick={()=>iniciar(p)} className="rounded-lg border px-3 py-1.5 text-xs font-bold">Editar</button>:<span className="text-xs text-slate-500">Consulta</span>}</div></td></tr>)}</tbody></table>{!filtradas.length&&<p className="p-8 text-center text-sm text-slate-500">Nenhum cadastro encontrado.</p>}</div>}
   <p className="text-xs text-slate-500">Dados de salário e admissão ficam restritos ao RH/Master. Para criar títulos, use <Link className="font-semibold text-blue-700 underline" href="/financeiro/contas-pagar">Contas a Pagar</Link> ou <Link className="font-semibold text-blue-700 underline" href="/financeiro/contas-receber">Contas a Receber</Link>.</p>
-  {painel&&<PainelColaborador pessoa={painel} turnos={turnos} podeEditar={podeEditar} aoMudar={carregarHorarios} pendencias={pendentesDe(painel.id)} inicioSugerido={inicioSugerido(jornadas,hojeBrasil())} aoCompletarCadastro={()=>{const p=pessoas.find(x=>x.id===painel.id);setPainel(null);if(p)iniciar(p)}} fechar={()=>setPainel(null)}/>}
-  {verTurnos&&<TurnosRH turnos={turnos} podeEditar={podeEditar} aoMudar={carregarHorarios} fechar={()=>setVerTurnos(false)}/>}
+  {painel&&<PainelColaborador key={painel.id} definirHorario={definirHorario} dataMudanca={paraTras?.ids.includes(painel.id)?paraTras.data:''} pessoa={painel} turnos={turnos} podeEditar={podeEditar} aoMudar={carregarHorarios} pendencias={pendentesDe(painel.id)} inicioSugerido={inicioSugerido(jornadas,hojeBrasil())} aoCompletarCadastro={()=>{const p=pessoas.find(x=>x.id===painel.id);setPainel(null);if(p)iniciar(p)}} fechar={()=>setPainel(null)}/>}
+  {verTurnos&&<TurnosRH funcionarios={pessoas.filter(p=>p.ativo&&p.tipo==='funcionario')} jornadas={jornadas} inicioSugerido={inicioSugerido(jornadas,hojeBrasil())} turnos={turnos} podeEditar={podeEditar} aoMudar={carregarHorarios} fechar={()=>setVerTurnos(false)}/>}
   {podeEditar&&aberto&&<div role="dialog" aria-modal="true" aria-label="Cadastro de pessoa" className="fixed inset-0 z-[70] overflow-y-auto bg-slate-950/60 p-3 sm:p-8"><section className="mx-auto max-w-3xl rounded-2xl border bg-white p-5 shadow-xl"><header className="mb-4 flex items-center justify-between"><h2 className="text-xl font-bold">{editando?'Editar cadastro':'Cadastrar pessoa'}</h2><button onClick={()=>setAberto(false)} title="Fechar" className="rounded-lg border p-2"><X size={18}/></button></header>{faltaNoForm.length>0?<div className="mb-4"><AvisoPendencias itens={faltaNoForm}>{faltaNoForm.some(x=>x.onde!=='cadastro')&&<p className="text-xs">Horário e contrato ficam no botão “Horário e contrato” da lista.</p>}</AvisoPendencias></div>:!editando&&<p className="mb-4 rounded-xl bg-slate-50 p-3 text-sm text-slate-700">Só o nome e o vínculo são obrigatórios. Se for funcionário, o que ficar em branco aparece como pendente.</p>}<form onSubmit={salvar} className="grid gap-3 sm:grid-cols-2">
    <label className="text-xs font-semibold">Nome completo / razão social *<input required minLength={3} value={form.nome} onChange={e=>mudar('nome',e.target.value)} className={campo}/></label>
    <label className="text-xs font-semibold">Tipo de vínculo *<select value={form.tipo} onChange={e=>mudar('tipo',e.target.value)} className={campo}>{Object.entries(tipos).map(([v,t])=><option key={v} value={v}>{t}</option>)}</select></label>
