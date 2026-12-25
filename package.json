@@ -12,6 +12,7 @@
     "test:backup-completo": "node scripts/test-backup-completo.mjs",
     "test:rh-jornada": "node scripts/test-rh-jornada.cjs",
     "test:rh-afastamentos": "node scripts/test-rh-afastamentos.cjs",
+    "test:rh-lembretes": "node scripts/test-rh-lembretes.cjs",
     "test:rh-pendencias": "node scripts/test-rh-pendencias.cjs",
     "test:vigia-leis": "node scripts/test-vigia-leis.cjs",
     "test:testador-financeiro": "node scripts/testador/rodar.cjs financeiro",

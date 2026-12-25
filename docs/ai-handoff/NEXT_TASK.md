@@ -1,3 +1,9 @@
+## 2026-12-25 — RH: desligamento, logins e lembrete do ponto (aguardando publicação)
+
+1. Aplicar a migration 20261225190000 ANTES do deploy: o cadastro do RH passa a ler colunas novas. Volta: deployment anterior; colunas e tabelas podem ficar.
+2. Homologar o lembrete em celular real (Android no Chrome; iPhone com o Atlas na tela de início). O som depende do celular.
+3. O cartão alimentação é só cadastro: não entra em holerite, contas a pagar nem encargos. Francis vai confirmar com o contador o pagamento de comissão e prêmio por ele.
+
 ## 2026-12-25 — RH: férias e folgas (aguardando publicação)
 
 1. Aplicar a migration 20261225160000 ANTES do deploy: a folha do ponto passa a ler rh_afastamentos. Volta: deployment anterior; a tabela pode ficar.
