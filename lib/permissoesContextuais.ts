@@ -42,6 +42,7 @@ const ROTAS: Array<{ prefixo: string; titulo: string; modulos: string[] }> = [
   { prefixo: '/prospeccao', titulo: 'Prospecção', modulos: ['crm'] },
   { prefixo: '/tarefas', titulo: 'Tarefas', modulos: ['crm'] },
   { prefixo: '/whatsapp', titulo: 'WhatsApp', modulos: [] },
+  { prefixo: '/atendimento', titulo: 'Atendimento', modulos: [] },
 ]
 
 const ABAS_MODULOS: Partial<Record<RecursoCliente360, string[]>> = {

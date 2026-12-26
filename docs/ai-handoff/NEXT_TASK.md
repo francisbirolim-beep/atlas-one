@@ -6,6 +6,12 @@
 4. Venda para outras empresas: `workflow_automacoes_regra_unica_idx` não tem empresa_id (uma automação para o sistema inteiro), `fn_workflow_disparar_evento_v1` não filtra a empresa e `medicao_colunas` não tem empresa_id.
 5. Ao corrigir uma quebra, tirar o título dela da lista em scripts/testador/rodar.cjs.
 
+## 2026-12-25 — Atendimento novo (/atendimento)
+
+1. Aplicar a migration 20261226100000 ANTES do deploy. Volta: deployment anterior; colunas e tabelas são novas e podem ficar.
+2. Homologar com login real, Safari e celular: envio de texto, arquivo e áudio, e tempo real.
+3. Ainda não feito do pacote Chatwoot: automações editáveis, avaliação do cliente, encerramento automático, rodízio, campanhas e IA que sugere respostas (com aprovação, limite de gasto e custo visível). Encaminhar imagem, iniciar conversa, bloquear e arquivar continuam na tela /whatsapp.
+
 ## 2026-12-25 — WhatsApp: recesso e segundo número só para enviar
 
 1. Recesso: aplicar a migration 20261225200000 junto com a 20261225190000, antes do deploy. Depois o Master liga na tela.

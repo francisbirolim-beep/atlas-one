@@ -54,6 +54,7 @@ export const ATALHOS_PESQUISA_ATLAS: AtalhoPesquisaAtlas[] = [
   { href:'/configuracoes/integracoes/wvetro/reprocessar-pendencias', label:'Pendências W.Vetro', grupo:'Integrações', descricao:'Reprocessar falhas e pendências da integração', palavras:'integracao wvetro pendencia pendências erro falha reprocessar sincronizacao', masterOnly:true },
 
   { href:'/whatsapp', label:'WhatsApp', grupo:'Integrações', descricao:'Atendimento WhatsApp dentro do Atlas', palavras:'whatsapp whats atendimento conversa mensagens integração integracao cliente comercial' },
+  { href:'/atendimento', label:'Atendimento', grupo:'Integrações', descricao:'Central de atendimento: filas, equipes, prioridade, macros e relatório', palavras:'atendimento central whatsapp conversa equipe macro etiqueta prioridade adiar relatorio relatório' },
   { href:'/whatsapp/configuracao', label:'Configuração do WhatsApp', grupo:'Integrações', descricao:'Configurar atendimento e integração do WhatsApp', palavras:'whatsapp whats configuracao configuração integração integracao horario mensagem automatica gateway', masterOnly:true },
   { href:'/whatsapp/numeros', label:'Números do WhatsApp', grupo:'Integrações', descricao:'Gerenciar números e conexões do WhatsApp', palavras:'whatsapp whats numero números conexão conectar qr integração integracao', masterOnly:true },
 
