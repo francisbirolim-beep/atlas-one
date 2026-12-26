@@ -33,6 +33,10 @@
       "schedule": "* * * * *"
     },
     {
+      "path": "/api/voz/fila",
+      "schedule": "* * * * *"
+    },
+    {
       "path": "/api/engenharia/clone-wvetro/diario",
       "schedule": "30 0 * * *"
     },
