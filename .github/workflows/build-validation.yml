@@ -117,6 +117,9 @@ jobs:
       - name: Master-only sector and module permission policy
         run: npm run test:permissoes-regra-master
 
+      - name: RH address and phone mask
+        run: npm run test:rh-endereco && npm run test:telefone
+
       - name: Build
         # Memória ampliada somente no runner de CI; não muda o Atlas em produção.
         env:

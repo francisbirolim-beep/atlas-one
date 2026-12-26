@@ -2,6 +2,7 @@
 
 import { useEffect } from 'react'
 import type { FormEvent, ReactNode } from 'react'
+import { campoDeTelefone, cursorDepoisDosDigitos, mascararTelefone } from '@/lib/telefoneMascara'
 
 const TIPOS_PRESERVAR = new Set([
   'email',
@@ -101,6 +102,26 @@ function setterNativo(elemento: HTMLInputElement | HTMLTextAreaElement) {
   return Object.getOwnPropertyDescriptor(prototipo, 'value')?.set
 }
 
+function ehTelefone(elemento: HTMLInputElement) {
+  if (!['text', 'tel'].includes((elemento.type || 'text').toLowerCase())) return false
+  // Muitos formulários têm o rótulo logo antes do campo, sem ligação formal com ele.
+  const vizinho = elemento.previousElementSibling
+  const rotulos = [...Array.from(elemento.labels || []), ...(vizinho?.tagName === 'LABEL' ? [vizinho] : [])]
+  return campoDeTelefone([
+    elemento.name, elemento.id, elemento.getAttribute('aria-label') || '', elemento.placeholder,
+    ...rotulos.map(rotulo => rotulo.textContent || ''),
+  ].map(normalizarIdentidade))
+}
+
+function formatarTelefoneNoCampo(elemento: HTMLInputElement) {
+  const atual = elemento.value, novo = mascararTelefone(atual)
+  if (novo === atual) return
+  const digitos = atual.slice(0, elemento.selectionStart ?? atual.length).replace(/\D/g, '').length
+  setterNativo(elemento)?.call(elemento, novo)
+  const cursor = cursorDepoisDosDigitos(novo, digitos)
+  try { elemento.setSelectionRange(cursor, cursor) } catch {}
+}
+
 export default function UppercaseInputProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     const aplicar = (raiz: ParentNode) => {
@@ -138,6 +159,7 @@ export default function UppercaseInputProvider({ children }: { children: ReactNo
   function padronizar(evento: FormEvent<HTMLDivElement>) {
     const alvo = evento.target
     if (!(alvo instanceof HTMLInputElement) && !(alvo instanceof HTMLTextAreaElement)) return
+    if (alvo instanceof HTMLInputElement && ehTelefone(alvo)) { formatarTelefoneNoCampo(alvo); return }
     if (devePreservar(alvo)) return
 
     const atual = alvo.value
