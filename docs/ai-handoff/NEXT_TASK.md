@@ -5,6 +5,11 @@
 3. Agentes de tributário e RH em cima do Vigia de leis.
 4. Venda lançada com atraso num mês já registrado não entra sozinha: aparece como complemento em Comissões, Apuração.
 
+## 2026-12-26 — Voz natural: depois do teste do Francis
+
+1. Escolher a voz (Google ou ElevenLabs) e criar a configuração na tela do Master: ligar, voz e limite do mês.
+2. Gerar o roteiro falado do resumo de leis e dos relatórios de metas e enviar junto do PDF. No começo, só para o Francis.
+
 ## 2026-12-25 — Testador do fluxo completo: publicar e fechar as quebras
 
 1. Publicar o PR (só código; volta pelo deployment anterior). Conferir na Vercel que o teste roda: usa os arquivos do PGlite incluídos em next.config.js.
