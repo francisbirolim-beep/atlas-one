@@ -14,6 +14,8 @@
     "test:rh-afastamentos": "node scripts/test-rh-afastamentos.cjs",
     "test:rh-lembretes": "node scripts/test-rh-lembretes.cjs",
     "test:rh-pendencias": "node scripts/test-rh-pendencias.cjs",
+    "test:rh-endereco": "node scripts/test-rh-endereco.cjs",
+    "test:telefone": "node scripts/test-telefone-mascara.cjs",
     "test:vigia-leis": "node scripts/test-vigia-leis.cjs",
     "test:testador-fluxo": "node scripts/testador/rodar.cjs fluxo",
     "test:testador-financeiro": "node scripts/testador/rodar.cjs financeiro",
