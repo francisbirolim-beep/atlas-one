@@ -1,7 +1,7 @@
 'use client'
 import { useRef, useState, type ReactNode } from 'react'
-import { fetchAutenticado } from '@/lib/fetchAutenticado'
-import { lerEndereco, mascararCep, montarEndereco, separarTipo, TIPOS_VIA, type EnderecoRH } from '@/lib/rhEndereco'
+import { consultarCep } from '@/lib/consultaCep'
+import { lerEndereco, mascararCep, montarEndereco, TIPOS_VIA, type EnderecoRH } from '@/lib/rhEndereco'
 
 const campo = 'mt-1 w-full min-w-0 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-blue-600 focus:outline-none'
 
@@ -19,17 +19,10 @@ export default function CamposEndereco({ inicial, aoMudar, aviso }: { inicial: s
     mudar({ cep }); setMensagem('')
     if (cep.length !== 9) return
     setMensagem('Buscando a rua...')
-    try {
-      const r = await fetchAutenticado('/api/geocodificacao/cep?cep=' + encodeURIComponent(cep), { cache: 'no-store' })
-      const j = await r.json()
-      if (n !== pedido.current) return
-      if (!r.ok) { setMensagem((j.error || 'CEP não encontrado.') + ' Você pode preencher à mão.'); return }
-      const via = j.rua ? separarTipo(j.rua) : null
-      mudar({ ...(via || {}), ...(j.bairro ? { bairro: j.bairro } : {}), ...(j.cidade ? { cidade: j.cidade } : {}), ...(j.uf ? { uf: j.uf } : {}) })
-      setMensagem(via ? 'Endereço preenchido. Falta conferir o número.' : 'Este CEP é da cidade toda. Preencha a rua à mão.')
-    } catch {
-      if (n === pedido.current) setMensagem('Não foi possível consultar o CEP. Você pode preencher à mão.')
-    }
+    const a = await consultarCep(cep)
+    if (n !== pedido.current) return
+    setMensagem(a.mensagem)
+    if (a.ok) mudar({ ...(a.via || {}), ...(a.bairro ? { bairro: a.bairro } : {}), ...(a.cidade ? { cidade: a.cidade } : {}), ...(a.uf ? { uf: a.uf } : {}) })
   }
   return <fieldset className="min-w-0 rounded-xl border border-slate-200 p-3 sm:col-span-2">
     <legend className="px-1 text-xs font-semibold">Endereço{aviso}</legend>

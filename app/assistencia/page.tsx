@@ -1,5 +1,6 @@
 'use client'
 
+import EnderecoSeparado from '@/components/system/EnderecoSeparado'
 import { useEffect, useState } from 'react'
 import { ArrowLeft, Send, CheckCircle, Camera, X, WifiOff, Search, UserRound, CalendarDays, Plus, Trash2 } from 'lucide-react'
 import Link from 'next/link'
@@ -340,14 +341,8 @@ export default function Assistencia() {
           </div>
           {clienteEscolhido && <p className="text-xs text-emerald-600">Cliente cadastrado selecionado. Esta assistência ficará vinculada ao histórico deste cliente.</p>}
           <input type="text" value={clienteWhatsapp} onChange={e => setClienteWhatsapp(e.target.value)} placeholder="WhatsApp / telefone (opcional)" className="w-full border border-slate-300 rounded-xl p-3 text-sm" />
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <input type="text" value={cidade} onChange={e => setCidade(e.target.value)} placeholder="Cidade (opcional)" className="w-full border border-slate-300 rounded-xl p-3 text-sm" />
-            <input type="text" value={endereco} onChange={e => setEndereco(e.target.value)} placeholder="Endereço da obra (opcional)" className="w-full border border-slate-300 rounded-xl p-3 text-sm" />
-          </div>
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <input type="text" value={numero} onChange={e => setNumero(e.target.value)} placeholder="Número (opcional)" className="w-full border border-slate-300 rounded-xl p-3 text-sm" />
-            <input type="text" value={bairro} onChange={e => setBairro(e.target.value)} placeholder="Bairro (opcional)" className="w-full border border-slate-300 rounded-xl p-3 text-sm" />
-          </div>
+          <EnderecoSeparado titulo="Endereço da obra (opcional)" valor={{ endereco, numero, bairro, cidade }}
+            aoMudar={p => { if (p.endereco !== undefined) setEndereco(p.endereco); if (p.numero !== undefined) setNumero(p.numero); if (p.bairro !== undefined) setBairro(p.bairro); if (p.cidade !== undefined) setCidade(p.cidade) }} />
         </div>
 
         <div className="bg-white rounded-2xl border border-slate-200 p-6 space-y-3">

@@ -25,6 +25,24 @@ export function separarTipo(v: string) {
   return { tipo: '', rua: texto }
 }
 
+/** "Rua Tal, 220" → tipo, rua e número. O que não for reconhecido fica inteiro no nome da rua. */
+export function lerVia(texto: string) {
+  const via = separarTipo(texto), e = { tipo: via.tipo, rua: via.rua, numero: '' }
+  const virgula = e.rua.indexOf(', ')
+  if (virgula > 0) { e.numero = e.rua.slice(virgula + 2); e.rua = e.rua.slice(0, virgula) }
+  else if (e.tipo !== 'Rodovia') {
+    // Texto antigo, sem vírgula: "MANOEL FRANCISCO LOPES 220M"
+    const n = /^(.*\D)\s(\d+\s?[a-z]?|s\/n[ºo°]?)$/i.exec(e.rua)
+    if (n) { e.rua = n[1].trim(); e.numero = n[2] }
+  }
+  return e
+}
+
+export function montarVia(e: { tipo: string; rua: string; numero: string }) {
+  const rua = limpo(e.rua)
+  return [rua ? limpo(e.tipo + ' ' + rua) : '', limpo(e.numero)].filter(Boolean).join(', ')
+}
+
 export function lerEndereco(texto: string): EnderecoRH {
   let resto = limpo(texto)
   if (!resto) return enderecoVazio()
@@ -35,16 +53,7 @@ export function lerEndereco(texto: string): EnderecoRH {
   if (cidade) { e.cidade = cidade[1]; e.uf = cidade[2]; resto = resto.slice(0, cidade.index) }
   const corte = resto.indexOf(' - ')
   if (corte >= 0) { e.bairro = resto.slice(corte + 3); resto = resto.slice(0, corte) }
-  const via = separarTipo(resto)
-  e.tipo = via.tipo; e.rua = via.rua
-  const virgula = e.rua.indexOf(', ')
-  if (virgula > 0) { e.numero = e.rua.slice(virgula + 2); e.rua = e.rua.slice(0, virgula) }
-  else if (e.tipo !== 'Rodovia') {
-    // Texto antigo, sem vírgula: "MANOEL FRANCISCO LOPES 220M"
-    const n = /^(.*\D)\s(\d+\s?[a-z]?|s\/n[ºo°]?)$/i.exec(e.rua)
-    if (n) { e.rua = n[1].trim(); e.numero = n[2] }
-  }
-  return e
+  return { ...e, ...lerVia(resto) }
 }
 
 export function montarEndereco(e: EnderecoRH) {
