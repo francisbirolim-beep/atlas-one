@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { avisarComissoes, fecharComissoesDoMes } from '@/lib/comissaoFechamento'
+import { apurarParceiros, apurarPremios, retirarRecebimentosCancelados } from '@/lib/comissaoExtras'
 import { somarMes } from '@/lib/comissaoPagamento'
 import { hojeBrasil } from '@/lib/rhJornada'
 import { supabaseAdmin } from '@/lib/supabaseAdmin'
@@ -22,6 +23,17 @@ export async function GET(req: NextRequest) {
       criadas += r.criadas.length; falhas += r.falhas
       await avisarComissoes(empresa, mes, r.criadas).catch(e => console.error('Comissão: aviso não enviado', e))
     } catch (e) { console.error('Fechamento de comissão', empresa, e); falhas++ }
+  }
+  // Prêmio por linha e comissão de parceiro. Separado: falha aqui não impede a comissão do vendedor.
+  const [pr, rt] = await Promise.all(['comercial_premios_linha', 'comercial_rt_regras'].map(t => supabaseAdmin.from(t).select('empresa_id').limit(5000)))
+  if (pr.error || rt.error) { console.error('Prêmios e parceiros', pr.error || rt.error); falhas++ }
+  for (const empresa of new Set([...pr.data || [], ...rt.data || []].map(x => x.empresa_id as string))) {
+    try {
+      await retirarRecebimentosCancelados(empresa)
+      const novos = [...await apurarPremios(empresa, mes), ...(await apurarParceiros(empresa)).criadas]
+      criadas += novos.length
+      await avisarComissoes(empresa, hojeBrasil().slice(0, 7), novos, 'extras').catch(e => console.error('Prêmios e parceiros: aviso não enviado', e))
+    } catch (e) { console.error('Prêmios e parceiros', empresa, e); falhas++ }
   }
   return NextResponse.json({ ok: falhas === 0, mes, criadas, falhas }, { status: falhas ? 500 : 200 })
 }

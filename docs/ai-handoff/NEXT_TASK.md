@@ -1,8 +1,8 @@
 ## 2026-12-26 — Comissões: próximos passos combinados com o Francis
 
-1. Publicar o PR da comissão no RH junto com o próximo pacote (o Francis pediu para publicar tudo de uma vez).
-2. Prêmio por linha (ex.: R$ 200 ao vender R$ 50 mil da linha econômica), separado da comissão.
-3. Parceiro (RT): percentual por cadastro, proporcional ao recebido, vencimento na sexta-feira seguinte.
+1. Publicar o PR 1319 (comissão no RH, prêmio por linha e parceiro). ANTES do deploy, aplicar a migration 20261226170000. Depois, regerar lib/testador/esquema.json.
+2. Mensagens aos parceiros pelo WhatsApp (PR 1314), com aprovação antes do envio.
+3. Agentes de tributário e RH em cima do Vigia de leis.
 4. Venda lançada com atraso num mês já registrado não entra sozinha: aparece como complemento em Comissões, Apuração.
 
 ## 2026-12-25 — Testador do fluxo completo: publicar e fechar as quebras

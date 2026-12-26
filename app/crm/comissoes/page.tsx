@@ -6,10 +6,11 @@ import Link from 'next/link'
 import { supabase } from '@/lib/supabase'
 import { vencimentoSugerido } from '@/lib/comissaoPagamento'
 import { hojeBrasil } from '@/lib/rhJornada'
+import PremiosParceiros from '@/components/comissoes/PremiosParceiros'
 
 // Comissões de vendedores. Tudo desativado até um Master (ou quem ele autorizar) aprovar uma política.
 /* eslint-disable @typescript-eslint/no-explicit-any */
-type Aba = 'apuracao' | 'politicas' | 'historico' | 'obras' | 'acessos'
+type Aba = 'apuracao' | 'politicas' | 'historico' | 'extras' | 'obras' | 'acessos'
 const brl = (c: number | null | undefined) => c == null ? '—' : (c / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
 const estados: Record<string, string> = { calculada: 'Calculada', sem_politica: 'Sem política aprovada', politica_rascunho: 'Política só em rascunho', politica_conflitante: 'Políticas conflitantes', faixas_invalidas: 'Faixas inválidas', base_nao_suportada: 'Base/momento ainda não suportado' }
 const mesAtual = () => new Date(Date.now() - 3 * 3600_000).toISOString().slice(0, 7)
@@ -38,10 +39,10 @@ export default function ComissoesPage() {
     try { setPainel(await chamar('/api/comercial/comissoes?modo=painel')) } catch (e) { setPainel(null); setErro(e instanceof Error ? e.message : 'Falha ao carregar') }
   }, [chamar])
   useEffect(() => { carregar() }, [carregar])
-  useEffect(() => { if (new URLSearchParams(window.location.search).get('aba') === 'historico') setAba('historico') }, [])
+  useEffect(() => { const a = new URLSearchParams(window.location.search).get('aba'); if (a === 'historico' || a === 'extras') setAba(a) }, [])
 
   const ac = painel?.acesso
-  const abas: [Aba, string, boolean][] = [['apuracao', 'Apuração', true], ['politicas', 'Políticas', true], ['historico', 'Demonstrativo', true], ['obras', 'Vendedor por obra', !!ac?.configurar], ['acessos', 'Acessos', !!ac?.master]]
+  const abas: [Aba, string, boolean][] = [['apuracao', 'Apuração', true], ['politicas', 'Políticas', true], ['historico', 'Demonstrativo', true], ['extras', 'Prêmios e parceiros', !!(ac?.configurar || ac?.aprovar)], ['obras', 'Vendedor por obra', !!ac?.configurar], ['acessos', 'Acessos', !!ac?.master]]
   const nomeVend = (id: string) => painel?.vendedores?.find((v: any) => v.id === id)?.nome || 'Vendedor'
 
   return <main className="min-h-screen bg-slate-50 p-3 text-slate-900 sm:p-6">
@@ -59,6 +60,7 @@ export default function ComissoesPage() {
       {aba === 'apuracao' && <Apuracao chamar={chamar} acao={acao} ac={ac} />}
       {aba === 'politicas' && <Politicas painel={painel} acao={async (c: any, o: string) => { const ok = await acao(c, o); if (ok) carregar(); return ok }} nomeVend={nomeVend} />}
       {aba === 'historico' && <Historico chamar={chamar} acao={acao} ac={ac} nomeVend={nomeVend} dia={painel.diaPagamento} />}
+      {aba === 'extras' && <PremiosParceiros />}
       {aba === 'obras' && <Obras chamar={chamar} acao={acao} vendedores={painel.vendedores.filter((v: any) => v.ativo && v.usuario_id)} />}
       {aba === 'acessos' && <Acessos painel={painel} acao={async (c: any, o: string) => { const ok = await acao(c, o); if (ok) carregar(); return ok }} />}
     </>}

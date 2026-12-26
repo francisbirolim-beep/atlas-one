@@ -27,14 +27,14 @@ export async function fecharComissoesDoMes(empresaId: string, competencia: strin
   return { criadas, falhas: falhas.length }
 }
 
-export async function avisarComissoes(empresaId: string, competencia: string, criadas: { nome: string; centavos: number }[]) {
+export async function avisarComissoes(empresaId: string, competencia: string, criadas: { nome: string; centavos: number }[], tipo: 'vendedor' | 'extras' = 'vendedor') {
   if (!criadas.length) return
   const m = await db.from('usuarios').select('id').eq('empresa_id', empresaId).eq('role', 'master')
   if (m.error) throw m.error
   const mes = competencia.split('-').reverse().join('/'), brl = (c: number) => (c / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
   const r = await db.from('notificacoes').insert((m.data || []).map(x => ({
-    empresa_id: empresaId, usuario_id: x.id, categoria: 'operacao', tipo: 'comissao_aprovar', titulo: `Comissões de ${mes} para aprovar`,
-    mensagem: criadas.map(c => `${c.nome}: ${brl(c.centavos)}`).join(' | ').slice(0, 500), href: '/crm/comissoes?aba=historico', origem_tipo: 'comissao', origem_id: `${empresaId}:${competencia}`, push_status: 'pendente',
+    empresa_id: empresaId, usuario_id: x.id, categoria: 'operacao', tipo: 'comissao_aprovar', titulo: tipo === 'extras' ? 'Prêmios e parceiros para aprovar' : `Comissões de ${mes} para aprovar`,
+    mensagem: criadas.map(c => `${c.nome}: ${brl(c.centavos)}`).join(' | ').slice(0, 500), href: `/crm/comissoes?aba=${tipo === 'extras' ? 'extras' : 'historico'}`, origem_tipo: 'comissao', origem_id: tipo === 'extras' ? `${empresaId}:extras:${new Date().toISOString().slice(0, 10)}` : `${empresaId}:${competencia}`, push_status: 'pendente',
   })))
   if (r.error) throw r.error
 }
