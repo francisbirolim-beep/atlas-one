@@ -3,6 +3,7 @@ import { aplicarVinculoEncerrado } from "../_shared/atlasChatAplicarVinculo.ts";
 import { avaliarArrobaEntrada } from "../_shared/atlasChatArrobaEntrada.ts";
 import { avaliarRoteamentoAtlas } from "../_shared/atlasChatRoteamento.ts";
 import { atlasChatNotificacao } from "../_shared/atlasChatNotificacao.ts";
+import { canaisEnvio, canalEnvio, confirmarEnvio, entradaEquipe, eventoEnvio, foraDoAtendimento, proximoEnvio } from "../_shared/whatsappEnvio.ts";
 
 const db = createClient(
   Deno.env.get("SUPABASE_URL")!,
@@ -261,7 +262,7 @@ async function destinatariosWhatsApp(config: any, channel: any, conversation: an
   return [...ids];
 }
 
-async function notificarMensagemWhatsApp(config: any, channel: any, conversation: any, body: any, text: string) {
+async function notificarMensagemWhatsApp(config: any, channel: any, conversation: any, body: any, text: string, atlasDireto = false) {
   const grupo = conversation.whatsapp_chat_tipo === "grupo";
   // Nos grupos, avisar no início de cada pendência, sem inundar o responsável.
   if (grupo && Number(conversation.nao_lidas || 0) > 0) return;
@@ -302,7 +303,7 @@ async function notificarMensagemWhatsApp(config: any, channel: any, conversation
     tipo: grupo ? "whatsapp_grupo_mensagem" : "whatsapp_mensagem",
     titulo,
     mensagem,
-    href: `/whatsapp?conversaId=${conversation.id}`,
+    href: atlasDireto ? `/atlas-chat?conversaId=${conversation.id}` : `/whatsapp?conversaId=${conversation.id}`,
     origem_tipo: grupo ? "whatsapp_grupo_mensagem" : "whatsapp_mensagem",
     origem_id: originId,
     push_status: "pendente",
@@ -633,7 +634,7 @@ async function syncChats(config: any, channel: any, rawChats: any[]) {
 }
 
 async function syncHistoryMessages(config: any, channel: any, rawMessages: any[], gatewayToken = "") {
-  const messages = (Array.isArray(rawMessages) ? rawMessages : [])
+  let messages = (Array.isArray(rawMessages) ? rawMessages : [])
     .map((item: any) => {
       const whatsappMessageId = String(item?.whatsappMessageId || "").trim();
       const chatJid = String(item?.chatJid || "").trim();
@@ -663,6 +664,8 @@ async function syncHistoryMessages(config: any, channel: any, rawMessages: any[]
     .filter(Boolean)
     .slice(0, 500) as any[];
 
+  const daEquipe = await foraDoAtendimento(db, config.empresa_id, channel, messages);
+  if (daEquipe.size) messages = messages.filter((item: any) => !daEquipe.has(item.whatsappMessageId));
   if (!messages.length) return { total: 0, inseridas: 0, duplicadas: 0 };
 
   const chatsMap = new Map<string, any>();
@@ -2206,13 +2209,20 @@ Deno.serve(async (req) => {
         .order("principal", { ascending: false })
         .order("created_at", { ascending: true });
       if (error) throw error;
-      return reply({ ok: true, channels: data || [] });
+      // Só o gateway que sabe tratar número de envio o recebe: um antigo copiaria as conversas particulares.
+      const envio = url.searchParams.get("envio") === "1" ? await canaisEnvio(db, config.empresa_id) : [];
+      return reply({ ok: true, channels: [...(data || []), ...envio] });
     }
 
     const channelId = url.searchParams.get("channelId") || "";
     if (req.method === "GET") {
       const channel = await getChannel(config.empresa_id, channelId);
-      if (!channel) return reply({ error: "Canal nao encontrado." }, 404);
+      if (!channel) {
+        const envio = await canalEnvio(db, config.empresa_id, channelId);
+        if (!envio) return reply({ error: "Canal nao encontrado." }, 404);
+        if (envio.conexao_pausada === true) return reply({ ok: true, item: null, paused: true });
+        return reply({ ok: true, item: await proximoEnvio(db, config.empresa_id, envio.id, MEDIA_BUCKET) });
+      }
       if (channel.conexao_pausada === true) return reply({ ok: true, item: null, paused: true });
 
       const staleBefore = new Date(Date.now() - 5 * 60_000).toISOString();
@@ -2236,7 +2246,8 @@ Deno.serve(async (req) => {
         .limit(1)
         .maybeSingle();
       if (error) throw error;
-      if (!item) return reply({ ok: true, item: null });
+      // Avisos à equipe só saem quando não há mensagem de cliente esperando.
+      if (!item) return reply({ ok: true, item: channel.principal === true ? await proximoEnvio(db, config.empresa_id, channel.id, MEDIA_BUCKET) : null });
 
       const { error: lockError } = await db.from("atendimento_fila_saida").update({
         status: "processando",
@@ -2279,6 +2290,8 @@ Deno.serve(async (req) => {
 
     const bodyChannelId = String(body?.channelId || "");
     const channel = await getChannel(config.empresa_id, bodyChannelId);
+    const envio = channel ? null : await canalEnvio(db, config.empresa_id, bodyChannelId);
+    if (envio) { const r = await eventoEnvio(db, envio, body); return reply(r.corpo, r.status || 200); }
     if (!channel) return reply({ error: "Canal nao encontrado." }, 404);
     if (channel.conexao_pausada === true) {
       // Respeitar desconexão manual mesmo se um gateway antigo ainda estiver ativo.
@@ -2390,6 +2403,8 @@ Deno.serve(async (req) => {
           .maybeSingle();
         if (duplicate) return reply({ ok: true, duplicate: true });
       }
+      const equipe = await entradaEquipe(db, config.empresa_id, channel, telefone || "", body);
+      if (equipe) return reply({ ok: true, equipe });
 
       const conversation = await conversationForInbound(
         config,
@@ -2449,7 +2464,31 @@ Deno.serve(async (req) => {
         .eq("id", conversation.id);
       if (convError) throw convError;
 
-      if (gatewayToken) {
+      // Apenas comando inicial em texto recebido pelo canal principal.
+      // O RPC confere mensagem persistida, empresa, identidade, autorização,
+      // destino, propriedade atual e idempotência; o legado fica intacto.
+      let atlasDireto = false;
+      if (!fromMe && chatTipo === "contato" && channel.principal === true &&
+          atlasMessageType(body.messageType) === "texto" &&
+          /^@[a-z][a-z0-9_]{1,29}(?:\s|$)/i.test(String(text).trim())) {
+        try {
+          const { data: destino, error: erroDireto } = await db.rpc("atlas_chat_direcionar_arroba", {
+            p_empresa: config.empresa_id, p_canal: channel.id,
+            p_mensagem: messageRow.id, p_anterior: conversation.responsavel_id || null,
+          });
+          if (erroDireto) {
+            console.warn("Atlas Chat: direcionamento indisponível; fluxo legado mantido.");
+          } else if (destino && typeof destino.id === "string" && typeof destino.nome === "string") {
+            conversation.responsavel_id = destino.id;
+            conversation.responsavel_nome = destino.nome;
+            atlasDireto = true;
+          }
+        } catch {
+          console.warn("Atlas Chat: direcionamento indisponível; fluxo legado mantido.");
+        }
+      }
+
+      if (gatewayToken && !atlasDireto) {
         executarEmBackground(processarAssistenteWhatsapp({
           config, channel, conversation, body,
           messageRowId: messageRow.id,
@@ -2469,7 +2508,7 @@ Deno.serve(async (req) => {
       );
 
       if (!fromMe) {
-        await notificarMensagemWhatsApp(config, channel, conversation, body, text);
+        await notificarMensagemWhatsApp(config, channel, conversation, body, text, atlasDireto);
       }
 
       await appendEvent(
@@ -2502,7 +2541,10 @@ Deno.serve(async (req) => {
         .eq("whatsapp_canal_id", channel.id)
         .maybeSingle();
       if (queueReadError) throw queueReadError;
-      if (!queue) return reply({ error: "Item da fila nao encontrado." }, 404);
+      if (!queue) {
+        if (await confirmarEnvio(db, config.empresa_id, channel.id, body)) return reply({ ok: true });
+        return reply({ error: "Item da fila nao encontrado." }, 404);
+      }
 
       const success = body.sucesso === true;
       const now = new Date().toISOString();

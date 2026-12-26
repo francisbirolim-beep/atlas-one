@@ -18,6 +18,13 @@
 1. Aplicar a migration 20261226100000 ANTES do deploy. Volta: deployment anterior; colunas e tabelas são novas e podem ficar.
 2. Homologar com login real, Safari e celular: envio de texto, arquivo e áudio, e tempo real.
 3. Ainda não feito do pacote Chatwoot: automações editáveis, avaliação do cliente, encerramento automático, rodízio, campanhas e IA que sugere respostas (com aprovação, limite de gasto e custo visível). Encaminhar imagem, iniciar conversa, bloquear e arquivar continuam na tela /whatsapp.
+## 2026-12-25 — WhatsApp particular (publicado em 26/12; falta testar em aparelho real)
+
+1. Ordem: migrations 20261226130000, 20261226140000 e 20261226150000; função whatsapp-gateway (index.ts + _shared); site; gateway do Mac (scripts/whatsapp-gateway.mjs, depois de comparar com o instalado). Só então o Master cria o número só de envio e lê o QR. O gateway antigo não recebe esse número: sem atualizar o Mac nada conecta, e nada vaza.
+2. A função do repositório tem trechos de piloto que a versão 41 publicada não tem (ATLAS_CHAT_*_SOMBRA, ATLAS_CHAT_ATRIBUICAO_HOMOLOGACAO, ATLAS_CHAT_NOTIFICACOES_PILOTO). Confirmar que essas variáveis não estão ligadas na função antes de publicar.
+3. Volta: versão 41 da função, cópia anterior do whatsapp-gateway.mjs no Mac e deployment anterior. Tabelas podem ficar; para calar a cópia do chat no banco: drop trigger atlas_chat_copiar_whatsapp on public.chat_mensagens.
+4. Limites: só texto; só conversa direta (grupo interno não copia); a cópia sai apenas do número de quem escreveu. Falta tela para cadastrar apelido de quem tem o primeiro nome repetido (tabela atlas_chat_arrobas).
+5. Homologar com aparelhos reais: conversa consigo mesmo, "Responder", QR do segundo número.
 
 ## 2026-12-25 — WhatsApp: recesso e segundo número só para enviar
 

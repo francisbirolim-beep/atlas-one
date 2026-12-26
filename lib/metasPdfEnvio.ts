@@ -2,7 +2,8 @@ import { supabaseAdmin as db } from '@/lib/supabaseAdmin'
 import type { UsuarioTenant } from '@/lib/tenantServer'
 import { painelMetas, periodoMeta, relatorioGeralMetas, type AtorMetas, type IndicadorMeta } from '@/lib/metasComerciais'
 import { consultarDadosMetas, conversaoEmpresa, lerMetaGeral, repositorioMetasSupabase } from '@/lib/metasSupabase'
-import { enviarRelatorioWhatsApp, normalizarTelefone } from '@/lib/whatsappServer'
+import { normalizarTelefone } from '@/lib/whatsappServer'
+import { canalDoAviso, enviarPdfAviso, type CanalAviso } from '@/lib/whatsappAvisos'
 import { agoraSP, executarAgendaMetas, periodoRelatorio } from '@/lib/metasRelatoriosServer'
 import { relatorioPeriodo } from '@/lib/metasPeriodo'
 import { mesNome, pdfGerencial, pdfIndividual, pdfPeriodo, periodoCurto, type ItemMeta, type LinhaPeriodo } from '@/lib/metasPdf'
@@ -94,23 +95,22 @@ export async function enviarPdfsParaMaster(u: UsuarioTenant) {
   const me = await db.from('usuarios').select('whatsapp,nome').eq('id', u.id).eq('empresa_id', u.empresa_id).maybeSingle()
   const telefone = normalizarTelefone(me.data?.whatsapp)
   if (me.error || telefone.length < 12) throw Error('Cadastre seu WhatsApp (com DDD) no seu usuário antes de enviar.')
-  const canal = await db.from('atendimento_whatsapp_canais').select('id,numero_declarado').eq('empresa_id', u.empresa_id).eq('ativo', true).eq('gateway_status', 'connected').limit(2)
-  if (canal.error || (canal.data || []).length !== 1) throw Error('É preciso exatamente um número WhatsApp conectado.')
-  if (normalizarTelefone(canal.data![0].numero_declarado as string) === telefone) throw Error('O número conectado do Atlas é o mesmo do seu WhatsApp; não dá para enviar para si mesmo.')
+  const canal = await canalDoAviso(u.empresa_id, 'metas')
+  if (!canal.envio && canal.numero === telefone) throw Error('O número conectado do Atlas é o mesmo do seu WhatsApp; não dá para enviar para si mesmo.')
   const pdfs = await gerarPdfsMetas(u.empresa_id)
   let enviados = 0
   for (const p of pdfs) {
     const caminho = `${u.empresa_id}/saida/${new Date().toISOString().slice(0, 7)}/metas/${crypto.randomUUID()}-${p.arquivo}`
     const up = await db.storage.from(BUCKET).upload(caminho, p.bytes, { contentType: 'application/pdf', upsert: false })
     if (up.error) throw Error('Não foi possível preparar o PDF.')
-    await enviarRelatorioWhatsApp(u, { canalId: canal.data![0].id as string, telefone, nome: me.data?.nome || u.nome, mediaPath: caminho, fileName: p.arquivo, tamanho: p.bytes.length, legenda: p.tipo === 'gerencial' ? 'Relatório gerencial de metas' : `Metas · ${p.nome}` })
+    await enviarPdfAviso(u, canal, { telefone, nome: me.data?.nome || u.nome, caminho, arquivo: p.arquivo, tamanho: p.bytes.length, legenda: p.tipo === 'gerencial' ? 'Relatório gerencial de metas' : `Metas · ${p.nome}` })
     enviados++
   }
   return { enviados }
 }
 
 // Envio de um PDF a um usuário pelo canal conectado, em nome do Master que ativou a programação.
-async function enviarPdfParaUsuario(ator: UsuarioTenant, canalId: string, destinoId: string, p: PdfMetas) {
+async function enviarPdfParaUsuario(ator: UsuarioTenant, canal: CanalAviso, destinoId: string, p: PdfMetas) {
   let d = await db.from('usuarios').select('whatsapp,nome').eq('id', destinoId).eq('empresa_id', ator.empresa_id).maybeSingle()
   if (!d.error && !d.data) {
     const c = await db.from('metas_relatorios_contatos').select('telefone,nome').eq('id', destinoId).eq('empresa_id', ator.empresa_id).eq('ativo', true).maybeSingle()
@@ -121,7 +121,7 @@ async function enviarPdfParaUsuario(ator: UsuarioTenant, canalId: string, destin
   const caminho = `${ator.empresa_id}/saida/${new Date().toISOString().slice(0, 7)}/metas/${crypto.randomUUID()}-${p.arquivo}`
   const up = await db.storage.from(BUCKET).upload(caminho, p.bytes, { contentType: 'application/pdf', upsert: false })
   if (up.error) throw Error('Falha ao preparar o PDF')
-  await enviarRelatorioWhatsApp(ator, { canalId, telefone, nome: d.data?.nome, mediaPath: caminho, fileName: p.arquivo, tamanho: p.bytes.length, legenda: p.tipo === 'gerencial' ? 'Relatório gerencial de metas' : `Suas metas · ${p.nome}` })
+  await enviarPdfAviso(ator, canal, { telefone, nome: d.data?.nome, caminho, arquivo: p.arquivo, tamanho: p.bytes.length, legenda: p.tipo === 'gerencial' ? 'Relatório gerencial de metas' : `Suas metas · ${p.nome}` })
 }
 
 // Teste: envia o relatório gerencial a um destinatário avulso, pelo canal principal conectado, em nome do Master.
@@ -129,12 +129,11 @@ export async function enviarTesteParaContato(u: UsuarioTenant, contatoId: string
   if (u.role !== 'master') throw Error('Acesso negado')
   const c = await db.from('metas_relatorios_contatos').select('telefone').eq('id', contatoId).eq('empresa_id', u.empresa_id).eq('ativo', true).maybeSingle()
   if (c.error || !c.data) throw Error('Destinatário não encontrado')
-  const canal = await db.from('atendimento_whatsapp_canais').select('id,numero_declarado').eq('empresa_id', u.empresa_id).eq('ativo', true).eq('gateway_status', 'connected').limit(2)
-  if (canal.error || (canal.data || []).length !== 1) throw Error('É preciso exatamente um número WhatsApp conectado.')
-  if (normalizarTelefone(canal.data![0].numero_declarado as string) === normalizarTelefone(c.data.telefone as string)) throw Error('Esse número é o próprio número conectado do Atlas; não dá para enviar para ele.')
+  const canal = await canalDoAviso(u.empresa_id, 'metas')
+  if (!canal.envio && canal.numero === normalizarTelefone(c.data.telefone as string)) throw Error('Esse número é o próprio número conectado do Atlas; não dá para enviar para ele.')
   const pdf = (await gerarPdfsMetas(u.empresa_id)).find(x => x.tipo === 'gerencial')
   if (!pdf) throw Error('Relatório gerencial indisponível')
-  await enviarPdfParaUsuario(u, canal.data![0].id as string, contatoId, pdf)
+  await enviarPdfParaUsuario(u, canal, contatoId, pdf)
   return { enviados: 1 }
 }
 
@@ -145,15 +144,14 @@ export async function reenviarFalhaMetas(u: UsuarioTenant, chave: string) {
   if (e.error || !e.data) throw Error('Envio não encontrado')
   if (e.data.estado !== 'falha' || e.data.teste) throw Error('Só é possível reenviar envios que falharam.')
   if (e.data.data !== agoraSP().data) throw Error('Só é possível reenviar falhas de hoje; o PDF usa os números de agora.')
-  const canal = await db.from('atendimento_whatsapp_canais').select('id').eq('empresa_id', u.empresa_id).eq('ativo', true).eq('gateway_status', 'connected').limit(2)
-  if (canal.error || (canal.data || []).length !== 1) throw Error('É preciso exatamente um número WhatsApp conectado.')
+  const canal = await canalDoAviso(u.empresa_id, 'metas')
   const modo = (e.data.modo as string) || 'semanal'
   const pdfs = modo === 'semanal' ? await gerarPdfsMetas(u.empresa_id) : await gerarPdfsPeriodo(u.empresa_id, modo as 'quinzenal' | 'mensal')
   const pdf = e.data.tipo === 'gerencial' ? pdfs.find(x => x.tipo === 'gerencial') : pdfs.find(x => x.tipo === 'individual' && x.usuarioId === e.data!.usuario_id)
   if (!pdf) throw Error('PDF indisponível')
   const claim = await db.from('metas_relatorios_envios').update({ estado: 'pendente_canal' }).eq('chave', chave).eq('estado', 'falha').select('chave')
   if (claim.error || (claim.data || []).length !== 1) throw Error('Outro envio já está em andamento.')
-  try { await enviarPdfParaUsuario(u, canal.data![0].id as string, e.data.usuario_id as string, pdf) }
+  try { await enviarPdfParaUsuario(u, canal, e.data.usuario_id as string, pdf) }
   catch (err) { await db.from('metas_relatorios_envios').update({ estado: 'falha' }).eq('chave', chave); throw err }
   await db.from('metas_relatorios_envios').update({ estado: 'enviado' }).eq('chave', chave)
   return { enviados: 1 }
@@ -169,8 +167,8 @@ export async function executarEntregaAutomaticaMetas(instante = new Date()) {
       const cfg = await db.from('metas_relatorios_config').select('updated_by').eq('empresa_id', empresaId).eq('ativo', true).maybeSingle()
       const ator = cfg.data?.updated_by ? (await db.from('usuarios').select('id,nome,role,empresa_id').eq('id', cfg.data.updated_by).eq('empresa_id', empresaId).maybeSingle()).data as UsuarioTenant | null : null
       if (!ator || ator.role !== 'master') { resumo[empresaId] = 'sem Master responsável'; continue }
-      const canal = await db.from('atendimento_whatsapp_canais').select('id').eq('empresa_id', empresaId).eq('ativo', true).eq('gateway_status', 'connected').limit(2)
-      if (canal.error || (canal.data || []).length !== 1) { resumo[empresaId] = 'canal WhatsApp indisponível'; continue }
+      const canal = await canalDoAviso(empresaId, 'metas').catch(() => null)
+      if (!canal) { resumo[empresaId] = 'canal WhatsApp indisponível'; continue }
       const pend = await db.from('metas_relatorios_envios').select('chave,usuario_id,tipo,modo').eq('empresa_id', empresaId).eq('data', data).eq('teste', false).eq('estado', 'pendente_canal')
       if (pend.error) throw Error()
       const pdfsPor: Record<string, PdfMetas[]> = {}
@@ -181,7 +179,7 @@ export async function executarEntregaAutomaticaMetas(instante = new Date()) {
           const modo = (r.modo as string) || 'semanal'
           pdfsPor[modo] ??= modo === 'semanal' ? await gerarPdfsMetas(empresaId, instante) : await gerarPdfsPeriodo(empresaId, modo as 'quinzenal' | 'mensal', instante)
           const pdf = r.tipo === 'gerencial' ? pdfsPor[modo].find(x => x.tipo === 'gerencial') : pdfsPor[modo].find(x => x.tipo === 'individual' && x.usuarioId === r.usuario_id)
-          if (!pdf) throw Error('PDF indisponível'); await enviarPdfParaUsuario(ator, canal.data![0].id as string, r.usuario_id as string, pdf) } catch { estado = 'falha' }
+          if (!pdf) throw Error('PDF indisponível'); await enviarPdfParaUsuario(ator, canal, r.usuario_id as string, pdf) } catch { estado = 'falha' }
         await db.from('metas_relatorios_envios').update({ estado }).eq('chave', r.chave)
         if (estado === 'enviado') enviados++; else falhas++
       }
