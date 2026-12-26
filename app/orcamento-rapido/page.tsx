@@ -8,6 +8,7 @@ import { v4 as uuidv4 } from 'uuid'
 import { Acabamento, Cliente, Contramarco, OrigemCliente, TemperaturaLead, TipoEsquadria } from '@/lib/tipos'
 import BuscaClientesComGestao, { type ClienteResultadoGestao } from '@/components/clientes/BuscaClientesComGestao'
 import { criarOrcamentoNoServidor, DadosOrcamentoForm } from '@/lib/orcamentos'
+import VendedorOrcamento from '@/components/orcamento/VendedorOrcamento'
 import ParceirosPedido from '@/components/orcamento/ParceirosPedido'
 import { type ParceiroPedido } from '@/lib/parceirosPedido'
 import { descricaoMedidaPadrao } from '@/lib/orcamentoRapidoProdutoLivre'
@@ -295,6 +296,7 @@ interface RascunhoOrcamentoRapido {
   arquitetoNome: string
   arquitetoContato: string
   parceirosObra?: ParceiroPedido[]
+  vendedorId?: string
   arquivos?: ArquivoRascunho[]
 }
 
@@ -373,6 +375,7 @@ export default function OrcamentoRapido() {
   const [contramarco, setContramarco] = useState<Contramarco | ''>('')
   const [arquitetoNome, setArquitetoNome] = useState('')
   const [arquitetoContato, setArquitetoContato] = useState('')
+  const [vendedorId,setVendedorId]=useState('')
   const [parceirosObra,setParceirosObra]=useState<ParceiroPedido[]>([])
   const [fotos] = useState<File[]>([])
   const [arquivos, setArquivos] = useState<File[]>([])
@@ -493,6 +496,7 @@ export default function OrcamentoRapido() {
         setArquitetoNome(d.arquitetoNome || '')
         setArquitetoContato(d.arquitetoContato || '')
         setParceirosObra(Array.isArray(d.parceirosObra)?d.parceirosObra:[])
+        if(d.vendedorId)setVendedorId(d.vendedorId)
         if (Array.isArray(d.arquivos)) setArquivos(d.arquivos.map(arquivoDoRascunho))
         setRascunhoSalvoEm(rascunho.atualizadoEm)
         setRascunhoRestaurado(true)
@@ -525,7 +529,7 @@ export default function OrcamentoRapido() {
     return {
       itens: itens.map(item => ({ ...item, fotos: item.fotos.map(arquivoParaRascunho) as any, fotosPreviews: [], fotoLargura: item.fotoLargura ? arquivoParaRascunho(item.fotoLargura) as any : undefined, fotoLarguraPreview: undefined, fotoAltura: item.fotoAltura ? arquivoParaRascunho(item.fotoAltura) as any : undefined, fotoAlturaPreview: undefined })),
       clienteIdOrigem, clienteNome, usuarioCriadorId: rascunhoUsuarioId, fluxoSobMedida, orcamentoIdDestino: new URLSearchParams(window.location.search).get('adicionarAo'), clienteWhatsapp, cidade, obraNome, obraRua, obraNumero, obraBairro, obraCep, obraLocalizacao, obraIdSelecionada, obraLocalizacaoConfirmada, obraPrecisaoMetros, origem, temperatura,
-      acabamento, acabamentoOutroTexto, contramarco, arquitetoNome, arquitetoContato, parceirosObra,
+      acabamento, acabamentoOutroTexto, contramarco, arquitetoNome, arquitetoContato, parceirosObra, vendedorId,
       arquivos: arquivos.map(arquivoParaRascunho),
     }
   }
@@ -559,7 +563,7 @@ export default function OrcamentoRapido() {
         .catch(() => setErroSalvamentoLocal('Falha ao salvar localmente. Mantenha esta tela aberta e toque em “Salvar medição agora”.'))
     }, 350)
     return () => window.clearTimeout(timer)
-  }, [rascunhoCarregado, rascunhoIniciado, rascunhoChave, rascunhoUsuarioId, itens, clienteIdOrigem, clienteNome, clienteWhatsapp, cidade, obraNome, obraRua, obraNumero, obraBairro, obraCep, obraLocalizacao, obraIdSelecionada, obraLocalizacaoConfirmada, obraPrecisaoMetros, origem, temperatura, acabamento, acabamentoOutroTexto, contramarco, arquitetoNome, arquitetoContato, parceirosObra, arquivos, fluxoSobMedida, salvando, salvo, salvoOffline])
+  }, [rascunhoCarregado, rascunhoIniciado, rascunhoChave, rascunhoUsuarioId, itens, clienteIdOrigem, clienteNome, clienteWhatsapp, cidade, obraNome, obraRua, obraNumero, obraBairro, obraCep, obraLocalizacao, obraIdSelecionada, obraLocalizacaoConfirmada, obraPrecisaoMetros, origem, temperatura, acabamento, acabamentoOutroTexto, contramarco, arquitetoNome, arquitetoContato, parceirosObra, vendedorId, arquivos, fluxoSobMedida, salvando, salvo, salvoOffline])
 
   useEffect(() => {
     if (!rascunhoCarregado || rascunhoRestaurado) return
@@ -827,7 +831,7 @@ export default function OrcamentoRapido() {
       obraGpsRejeitado: obraLocalizacaoConfirmada === 'nao' ? coordenadasEmTexto(obraLocalizacao) || '' : '',
       orcamentoIdDestino: new URLSearchParams(window.location.search).get('adicionarAo'), itens: itens.map(item => ({ ...item, itemTipo: item.itemTipo || 'sob_medida' })), clienteNome, clienteWhatsapp, cidade, origem,
       temperatura, acabamento, acabamentoOutroTexto, contramarco, tipoMedida,
-      arquitetoNome, arquitetoContato, parceirosObra, fotos, arquivos,
+      arquitetoNome, arquitetoContato, parceirosObra, vendedorId, fotos, arquivos,
     }
     if (typeof navigator !== 'undefined' && !navigator.onLine) {
       await salvarComoPendente(dadosForm, 'Sem conexão com a internet')
@@ -1165,6 +1169,7 @@ export default function OrcamentoRapido() {
                 {obraLocalizacaoConfirmada==='sim' && <p className="text-xs text-emerald-700">Localização confirmada. Rua e número são opcionais; complete-os se souber.</p>}
               </div>}
             </div>
+            {!new URLSearchParams(typeof window==='undefined'?'':window.location.search).get('adicionarAo')&&<VendedorOrcamento valor={vendedorId} aoEscolher={setVendedorId}/>}
             <ParceirosPedido value={parceirosObra} onChange={setParceirosObra}/>
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
               <div><label className={rotulo}>Cor geral (opcional)</label><input className={campo} value={corGeral} onChange={e=>{limparErroValidacaoAoEditar();setAcabamento(e.target.value.trim()?'outro':'');setAcabamentoOutroTexto(e.target.value)}} placeholder="Ex.: Preto fosco"/></div>

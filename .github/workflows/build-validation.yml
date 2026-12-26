@@ -120,6 +120,9 @@ jobs:
       - name: RH address and phone mask
         run: npm run test:rh-endereco && npm run test:telefone
 
+      - name: Quotation seller to sale and commission
+        run: npm run test:orcamento-vendedor && npm run test:testador-fluxo
+
       - name: Build
         # Memória ampliada somente no runner de CI; não muda o Atlas em produção.
         env:

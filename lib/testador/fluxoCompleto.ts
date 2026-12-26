@@ -87,7 +87,7 @@ async function percorrer(banco: Awaited<ReturnType<typeof criarBancoPostgres>>, 
   etapa = 'Orçamento'
   const orc = await criarOrcamentoNoServidor({
     clienteNome: 'CLIENTE TESTE', clienteWhatsapp: '00000000000', cidade: 'Cidade Teste', origem: 'outros', temperatura: '', acabamento: 'preto', acabamentoOutroTexto: '', contramarco: 'sem', tipoMedida: 'comum', arquitetoNome: '', arquitetoContato: '', fotos: [], arquivos: [],
-    obraNome: 'OBRA TESTE', obraEndereco: 'Rua do Teste, 1', obraBairro: 'Centro', obraCidade: 'Cidade Teste',
+    vendedorId: vend.id, obraNome: 'OBRA TESTE', obraEndereco: 'Rua do Teste, 1', obraBairro: 'Centro', obraCidade: 'Cidade Teste',
     itens: [{ id: 'peca-1', tipo: 'janela_correr', tipoOutroTexto: '', folhas: '2', largura: '2000', altura: '1200', quantidade: '1', descricao: 'Janela de teste', cor: 'PRETO', fotos: [], tipoMedida: 'comum', larguraBaixo: '', larguraMeio: '', larguraCima: '', alturaDireita: '', alturaMeio: '', alturaEsquerda: '' }],
   })
   const orcId: string = orc.id
@@ -95,15 +95,15 @@ async function percorrer(banco: Awaited<ReturnType<typeof criarBancoPostgres>>, 
   if (!passo('Criar orçamento, cliente e obra', 'Orçamento › Novo: cliente fictício, obra e uma janela de 2000 × 1200 mm.', 'orçamento salvo com cliente e obra', o0 ? `orçamento salvo; cliente ${o0.cliente_id ? 'ligado' : 'FALTANDO'}; obra ${o0.obra_id ? 'ligada' : 'FALTANDO'}` : orc.error || 'não salvou', !!o0?.cliente_id && !!o0?.obra_id)) return fim()
   // O cálculo do preço tem teste próprio (Orçamento sob medida). Aqui o valor vem pronto.
   await adm.from('orcamentos').update({ valor_estimado: valor, custo_estimado: valor / 2 }).eq('id', orcId)
-  const ligado = await ler('obra_responsavel_comercial', { obra_id: o0.obra_id })
-  passo('Preencher o vendedor no orçamento', `Orçamento › Novo: escolher ${vend.nome}.`, 'orçamento e obra com o vendedor', ligado.length ? `ligado a ${ligado[0].vendedor_nome}` : 'o orçamento não tem campo de vendedor. É preciso ligar à mão, em Cliente 360 › Obra', !!ligado.length)
-  // Precisa ser antes da venda: ligado depois, a comissão sai zerada (só conta marcando "retroativo" em CRM › Comissões).
-  if (!ligado.length) { const r = await chamar('comercial/vendedor-obra', 'POST', { obraId: o0.obra_id, clienteId: o0.cliente_id, vendedorId: vend.id }); passo('Ligar o vendedor à obra antes da venda', 'Cliente 360 › Obra › Responsável comercial.', 'vendedor ligado', r.ok ? `ligado a ${vend.nome}` : r.j.error, r.ok, true) }
+  const escolhido = (await ler('orcamentos', { id: orcId }))[0]?.vendedor_id
+  passo('Preencher o vendedor no orçamento', `Orçamento › Novo: escolher ${vend.nome}.`, 'orçamento com o vendedor', escolhido === vend.id ? `vendedor ${vend.nome}` : 'orçamento salvo sem o vendedor', escolhido === vend.id)
 
   etapa = 'Venda'
   const v0 = await iniciarProcessoVenda(orcId, eu, [])
   const venda = (await ler('vendas_obras', { orcamento_id: orcId }))[0], o1 = (await ler('orcamentos', { id: orcId }))[0]
   if (!passo('Marcar como vendido', 'Vendas › Confirmar venda.', `venda de ${R(valor)} e orçamento na coluna Vendido`, venda ? `venda de ${R(venda.valor_venda)}; orçamento ${o1.status}; coluna ${config.kanban_colunas.find(c => c.id === o1.coluna_id)?.nome || 'sem coluna'}` : v0.error || 'venda não foi criada', !!venda && Number(venda.valor_venda) === valor && o1.status === 'vendido')) return fim()
+  const ligado = await ler('obra_responsavel_comercial', { obra_id: o0.obra_id })
+  passo('Venda leva o vendedor para a obra', 'Automático ao confirmar a venda.', `obra ligada a ${vend.nome}`, ligado.length ? `ligada a ${ligado[0].vendedor_nome}` : 'obra sem vendedor', ligado[0]?.vendedor_id === vend.id)
   const rec = await ler('financeiro_contas_receber', { venda_obra_id: venda.id })
   passo('Financeiro recebe a venda', 'Financeiro › Contas a receber.', `uma conta em aberto de ${R(valor)}`, rec.length ? `${rec.length} conta(s), total ${R(rec.reduce((s, x) => s + Number(x.valor), 0))}, vencimento ${rec[0].vencimento || 'em branco, para o Financeiro preencher'}` : 'nenhuma conta criada', rec.length === 1 && Number(rec[0].valor) === valor)
   passo('Engenharia recebe o projeto', 'Engenharia › Conferir projeto.', 'um cartão da obra esperando conferência', (await cartoes()).filter(c => c.setor === 'engenharia-projeto').map(c => c.coluna).join(', ') || 'nenhum cartão', (await cartoes()).some(c => c.setor === 'engenharia-projeto'))
