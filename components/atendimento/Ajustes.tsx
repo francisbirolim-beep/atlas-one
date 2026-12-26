@@ -2,6 +2,7 @@
 import { useState, type ReactNode } from 'react'
 import { Plus, Trash2 } from 'lucide-react'
 import { ACOES_MACRO, OPCOES_ADIAR, PRIORIDADES, type AcaoMacro, type TipoAcao } from '@/lib/atendimentoCentral'
+import Automatico from './Automatico'
 import { api, botao, botaoForte, campo, CENTRAL, erroDe, icone, Janela, type Dados } from './base'
 
 type Aba = 'macros' | 'equipes' | 'etiquetas' | 'rapidas'
@@ -11,7 +12,7 @@ const ACAO: Record<Aba, string> = { macros: 'macro', equipes: 'equipe', etiqueta
 const Rotulo = ({ t, children }: { t: string; children: ReactNode }) => <label className="mb-3 block text-sm font-semibold text-slate-700">{t}<span className="mt-1 block font-normal">{children}</span></label>
 
 export default function Ajustes({ dados, recarregar, fechar }: { dados: Dados; recarregar: () => Promise<void>; fechar: () => void }) {
-  const M = dados.eu.master, [aba, setAba] = useState<Aba>('macros'), [f, setF] = useState<any>(null), [erro, setErro] = useState(''), [ocupado, setOcupado] = useState(false), [apagar, setApagar] = useState('')
+  const M = dados.eu.master, [aba, setAba] = useState<Aba>('macros'), [f, setF] = useState<any>(null), [erro, setErro] = useState(''), [ocupado, setOcupado] = useState(false), [apagar, setApagar] = useState(''), [auto, setAuto] = useState(false)
   const p = (v: any) => setF((x: any) => ({ ...x, ...v }))
   async function mandar(c: any) { setOcupado(true); setErro(''); try { await api(CENTRAL, c); await recarregar(); setF(null); setApagar('') } catch (e) { setErro(erroDe(e)) } finally { setOcupado(false) } }
   const lista = (aba === 'macros' ? dados.macros.map(m => ({ x: m, a: m.nome, b: `${m.visibilidade === 'todos' ? 'Para todos' : 'Só sua'} · ${m.acoes.map(a => ACOES_MACRO[a.tipo]).join(', ')}`, pode: M || m.visibilidade === 'pessoal' }))
@@ -23,9 +24,9 @@ export default function Ajustes({ dados, recarregar, fechar }: { dados: Dados; r
     return a.tipo === 'atribuir' ? S([['eu', 'Quem usar a macro'], ...i(dados.usuarios)]) : a.tipo === 'equipe' ? S(i(dados.equipes)) : a.tipo === 'prioridade' ? S(Object.entries(PRIORIDADES), 'Nenhuma') : a.tipo === 'adiar' ? S(Object.entries(OPCOES_ADIAR)) : a.tipo === 'resolver' ? null : S(i(dados.etiquetas))
   }
   return <Janela titulo="Ajustes do atendimento" fechar={fechar} larga>
-    <div className="mb-4 flex gap-1 overflow-x-auto" role="tablist">{(Object.keys(ABAS) as Aba[]).map(a => <button type="button" role="tab" aria-selected={aba === a} key={a} onClick={() => { setAba(a); setF(null); setErro(''); setApagar('') }} className={`min-h-10 shrink-0 rounded-lg px-3 text-sm font-semibold ${aba === a ? 'bg-slate-200 text-slate-900' : 'text-slate-600'}`}>{ABAS[a]}</button>)}</div>
+    <div className="mb-4 flex gap-1 overflow-x-auto" role="tablist">{(Object.keys(ABAS) as Aba[]).map(a => <button type="button" role="tab" aria-selected={!auto && aba === a} key={a} onClick={() => { setAuto(false); setAba(a); setF(null); setErro(''); setApagar('') }} className={`min-h-10 shrink-0 rounded-lg px-3 text-sm font-semibold ${!auto && aba === a ? 'bg-slate-200 text-slate-900' : 'text-slate-600'}`}>{ABAS[a]}</button>)}{M && <button type="button" role="tab" aria-selected={auto} onClick={() => { setAuto(true); setF(null); setErro(''); setApagar('') }} className={`min-h-10 shrink-0 rounded-lg px-3 text-sm font-semibold ${auto ? 'bg-slate-200 text-slate-900' : 'text-slate-600'}`}>Automático</button>}</div>
     {erro && <p role="alert" className="mb-3 rounded-lg bg-red-50 p-3 text-sm text-red-800">{erro}</p>}
-    {!f ? <>{lista.map(l => <div key={l.x.id} className="flex items-center gap-2 border-b border-slate-100 py-2">{aba === 'etiquetas' && <span className="h-3 w-3 shrink-0 rounded-full" style={{ background: l.x.cor }} />}<div className="min-w-0 flex-1"><p className="truncate text-sm font-semibold text-slate-900">{l.a}</p>{l.b && <p className="truncate text-xs text-slate-500">{l.b}</p>}</div>
+    {auto ? <Automatico dados={dados} /> : !f ? <>{lista.map(l => <div key={l.x.id} className="flex items-center gap-2 border-b border-slate-100 py-2">{aba === 'etiquetas' && <span className="h-3 w-3 shrink-0 rounded-full" style={{ background: l.x.cor }} />}<div className="min-w-0 flex-1"><p className="truncate text-sm font-semibold text-slate-900">{l.a}</p>{l.b && <p className="truncate text-xs text-slate-500">{l.b}</p>}</div>
       {l.pode && (apagar === l.x.id ? <><button type="button" className={botao} onClick={() => setApagar('')}>Manter</button><button type="button" disabled={ocupado} className={botao + ' !border-red-300 !text-red-700'} onClick={() => void mandar({ acao: ACAO[aba] + '_apagar', id: l.x.id })}>Apagar</button></> : <><button type="button" className={botao} onClick={() => setF({ ...l.x })}>Editar</button><button type="button" className={icone} onClick={() => setApagar(l.x.id)} aria-label={'Apagar ' + l.a}><Trash2 size={16} /></button></>)}</div>)}
       {!lista.length && <p className="py-6 text-center text-sm text-slate-500">Nada criado ainda.</p>}
       {M || aba === 'macros' ? <button type="button" className={botaoForte + ' mt-4'} onClick={() => setF(JSON.parse(JSON.stringify(NOVO[aba])))}><Plus size={16} />{({ macros: 'Nova macro', equipes: 'Nova equipe', etiquetas: 'Nova etiqueta', rapidas: 'Nova resposta pronta' })[aba]}</button> : <p className="mt-4 text-sm text-slate-500">Só o Master muda esta lista.</p>}</>
