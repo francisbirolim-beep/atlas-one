@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { autenticarTenant } from '@/lib/tenantServer'
 import {
-  cepCorrespondeAoEndereco, formatarCep, selecionarComplementoViaCep,
-  type CepEnderecoViaCep,
+  cepCorrespondeAoEndereco, formatarCep, palavrasDaRua, ruasParecidas, selecionarComplementoViaCep,
+  type CepEnderecoViaCep, type OpcaoCep,
 } from '@/lib/geocodificacaoCep'
 
 export const dynamic = 'force-dynamic'
@@ -70,6 +70,20 @@ async function pesquisarEndereco(uf: string, cidade: string, rua: string, bairro
   } catch { return { cep: '', bairro: '', ambiguo: false, opcoes: [] as { cep: string; bairro: string; complemento: string }[] } }
 }
 
+// O nome inteiro não existe nos Correios: procura por partes e devolve só nomes quase iguais, para a pessoa confirmar.
+async function pesquisarParecidas(uf: string, cidade: string, rua: string): Promise<OpcaoCep[]> {
+  const listas = await Promise.all(palavrasDaRua(rua).map(async palavra => {
+    try {
+      const response = await fetch('https://viacep.com.br/ws/' + [uf, cidade, palavra].map(encodeURIComponent).join('/') + '/json/', {
+        headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(4500), next: { revalidate: 3600 },
+      })
+      const data: unknown = response.ok ? await response.json() : []
+      return Array.isArray(data) ? data as CepEnderecoViaCep[] : []
+    } catch { return [] }
+  }))
+  return ruasParecidas(listas.flat(), rua, cidade, uf)
+}
+
 export async function GET(request: NextRequest) {
   if (!(await autenticarTenant(request))) return NextResponse.json({ error: 'Entre no Atlas para usar esta consulta.' }, { status: 401 })
   const lat = request.nextUrl.searchParams.get('lat')
@@ -106,7 +120,8 @@ export async function GET(request: NextRequest) {
     let cep = ''
     let cepOrigem: 'viacep-validado' | 'viacep-endereco' | null = null
     let cepAmbiguo = false
-    let cepOpcoes: { cep: string; bairro: string; complemento: string }[] = []
+    let cepOpcoes: OpcaoCep[] = []
+    let cepParecido = false
 
     if (address.country_code === 'br' && cidade && rua && uf) {
       const registroCep = cepMapa ? await consultarCep(cepMapa) : null
@@ -122,14 +137,16 @@ export async function GET(request: NextRequest) {
         cepAmbiguo = encontrado.ambiguo
         cepOpcoes = encontrado.opcoes
         if (encontrado.bairro && (!bairro || cep)) bairro = encontrado.bairro
+        if (!cep && !cepAmbiguo) { cepOpcoes = await pesquisarParecidas(uf, cidade, rua); cepParecido = cepOpcoes.length > 0 }
       }
     }
 
     return NextResponse.json({
-      cidade, bairro, rua, uf, cep, cepOrigem, cepAmbiguo, cepOpcoes,
+      cidade, bairro, rua, uf, cep, cepOrigem, cepAmbiguo, cepOpcoes, cepParecido,
       cepPrecisaConferencia: Boolean(cep),
       cepAviso: cep ? 'CEP sugerido pela base postal. Confira o número do imóvel.' :
         cepAmbiguo ? 'Esta rua tem mais de um CEP. Informe o número do imóvel ou escolha o CEP abaixo.' :
+          cepParecido ? 'Nos Correios, o nome desta rua está escrito um pouco diferente. Confira e toque no CEP certo.' :
           'CEP não confirmado. Digite o CEP conhecido e consulte a base postal.',
       // Nunca inferir o número a partir de um CEP ou do GPS.
       numero: address.house_number || '',

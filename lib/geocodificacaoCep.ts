@@ -88,7 +88,7 @@ export function selecionarComplementoViaCep(
   }
 }
 
-export type OpcaoCep = { cep: string; bairro: string; complemento: string }
+export type OpcaoCep = { cep: string; bairro: string; complemento: string; rua?: string }
 
 /** Interpreta o complemento da ViaCEP ("até 798/799", "de 800/801 ao fim", "de 1 a 99 - lado ímpar").
  * Devolve o CEP só quando exatamente uma opção contém o número informado. */
@@ -111,6 +111,39 @@ export function escolherCepPorFaixa(opcoes: OpcaoCep[], numero: string) {
   }
   const ok = [...new Set(opcoes.filter(o => contem(o.complemento)).map(o => o.cep))]
   return ok.length === 1 ? ok[0] : ''
+}
+
+function diferencas(a: string, b: string) {
+  let linha = Array.from({ length: b.length + 1 }, (_, j) => j)
+  for (let i = 1; i <= a.length; i++) {
+    const nova = [i]
+    for (let j = 1; j <= b.length; j++) nova[j] = Math.min(linha[j] + 1, nova[j - 1] + 1, linha[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1))
+    linha = nova
+  }
+  return linha[b.length]
+}
+
+/** Palavras do nome que servem para procurar a rua nos Correios quando o nome inteiro não é encontrado. */
+export function palavrasDaRua(rua: string) {
+  return [...new Set(normalizarRua(rua).split(' ').filter(p => p.length >= 4 && !/\d/.test(p)))].slice(0, 3)
+}
+
+/** O mapa e os Correios às vezes escrevem o mesmo nome com letras diferentes ("Groco Magion" x "Croco Magron").
+ * Devolve sugestões para a pessoa confirmar; nunca é usado para preencher sozinho. */
+export function ruasParecidas(respostas: CepEnderecoViaCep[], rua: string, cidade: string, uf: string): OpcaoCep[] {
+  const alvo = normalizarRua(rua).split(' ')
+  // Nome de uma palavra só é curto demais para comparar: "Acre" e "Acra" podem ser ruas diferentes.
+  if (alvo.length < 2) return []
+  const achadas = new Map<string, OpcaoCep & { d: number }>()
+  for (const item of respostas) {
+    const cep = formatarCep(item.cep || ''), nome = normalizarRua(item.logradouro || '').split(' ')
+    if (item.erro || !cep || nome.length !== alvo.length || !mesmaCidadeUf(item, cidade, uf)) continue
+    const porPalavra = alvo.map((p, i) => p === nome[i] ? 0 : p.length < 4 || /\d/.test(p + nome[i]) ? 9 : diferencas(p, nome[i]))
+    const d = porPalavra.reduce((s, x) => s + x, 0)
+    if (d < 1 || d > 3 || porPalavra.some((x, i) => x > (alvo[i].length >= 7 ? 2 : 1)) || !porPalavra.includes(0)) continue
+    achadas.set(cep, { cep, bairro: (item.bairro || '').trim(), complemento: (item.complemento || '').trim(), rua: (item.logradouro || '').trim(), d })
+  }
+  return [...achadas.values()].sort((a, b) => a.d - b.d).slice(0, 4).map(({ d: _d, ...o }) => o)
 }
 
 export function selecionarCepViaCep(respostas: CepEnderecoViaCep[], rua: string, bairro: string, cidade: string, uf: string) {
