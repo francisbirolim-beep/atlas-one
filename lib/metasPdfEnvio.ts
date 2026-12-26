@@ -6,6 +6,8 @@ import { normalizarTelefone } from '@/lib/whatsappServer'
 import { canalDoAviso, enviarPdfAviso, type CanalAviso } from '@/lib/whatsappAvisos'
 import { agoraSP, executarAgendaMetas, periodoRelatorio } from '@/lib/metasRelatoriosServer'
 import { relatorioPeriodo } from '@/lib/metasPeriodo'
+import { destinoVoz, pedirAudio } from '@/lib/voz/relatorios'
+import { roteiroMetas, type DadosFalaMetas } from '@/lib/voz/roteiros'
 import { mesNome, pdfGerencial, pdfIndividual, pdfPeriodo, periodoCurto, type ItemMeta, type LinhaPeriodo } from '@/lib/metasPdf'
 
 const BUCKET = 'whatsapp-midia'
@@ -17,7 +19,7 @@ function dataHoraSP(instante: Date) {
   return `${dia.charAt(0).toUpperCase() + dia.slice(1)}, ${g('day')}/${g('month')}/${g('year')}  •  ${g('hour')}h${g('minute')}`
 }
 
-export type PdfMetas = { tipo: 'gerencial' | 'individual'; usuarioId?: string; nome: string; arquivo: string; bytes: Uint8Array }
+export type PdfMetas = { tipo: 'gerencial' | 'individual'; usuarioId?: string; nome: string; arquivo: string; bytes: Uint8Array; fala?: DadosFalaMetas }
 
 // Gera os PDFs com dados reais (nada é enviado aqui).
 export async function gerarPdfsMetas(empresaId: string, instante = new Date()): Promise<PdfMetas[]> {
@@ -52,9 +54,10 @@ export async function gerarPdfsMetas(empresaId: string, instante = new Date()): 
   if (aValidar > 0) acoes.push('Validar vendas sem vendedor confirmado antes de contabilizar na meta.')
   const conv = await conversaoEmpresa(empresaId, 'mensal', data)
   const stamp = data.replace(/-/g, '')
-  saida.push({ tipo: 'gerencial', nome: 'Relatório gerencial', arquivo: `metas-gerencial-${stamp}.pdf`, bytes: pdfGerencial({
-    dataHora, mes: mesTxt, semana: semTxt, vendas: total(gm, 'valorVendido', 'Vendas', '', gerMes), aValidarCentavos: aValidar,
-    visitas: total(gs, 'visitas', 'Visitas', 'visitas', gerSem), orcamentos: total(gs, 'orcamentos', 'Orçamentos', 'orçamentos', gerSem), vendedores, acoes,
+  const vendas = total(gm, 'valorVendido', 'Vendas', '', gerMes), visitas = total(gs, 'visitas', 'Visitas', 'visitas', gerSem), orcamentos = total(gs, 'orcamentos', 'Orçamentos', 'orçamentos', gerSem)
+  saida.push({ tipo: 'gerencial', nome: 'Relatório gerencial', arquivo: `metas-gerencial-${stamp}.pdf`, fala: { vendas, visitas, orcamentos, conversao: conv.percentual, aValidarCentavos: aValidar }, bytes: pdfGerencial({
+    dataHora, mes: mesTxt, semana: semTxt, vendas, aValidarCentavos: aValidar,
+    visitas, orcamentos, vendedores, acoes,
     conversaoMes: conv.percentual, notaMeta: usouSoma ? 'Onde a meta geral não foi cadastrada, usa a soma das metas individuais.' : '' }) })
   for (const m of ativos) {
     const nome = nomes.get(m.vendedorId) || 'Vendedor'
@@ -172,7 +175,7 @@ export async function executarEntregaAutomaticaMetas(instante = new Date()) {
       const pend = await db.from('metas_relatorios_envios').select('chave,usuario_id,tipo,modo').eq('empresa_id', empresaId).eq('data', data).eq('teste', false).eq('estado', 'pendente_canal')
       if (pend.error) throw Error()
       const pdfsPor: Record<string, PdfMetas[]> = {}
-      let enviados = 0, falhas = 0
+      let enviados = 0, falhas = 0, gerencialSaiu = false
       for (const r of pend.data || []) {
         let estado = 'enviado'
         try {
@@ -181,8 +184,11 @@ export async function executarEntregaAutomaticaMetas(instante = new Date()) {
           const pdf = r.tipo === 'gerencial' ? pdfsPor[modo].find(x => x.tipo === 'gerencial') : pdfsPor[modo].find(x => x.tipo === 'individual' && x.usuarioId === r.usuario_id)
           if (!pdf) throw Error('PDF indisponível'); await enviarPdfParaUsuario(ator, canal, r.usuario_id as string, pdf) } catch { estado = 'falha' }
         await db.from('metas_relatorios_envios').update({ estado }).eq('chave', r.chave)
-        if (estado === 'enviado') enviados++; else falhas++
+        if (estado === 'enviado') { enviados++; if (r.tipo === 'gerencial') gerencialSaiu = true } else falhas++
       }
+      // O áudio é um complemento: só depois de o PDF sair, e nenhuma falha dele mexe na entrega.
+      const fala = gerencialSaiu ? pdfsPor.semanal?.find(x => x.tipo === 'gerencial')?.fala : undefined
+      if (fala) try { const d = await destinoVoz(empresaId, 'metas'); if (d) await pedirAudio(empresaId, d, roteiroMetas(d.nome, fala)) } catch (e) { console.error('metas: áudio não pedido', e) }
       resumo[empresaId] = { enviados, falhas }
     } catch { resumo[empresaId] = 'falha' }
   }

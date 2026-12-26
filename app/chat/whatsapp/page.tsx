@@ -5,12 +5,25 @@ import { ArrowLeft } from 'lucide-react'
 import { tokenAtual } from '@/lib/auth'
 
 type Canal = { id: string; usuario_id: string; nome: string; dono: string; meu: boolean; numero_conectado: string | null; gateway_status: string; conexao_pausada: boolean; qr: string | null }
-type Dados = { master: boolean; chatAtivo: boolean; plantao: boolean; numeroEmpresa: string | null; empresaConectada: boolean; eu: { telefone: string | null; receber_chat: boolean; esperar_abertura: boolean; receber_plantao: boolean }; pessoas: { id: string; nome: string; apelido: string | null; recebe: boolean }[]; canais: Canal[]; usuarios?: { id: string; nome: string }[]; metasCanal?: string | null; tributarioCanal?: string | null }
+type Voz = { metas: boolean; leis: boolean; outro: string | null; limite: number; gasto: number }
+type Dados = { master: boolean; chatAtivo: boolean; plantao: boolean; numeroEmpresa: string | null; empresaConectada: boolean; eu: { telefone: string | null; receber_chat: boolean; esperar_abertura: boolean; receber_plantao: boolean }; pessoas: { id: string; nome: string; apelido: string | null; recebe: boolean }[]; canais: Canal[]; usuarios?: { id: string; nome: string }[]; metasCanal?: string | null; tributarioCanal?: string | null; voz?: Voz | null }
 const botao = 'inline-flex min-h-11 items-center justify-center rounded-xl border bg-white px-4 text-sm font-semibold text-slate-800 disabled:opacity-50', forte = 'inline-flex min-h-11 items-center justify-center rounded-xl bg-blue-700 px-4 text-sm font-semibold text-white disabled:opacity-50', campo = 'mt-1 min-h-11 w-full min-w-0 rounded-xl border bg-white px-3 font-normal'
 const fone = (n: string | null) => { const m = /^55(\d\d)(\d{4,5})(\d{4})$/.exec(n || ''); return m ? `(${m[1]}) ${m[2]}-${m[3]}` : n || '' }
 const estado = (c: Canal) => c.conexao_pausada ? 'Desconectado por você' : ({ connected: 'Conectado', qr: 'Esperando a leitura do QR', connecting: 'Conectando', disconnected: 'Conectando', mismatch: 'Número diferente do esperado' } as Record<string, string>)[c.gateway_status] || 'Desconectado'
 function Chave({ t, d, v, muda, off }: { t: string; d?: string; v: boolean; muda: (v: boolean) => void; off?: boolean }) {
   return <label className="flex min-h-11 cursor-pointer items-start gap-3 py-2"><input type="checkbox" className="mt-0.5 h-5 w-5 shrink-0 accent-blue-700" checked={v} disabled={off} onChange={e => muda(e.target.checked)} /><span className="min-w-0 text-sm"><span className="font-semibold text-slate-900">{t}</span>{d && <span className="block text-slate-600">{d}</span>}</span></label>
+}
+
+const dolar = (n: number) => n.toLocaleString('pt-BR', { style: 'currency', currency: 'USD' })
+function RelatoriosEmAudio({ v, ocupado, mandar }: { v: Voz; ocupado: boolean; mandar: (c: any, ok?: string) => Promise<any> }) {
+  const [limite, setLimite] = useState(String(v.limite || 1)), n = Number(limite.replace(',', '.')), valido = Number.isFinite(n) && n >= 1 && n <= 50
+  const salvar = (m: Partial<Voz>) => void mandar({ acao: 'voz', metas: v.metas, leis: v.leis, limite: valido ? n : v.limite || 1, ...m })
+  return <div className="mt-5"><h3 className="text-sm font-bold">Relatórios em áudio</h3><p className="mt-1 text-sm text-slate-600">Além do PDF, um áudio com voz natural chega no seu particular. É pago, com crédito da Vercel. O texto falado passa pelo serviço de voz.</p>
+    {v.outro && <p className="mt-2 rounded-xl bg-amber-50 p-3 text-sm text-amber-900">Hoje quem recebe é {v.outro}. Se você ligar, passa a ser você.</p>}
+    <Chave t="Metas e vendas" d="Junto do relatório semanal da empresa." v={v.metas} muda={x => salvar({ metas: x })} off={ocupado} />
+    <Chave t="Mudanças de lei" d="Junto dos avisos de Jurídico e Fiscal." v={v.leis} muda={x => salvar({ leis: x })} off={ocupado} />
+    <div className="flex flex-wrap items-end gap-2"><label className="min-w-[12rem] flex-1 text-sm font-semibold">Limite por mês, em dólar<input className={campo} inputMode="decimal" value={limite} aria-invalid={!valido} onChange={e => setLimite(e.target.value)} /></label><button type="button" className={botao} disabled={ocupado || !valido || n === v.limite} onClick={() => salvar({ limite: n })}>Salvar limite</button></div>
+    <p className="mt-2 text-sm text-slate-600">{valido ? `Usado neste mês: ${dolar(v.gasto)}. Ao chegar no limite, o áudio para e o PDF continua.` : 'Escolha de 1 a 50.'}</p></div>
 }
 
 export default function WhatsAppParticular() {
@@ -56,6 +69,7 @@ export default function WhatsAppParticular() {
         <h3 className="mt-5 text-sm font-bold">Por qual número saem os relatórios</h3>
         {([['metasCanal', 'Metas e vendas'], ['tributarioCanal', 'Resumo tributário']] as const).map(([k, t]) => <label key={k} className="mt-2 block text-sm font-semibold">{t}<select className={campo} value={d[k] || ''} disabled={ocupado} onChange={e => void mandar({ acao: 'empresa', [k]: e.target.value || null })}><option value="">Número da empresa</option>{d.canais.map(c => <option key={c.id} value={c.id}>Particular de {c.dono}</option>)}</select></label>)}
         <p className="mt-2 text-sm text-slate-600">Pelo número da empresa, quem abrir aquele celular vê o relatório. Escolhido um particular desconectado, o relatório não sai.</p>
+        {d.voz && <RelatoriosEmAudio key={d.voz.limite} v={d.voz} ocupado={ocupado} mandar={mandar} />}
       </section>}
     </div>}
   </main>

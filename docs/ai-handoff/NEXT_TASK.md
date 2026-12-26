@@ -5,10 +5,10 @@
 3. Agentes de tributário e RH em cima do Vigia de leis.
 4. Venda lançada com atraso num mês já registrado não entra sozinha: aparece como complemento em Comissões, Apuração.
 
-## 2026-12-26 — Voz natural: depois do teste do Francis
+## 2026-12-26 — Relatórios em áudio
 
-1. Escolher a voz (Google ou ElevenLabs) e criar a configuração na tela do Master: ligar, voz e limite do mês.
-2. Gerar o roteiro falado do resumo de leis e dos relatórios de metas e enviar junto do PDF. No começo, só para o Francis.
+1. Conferir o primeiro envio automático de metas (segunda, 28/12, 8h) e o custo registrado em `audios_voz`.
+2. Se pedirem: áudio no quinzenal e no fechamento, e escolha de voz na tela.
 
 ## 2026-12-25 — Testador do fluxo completo: publicar e fechar as quebras
 
