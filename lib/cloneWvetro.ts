@@ -27,7 +27,9 @@ export type RegraQuantidade = { porModulo?: Base } & (
   | { tipo: 'linear'; base: 'L' | 'H' | 'P' | 'S'; a: number; b: number; arredondar?: 'cima' | 'proximo' }
   | { tipo: 'linear2'; a: number; b: number; c: number; arredondar?: 'cima' | 'proximo' }
   // Pontos de fixação: pecas × nº de passos (arredondado para cima, descontada a folga da ponta) + fixo.
-  | { tipo: 'degraus'; base: 'L' | 'H' | 'S'; pecas: number; passo: number; folga: number; fixo: number }
+  // pecasH (só base S): peças por passo da altura, quando difere da largura (ex.: 1 na travessa de cima e 2 nas
+  // laterais = passos da largura + 2 × passos da altura).
+  | { tipo: 'degraus'; base: 'L' | 'H' | 'S'; pecas: number; pecasH?: number; passo: number; folga: number; fixo: number }
   // Fileiras × pontos por fileira (ex.: ripado): pecas × (passos da largura + fixoL) × (passos da altura + fixoH).
   | { tipo: 'grade'; pecas: number; passoL: number; fixoL: number; passoH: number; fixoH: number }
   // Consumo pelos metros de outras peças do próprio item (ex.: silicone = metros de cantoneira ÷ 12).
@@ -304,7 +306,7 @@ export function calcularQuantidade(r: RegraQuantidade, L: number, H: number, mod
   }
   if (r.tipo === 'fixo' || r.tipo === 'media') return r.valor
   if (r.tipo === 'linear') return aplicarArredondamento(r.a * valorBase(r.base, L, H) + r.b, r.arredondar)
-  if (r.tipo === 'degraus') return r.pecas * ((r.base !== 'H' ? passos(L, r.passo, r.folga) : 0) + (r.base !== 'L' ? passos(H, r.passo, r.folga) : 0)) + r.fixo
+  if (r.tipo === 'degraus') return r.pecas * (r.base !== 'H' ? passos(L, r.passo, r.folga) : 0) + (r.pecasH ?? r.pecas) * (r.base !== 'L' ? passos(H, r.passo, r.folga) : 0) + r.fixo
   if (r.tipo === 'grade') return r.pecas * (passos(L, r.passoL, 0) + r.fixoL) * (passos(H, r.passoH, 0) + r.fixoH)
   return aplicarArredondamento(r.a * (L / 1000) + r.b * (H / 1000) + r.c, r.arredondar)
 }
@@ -355,13 +357,17 @@ function candidatosDegraus(v: { L: number; H: number; q: number }[]): RegraQuant
   const out: { r: RegraQuantidade; ok: number }[] = []
   for (const base of ['S', 'L', 'H'] as const) for (const passo of PASSOS_MM) for (const folga of FOLGAS_MM) {
     if (folga >= passo) continue
-    const degraus = v.map(p => (base !== 'H' ? passos(p.L, passo, folga) : 0) + (base !== 'L' ? passos(p.H, passo, folga) : 0))
-    if (degraus.every(d => d === degraus[0])) continue
-    for (const pecas of [1, 2, 3, 4]) {
-      const fixo = moda(degraus.map((d, i) => inteiros[i] - pecas * d), 1)
-      if (fixo < 0 && pecas + fixo < 0 && menor > 0) continue
-      const ok = degraus.filter((d, i) => pecas * d + fixo === inteiros[i]).length
-      out.push({ r: { tipo: 'degraus', base, pecas, passo, folga, fixo }, ok })
+    const dl = v.map(p => (base !== 'H' ? passos(p.L, passo, folga) : 0)), dh = v.map(p => (base !== 'L' ? passos(p.H, passo, folga) : 0))
+    if (dl.every((d, i) => d + dh[i] === dl[0] + dh[0])) continue
+    // Na base S, a altura pode ter outro nº de peças por passo (laterais com 2 pontos e travessa com 1).
+    for (const pecas of [1, 2, 3, 4]) for (const pecasH of base === 'S' ? [1, 2, 3, 4] : [pecas]) {
+      const degraus = dl.map((d, i) => pecas * d + pecasH * dh[i])
+      const fixo = moda(degraus.map((d, i) => inteiros[i] - d), 1)
+      if (fixo < 0 && Math.min(pecas, pecasH) + fixo < 0 && menor > 0) continue
+      const ok = degraus.filter((d, i) => d + fixo === inteiros[i]).length
+      const r: RegraQuantidade = pecasH === pecas ? { tipo: 'degraus', base, pecas, passo, folga, fixo } : { tipo: 'degraus', base, pecas, pecasH, passo, folga, fixo }
+      // Peso diferente na altura só vale quando acerta mais que o peso igual (ganho exigido na escolha final).
+      out.push({ r, ok: pecasH === pecas ? ok : ok - 0.5 })
     }
   }
   out.sort((a, b) => b.ok - a.ok)
@@ -1029,6 +1035,7 @@ export function descreverQuantidade(r: RegraQuantidade): string {
   if (r.porModulo) return `por módulo: ${descreverQuantidade({ ...r, porModulo: undefined })}`
   if (r.tipo === 'degraus') {
     const eixo = { L: 'da largura', H: 'da altura', S: 'da largura e da altura' }[r.base]
+    if (r.base === 'S' && r.pecasH !== undefined && r.pecasH !== r.pecas) return `${r.pecas} un a cada ${r.passo} mm da largura + ${r.pecasH} un a cada ${r.passo} mm da altura${r.folga ? ` (folga ${r.folga} mm)` : ''}${r.fixo ? ` ${r.fixo > 0 ? '+' : '−'} ${Math.abs(r.fixo)}` : ''}`
     return `${r.pecas} un a cada ${r.passo} mm ${eixo}${r.folga ? ` (folga ${r.folga} mm)` : ''}${r.fixo ? ` ${r.fixo > 0 ? '+' : '−'} ${Math.abs(r.fixo)}` : ''}`
   }
   if (r.tipo === 'grade') {

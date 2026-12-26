@@ -384,6 +384,23 @@ assert.equal(vidrosIguais.length, 6)
 assert.equal(descreverMedida(r.componentes.find(c => c.codigo === 'VIDRO')!.regra.largura), 'L/2 − 76')
 console.log('OK clone W.Vetro: desvio denso com arredondamento do W.Vetro')
 
+// Bucha fictícia: 1 a cada 500 mm na travessa de cima e 2 a cada 500 mm da altura (as duas laterais).
+// Com o mesmo peso nos dois eixos não fecha; com peso 2 na altura acerta todos.
+const buchaMedidas: [number, number][] = [[1200, 2100], [1500, 2100], [1510, 2100], [2000, 2200], [2050, 2200], [2600, 2200], [1300, 900], [2600, 950], [1600, 2700], [3000, 2200]]
+const buchaAm: Amostra[] = buchaMedidas.map(([L, H], i) => ({
+  itemId: 'bu-' + i, orcamentoId: 'o-bu-' + i, largura: L, altura: H, quantidade: 1,
+  composicao: {
+    perfis: [{ Codigo: 'TRX', Nome: 'TRILHO', Posicao: 'L', Corte: '90/90', Medida: String((L - 28) / 1000), Qtde: '1', CustoVlr: '10' }],
+    acessorios: [{ Codigo: 'XBUC', Nome: 'BUCHA', Qtde: String(Math.ceil(L / 500) + 2 * Math.ceil(H / 500)), CustoVlr: '1' }],
+  },
+}))
+const bu = aprender(buchaAm).componentes.find(c => c.codigo === 'XBUC')!
+assert.equal(descreverQuantidade(bu.regra.quantidade), '1 un a cada 500 mm da largura + 2 un a cada 500 mm da altura')
+assert.equal(calcularItem([bu], 1800, 2400, new Set())[0].quantidade, 4 + 2 * 5)
+// Peso igual nos dois eixos continua como antes.
+assert.equal(descreverQuantidade({ tipo: 'degraus', base: 'S', pecas: 2, passo: 500, folga: 0, fixo: 1 }), '2 un a cada 500 mm da largura e da altura + 1')
+console.log('OK clone W.Vetro: fixação com peso diferente na altura (laterais) e na largura')
+
 // Plano de corte: 2 janelas, marco 1370 mm (2 por janela), barra de 6000 mm → cabem 4 em 1 barra.
 import { planoDeCorte } from '../lib/cloneWvetroPlano'
 const planoT = planoDeCorte([{ categoria: 'perfil', codigo: 'SU001', nome: 'MARCO', quantidade: 2, medida: 1370, chave: 'k' }], { SU001: { id: 'p1', tamanho_barra_mm: 6000 } }, 2, 0, 0)

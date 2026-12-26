@@ -82,6 +82,15 @@ Pendente:
 4. Conferir a decisão do Plenário do STF sobre o início da CBS em 01/03/2027 e a orientação para o Simples; atualizar lib/vigia/base.ts.
 5. Próximo: fontes do DOU e da SEFAZ-SP; revisão de NCM (466 inválidos).
 
+## 2026-12-26 — Clone W.Vetro: fixação com peso diferente na altura
+
+1. Publicar na ordem #1269, #1279, #1282, #1289, #1292, #1298, #1307 e o PR desta data; depois rodar "Revisar agora" em Engenharia › Clone W.Vetro. A revisão diária de produção continua em 94,70% porque nenhum desses PRs foi publicado.
+2. Francis conferir: *SUCB-PC3-04-EF, orçamento 186, item 1502 × 2200: o W.Vetro calculou as peças como se a largura fosse cerca de 1920 mm (marco 1891, travessas 890). A medida do item está certa?
+3. 30-PG1-03, orçamento 300, item 1050 × 2560: as peças de altura saíram com cerca de 250 mm (marco 252). A altura foi digitada como 256 no W.Vetro?
+4. *SUCB-PC4-02-EF, orçamento 457 (2700 × 2300 e 3600 × 2300): vidro dividido na altura (2 vidros de 1134) e reforço SU280, sem roldana RPCS100. É uma opção (folha com travessa) que só aparece nesse orçamento?
+5. RIP-REVP-01, orçamento 360: buchas 60, 88 e 205 em vez de 12 a 24 (parece fixação de ripado por m²). Qual a regra?
+6. Continuam abertas as perguntas de 25/12 abaixo.
+
 ## 2026-12-25 — Clone W.Vetro: desvio denso
 
 1. Publicar na ordem #1269, #1279, #1282, #1289, #1292, #1298 e o PR desta data; depois rodar "Revisar agora" em Engenharia › Clone W.Vetro. A revisão diária de produção está parada em 94,70% desde 19/12 porque nenhum desses PRs foi publicado.
