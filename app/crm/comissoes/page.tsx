@@ -4,6 +4,8 @@ import CampoMoeda from '@/components/CampoMoeda'
 import { useCallback, useEffect, useState } from 'react'
 import Link from 'next/link'
 import { supabase } from '@/lib/supabase'
+import { vencimentoSugerido } from '@/lib/comissaoPagamento'
+import { hojeBrasil } from '@/lib/rhJornada'
 
 // Comissões de vendedores. Tudo desativado até um Master (ou quem ele autorizar) aprovar uma política.
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -36,6 +38,7 @@ export default function ComissoesPage() {
     try { setPainel(await chamar('/api/comercial/comissoes?modo=painel')) } catch (e) { setPainel(null); setErro(e instanceof Error ? e.message : 'Falha ao carregar') }
   }, [chamar])
   useEffect(() => { carregar() }, [carregar])
+  useEffect(() => { if (new URLSearchParams(window.location.search).get('aba') === 'historico') setAba('historico') }, [])
 
   const ac = painel?.acesso
   const abas: [Aba, string, boolean][] = [['apuracao', 'Apuração', true], ['politicas', 'Políticas', true], ['historico', 'Demonstrativo', true], ['obras', 'Vendedor por obra', !!ac?.configurar], ['acessos', 'Acessos', !!ac?.master]]
@@ -46,7 +49,7 @@ export default function ComissoesPage() {
       <Link href="/crm/comercial" className="text-xs text-teal-300">← Central Comercial</Link>
       <h1 className="mt-1 text-2xl font-bold">Comissões dos vendedores</h1>
       <p className="mt-1 text-sm text-slate-300">Nada é calculado sem política aprovada. Pagamento só é gerado após aprovação da apuração.</p>
-      <p className="mt-1 text-xs text-slate-400">Vendedores são cadastrados em <Link className="underline" href="/crm/comercial/vendedores-parceiros">Vendedores e parceiros</Link>.</p>
+      <p className="mt-1 text-xs text-slate-400">A comissão de cada vendedor é definida no cadastro dele, em <Link className="underline" href="/rh/pessoas">RH</Link>. Quando o mês fecha, ela aparece aqui em Demonstrativo para aprovar.</p>
     </header>
     {erro && <p role="alert" className="mb-3 rounded bg-red-50 p-3 text-red-700">{erro}</p>}
     {msg && <p className="mb-3 rounded bg-emerald-50 p-3 text-emerald-800">{msg}</p>}
@@ -55,7 +58,7 @@ export default function ComissoesPage() {
       <nav className="mb-4 flex gap-2 overflow-x-auto pb-1">{abas.filter(a => a[2]).map(([id, nome]) => <button key={id} onClick={() => { setAba(id); setErro(''); setMsg('') }} className={'min-h-11 shrink-0 rounded-lg px-4 py-2 text-sm font-semibold ' + (aba === id ? 'bg-teal-700 text-white' : 'bg-white shadow-sm')}>{nome}</button>)}</nav>
       {aba === 'apuracao' && <Apuracao chamar={chamar} acao={acao} ac={ac} />}
       {aba === 'politicas' && <Politicas painel={painel} acao={async (c: any, o: string) => { const ok = await acao(c, o); if (ok) carregar(); return ok }} nomeVend={nomeVend} />}
-      {aba === 'historico' && <Historico chamar={chamar} acao={acao} ac={ac} nomeVend={nomeVend} />}
+      {aba === 'historico' && <Historico chamar={chamar} acao={acao} ac={ac} nomeVend={nomeVend} dia={painel.diaPagamento} />}
       {aba === 'obras' && <Obras chamar={chamar} acao={acao} vendedores={painel.vendedores.filter((v: any) => v.ativo && v.usuario_id)} />}
       {aba === 'acessos' && <Acessos painel={painel} acao={async (c: any, o: string) => { const ok = await acao(c, o); if (ok) carregar(); return ok }} />}
     </>}
@@ -122,14 +125,15 @@ function Politicas({ painel, acao, nomeVend }: any) {
   </section>
 }
 
-function Historico({ chamar, acao, ac, nomeVend }: any) {
-  const [h, setH] = useState<any[] | null>(null)
+function Historico({ chamar, acao, ac, nomeVend, dia }: any) {
+  const [h, setH] = useState<any[] | null>(null); const [datas, setDatas] = useState<Record<string, string>>({})
+  const data = (x: any) => datas[x.id] ?? vencimentoSugerido(x.competencia, dia, hojeBrasil())
   const carregar = useCallback(async () => { try { setH((await chamar('/api/comercial/comissoes?modo=historico')).historico) } catch { setH([]) } }, [chamar])
   useEffect(() => { carregar() }, [carregar])
   const rot: Record<string, string> = { calculada: 'Aguardando aprovação', aprovada: 'Aprovada (conta a pagar)', paga: 'Paga', cancelada: 'Cancelada' }
   async function aprovar(x: any) {
-    let venc = ''
-    if (Number(x.valor_centavos) > 0) { venc = prompt('Vencimento do pagamento (AAAA-MM-DD):') || ''; if (!venc) return }
+    const venc = Number(x.valor_centavos) > 0 ? data(x) : ''
+    if (!confirm(venc ? `Aprovar ${brl(Number(x.valor_centavos))} para ${nomeVend(x.beneficiario_id)}, com pagamento em ${venc.split('-').reverse().join('/')}?` : 'Aprovar este estorno?')) return
     if (await acao({ acao: 'aprovar_apuracao', id: x.id, confirmo: true, vencimento: venc || undefined }, 'Apuração aprovada' + (venc ? ' e conta a pagar gerada.' : '.'))) carregar()
   }
   return <section className="grid gap-3">
@@ -139,7 +143,7 @@ function Historico({ chamar, acao, ac, nomeVend }: any) {
     {h?.map(x => <article key={x.id} className="rounded-xl bg-white p-3 shadow-sm">
       <p className="font-semibold">{nomeVend(x.beneficiario_id)} · {x.competencia} · {x.tipo}{x.seq > 1 ? ' #' + x.seq : ''}</p>
       <p className="text-sm">Base {brl(Number(x.base_total_centavos))} · Valor <b>{brl(Number(x.valor_centavos))}</b> · {rot[x.estado] || x.estado}</p>
-      {ac.aprovar && x.estado === 'calculada' && <div className="mt-2 flex gap-2 print:hidden"><button className="min-h-11 rounded-lg bg-slate-900 px-4 text-sm font-semibold text-white" onClick={() => aprovar(x)}>Aprovar</button>
+      {ac.aprovar && x.estado === 'calculada' && <div className="mt-2 flex flex-wrap items-end gap-2 print:hidden">{Number(x.valor_centavos) > 0 && <label className="grid gap-1 text-xs">Pagar em<input type="date" className="min-h-11 rounded border bg-white p-2 text-sm" value={data(x)} onChange={e => setDatas({ ...datas, [x.id]: e.target.value })} /></label>}<button disabled={Number(x.valor_centavos) > 0 && !data(x)} className="min-h-11 rounded-lg bg-slate-900 px-4 text-sm font-semibold text-white disabled:opacity-50" onClick={() => aprovar(x)}>Aprovar</button>
         <button className="min-h-11 rounded-lg border px-4 text-sm" onClick={async () => { const m = prompt('Motivo do cancelamento:'); if (m && await acao({ acao: 'cancelar_apuracao', id: x.id, motivo: m }, 'Cancelada.')) carregar() }}>Cancelar</button></div>}
     </article>)}
   </section>

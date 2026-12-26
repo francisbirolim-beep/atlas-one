@@ -1,10 +1,9 @@
 ## 2026-12-26 — Comissões: próximos passos combinados com o Francis
 
-1. Vendedor cadastrado pelo RH: marcar "vendedor" no funcionário e definir ali a comissão dele (hoje 0,5% da venda, faixas por vendedor).
-2. Comissão aparece sozinha ao fechar o mês; vencimento sugerido no dia 13 do mês seguinte (dia configurável).
-3. Prêmio por linha (ex.: R$ 200 ao vender R$ 50 mil da linha econômica), separado da comissão.
-4. Parceiro (RT): percentual por cadastro, proporcional ao recebido, vencimento na sexta-feira seguinte.
-5. Falta o Francis responder: faixa vale para o total ou só para o que passa; e o percentual entre R$ 150 mil e R$ 200 mil.
+1. Publicar o PR da comissão no RH junto com o próximo pacote (o Francis pediu para publicar tudo de uma vez).
+2. Prêmio por linha (ex.: R$ 200 ao vender R$ 50 mil da linha econômica), separado da comissão.
+3. Parceiro (RT): percentual por cadastro, proporcional ao recebido, vencimento na sexta-feira seguinte.
+4. Venda lançada com atraso num mês já registrado não entra sozinha: aparece como complemento em Comissões, Apuração.
 
 ## 2026-12-25 — Testador do fluxo completo: publicar e fechar as quebras
 

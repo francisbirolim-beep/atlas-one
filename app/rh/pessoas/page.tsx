@@ -12,6 +12,7 @@ import { atualOuProximo, textoPeriodo, TIPOS_AFASTAMENTO, type Afastamento } fro
 import Desligamento from '@/components/rh/Desligamento'
 import LoginsSemRH, { type LoginSemRH } from '@/components/rh/LoginsSemRH'
 import CamposEndereco from '@/components/rh/CamposEndereco'
+import ComissaoVendedor from '@/components/rh/ComissaoVendedor'
 import AlertaHorarios from '@/components/rh/AlertaHorarios'
 import AvisoPendencias from '@/components/rh/AvisoPendencias'
 import PainelColaborador from '@/components/rh/PainelColaborador'
@@ -124,6 +125,7 @@ export default function PessoasRH(){
    <label className="text-xs font-semibold sm:col-span-2">Observações<textarea rows={3} value={form.observacoes} onChange={e=>mudar('observacoes',e.target.value)} className={campo}/></label>
    <label className="flex items-center gap-2 text-sm sm:col-span-2"><input type="checkbox" checked={form.ativo} onChange={e=>mudar('ativo',e.target.checked)}/>Cadastro ativo</label>
    {editando&&<div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 p-3 sm:col-span-2"><p className="text-sm">Contrato, RG, CPF, comprovantes e outros arquivos</p><button type="button" onClick={()=>{const p=pessoas.find(x=>x.id===editando);if(p)abrirPainel(p)}} className="rounded-lg border px-4 py-2 text-sm font-bold">Enviar documentos</button></div>}
+   {editando&&form.ativo&&form.tipo==='funcionario'&&<div className="sm:col-span-2"><ComissaoVendedor key={editando} pessoaId={editando}/></div>}
    {editando&&form.ativo&&<div className="sm:col-span-2"><Desligamento pessoa={{id:editando,nome:form.nome}} aoSalvar={async t=>{setAberto(false);setAviso(t);await carregar();await carregarHorarios()}}/></div>}
    <div className="sm:col-span-2 flex justify-end gap-2"><button type="button" onClick={()=>setAberto(false)} className="rounded-lg border px-4 py-2 text-sm">Cancelar</button><button disabled={salvando} className="rounded-lg bg-blue-900 px-5 py-2 text-sm font-bold text-white">{salvando?'Salvando...':'Salvar cadastro'}</button></div>
   </form></section></div>}

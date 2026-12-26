@@ -110,12 +110,13 @@ async function percorrer(banco: Awaited<ReturnType<typeof criarBancoPostgres>>, 
   if (deVenda) { const vaz = await ler('setor_kanban_itens', { coluna_id: colOutra }), exec = await ler('workflow_execucoes', { automacao_id: autoOutra }); passo('Outra empresa do Atlas não recebe esta venda', 'Conferência automática: uma segunda empresa com a mesma automação ligada.', 'nada na outra empresa', semOutra ? 'a segunda empresa nem consegue ter a própria automação: o banco aceita uma só para o sistema inteiro' : vaz.length + exec.length ? `a automação da outra empresa também rodou (${vaz.length} cartão, ${exec.length} execução)` : 'nada na outra empresa', !semOutra && !vaz.length && !exec.length) }
 
   etapa = 'Comissão'
-  const pol = await chamar('comercial/comissoes', 'POST', { acao: 'proposta', beneficiarioId: benef.id, inicio: mes + '-01', fim: null, base: 'valor_venda', gatilho: 'venda', modo: 'faixa_total', faixas: [{ deCentavos: 0, ateCentavos: null, bps: Math.round(pct * 100) }] })
-  const ap = pol.ok ? await chamar('comercial/comissoes', 'POST', { acao: 'aprovar_politica', id: pol.j.id, confirmo: true }) : pol
-  passo('Regra de comissão do vendedor', `CRM › Comissões: ${pct}% sobre a venda, e aprovar a regra.`, 'regra aprovada', ap.ok ? `${pct}% aprovado` : ap.j.error, ap.ok)
+  await adm.from('rh_pessoas').update({ usuario_id: vend.id }).eq('id', rh.id)
+  const ap = await chamar('rh/comissao', 'POST', { rh_pessoa_id: rh.id, mes, modo: 'faixa_total', faixas: [{ deCentavos: 0, ateCentavos: null, bps: Math.round(pct * 100) }], diaPagamento: 10 })
+  passo('Regra de comissão do vendedor', `RH › Cadastro › Comissão de vendedor: ${pct}% sobre a venda.`, 'regra valendo', ap.ok ? `${pct}% valendo desde ${mes.split('-').reverse().join('/')}` : ap.j.error, ap.ok)
   const certa = Math.round(valor * pct) / 100
+  await atlas('lib/comissaoFechamento.ts').fecharComissoesDoMes(E, mes)
   const autom = await ler('comercial_apuracoes_comissao', { beneficiario_id: benef.id })
-  passo('Comissão aparece sozinha para aprovar', 'CRM › Comissões, logo depois da venda.', `${R(certa)} esperando aprovação`, autom.length ? `${R(autom[0].valor_centavos / 100)} (${autom[0].estado})` : 'não aparece sozinha: alguém precisa abrir o mês e registrar a apuração', autom.length === 1)
+  passo('Comissão aparece sozinha para aprovar', 'CRM › Comissões › Demonstrativo, quando o mês fecha (rotina de toda manhã).', `${R(certa)} esperando aprovação`, autom.length ? `${R(autom[0].valor_centavos / 100)} (${autom[0].estado})` : 'não aparece sozinha: alguém precisa abrir o mês e registrar a apuração', autom.length === 1)
   if (!autom.length) { const r = await chamar('comercial/comissoes', 'POST', { acao: 'registrar_apuracao', beneficiarioId: benef.id, competencia: mes }); passo('Registrar a comissão do mês', 'CRM › Comissões › Apuração: registrar.', 'apuração registrada', r.ok ? 'registrada' : r.j.error, r.ok, true) }
   const apu = (await ler('comercial_apuracoes_comissao', { beneficiario_id: benef.id }))[0]
   passo('Valor da comissão', `Conferir ${pct}% de ${R(valor)}.`, R(certa), apu ? R(apu.valor_centavos / 100) : 'sem apuração', !!apu && apu.valor_centavos === Math.round(certa * 100))
