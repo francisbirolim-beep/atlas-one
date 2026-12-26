@@ -14,10 +14,10 @@ assert.deepEqual(r(regra,pessoa),{beneficiario_id:id(1),inicio:'2027-01-01',perc
 for(const x of [{bps:10001},{bps:0.5},{inicio:'2026-12-31'},{inicio:'2027-02-30'},{diaReferencia:29},{metaCentavos:0},{premioCentavos:-1},{gatilho:'outro'}])assert.throws(()=>r({...regra,...x},pessoa))
 const p={...regra,bps:500,diaReferencia:null,metaCentavos:null,premioCentavos:null}
 assert.equal(r(p,{tipo:'parceiro',categoria:'representante'}).estado,'rascunho')
-assert.throws(()=>r(p,{tipo:'parceiro',categoria:'arquiteto'}),/Arquiteto/)
+assert.equal(r(p,{tipo:'parceiro',categoria:'arquiteto'}).percentual_bps,p.bps)
 assert.equal(r({...p,bps:0},{tipo:'parceiro',categoria:'arquiteto'}).percentual_bps,0)
 assert.throws(()=>r(regra,{tipo:'parceiro',categoria:'representante'}))
-console.log('PASS: vínculo explícito RH/usuário, parceiro, vigência, percentual, dia 13, meta 50 mil, prêmio 200, arquiteto sem comissão, regras somente rascunho.')
+console.log('PASS: vínculo explícito RH/usuário, parceiro, vigência, percentual, dia 13, meta 50 mil, prêmio 200, arquiteto com percentual definido pelo Master, regras somente rascunho.')
 
 const parceiro={tipo:'parceiro',nome:'Parceiro QA',categoria:'representante'}
 assert.equal(v(parceiro).pix_chave,null)

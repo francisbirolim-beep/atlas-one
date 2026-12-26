@@ -7,7 +7,7 @@ export type VendaParceirosQA = { id:string; empresaId:string; dataVenda:string; 
 export type BeneficiarioQA = { id:string; empresaId:string; nome:string; tipo:string; categoria:string; ativo:boolean }
 export type RegraParceiroQA = { id:string; empresaId:string; beneficiarioId:string; inicio:string; percentualBps:number; gatilho:'venda'|'recebimento'; estado:'rascunho'|'aprovada' }
 export type AlocacaoParceiroQA = { id:string; empresaId:string; vendaId:string; recebimentoId:string; valorCentavos:number; tipo:'conta'|'desconto'|'credito'; estado:'confirmado'|'cancelado'|'estornado'|'pendente' }
-export type LinhaParceiroQA = { parceiroId:string; beneficiarioId:string|null; nome:string; estado:'vinculo_pendente'|'beneficiario_invalido'|'sem_comissao_arquiteto'|'regra_pendente'|'regra_rascunho'|'regra_conflitante'|'simulada'; regraId:string|null; gatilho:'venda'|'recebimento'|null; previstoCentavos:number|null; elegivelSimuladoCentavos:number|null }
+export type LinhaParceiroQA = { parceiroId:string; beneficiarioId:string|null; nome:string; estado:'vinculo_pendente'|'beneficiario_invalido'|'regra_pendente'|'regra_rascunho'|'regra_conflitante'|'simulada'; regraId:string|null; gatilho:'venda'|'recebimento'|null; previstoCentavos:number|null; elegivelSimuladoCentavos:number|null }
 const dinheiro=(n:number)=>Number.isSafeInteger(n)&&n>=0
 const dataValida=(s:string)=>/^\d{4}-\d{2}-\d{2}$/.test(s)&&Number.isFinite(Date.parse(s))&&new Date(s).toISOString().slice(0,10)===s
 const normalizar=(s:string)=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().replace(/\s+/g,' ').toLowerCase()
@@ -29,15 +29,12 @@ export function preverComissoesParceirosQA(venda:VendaParceirosQA,beneficiarios:
  const linhas:LinhaParceiroQA[]=consolidarParceiros(venda.parceiros).map(p=>{
   const linha:LinhaParceiroQA={parceiroId:p.id,beneficiarioId:p.beneficiarioId||null,nome:p.nome,estado:'vinculo_pendente',regraId:null,gatilho:null,previstoCentavos:null,elegivelSimuladoCentavos:null}
   // Não confiar em atividade livre para autorizar pagamentos. Cadastro e regra
-  // devem pertencer à empresa; arquiteto jamais recebe comissão por indicação.
-  const atividade=normalizar(p.atividade)
-  if(['arquiteto','arquiteta','arquitetura'].includes(atividade))return {...linha,estado:'sem_comissao_arquiteto'}
+  // devem pertencer à empresa.
   if(!p.beneficiarioId)return linha
   const candidatos=beneficiarios.filter(b=>b.id===p.beneficiarioId&&b.empresaId===venda.empresaId)
   if(candidatos.length!==1)return {...linha,estado:'beneficiario_invalido'}
   const b=candidatos[0]
   if(!b.ativo||b.tipo!=='parceiro'||normalizar(b.nome)!==normalizar(p.nome))return {...linha,estado:'beneficiario_invalido'}
-  if(normalizar(b.categoria)==='arquiteto')return {...linha,estado:'sem_comissao_arquiteto'}
   const candidatas=regras.filter(r=>r.empresaId===venda.empresaId&&r.beneficiarioId===b.id&&dataValida(r.inicio)&&r.inicio>='2027-01-01'&&r.inicio<=venda.dataVenda)
   const validas=candidatas.filter(r=>r.estado==='aprovada')
   if(!validas.length)return {...linha,estado:candidatas.some(r=>r.estado==='rascunho')?'regra_rascunho':'regra_pendente'}

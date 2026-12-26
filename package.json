@@ -14,7 +14,13 @@
     "test:rh-afastamentos": "node scripts/test-rh-afastamentos.cjs",
     "test:rh-lembretes": "node scripts/test-rh-lembretes.cjs",
     "test:rh-pendencias": "node scripts/test-rh-pendencias.cjs",
+    "test:comissao-rh": "node scripts/test-comissao-rh.cjs",
+    "test:premios-parceiros": "node scripts/test-premios-parceiros.cjs",
+    "test:orcamento-vendedor": "node scripts/test-orcamento-vendedor.cjs",
+    "test:rh-endereco": "node scripts/test-rh-endereco.cjs",
+    "test:telefone": "node scripts/test-telefone-mascara.cjs",
     "test:vigia-leis": "node scripts/test-vigia-leis.cjs",
+    "test:testador-fluxo": "node scripts/testador/rodar.cjs fluxo",
     "test:testador-financeiro": "node scripts/testador/rodar.cjs financeiro",
     "predev": "npm run testador:gerar",
     "predev:lan": "npm run testador:gerar",
@@ -78,6 +84,7 @@
     "test:pc4-suprema": "node scripts/test-pc4-suprema-wvetro.cjs && node scripts/test-pc4-suprema-largo-wvetro.cjs && node scripts/test-pc4-regras-perguntas.cjs"
   },
   "dependencies": {
+    "@electric-sql/pglite": "^0.5.10",
     "@neondatabase/serverless": "^1.0.2",
     "@supabase/supabase-js": "^2.43.0",
     "@whiskeysockets/baileys": "^7.0.0-rc14",

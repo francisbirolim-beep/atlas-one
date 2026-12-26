@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { autenticarTenant } from '@/lib/tenantServer'
 import { supabaseAdmin } from '@/lib/supabaseAdmin'
 import { testarFinanceiroPagar } from '@/lib/testador/financeiroPagar'
+import { testarFluxoCompleto } from '@/lib/testador/fluxoCompleto'
 import { testarOrcamento, type CenarioOrcamento } from '@/lib/testador/orcamento'
 import comum from '@/scripts/fixtures/pc4-suprema-wvetro-20261221.json'
 import largo from '@/scripts/fixtures/pc4-suprema-largo-wvetro-20261221.json'
@@ -78,7 +79,10 @@ export async function GET(req: NextRequest) {
     }
     const formulas = await ler<any[]>(supabaseAdmin.from('engenharia_tipologia_formulas_corte').select('tipologia_id').eq('ativo', true).eq('status', 'validada'))
     const tipologias = formulas.length ? await ler<any[]>(supabaseAdmin.from('tipologias').select('id,label').in('id', formulas.map(f => f.tipologia_id)).order('label')) : []
-    return resposta({ ok: true, tipologias })
+    // Quem pode ser o vendedor do teste: os vendedores cadastrados ou, se não houver, os usuários da empresa.
+    const vendedores = await ler<any[]>(supabaseAdmin.from('comercial_beneficiarios').select('nome').eq('empresa_id', u.empresa_id).eq('tipo', 'vendedor').eq('ativo', true).order('nome'))
+    const pessoas = vendedores.length ? vendedores : await ler<any[]>(supabaseAdmin.from('usuarios').select('nome').eq('empresa_id', u.empresa_id).order('nome'))
+    return resposta({ ok: true, tipologias, vendedores: pessoas.map(p => p.nome), vendedoresCadastrados: vendedores.length > 0 })
   } catch (e) { console.error('testes GET', e); return resposta({ error: 'Não foi possível carregar os testes.' }, 500) }
 }
 
@@ -97,6 +101,17 @@ export async function POST(req: NextRequest) {
   try {
     const b = await req.json().catch(() => ({}))
     if (b?.teste === 'financeiro_pagar') return resposta({ ok: true, tipo: 'passos', titulo: 'Conta a pagar e fluxo de caixa', ...(await testarFinanceiroPagar()) })
+    if (b?.teste === 'fluxo_completo') {
+      const valor = Number(b.valor), comissaoPct = Number(b.comissao), venc = String(b.vencimento || '')
+      if (!Number.isFinite(valor) || valor < 1 || valor > 10_000_000) return resposta({ error: 'Informe o valor da venda.' }, 400)
+      if (!Number.isFinite(comissaoPct) || comissaoPct <= 0 || comissaoPct > 50) return resposta({ error: 'Informe a comissão, até 50%.' }, 400)
+      if (venc && (!/^\d{4}-\d{2}-\d{2}$/.test(venc) || Number.isNaN(Date.parse(venc)))) return resposta({ error: 'Data de pagamento inválida.' }, 400)
+      // Só a configuração (colunas e automações) é lida. Clientes, valores e obras de verdade não entram no teste.
+      const da = (t: string) => ler<any[]>(supabaseAdmin.from(t).select('*').eq('empresa_id', u.empresa_id).order('ordem'))
+      const [workflow_automacoes, setor_kanban_colunas, kanban_colunas, setores, medicao_colunas] = await Promise.all([da('workflow_automacoes'), da('setor_kanban_colunas'), da('kanban_colunas'), ler<any[]>(supabaseAdmin.from('setores').select('*')), ler<any[]>(supabaseAdmin.from('medicao_colunas').select('*').order('ordem'))])
+      const r = await testarFluxoCompleto({ workflow_automacoes, setor_kanban_colunas, kanban_colunas, setores, medicao_colunas }, { vendedor: String(b.vendedor || '').slice(0, 80), valor: Math.round(valor * 100) / 100, comissaoPct, vencimentoComissao: venc || undefined })
+      return resposta({ ok: true, tipo: 'fluxo', titulo: 'Fluxo completo da obra', ...r })
+    }
     if (b?.teste !== 'orcamento') return resposta({ error: 'Teste não encontrado.' }, 400)
     const largura = Number(b.largura), altura = Number(b.altura), margem = Number(b.margem)
     if (!uuid.test(String(b.tipologiaId || ''))) return resposta({ error: 'Escolha a tipologia.' }, 400)
