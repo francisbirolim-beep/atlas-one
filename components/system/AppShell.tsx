@@ -31,7 +31,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
   const ehSetorGenerico = pathname.startsWith('/setor/')
   const ehMedicaoFinal = pathname.startsWith('/producao/medicao-final')
   const ehQuadroMedicaoFinal = pathname === '/producao/medicao-final'
-  const ehWhatsAppAtendimento = pathname === '/whatsapp'
+  const ehWhatsAppAtendimento = pathname === '/whatsapp' || pathname === '/atendimento'
   const medicaoFinalId = medicaoIdDaRota(pathname)
 
   return (
