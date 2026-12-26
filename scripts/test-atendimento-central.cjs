@@ -1,0 +1,47 @@
+// Central de atendimento: filtros, adiar, macros e permissões (banco simulado; nada é enviado).
+const assert = require('node:assert/strict'), fs = require('node:fs'), ts = require('typescript')
+const comp = a => ts.transpileModule(fs.readFileSync(a, 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 } }).outputText
+require.extensions['.ts'] = (m, a) => m._compile(comp(a), a)
+const L = require('../lib/atendimentoCentral.ts'), agora = Date.parse('2026-12-28T15:00:00Z'), U = n => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`
+const c = (o = {}) => ({ id: 'c', telefone: '5517999990000', contato_nome: 'João Ávila', status: 'aguardando', ultima_mensagem_em: '2026-12-28T10:00:00Z', ultima_entrada_em: '2026-12-28T10:00:00Z', ultima_saida_em: null, ...o }), F = o => ({ ...L.FILTRO_PADRAO, dono: 'todas', ...o })
+// Adiar
+const ad = c({ adiada_em: '2026-12-28T11:00:00Z', adiada_ate: '2026-12-29T12:00:00Z' })
+assert.equal(L.situacao(ad, agora), 'adiada'); assert.equal(L.situacao(ad, Date.parse('2026-12-29T12:00:01Z')), 'aberta'); assert.equal(L.situacao({ ...ad, ultima_entrada_em: '2026-12-28T11:05:00Z' }, agora), 'aberta', 'cliente escreveu'); assert.equal(L.situacao({ ...ad, adiada_ate: null }, agora + 9e9), 'adiada'); assert.equal(L.situacao({ ...ad, status: 'finalizado' }, agora), 'resolvida')
+const v = (o, d) => L.quandoVolta(o, new Date(d), 180)?.toISOString()
+assert.equal(v('amanha', '2026-12-29T01:30:00Z'), '2026-12-29T12:00:00.000Z', '22h30 em São Paulo ainda é dia 28'); assert.equal(v('semana', '2026-12-28T15:00:00Z'), '2027-01-04T12:00:00.000Z', 'segunda vai para a próxima'); assert.equal(v('semana', '2026-12-27T15:00:00Z'), '2026-12-28T12:00:00.000Z'); assert.equal(v('mes', '2026-12-31T15:00:00Z'), '2027-01-04T12:00:00.000Z'); assert.equal(v('mes', '2027-01-31T15:00:00Z'), '2027-02-01T12:00:00.000Z'); assert.equal(v('resposta', '2026-12-28T15:00:00Z'), undefined)
+assert.ok(L.validarAdiar('2020-01-01', agora).erro); assert.ok(L.validarAdiar('x', agora).erro); assert.ok(L.validarAdiar('2029-01-01', agora).erro); assert.deepEqual(L.validarAdiar(null), { ate: null })
+// Filtros, busca e ordem
+const bate = (x, o, b) => L.combina(c(x), F(o), U(1), b, agora)
+assert.ok(bate({}, {}, 'joao avila')); assert.ok(bate({}, {}, '99999-0000')); assert.ok(!bate({}, {}, 'maria')); assert.ok(!bate({ whatsapp_chat_tipo: 'grupo' }, {})); assert.ok(bate({ responsavel_id: U(1) }, { dono: 'minhas' })); assert.ok(!bate({ responsavel_id: U(2) }, { dono: 'minhas' })); assert.ok(!bate({ responsavel_id: U(2) }, { dono: 'sem' })); assert.ok(bate({ etiquetas: ['e'] }, { etiqueta: 'e' })); assert.ok(!bate({}, { prioridade: 'alta' })); assert.ok(bate({}, { semResposta: true })); assert.ok(!bate({ ultima_saida_em: '2026-12-28T11:00:00Z' }, { semResposta: true })); assert.ok(!bate({ ultima_mensagem_em: null }, {}))
+const ord = (o, l) => L.ordenar(l, o).map(x => x.id).join('')
+assert.equal(ord('prioridade', [c({ id: 'a' }), c({ id: 'b', prioridade: 'baixa' }), c({ id: 'c', prioridade: 'urgente' })]), 'cba'); assert.equal(ord('espera', [c({ id: 'a', ultima_saida_em: '2026-12-28T11:00:00Z' }), c({ id: 'b' }), c({ id: 'c', ultima_entrada_em: '2026-12-27T10:00:00Z' })]), 'cba')
+assert.deepEqual(L.lerFiltro({ situacao: 'x', prioridade: 'constructor', canal: 7, ordem: 'espera' }), { ...L.FILTRO_PADRAO, ordem: 'espera' })
+// Macros
+const mac = (...a) => L.validarMacro({ nome: 'Teste', acoes: a.map(([tipo, valor]) => ({ tipo, valor })) })
+assert.ok(mac(['mensagem', 'oi'], ['resolver']).macro); for (const x of [[], [['mensagem', '']], [['toString', 'x']], [['etiqueta_mais', 'x']], [['resolver'], ['mensagem', 'oi']], [['atribuir', U(2)], ['nota', 'x']], [['adiar', 'nunca']]]) assert.ok(mac(...x).erro, JSON.stringify(x)); assert.ok(mac(['atribuir', 'eu'], ['mensagem', 'oi']).macro)
+assert.equal(L.preencher('Olá, {{primeiro_nome}}! Sou {{ atendente }}.', { contato: 'João Ávila', atendente: 'Ana' }), 'Olá, João! Sou Ana.'); assert.equal(L.preencher('Olá, {{primeiro_nome}}! {{outro}}', { contato: '5517999', atendente: 'A' }), 'Olá! {{outro}}'); assert.equal(L.duracao(null), '—'); assert.equal(L.duracao(3900), '1h05')
+
+// Servidor
+let T, feito, ver, atende
+const db = { from(t) {
+  const q = {}, w = []; let op, d, um
+  const f = { eq: (k, x) => r => r[k] === x, in: (k, x) => r => x.includes(r[k]), lte: (k, x) => r => r[k] != null && r[k] <= x }
+  for (const k of ['select', 'limit', 'order']) q[k] = () => q; for (const k in f) q[k] = (...a) => { w.push(f[k](...a)); return q }
+  q.insert = x => { op = 'i'; d = x; return q }; q.update = x => { op = 'u'; d = x; return q }; q.delete = () => { op = 'd'; return q }; q.upsert = x => { op = 'i'; d = x; return q }; q.maybeSingle = () => { um = 1; return q }
+  q.then = (a, b) => Promise.resolve().then(() => { const l = T[t] = T[t] || []; if (op === 'i') { l.push({ ...d }); return { data: d, error: null } } const m = l.filter(r => w.every(z => z(r))); if (op === 'u') m.forEach(r => Object.assign(r, d)); if (op === 'd') T[t] = l.filter(r => !m.includes(r)); return { data: um ? m[0] || null : m.map(r => ({ ...r })), error: null } }).then(a, b); return q
+} }
+const W = { conversaAcessivel: async (id, u) => ver.has(u.id) ? T.atendimento_conversas.find(x => x.id === id && x.empresa_id === u.empresa_id) || null : null, acessoGrupoWhatsApp: async () => ({ atender: atende }), registrarEvento: async e => feito.push('ev:' + e.tipo), enviarTextoWhatsApp: async (id, t) => { if (t.includes('ERRO')) throw new Error('Sem conexão.'); feito.push('msg:' + t) }, assumirConversa: async () => feito.push('assumir'), transferirConversa: async (id, d) => feito.push('transferir'), finalizarConversa: async () => feito.push('finalizar') }
+const mod = { exports: {} }; new Function('require', 'module', 'exports', comp('lib/atendimentoCentralServer.ts'))(x => x.endsWith('supabaseAdmin') ? { supabaseAdmin: db } : x.endsWith('whatsappServer') ? W : L, mod, mod.exports); const S = mod.exports
+const E = 'emp', eu = { id: U(1), nome: 'Ana', role: 'funcionario', empresa_id: E }, id = U(9), zera = o => { feito = []; ver = new Set([U(1), U(2)]); atende = false; T = { atendimento_conversas: [{ ...c(o), id, empresa_id: E }], atendimento_etiquetas: [{ id: U(5), empresa_id: E, nome: 'VIP', ativo: true }, { id: U(6), empresa_id: 'outra', nome: 'X', ativo: true }], atendimento_equipes: [{ id: U(7), empresa_id: 'outra', nome: 'X', ativo: true }], usuarios: [{ id: U(2), nome: 'Bia', empresa_id: E }, { id: U(3), nome: 'Caio', empresa_id: E }, { id: U(4), nome: 'Fora', empresa_id: 'outra' }], atendimento_macros: [], notificacoes: [], atendimento_notas: [], atendimento_conversa_etiquetas: [] } }, conv = () => T.atendimento_conversas[0]
+;(async () => {
+  zera(); await S.aplicar(id, eu, 'prioridade', 'alta'); assert.equal(conv().prioridade, 'alta'); await assert.rejects(S.aplicar(id, eu, 'prioridade', 'constructor'))
+  await S.aplicar(id, eu, 'etiqueta_mais', U(5)); assert.equal(T.atendimento_conversa_etiquetas.length, 1); await assert.rejects(S.aplicar(id, eu, 'etiqueta_mais', U(6)), /não encontrada/, 'etiqueta de outra empresa'); await assert.rejects(S.aplicar(id, eu, 'equipe', U(7)), /não encontrada/, 'equipe de outra empresa')
+  ver.clear(); await assert.rejects(S.aplicar(id, eu, 'prioridade', 'alta'), /não disponível/); zera({ whatsapp_chat_tipo: 'grupo' }); await assert.rejects(S.aplicar(id, eu, 'prioridade', 'alta'), /acompanhar este grupo/); atende = true; await S.aplicar(id, eu, 'prioridade', 'alta')
+  zera(); await S.aplicar(id, eu, 'adiar', null); assert.ok(conv().adiada_em); assert.equal(conv().adiada_ate, null); await S.aplicar(id, eu, 'resolver'); assert.equal(conv().adiada_em, null); assert.ok(feito.includes('finalizar'))
+  zera(); const r = await S.criarNota(conv(), eu, 'Veja @Bia @Caio', [U(2), U(3), U(4), U(1), 'x']); assert.deepEqual(r.semAcesso, ['Caio']); assert.deepEqual(T.notificacoes.map(x => x.usuario_id), [U(2)]); assert.equal(T.atendimento_notas.length, 1)
+  zera(); T.atendimento_macros = [{ id: U(20), empresa_id: E, nome: 'M', visibilidade: 'todos', criado_por_id: U(2), acoes: [{ tipo: 'mensagem', valor: 'Oi {{primeiro_nome}}' }, { tipo: 'etiqueta_mais', valor: U(5) }, { tipo: 'mensagem', valor: 'ERRO' }, { tipo: 'resolver', valor: '' }] }, { id: U(21), empresa_id: E, nome: 'P', visibilidade: 'pessoal', criado_por_id: U(2), acoes: [] }]
+  assert.deepEqual(await S.executarMacro(id, U(20), eu, 180), { feitas: 2, total: 4, erro: 'Sem conexão.' }); assert.ok(feito.includes('msg:Oi João')); assert.ok(!feito.includes('finalizar'), 'parou na falha'); await assert.rejects(S.executarMacro(id, U(21), eu, 180), /não encontrada/, 'macro pessoal de outra pessoa')
+  zera({ adiada_em: '2026-12-28T11:00:00Z', adiada_ate: '2026-12-28T14:00:00.000Z', adiada_por: U(1) }); assert.equal(await S.acordarAdiadas(new Date('2026-12-28T13:00:00Z')), 0); assert.equal(await S.acordarAdiadas(new Date(agora)), 1); assert.equal(conv().adiada_em, null); assert.equal(await S.acordarAdiadas(new Date(agora)), 0); assert.equal(T.notificacoes.length, 1)
+  zera({ adiada_em: '2026-12-28T11:00:00Z', adiada_ate: '2026-12-28T14:00:00.000Z', adiada_por: U(1), ultima_entrada_em: '2026-12-28T12:00:00Z' }); assert.equal(await S.acordarAdiadas(new Date(agora)), 0, 'já tinha voltado'); assert.equal(conv().adiada_em, null)
+  console.log('atendimento central: ok')
+})().catch(e => { console.error(e); process.exit(1) })
