@@ -22,7 +22,7 @@
     },
     {
       "path": "/api/vigia/diario",
-      "schedule": "20 9 * * *"
+      "schedule": "20 10,13,16,19,21,23 * * *"
     },
     {
       "path": "/api/tributario/diario",

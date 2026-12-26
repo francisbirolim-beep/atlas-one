@@ -34,3 +34,21 @@ for (const x of e) assert.ok(Math.abs(x.receita - x.compras - x.despesas - x.pes
 assert.equal(T.empresaCompleta({ ...pr, folhaNasDespesas: 1 }, d)[0].pessoal, 0)
 assert.equal(T.anoRegra('2027-02'), 2026); assert.equal(T.anoRegra('2027-03'), 2027)
 console.log('OK: vigia de leis e empresa completa')
+// Avisos no WhatsApp: urgente na hora, importante no resumo do dia, simples só na tela.
+{
+  const A = require('../lib/vigia/avisos.ts'), al = (id, nivel, created_at) => ({ id, nivel, created_at, titulo: 'T' + id, url: 'https://x/' + id, fonte: 'F', areas: ['tributario', 'rh'] })
+  const c = A.lerConfigAvisos(JSON.stringify({ ativo: true, usuarioId: 'u', desde: '2027-01-05T12:00:00Z', hora: 18 }))
+  const l = [al('velho', 'urgente', '2027-01-05T11:00:00Z'), al('u', 'urgente', '2027-01-05T13:00:00Z'), al('i', 'atencao', '2027-01-05T13:00:00Z'), al('s', 'info', '2027-01-05T13:00:00Z')], ids = x => x.map(a => a.id)
+  let r = A.escolherAvisos(c, l, new Date('2027-01-05T16:20:00Z')); assert.deepEqual([ids(r.urgentes), ids(r.resumo)], [['u'], []])
+  r = A.escolherAvisos(c, l, new Date('2027-01-05T21:20:00Z')); assert.deepEqual(ids(r.resumo), ['i'])
+  assert.deepEqual(A.escolherAvisos({ ...c, ativo: false }, l, new Date()), { urgentes: [], resumo: [] })
+  for (const ruim of [null, '', '{', '{"ativo":true}', '{"ativo":true,"usuarioId":"u","desde":"x"}']) assert.equal(A.lerConfigAvisos(ruim).ativo, false)
+  assert.match(A.textoUrgente([l[1]]), /urgente[\s\S]*Tu\nImpostos e RH[\s\S]*contador/); assert.match(A.textoResumo(Array.from({ length: 10 }, (_, i) => al(i, 'atencao', ''))), /E mais 2 no Atlas/)
+  const ag = new Date('2027-01-20T15:00:00Z')
+  assert.deepEqual(A.periodoPergunta('O que mudou este mês?', ag), { nome: 'neste mês', desde: '2027-01-01', area: null })
+  assert.deepEqual(A.periodoPergunta('O que mudou esta semana no RH?', ag), { nome: 'nos últimos 7 dias', desde: '2027-01-13', area: 'rh' })
+  assert.equal(A.periodoPergunta('O que muda para o Simples?', ag), null); assert.equal(A.periodoPergunta('Se eu estivesse no Lucro Real, o que mudaria?', ag), null)
+  const h = F.extrairPublicacoes('<a href="https://www.cgibs.gov.br/adiamento-da-reforma">Comit&ecirc; Gestor emite comunicado sobre adiamento da Reforma Tribut&aacute;ria</a>', F.FONTES_VIGIA[2])
+  assert.equal(h[0].titulo, 'Comitê Gestor emite comunicado sobre adiamento da Reforma Tributária')
+  console.log('OK: avisos de leis no WhatsApp')
+}

@@ -72,7 +72,7 @@ export default function Tributario() {
   return <main className="mx-auto max-w-6xl space-y-4 p-3 md:p-6 text-slate-900">
     <header className="rounded-xl border bg-white p-4"><h1 className="text-xl font-bold">Tributário · comparativo de regimes</h1><p className="text-sm text-slate-600">{AVISO_ESTIMATIVA}</p>
       <Link href="/contabilidade/simulador" className="text-sm text-blue-700 underline">Simulador manual do contador</Link>
-      <Link href="/tributario/vigia" className="mt-3 flex min-h-11 w-fit items-center rounded-lg bg-slate-900 px-4 text-white">Vigia de leis: o que está mudando</Link></header>
+      <Link href="/juridico" className="mt-3 flex min-h-11 w-fit items-center rounded-lg bg-slate-900 px-4 text-white">Jurídico e Fiscal: mudanças de lei: o que está mudando</Link></header>
     <section className="grid gap-3 rounded-xl border bg-white p-4 sm:grid-cols-2 lg:grid-cols-4">
       <label className="text-sm">Competência<input type="month" className={campo} value={mes} onChange={e => setMes(e.target.value)} /></label>
       <label className="text-sm">Simular faturamento do mês (R$)<CampoMoeda placeholder="vazio = DRE real" className={campo} value={simular} onValue={setSimular} /></label>
