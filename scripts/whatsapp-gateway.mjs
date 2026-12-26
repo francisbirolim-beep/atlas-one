@@ -5,6 +5,7 @@ import { execFile } from 'node:child_process'
 import http from 'node:http'
 import QRCode from 'qrcode'
 import webpush from 'web-push'
+import { createDurableSender } from './durable-outbox.mjs'
 import makeWASocket, {
   Browsers,
   DisconnectReason,
@@ -183,7 +184,7 @@ localPanel.listen(LOCAL_PANEL_PORT, '127.0.0.1', () => {
   console.log(`[gateway] painel QR ao vivo: http://127.0.0.1:${LOCAL_PANEL_PORT}`)
 })
 
-async function atlas(query = '', options = {}) {
+async function atlasDirect(query = '', options = {}) {
   const url = query ? `${GATEWAY_URL}?${query}` : GATEWAY_URL
   const resp = await fetch(url, {
     ...options,
@@ -196,6 +197,24 @@ async function atlas(query = '', options = {}) {
   const json = await resp.json().catch(() => ({}))
   if (!resp.ok) throw new Error(json?.error || `Atlas respondeu HTTP ${resp.status}`)
   return json
+}
+
+const DURABLE_DELIVERY_TYPES = new Set(['inbound', 'history_messages_sync', 'chats_sync', 'groups_sync'])
+const durableDelivery = createDurableSender({
+  folder: path.join(process.env.HOME || '.', '.atlas-one', 'whatsapp-delivery-queue'),
+  deliver: atlasDirect,
+})
+
+async function atlas(query = '', options = {}) {
+  const method = String(options.method || 'GET').toUpperCase()
+  if (!query && method === 'POST' && typeof options.body === 'string') {
+    let body = null
+    try { body = JSON.parse(options.body) } catch {}
+    if (body && DURABLE_DELIVERY_TYPES.has(String(body.type || ''))) {
+      return durableDelivery.send(query, options)
+    }
+  }
+  return atlasDirect(query, options)
 }
 
 async function listChannels() {
@@ -1314,6 +1333,7 @@ async function shutdown(signal) {
   if (refreshTimer) clearInterval(refreshTimer)
   if (queueTimer) clearInterval(queueTimer)
   if (pushTimer) clearInterval(pushTimer)
+  if (deliveryDrainTimer) clearInterval(deliveryDrainTimer)
 
   const ids = [...sessions.keys()]
   for (const id of ids) await disconnectChannel(id, true)
@@ -1322,6 +1342,15 @@ async function shutdown(signal) {
 
 process.on('SIGINT', () => void shutdown('SIGINT'))
 process.on('SIGTERM', () => void shutdown('SIGTERM'))
+
+const deliveryDrainTimer = setInterval(() => {
+  if (!shuttingDown) void durableDelivery.drain().catch((error) =>
+    console.error('[gateway] fila de reenvio:', error instanceof Error ? error.message : String(error)))
+}, 12_000)
+deliveryDrainTimer.unref()
+console.log('[gateway] reenvio persistente ativo; pendentes:', durableDelivery.pendingCount())
+void durableDelivery.drain().catch((error) =>
+  console.error('[gateway] reenvio inicial:', error instanceof Error ? error.message : String(error)))
 
 console.log('[gateway] iniciando gerenciador multicanal Atlas One...')
 console.log(PUSH_READY ? '[gateway] Web Push ativo.' : '[gateway] Web Push desativado: chaves VAPID ausentes.')
