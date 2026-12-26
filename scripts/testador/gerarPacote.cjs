@@ -6,7 +6,7 @@ const ts = require('typescript')
 const raiz = path.join(__dirname, '..', '..')
 const ENTRADAS = ['lib/orcamentoPrecificacao.ts', 'lib/engenhariaRegrasTipologia.ts', 'app/api/financeiro/contas-pagar/route.ts', 'app/api/financeiro/fluxo-caixa/route.ts',
   // Fluxo completo: do orçamento à instalação.
-  'lib/orcamentos.ts', 'lib/vendas.ts', 'lib/setorKanban.ts', 'lib/medicaoFinalV2.ts', 'lib/medicaoChecklistV2.ts', 'lib/vendaFluxoResumo.ts', 'lib/comissaoFechamento.ts', 'lib/comissaoExtras.ts',
+  'lib/orcamentos.ts', 'lib/vendas.ts', 'lib/setorKanban.ts', 'lib/medicaoFinalV2.ts', 'lib/medicaoChecklistV2.ts', 'lib/vendaFluxoResumo.ts', 'lib/comissaoFechamento.ts', 'lib/comissaoExtras.ts', 'lib/atendimentoAutomaticoServer.ts',
   ...['comercial/comissoes', 'rh/comissao', 'comercial/premios-parceiros', 'comercial/vendedor-obra', 'medicao-final/[id]/conferencia', 'producao/medicoes-finais/sincronizar', 'producao/operacoes', 'producao/separacao', 'producao/kanban/movimentar', 'compras/solicitacoes', 'compras/carrinhos', 'compras/nf-entrada/confirmar', 'compras/recebimentos/[nfId]', 'compras/recebimento-integrado', 'vendas/cmv', 'vendas/cmv/recebimentos', 'vendas/instalacao/preparar', 'vendas/instalacao/item', 'financeiro/cliente-recebimento'].map(r => `app/api/${r}/route.ts`)]
 // Sempre trocados pelo teste: se faltar a troca, o teste para em vez de acessar o banco real.
 const TROCADOS = new Set(['lib/supabase.ts', 'lib/auth.ts', 'lib/supabaseAdmin.ts', 'lib/comprasServer.ts', 'lib/acessoUsuarioServer.ts', 'lib/financeiroTelasPermissao.ts', 'lib/tenantServer.ts', 'lib/comprasPermissoesServer.ts', 'lib/nfEntradaAcessoServer.ts', 'lib/upload.ts', 'lib/ai/aprendizadoAtlas.ts'])

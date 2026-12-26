@@ -16,5 +16,7 @@ export async function GET(req: NextRequest) {
   const inicio = new Date(Date.parse(hoje + 'T00:00:00Z') - Math.round(local / 60000) * 60000 - (dias - 1) * 86400000)
   const { data, error } = await supabaseAdmin.rpc('atendimento_relatorio', { p_empresa: u.empresa_id, p_inicio: inicio.toISOString(), p_fim: fim.toISOString(), p_tz: tz })
   if (error) { console.error('relatorio atendimento', error); return json({ error: 'Não foi possível montar o relatório.' }, 500) }
-  return json({ dias, relatorio: data })
+  const av = await supabaseAdmin.from('atendimento_avaliacoes').select('nota').eq('empresa_id', u.empresa_id).gte('pedida_em', inicio.toISOString()).limit(5000)
+  const notas = (av.data || []).flatMap(x => x.nota ? [Number(x.nota)] : [])
+  return json({ dias, relatorio: { ...data, avaliacao: { pedidas: av.data?.length || 0, notas: notas.length, media: notas.length ? notas.reduce((a, b) => a + b, 0) / notas.length : null } } })
 }
