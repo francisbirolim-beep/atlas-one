@@ -1,4 +1,4 @@
-// Vendedor no orçamento: regras do banco (migration 20261226150000) num PostgreSQL em memória, com as tabelas mínimas.
+// Vendedor no orçamento: regras do banco (migration 20261226160000) num PostgreSQL em memória, com as tabelas mínimas.
 const assert = require('node:assert/strict'), fs = require('node:fs'), { PGlite } = require('@electric-sql/pglite')
 const id = n => '00000000-0000-4000-8000-' + String(n).padStart(12, '0')
 ;(async () => {
@@ -13,7 +13,7 @@ const id = n => '00000000-0000-4000-8000-' + String(n).padStart(12, '0')
     create table comercial_regras_comissao(empresa_id uuid, beneficiario_id uuid, percentual_bps int, criado_por uuid, dia_referencia int, meta_economica_centavos bigint, premio_centavos bigint);
     create function public.validar_comercial_regra_v1() returns trigger language plpgsql as 'begin return new; end';
     create trigger comercial_regra_validar before insert on comercial_regras_comissao for each row execute function validar_comercial_regra_v1();`)
-  const sql = fs.readFileSync('supabase/migrations/20261226150000_orcamento_vendedor_v1.sql', 'utf8')
+  const sql = fs.readFileSync('supabase/migrations/20261226160000_orcamento_vendedor_v1.sql', 'utf8')
   await db.exec(sql); await db.exec(sql) // pode rodar de novo sem quebrar
   await db.exec(`insert into usuarios values('${id(1)}','${id(100)}','ANA','master'),('${id(2)}','${id(100)}','BIA','funcionario'),('${id(3)}','${id(200)}','OUTRA','master');
     insert into orcamentos(id,empresa_id,vendedor_id) values('${id(10)}','${id(100)}','${id(1)}'),('${id(11)}','${id(100)}','${id(2)}'),('${id(12)}','${id(100)}',null),('${id(13)}','${id(100)}','${id(2)}');`)
