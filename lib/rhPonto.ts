@@ -1,5 +1,6 @@
 // Atlas Ponto (modo de teste): apuração do dia e do mês, sem banco e sem tela.
 // A marcação original nunca muda. Aqui só se calcula o que cada batida vale na folha.
+import { afastamentoNaData, TIPOS_AFASTAMENTO, type Afastamento, type TipoAfastamento } from './rhAfastamento'
 import { jornadaNaData, minutosDia, type DiaJornada, type Jornada } from './rhJornada'
 
 export type SituacaoLocal = 'na_empresa' | 'externo' | 'fora' | 'impreciso' | 'sem_gps' | 'sem_regra'
@@ -7,10 +8,12 @@ export type Marcacao = { id: string; nsr: number; rh_pessoa_id: string; marcado_
 export type Decisao = { id: number; marcacao_id: string; decisao: 'aprovada' | 'recusada'; motivo: string | null; considerado_min: number | null; decidido_por_nome: string; created_at: string }
 export type StatusItem = 'normal' | 'pendente' | 'aprovada' | 'recusada' | 'registrada'
 export type ItemPonto = { id: string; nsr: number; tipo: string; real: number; previsto: number | null; considerado: number | null; status: StatusItem; alertas: string[]; local: string; tem_foto: boolean; motivo: string | null; decidido_por: string | null; decidido_em: string | null }
-export type SituacaoDia = 'ok' | 'pendente' | 'incompleto' | 'andamento' | 'sem_marcacao' | 'folga' | 'sem_horario' | 'nao_calculado'
-export type DiaPonto = { data: string; situacao: SituacaoDia; previsto: number; trabalhado: number; saldo: number | null; esperadas: string[]; itens: ItemPonto[] }
+export type SituacaoDia = 'ok' | 'pendente' | 'incompleto' | 'andamento' | 'sem_marcacao' | 'folga' | 'sem_horario' | 'nao_calculado' | 'afastado' | 'falta'
+export type DiaPonto = { data: string; situacao: SituacaoDia; previsto: number; trabalhado: number; saldo: number | null; esperadas: string[]; itens: ItemPonto[]; afastamento?: TipoAfastamento }
 
-export const TEXTO_SITUACAO: Record<SituacaoDia, string> = { ok: 'Fechado', pendente: 'Aguardando aprovação', incompleto: 'Faltam batidas', andamento: 'Em andamento', sem_marcacao: 'Sem batida', folga: 'Folga', sem_horario: 'Sem horário cadastrado', nao_calculado: 'Turno que vira o dia: ainda não calculado' }
+export const TEXTO_SITUACAO: Record<SituacaoDia, string> = { ok: 'Fechado', pendente: 'Aguardando aprovação', incompleto: 'Faltam batidas', andamento: 'Em andamento', sem_marcacao: 'Sem batida', folga: 'Folga', sem_horario: 'Sem horário cadastrado', nao_calculado: 'Turno que vira o dia: ainda não calculado', afastado: 'Dia parado', falta: 'Falta' }
+// Em férias, folga, feriado ou atestado a folha escreve o motivo no lugar da situação.
+export const textoSituacao = (d: Pick<DiaPonto, 'situacao' | 'afastamento'>) => d.situacao === 'afastado' && d.afastamento ? TIPOS_AFASTAMENTO[d.afastamento] : TEXTO_SITUACAO[d.situacao]
 export const LIMITE_DIARIO_TOLERANCIA = 10 // CLT, art. 58, § 1º
 
 const LOCAL: Record<SituacaoLocal, string> = { na_empresa: 'Na empresa', externo: 'Fora da empresa, permitido', fora: 'Fora do local', impreciso: 'GPS impreciso', sem_gps: 'Sem localização', sem_regra: 'Local do colaborador não cadastrado' }
@@ -26,31 +29,35 @@ const relogio = new Intl.DateTimeFormat('en-GB', { timeZone: 'America/Sao_Paulo'
 export const minutoLocal = (iso: string) => paraMin(relogio.format(new Date(iso)))
 export const horaMin = (m: number | null) => m === null ? '—' : `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`
 
-export function apurarDia(data: string, marcacoes: Marcacao[], decisoes: Decisao[], jornada: Pick<Jornada, 'dias' | 'tolerancia_min'> | null, hoje: string): DiaPonto {
+export function apurarDia(data: string, marcacoes: Marcacao[], decisoes: Decisao[], jornada: Pick<Jornada, 'dias' | 'tolerancia_min'> | null, hoje: string, parado: TipoAfastamento | null = null): DiaPonto {
   const batidas = [...marcacoes].sort((a, b) => a.nsr - b.nsr)
   const dia: DiaJornada | null = jornada ? jornada.dias[new Date(data + 'T12:00:00Z').getUTCDay()] : null
-  const trabalha = dia?.trabalha === true, previsto = dia ? minutosDia(dia) : 0
+  // Falta mantém o horário previsto e, sem batida, deixa as horas a menos. Se houve batida, vale a batida.
+  const livre = parado !== null && parado !== 'falta'
+  const trabalha = !livre && dia?.trabalha === true, previsto = dia && !livre ? minutosDia(dia) : 0
   const esperadas = !trabalha ? [] : dia!.intervalo_min > 0 ? ['Entrada', 'Saída para o almoço', 'Volta do almoço', 'Saída'] : ['Entrada', 'Saída']
-  const base = { data, previsto, esperadas }
+  const base = { data, previsto, esperadas, ...(livre ? { afastamento: parado } : {}) }
   if (!batidas.length) {
+    if (livre) return { ...base, situacao: 'afastado', trabalhado: 0, saldo: null, itens: [] }
+    if (parado === 'falta' && trabalha) return { ...base, situacao: 'falta', trabalhado: 0, saldo: -previsto, itens: [] }
     const situacao: SituacaoDia = !dia ? 'sem_horario' : !trabalha ? 'folga' : data >= hoje ? 'andamento' : 'sem_marcacao'
     return { ...base, situacao, trabalhado: 0, saldo: null, itens: [] }
   }
   const cru = (b: Marcacao): ItemPonto => ({ id: b.id, nsr: b.nsr, tipo: 'Batida', real: minutoLocal(b.marcado_em), previsto: null, considerado: minutoLocal(b.marcado_em), status: 'registrada', alertas: alertasMarcacao(b), local: textoLocal(b), tem_foto: b.tem_foto, motivo: null, decidido_por: null, decidido_em: null })
   const viraDia = trabalha && dia!.saida < dia!.entrada
-  if (!dia || viraDia) return { ...base, situacao: viraDia ? 'nao_calculado' : 'sem_horario', trabalhado: 0, saldo: null, itens: batidas.map(cru) }
+  if ((!dia && !livre) || viraDia) return { ...base, situacao: viraDia ? 'nao_calculado' : 'sem_horario', trabalhado: 0, saldo: null, itens: batidas.map(cru) }
 
   const tipos = esperadas
-  const tolerancia = jornada!.tolerancia_min
+  const tolerancia = jornada?.tolerancia_min ?? 0
   const itens: ItemPonto[] = []
   batidas.forEach((b, i) => {
     const item = cru(b), tipo = tipos[i]
-    item.tipo = tipo || (trabalha ? 'Batida a mais' : 'Batida em dia de folga')
+    item.tipo = tipo || (trabalha ? 'Batida a mais' : livre ? `Batida em dia de ${TIPOS_AFASTAMENTO[parado].toLowerCase()}` : 'Batida em dia de folga')
     // Almoço sem hora marcada: vale a saída real, e a volta é contada a partir dela.
-    if (tipo === 'Entrada') item.previsto = paraMin(dia.entrada)
-    else if (tipo === 'Saída') item.previsto = paraMin(dia.saida)
-    else if (tipo === 'Saída para o almoço') item.previsto = dia.intervalo_inicio ? paraMin(dia.intervalo_inicio) : item.real
-    else if (tipo === 'Volta do almoço') { const saida = itens[1].considerado ?? itens[1].real; item.previsto = Math.min(1439, saida + dia.intervalo_min) }
+    if (tipo === 'Entrada') item.previsto = paraMin(dia!.entrada)
+    else if (tipo === 'Saída') item.previsto = paraMin(dia!.saida)
+    else if (tipo === 'Saída para o almoço') item.previsto = dia!.intervalo_inicio ? paraMin(dia!.intervalo_inicio) : item.real
+    else if (tipo === 'Volta do almoço') { const saida = itens[1].considerado ?? itens[1].real; item.previsto = Math.min(1439, saida + dia!.intervalo_min) }
     const d = decisoes.filter(x => x.marcacao_id === b.id).sort((x, y) => y.id - x.id)[0]
     if (d) {
       item.status = d.decisao; item.motivo = d.motivo; item.decidido_por = d.decidido_por_nome; item.decidido_em = d.created_at
@@ -81,15 +88,15 @@ export function limitesMes(mes: string) {
 }
 
 // Mostra só dias a partir da entrada no teste e até hoje.
-export function apurarMes(mes: string, desde: string, ate: string | null, marcacoes: Marcacao[], decisoes: Decisao[], jornadas: Jornada[], hoje: string) {
+export function apurarMes(mes: string, desde: string, ate: string | null, marcacoes: Marcacao[], decisoes: Decisao[], jornadas: Jornada[], hoje: string, afastamentos: Pick<Afastamento, 'tipo' | 'inicio' | 'fim'>[] = []) {
   const { inicio, fim } = limitesMes(mes), dias: DiaPonto[] = []
   const limite = [fim, hoje, ate || fim].sort()[0]
   for (let d = inicio; d <= fim && d <= hoje; d = new Date(Date.parse(d + 'T12:00:00Z') + 86400000).toISOString().slice(0, 10)) {
     const doDia = marcacoes.filter(m => m.data_local === d)
     if (!doDia.length && (d < desde || d > limite)) continue
-    dias.push(apurarDia(d, doDia, decisoes, jornadaNaData(jornadas, d), hoje))
+    dias.push(apurarDia(d, doDia, decisoes, jornadaNaData(jornadas, d), hoje, afastamentoNaData(afastamentos, d)?.tipo ?? null))
   }
-  const fechados = dias.filter(d => d.situacao === 'ok')
+  const fechados = dias.filter(d => d.situacao === 'ok' || d.situacao === 'falta')
   return { dias, resumo: { trabalhado: fechados.reduce((t, d) => t + d.trabalhado, 0), saldo: fechados.reduce((t, d) => t + (d.saldo || 0), 0), fechados: fechados.length, pendentes: dias.flatMap(d => d.itens).filter(i => i.status === 'pendente').length, conferir: dias.filter(d => ['incompleto', 'sem_marcacao', 'sem_horario', 'nao_calculado'].includes(d.situacao)).length } }
 }
 export type FolhaMes = ReturnType<typeof apurarMes>

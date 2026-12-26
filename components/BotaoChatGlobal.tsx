@@ -35,7 +35,7 @@ export default function BotaoChatGlobal() {
   useEffect(()=>{setMenu(null);setErroEntrada('')},[pathname])
   const [pendentes,setPendentes]=useState(0)
 
-  const oculto = pathname === '/entrada' || pathname === '/ponto' || pathname.startsWith('/ponto/') || pathname.startsWith('/atlas-chat') || pathname.startsWith('/whatsapp') || rotaReciboAutenticado(pathname)
+  const oculto = pathname === '/entrada' || pathname === '/ponto' || pathname.startsWith('/ponto/') || pathname.startsWith('/atlas-chat') || pathname === '/atendimento' || pathname.startsWith('/whatsapp') || rotaReciboAutenticado(pathname)
 
   useEffect(()=>{
     if(oculto) return

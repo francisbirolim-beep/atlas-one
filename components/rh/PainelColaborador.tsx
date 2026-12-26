@@ -3,8 +3,9 @@ import { useCallback, useEffect, useState } from 'react'
 import { Loader2, X } from 'lucide-react'
 import { supabase } from '@/lib/supabase'
 import { hojeBrasil, jornadaNaData, resumoJornada, semanaPadrao, type DiaJornada, type Jornada, type Turno } from '@/lib/rhJornada'
+import AfastamentosPessoa from './AfastamentosPessoa'
 import LocalPonto from './LocalPonto'
-import EditorSemana, { campoRH } from './EditorSemana'
+import EditorSemana, { RodapeHorario, campoRH } from './EditorSemana'
 import AvisoPendencias from './AvisoPendencias'
 import type { ItemPendente } from '@/lib/rhPendencias'
 import { apiRH, dataBR, mensagemErro } from './apiRH'
@@ -13,10 +14,10 @@ type Documento = { id: string; tipo: 'contrato' | 'aditivo' | 'outro'; titulo: s
 const TIPOS = { contrato: 'Contrato', aditivo: 'Aditivo', outro: 'Outro' }
 const docVazio = { tipo: 'contrato' as Documento['tipo'], titulo: '', data_documento: '', observacoes: '' }
 
-export default function PainelColaborador({ pessoa, turnos, podeEditar, aoMudar, fechar, pendencias = [], inicioSugerido = '', aoCompletarCadastro }: { pessoa: { id: string; nome: string; tipo: string }; turnos: Turno[]; podeEditar: boolean; aoMudar: () => Promise<void>; fechar: () => void; pendencias?: ItemPendente[]; inicioSugerido?: string; aoCompletarCadastro?: () => void }) {
+export default function PainelColaborador({ pessoa, turnos, podeEditar, aoMudar, fechar, pendencias = [], inicioSugerido = '', aoCompletarCadastro, definirHorario = false, dataMudanca = '' }: { pessoa: { id: string; nome: string; tipo: string }; turnos: Turno[]; podeEditar: boolean; aoMudar: () => Promise<void>; fechar: () => void; pendencias?: ItemPendente[]; inicioSugerido?: string; aoCompletarCadastro?: () => void; definirHorario?: boolean; dataMudanca?: string }) {
   const [jornadas, setJornadas] = useState<Jornada[]>([]), [docs, setDocs] = useState<Documento[]>([])
   const [carregando, setCarregando] = useState(true), [erro, setErro] = useState(''), [aviso, setAviso] = useState(''), [ocupado, setOcupado] = useState(false)
-  const [novo, setNovo] = useState(false), [turnoId, setTurnoId] = useState(''), [desde, setDesde] = useState(hojeBrasil()), [motivo, setMotivo] = useState('')
+  const [novo, setNovo] = useState(false), [usarTurno, setUsarTurno] = useState(false), [turnoId, setTurnoId] = useState(''), [desde, setDesde] = useState(hojeBrasil()), [motivo, setMotivo] = useState('')
   const [dias, setDias] = useState<DiaJornada[]>(semanaPadrao()), [tolerancia, setTolerancia] = useState('5')
   const [doc, setDoc] = useState(docVazio), [arquivo, setArquivo] = useState<File | null>(null), [chaveArquivo, setChaveArquivo] = useState(0)
   const [confirmar, setConfirmar] = useState('')
@@ -33,8 +34,12 @@ export default function PainelColaborador({ pessoa, turnos, podeEditar, aoMudar,
     try { await f(); await carregar(); await aoMudar(); setAviso(ok) } catch (e) { setErro(mensagemErro(e)) } finally { setOcupado(false); setConfirmar('') }
   }
   function abrirNovo() {
-    setTurnoId(''); setDesde(jornadas.length ? hoje : inicioSugerido); setMotivo(''); setDias(atual?.dias || semanaPadrao()); setTolerancia(String(atual?.tolerancia_min ?? 5)); setNovo(true)
+    const ativos = turnos.filter(t => t.ativo), t = ativos.find(x => x.id === atual?.turno_id)
+    setUsarTurno(!!t); setTurnoId(t?.id || ''); setDesde((definirHorario && dataMudanca) || (jornadas.length ? hoje : inicioSugerido)); setMotivo(''); setDias(t?.dias || atual?.dias || semanaPadrao()); setTolerancia(String(t?.tolerancia_min ?? atual?.tolerancia_min ?? 5)); setNovo(true)
   }
+  // Cadastro novo ou alerta de mudança: já abre no preenchimento do horário.
+  const [abriu, setAbriu] = useState(false)
+  useEffect(() => { if (definirHorario && !carregando && !abriu && podeEditar) { setAbriu(true); abrirNovo() } })
   function escolherTurno(id: string) {
     setTurnoId(id)
     const t = turnos.find(x => x.id === id)
@@ -73,16 +78,20 @@ export default function PainelColaborador({ pessoa, turnos, podeEditar, aoMudar,
         <p className="rounded-xl bg-slate-50 p-3 text-sm">{atual ? <><strong>{atual.turno_nome || 'Horário próprio'}</strong><br />{resumoJornada(atual.dias)}<br /><span className="text-xs text-slate-600">Desde {dataBR(atual.vigente_desde)} · tolerância de {atual.tolerancia_min} min por batida</span></> : 'Nenhum horário valendo hoje.'}</p>
         {podeEditar && !novo && <button onClick={abrirNovo} className="rounded-lg bg-blue-900 px-4 py-2 text-sm font-bold text-white">{jornadas.length ? 'Mudar horário' : 'Definir horário'}</button>}
         {novo && <form onSubmit={salvarHorario} className="space-y-3 rounded-xl border p-3">
+          <div role="group" aria-label="Tipo de horário" className="flex flex-wrap gap-2">{([[false, 'Horário só desta pessoa'], [true, 'Usar um turno']] as const).map(([v, t]) => <button key={t} type="button" aria-pressed={usarTurno === v} onClick={() => { setUsarTurno(v); setTurnoId('') }} className={'min-h-10 rounded-lg border px-3 py-2 text-sm font-bold ' + (usarTurno === v ? 'border-blue-900 bg-blue-900 text-white' : 'bg-white')}>{t}</button>)}</div>
           <div className="grid gap-3 sm:grid-cols-2">
-            <label className="text-xs font-semibold">Turno<select value={turnoId} onChange={e => escolherTurno(e.target.value)} className={campoRH}><option value="">Horário próprio</option>{turnos.filter(t => t.ativo).map(t => <option key={t.id} value={t.id}>{t.nome}</option>)}</select></label>
+            {usarTurno && <label className="text-xs font-semibold">Turno<select required value={turnoId} onChange={e => escolherTurno(e.target.value)} className={campoRH}><option value="">Escolha o turno</option>{turnos.filter(t => t.ativo).map(t => <option key={t.id} value={t.id}>{t.nome}</option>)}</select></label>}
             <label className="text-xs font-semibold">Começa a valer em<input required type="date" value={desde} onChange={e => setDesde(e.target.value)} className={campoRH} /></label>
           </div>
-          <EditorSemana dias={dias} tolerancia={tolerancia} desde={desde || hoje} onDias={d => { setDias(d); setTurnoId('') }} onTolerancia={setTolerancia} />
+          {usarTurno && !turnos.some(t => t.ativo) && <p className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900">Nenhum turno cadastrado. Crie em Turnos, no alto da tela de cadastro, ou use o horário só desta pessoa.</p>}
+          {usarTurno && turnoId && <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-slate-50 p-3 text-sm"><p>{resumoJornada(dias)}</p><button type="button" onClick={() => { setUsarTurno(false); setTurnoId('') }} className="rounded-lg border bg-white px-3 py-2 text-xs font-bold">Ajustar só para esta pessoa</button></div>}
+          {!usarTurno && <EditorSemana dias={dias} tolerancia={tolerancia} desde={desde || hoje} onDias={setDias} onTolerancia={setTolerancia} />}
           <label className="block text-xs font-semibold">Motivo (opcional)<input maxLength={300} value={motivo} onChange={e => setMotivo(e.target.value)} className={campoRH} /></label>
-          <div className="flex justify-end gap-2"><button type="button" onClick={() => setNovo(false)} className="rounded-lg border px-4 py-2 text-sm">Voltar</button><button disabled={ocupado} className="rounded-lg bg-blue-900 px-5 py-2 text-sm font-bold text-white disabled:opacity-60">{ocupado ? 'Salvando...' : 'Salvar horário'}</button></div>
+          <RodapeHorario dias={usarTurno && !turnoId ? [] : dias}><button type="button" onClick={() => setNovo(false)} className="rounded-lg border px-4 py-2 text-sm">Voltar</button><button disabled={ocupado} className="rounded-lg bg-blue-900 px-5 py-2 text-sm font-bold text-white disabled:opacity-60">{ocupado ? 'Salvando...' : 'Salvar horário'}</button></RodapeHorario>
         </form>}
         {jornadas.length > 0 && <div><h4 className="text-xs font-bold text-slate-600">Histórico</h4><ul className="divide-y">{jornadas.map(j => <li key={j.id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm"><div className="min-w-0"><p className="font-semibold">A partir de {dataBR(j.vigente_desde)}{j.vigente_desde > hoje && ' (ainda não começou)'}</p><p className="text-xs text-slate-600">{j.turno_nome ? j.turno_nome + ' · ' : ''}{resumoJornada(j.dias)}{j.motivo ? ' · ' + j.motivo : ''}{j.criado_por_nome ? ' · lançado por ' + j.criado_por_nome : ''}</p></div>{podeEditar && botaoConfirmar('j' + j.id, 'Cancelar lançamento', () => void executar(() => apiRH('jornadas?id=' + j.id, 'DELETE'), 'Lançamento cancelado.'))}</li>)}</ul></div>}
       </section>}
+      {pessoa.tipo === 'funcionario' && <AfastamentosPessoa pessoaId={pessoa.id} podeEditar={podeEditar} aoMudar={aoMudar} />}
       {pessoa.tipo === 'funcionario' && <LocalPonto pessoaId={pessoa.id} podeEditar={podeEditar} />}
       <section className="space-y-3"><h3 className="font-bold">Contrato e documentos</h3>
         {docs.length ? <ul className="divide-y rounded-xl border">{docs.map(d => <li key={d.id} className="flex flex-wrap items-center justify-between gap-2 p-3 text-sm"><div className="min-w-0"><p className="break-words font-semibold">{d.titulo}</p><p className="text-xs text-slate-600">{TIPOS[d.tipo]}{d.data_documento ? ' de ' + dataBR(d.data_documento) : ''}{d.criado_por_nome ? ' · enviado por ' + d.criado_por_nome : ''}</p>{d.observacoes && <p className="mt-1 whitespace-pre-wrap break-words text-xs">{d.observacoes}</p>}</div><div className="flex flex-wrap gap-2"><button onClick={() => void abrir(d.id)} className="rounded-lg border px-3 py-2 text-xs font-bold">Abrir</button>{podeEditar && botaoConfirmar('d' + d.id, 'Remover', () => void executar(() => apiRH('documentos?id=' + d.id, 'DELETE'), 'Documento removido da lista.'))}</div></li>)}</ul> : <p className="text-sm text-slate-600">Nenhum documento guardado.</p>}

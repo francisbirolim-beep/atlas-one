@@ -122,3 +122,39 @@ export function normalizarHorario(entrada: unknown): HorarioSemanal | null {
   }
   return saida
 }
+
+// Recesso: período fechado com mensagem própria. As datas valem o dia inteiro, no fuso da empresa.
+export type Recesso = { inicio: string; fim: string; mensagem: string }
+export const MENSAGEM_RECESSO_PADRAO = 'Olá! Obrigado pela sua mensagem.\n\nEstamos em recesso e voltamos {{retorno}}.\n\nSe precisar de alguma coisa, pode deixar escrito aqui, que a gente responde.'
+const diaLocal = (data: Date, timeZone: string) => new Intl.DateTimeFormat('en-CA', { timeZone }).format(data)
+const maisDias = (d: string, n: number) => new Date(Date.parse(d + 'T12:00:00Z') + n * 86400000).toISOString().slice(0, 10)
+export const recessoAtivo = (r: Recesso | null, data: Date, timeZone = 'America/Sao_Paulo') => !!r && diaLocal(data, timeZone) >= r.inicio && diaLocal(data, timeZone) <= r.fim
+// Desde quando olhar as conversas: durante o recesso e nos três dias seguintes, desde o começo dele, para nada ficar esquecido.
+export function inicioRecesso(r: Recesso | null, data: Date, timeZone = 'America/Sao_Paulo') {
+  const hoje = diaLocal(data, timeZone)
+  if (!r || hoje < r.inicio || hoje > maisDias(r.fim, 3)) return null
+  // Meia-noite local: procura a hora UTC em que o dia começa no fuso.
+  const base = Date.parse(r.inicio + 'T00:00:00Z')
+  for (let h = -14; h <= 14; h++) if (diaLocal(new Date(base + h * 3600000), timeZone) === r.inicio) return base + h * 3600000
+  return base
+}
+export function textoRetorno(r: Recesso, horario: HorarioSemanal | null | undefined) {
+  for (let i = 1; i <= 8; i++) {
+    const d = maisDias(r.fim, i), dia = new Date(d + 'T12:00:00Z').getUTCDay(), abre = horario ? intervalosDoDia(horario, dia)[0] : null
+    if (horario && !abre) continue
+    const quando = new Intl.DateTimeFormat('pt-BR', { timeZone: 'UTC', day: 'numeric', month: 'long' }).format(new Date(d + 'T12:00:00Z'))
+    return `${dia === 0 || dia === 6 ? 'no' : 'na'} ${NOMES_DIA[dia]}, ${quando}${abre ? `, às ${String(Math.floor(abre.ini / 60)).padStart(2, '0')}:${String(abre.ini % 60).padStart(2, '0')}` : ''}`
+  }
+  return 'em breve'
+}
+export const montarMensagemRecesso = (r: Recesso, horario: HorarioSemanal | null | undefined) => r.mensagem.replace(/\{\{\s*retorno\s*\}\}/g, textoRetorno(r, horario)).trim()
+export function validarRecesso(b: any, hoje: string): { recesso?: Recesso; erro?: string } {
+  const data = (v: unknown) => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) && maisDias(v, 0) === v ? v : ''
+  const inicio = data(b?.inicio), fim = data(b?.fim), mensagem = String(b?.mensagem ?? '').trim()
+  if (!inicio || !fim) return { erro: 'Informe o primeiro e o último dia do recesso.' }
+  if (fim < inicio) return { erro: 'O último dia não pode ser antes do primeiro.' }
+  if (fim < hoje) return { erro: 'Esse recesso já terminou.' }
+  if (fim > maisDias(inicio, 90)) return { erro: 'O recesso passa de 90 dias. Confira as datas.' }
+  if (mensagem.length < 10 || mensagem.length > 1000) return { erro: 'Escreva a mensagem, com até 1.000 letras.' }
+  return { recesso: { inicio, fim, mensagem } }
+}

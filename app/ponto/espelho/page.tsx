@@ -4,7 +4,7 @@ import Link from 'next/link'
 import { apiPonto, mensagem } from '@/components/ponto/apiPonto'
 import { AvisoTeste, diaBR, nomeMes, saldoTexto } from '@/components/ponto/FolhaPonto'
 import { formatarMinutos } from '@/lib/rhJornada'
-import { horaMin, TEXTO_SITUACAO, type FolhaMes } from '@/lib/rhPonto'
+import { horaMin, textoSituacao, type FolhaMes } from '@/lib/rhPonto'
 
 type Dados = { mes: string; periodo: { inicio: string; fim: string }; emitido_em: string; empregador: { nome: string; cnpj: string | null }; trabalhador: { nome: string; cpf: string | null; cargo: string | null; admissao: string | null }; folha: FolhaMes }
 const br = (d: string | null) => d ? d.slice(0, 10).split('-').reverse().join('/') : 'não cadastrado'
@@ -25,10 +25,10 @@ export default function EspelhoPonto() {
         <td className="border p-1.5 tabular-nums">{x.itens.map(i => `${horaMin(i.real)} (nº ${i.nsr})`).join(', ') || '—'}</td>
         <td className="border p-1.5 tabular-nums">{x.itens.map(i => i.considerado === null ? 'não conta' : horaMin(i.considerado)).join(', ') || '—'}</td>
         <td className="border p-1.5">{x.previsto ? formatarMinutos(x.previsto) : '—'}</td><td className="border p-1.5">{x.saldo === null ? '—' : formatarMinutos(x.trabalhado)}</td><td className="border p-1.5">{x.saldo === null ? '—' : saldoTexto(x.saldo)}</td>
-        <td className="border p-1.5">{TEXTO_SITUACAO[x.situacao]}{x.itens.filter(i => i.decidido_por).map(i => <p key={i.id}>{horaMin(i.real)} {i.status === 'recusada' ? 'corrigida' : 'aprovada'} por {i.decidido_por}{i.motivo ? ': ' + i.motivo : ''}</p>)}{x.itens.filter(i => i.status === 'pendente').map(i => <p key={i.id}>{horaMin(i.real)} pendente: {i.alertas.join(', ')}</p>)}</td>
+        <td className="border p-1.5">{textoSituacao(x)}{x.itens.filter(i => i.decidido_por).map(i => <p key={i.id}>{horaMin(i.real)} {i.status === 'recusada' ? 'corrigida' : 'aprovada'} por {i.decidido_por}{i.motivo ? ': ' + i.motivo : ''}</p>)}{x.itens.filter(i => i.status === 'pendente').map(i => <p key={i.id}>{horaMin(i.real)} pendente: {i.alertas.join(', ')}</p>)}</td>
       </tr>)}</tbody></table></div>
       <p className="text-sm">Dias fechados: {d.folha.resumo.fechados} · trabalhado {formatarMinutos(d.folha.resumo.trabalhado)} · saldo {saldoTexto(d.folha.resumo.saldo)} · pendentes {d.folha.resumo.pendentes} · dias a conferir {d.folha.resumo.conferir}</p>
-      <p className="text-xs">Só os dias fechados entram na soma. Feriados, faltas, férias, atestados, adicional noturno e banco de horas ainda não são calculados.</p>
+      <p className="text-xs">Só os dias fechados entram na soma. Férias, folgas, feriados e atestados lançados pelo RH não contam como hora a menos; falta conta. Adicional noturno e banco de horas ainda não são calculados.</p>
     </>}
   </div></main>
 }

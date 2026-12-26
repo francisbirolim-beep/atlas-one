@@ -35,6 +35,12 @@ export async function gerarPdfTeste(r: ResultadoTeste): Promise<Blob> {
     texto(ok === r.passos.length ? `Deu certo: os ${ok} passos passaram.` : `${r.passos.length - ok} de ${r.passos.length} passos falharam.`, 12, true)
     secao('Passo a passo')
     tabela(['O que fazer', 'O que deve acontecer', 'O que aconteceu', ''], [70, 48, 48, 16], r.passos.map((p: any, i: number) => [`${i + 1}. ${p.titulo}\n${p.comoFazer}`, p.esperado, p.obtido, p.ok ? 'OK' : 'Falhou']))
+  } else if (r.tipo === 'fluxo') {
+    const p: any[] = r.passos, q = p.filter(x => !x.ok), mao = p.filter(x => x.ok && x.manual)
+    texto(`${p.length - q.length - mao.length} passo(s) funcionaram, ${mao.length} só andaram à mão e ${q.length} quebraram.`, 12, true)
+    texto(`Feito em uma cópia vazia do banco, com as regras de ${r.regrasDe.split('-').reverse().join('/')} e a configuração da empresa. Vendedor: ${r.vendedor}.`)
+    if (q.length) { secao('Onde o fluxo quebra'); tabela(['Etapa', 'O que deveria acontecer', 'O que aconteceu'], [30, 72, 80], q.map(x => [x.etapa, `${x.titulo}: ${x.esperado}`, x.obtido])) }
+    for (const etapa of [...new Set<string>(p.map(x => x.etapa))]) { secao(etapa); tabela(['O que fazer', 'O que aconteceu', ''], [90, 70, 22], p.filter(x => x.etapa === etapa).map(x => [`${x.titulo}\n${x.comoFazer}`, x.obtido, x.ok ? x.manual ? 'À mão' : 'OK' : 'Quebrou'])) }
   } else {
     texto(`${r.cenario.nome}. Cor ${r.cenario.cor}. Vidro ${r.cenario.vidro || 'não escolhido'}.`)
     if (r.resumo) tabela(['Resumo', ''], [130, 52], [['Custo', R(r.resumo.custo)], [`Margem de ${N(r.cenario.margem_pct)}% sobre o custo`, R(r.resumo.venda - r.resumo.custo - (r.resumo.cobrarSobra ? r.resumo.sobra : 0))], ['Sobra de barras ' + (r.resumo.cobrarSobra ? '(cobrada)' : '(não cobrada)'), R(r.resumo.sobra)], ['Preço de venda', R(r.resumo.venda)]], [1])

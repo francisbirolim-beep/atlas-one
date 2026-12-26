@@ -35,6 +35,10 @@
     {
       "path": "/api/engenharia/clone-wvetro/diario",
       "schedule": "30 0 * * *"
+    },
+    {
+      "path": "/api/ponto/lembretes",
+      "schedule": "* * * * *"
     }
   ],
   "git": {

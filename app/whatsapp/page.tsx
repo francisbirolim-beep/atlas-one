@@ -2212,6 +2212,9 @@ export default function WhatsAppAtendimentoPage() {
           {!appAtlasChat && <button type="button" onClick={()=>mudarArea('internas')} className={`flex items-center gap-2 rounded-lg px-3 py-3 text-left ${areaAtendimento==='internas'?'bg-blue-600 text-white':'text-slate-300 hover:bg-white/10'}`}>
             <Users size={17}/> Equipe interna
           </button>}
+          {!appAtlasChat && <Link href="/atendimento" className="mt-4 flex items-center gap-2 rounded-lg px-3 py-3 text-slate-300 hover:bg-white/10">
+            <MessageCircle size={17}/> Atendimento novo
+          </Link>}
           {eu?.role==='master' && <Link href="/whatsapp/configuracao" className="mt-4 flex items-center gap-2 rounded-lg px-3 py-3 text-slate-300 hover:bg-white/10">
             <Settings size={17}/> Configurações
           </Link>}

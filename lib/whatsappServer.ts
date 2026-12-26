@@ -30,6 +30,10 @@ export type AtendimentoConversa = {
   ultima_saida_em?: string | null
   transferida_em?: string | null
   acompanhando?: boolean
+  prioridade?: string | null
+  equipe_id?: string | null
+  adiada_em?: string | null
+  adiada_ate?: string | null
   created_at: string
   updated_at: string
 }
@@ -157,7 +161,7 @@ type AcessoGrupo = {
   podeDelegar: boolean
 }
 
-async function acessoGrupoWhatsApp(
+export async function acessoGrupoWhatsApp(
   conversa: AtendimentoConversa,
   usuario: UsuarioTenant,
   acessoCanal?: AcessoCanal,
@@ -671,7 +675,7 @@ async function garantirSessao(conversa: AtendimentoConversa) {
   return data
 }
 
-async function registrarEvento(params: {
+export async function registrarEvento(params: {
   empresaId: string
   conversaId: string
   sessaoId?: string | null

@@ -19,7 +19,10 @@ export async function GET(req: NextRequest) {
     const podeAprovar = await podeAprovarPonto(a.u).catch(() => false)
     const comum = { agora: new Date().toISOString(), hoje: hojeBrasil(), mes, nome: a.u.nome, podeAprovar, soPonto: a.u.soPonto === true }
     if (!data) return okRH({ ...comum, participa: false, folha: null })
-    return okRH({ ...comum, participa: true, avisoLido: Boolean((data as Participante).aviso_foto_local_em), folha: await folhaDaPessoa(a.u.empresa_id, data as Participante, mes) })
+    const pessoa = (data as Participante).rh_pessoa_id
+    const parados = await supabaseAdmin.from('rh_afastamentos').select('tipo,inicio,fim').eq('empresa_id', a.u.empresa_id).eq('rh_pessoa_id', pessoa).is('cancelado_em', null).gte('fim', hojeBrasil()).order('inicio').limit(5)
+    if (parados.error) throw parados.error
+    return okRH({ ...comum, participa: true, parados: parados.data || [], avisoLido: Boolean((data as Participante).aviso_foto_local_em), folha: await folhaDaPessoa(a.u.empresa_id, data as Participante, mes) })
   } catch (e) { console.error('Ponto GET', e); return erroRH('Não foi possível carregar o seu ponto.', 500) }
 }
 

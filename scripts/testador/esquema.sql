@@ -1,0 +1,11 @@
+-- Só leitura. Copia a ESTRUTURA do banco (tabelas, regras, gatilhos), sem nenhum dado.
+-- Salve o resultado (o objeto json) em um arquivo e rode: node scripts/testador/gerarEsquema.cjs <arquivo.json>
+select json_build_object(
+'seq',(select json_agg(json_build_object('s',schemaname,'n',sequencename)) from pg_sequences where schemaname in('public','private')),
+'tabelas',(select json_agg(json_build_object('s',n.nspname,'n',c.relname,'c',(select json_agg(json_build_object('n',a.attname,'t',format_type(a.atttypid,a.atttypmod),'nn',a.attnotnull,'d',pg_get_expr(d.adbin,d.adrelid),'g',a.attgenerated,'i',a.attidentity) order by a.attnum) from pg_attribute a left join pg_attrdef d on d.adrelid=a.attrelid and d.adnum=a.attnum where a.attrelid=c.oid and a.attnum>0 and not a.attisdropped))) from pg_class c join pg_namespace n on n.oid=c.relnamespace where c.relkind='r' and n.nspname in('public','private')),
+'constraints',(select json_agg(json_build_object('t',conrelid::regclass::text,'n',conname,'k',contype,'d',pg_get_constraintdef(co.oid))) from pg_constraint co join pg_class c on c.oid=co.conrelid join pg_namespace n on n.oid=c.relnamespace where n.nspname in('public','private') and contype in('p','u','c','f')),
+'indices',(select json_agg(json_build_object('d',pg_get_indexdef(indexrelid))) from pg_index i join pg_class c on c.oid=i.indrelid join pg_namespace n on n.oid=c.relnamespace where n.nspname in('public','private') and indisunique and not exists(select 1 from pg_constraint where conindid=indexrelid and contype in('p','u','x'))),
+'funcoes',(select json_agg(json_build_object('d',pg_get_functiondef(p.oid))) from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname in('public','private') and p.prokind='f' and not exists(select 1 from pg_depend d where d.objid=p.oid and d.deptype='e')),
+'gatilhos',(select json_agg(json_build_object('d',pg_get_triggerdef(t.oid))) from pg_trigger t join pg_class c on c.oid=t.tgrelid join pg_namespace n on n.oid=c.relnamespace where not tgisinternal and n.nspname in('public','private') and tgenabled<>'D'),
+'views',(select json_agg(json_build_object('s',schemaname,'n',viewname,'d',definition)) from pg_views where schemaname in('public','private'))
+) j
