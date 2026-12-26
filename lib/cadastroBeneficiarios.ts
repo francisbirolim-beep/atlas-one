@@ -31,7 +31,6 @@ export function validarRegra(b:any,pessoa:{tipo:string;categoria:string}){
  if(!/^\d{4}-\d{2}-\d{2}$/.test(inicio)||!Number.isFinite(Date.parse(inicio))||new Date(inicio).toISOString().slice(0,10)!==inicio||inicio<'2027-01-01')throw Error('Vigência a partir de 01/01/2027.')
  if(typeof b.bps!=='number'||!Number.isInteger(b.bps)||b.bps<0||b.bps>10000)throw Error('Percentual inválido.')
  if(!['venda','recebimento'].includes(b.gatilho))throw Error('Gatilho inválido.')
- if(pessoa.categoria==='arquiteto'&&b.bps!==0)throw Error('Arquiteto pode ser vinculado à obra, sem comissão por indicação.')
  const dia=b.diaReferencia??null,meta=b.metaCentavos??null,premio=b.premioCentavos??null
  if(pessoa.tipo==='vendedor'){
   if(!Number.isInteger(dia)||dia<1||dia>28)throw Error('Dia de referência inválido.')

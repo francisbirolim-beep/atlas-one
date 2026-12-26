@@ -45,7 +45,15 @@ export async function vendasDaCompetencia(empresaId:string,competencia:string){
   if(a.error||b.error)throw Error('Vínculos indisponíveis')
   obras.push(...a.data||[]);vinculos.push(...b.data||[])
  }
- return consolidarDesempenhoVendedores([],[],vendas,obras,vinculos).fila
+ const fila=consolidarDesempenhoVendedores([],[],vendas,obras,vinculos).fila
+ // Uma obra pode ter orçamentos de vendedores diferentes: vale o vendedor do orçamento que foi vendido.
+ const doOrcamento=new Map<string,string>(),orcIds=[...new Set(fila.map(f=>f.orcamentoId).filter(Boolean))]
+ for(let i=0;i<orcIds.length;i+=100){
+  const r=await db.from('orcamentos').select('id,vendedor_id').eq('empresa_id',empresaId).in('id',orcIds.slice(i,i+100))
+  if(r.error)throw Error('Vendedores dos orçamentos indisponíveis')
+  for(const o of r.data||[])if(o.vendedor_id)doOrcamento.set(o.id,o.vendedor_id)
+ }
+ return fila.map(f=>doOrcamento.has(f.orcamentoId)?{...f,vendedorId:doOrcamento.get(f.orcamentoId)!}:f)
 }
 export function itensPorBeneficiario(fila:Array<{id:string;valorVenda:number;vendedorId:string|null}>,beneficiarioPorUsuario:Map<string,string>):{itens:ItemApuracao[];semVinculo:number}{
  const itens:ItemApuracao[]=[];let semVinculo=0
