@@ -1,3 +1,11 @@
+## 2026-12-25 — Testador do fluxo completo: publicar e fechar as quebras
+
+1. Publicar o PR (só código; volta pelo deployment anterior). Conferir na Vercel que o teste roda: usa os arquivos do PGlite incluídos em next.config.js.
+2. Erro certo no banco: `fn_marcar_producao_unidades_v1` falha com "column reference ordem_id is ambiguous" (o `on conflict(ordem_id,indice)` conflita com a coluna de retorno). Concluir a ordem pelo Kanban técnico nunca funciona; hoje só pela lista de ordens. Correção: `#variable_conflict use_column` em migration nova.
+3. Quebras que o testador mostra, na ordem do fluxo: orçamento sem campo de vendedor (e vínculo feito depois da venda zera a comissão, salvo "retroativo"); comissão não aparece sozinha para aprovar; lista de materiais só sai ao liberar o cartão na Produção; pedido de compra não nasce da obra; entrada de nota não pergunta a obra; material recebido para a obra continua livre no estoque; quadros de Perfis, Acessórios e Vidros não andam com o recebimento; compra e chegada não entram no CMV; Kanban da produção no modo inicial não conclui a ordem, e sem ordem concluída não abre a Instalação.
+4. Venda para outras empresas: `workflow_automacoes_regra_unica_idx` não tem empresa_id (uma automação para o sistema inteiro), `fn_workflow_disparar_evento_v1` não filtra a empresa e `medicao_colunas` não tem empresa_id.
+5. Ao corrigir uma quebra, tirar o título dela da lista em scripts/testador/rodar.cjs.
+
 ## 2026-12-25 — WhatsApp: recesso e segundo número só para enviar
 
 1. Recesso: aplicar a migration 20261225200000 junto com a 20261225190000, antes do deploy. Depois o Master liga na tela.
