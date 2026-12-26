@@ -1,5 +1,6 @@
 'use client'
 
+import EnderecoSeparado from '@/components/system/EnderecoSeparado'
 import { useEffect, useState } from 'react'
 import { ArrowLeft, CheckCircle, Settings2 } from 'lucide-react'
 import Link from 'next/link'
@@ -253,18 +254,22 @@ export default function NovoCliente() {
             </div>
           )}
 
-          {(visivel('cidade') || visivel('cpf_cnpj')) && (
+          {((visivel('cidade') && !visivel('endereco')) || visivel('cpf_cnpj')) && (
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              {visivel('cidade') && <div><label className="block text-sm font-medium text-slate-700 mb-1">{rotulo('cidade', 'Cidade')}{estrela('cidade')}</label><input value={cidade} onChange={e => setCidade(e.target.value)} className={`w-full border border-slate-300 rounded-xl p-3 text-sm`} placeholder={placeholder('cidade', 'Cidade da obra')} /></div>}
+              {visivel('cidade') && !visivel('endereco') && <div><label className="block text-sm font-medium text-slate-700 mb-1">{rotulo('cidade', 'Cidade')}{estrela('cidade')}</label><input value={cidade} onChange={e => setCidade(e.target.value)} className={`w-full border border-slate-300 rounded-xl p-3 text-sm`} placeholder={placeholder('cidade', 'Cidade da obra')} /></div>}
               {visivel('cpf_cnpj') && <div><label className="block text-sm font-medium text-slate-700 mb-1">{rotulo('cpf_cnpj', 'CPF ou CNPJ')}{estrela('cpf_cnpj')}</label><input value={cpfCnpj} onChange={e => setCpfCnpj(e.target.value)} className="w-full border border-slate-300 rounded-xl p-3 text-sm" /></div>}
             </div>
           )}
 
           {visivel('origem') && <div><label className="block text-sm font-medium text-slate-700 mb-1">{rotulo('origem', 'Origem')}{estrela('origem')}</label><select value={origem} onChange={e => setOrigem(e.target.value as OrigemCliente)} className="w-full border border-slate-300 rounded-xl p-3 text-sm">{origens.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}</select></div>}
 
-          {visivel('endereco') && <div><label className="block text-sm font-medium text-slate-700 mb-1">{rotulo('endereco', 'Endereço da obra')}{estrela('endereco')}</label><input value={endereco} onChange={e => setEndereco(e.target.value)} className={`w-full border border-slate-300 rounded-xl p-3 text-sm`} placeholder={placeholder('endereco', 'Rua, número')} /></div>}
-
-          {(visivel('bairro') || visivel('cep')) && (
+          {visivel('endereco') ? <EnderecoSeparado
+            titulo={<>{rotulo('endereco', 'Endereço da obra')}{estrela('endereco')}</>}
+            titulos={{ bairro: <>{rotulo('bairro', 'Bairro')}{estrela('bairro')}</>, cidade: <>{rotulo('cidade', 'Cidade')}{estrela('cidade')}</>, ...(obrigatorio('cep') ? { cep: <>{rotulo('cep', 'CEP')}{estrela('cep')}</> } : {}) }}
+            dicas={{ cidade: placeholder('cidade', 'Cidade da obra') }}
+            valor={{ endereco, ...(visivel('bairro') ? { bairro } : {}), ...(visivel('cidade') ? { cidade } : {}), ...(visivel('cep') ? { cep } : {}) }}
+            aoMudar={p => { if (p.endereco !== undefined) setEndereco(p.endereco); if (p.bairro !== undefined) setBairro(p.bairro); if (p.cidade !== undefined) setCidade(p.cidade); if (p.cep !== undefined) setCep(p.cep) }} />
+          : (visivel('bairro') || visivel('cep')) && (
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               {visivel('bairro') && <div><label className="block text-sm font-medium text-slate-700 mb-1">{rotulo('bairro', 'Bairro')}{estrela('bairro')}</label><input value={bairro} onChange={e => setBairro(e.target.value)} className={`w-full border border-slate-300 rounded-xl p-3 text-sm`} /></div>}
               {visivel('cep') && <div><label className="block text-sm font-medium text-slate-700 mb-1">{rotulo('cep', 'CEP')}{estrela('cep')}</label><input value={cep} onChange={e => setCep(e.target.value)} className="w-full border border-slate-300 rounded-xl p-3 text-sm" placeholder={placeholder('cep', '00000-000')} /></div>}
