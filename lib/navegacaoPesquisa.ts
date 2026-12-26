@@ -56,6 +56,7 @@ export const ATALHOS_PESQUISA_ATLAS: AtalhoPesquisaAtlas[] = [
   { href:'/whatsapp', label:'WhatsApp', grupo:'Integrações', descricao:'Atendimento WhatsApp dentro do Atlas', palavras:'whatsapp whats atendimento conversa mensagens integração integracao cliente comercial' },
   { href:'/atendimento', label:'Atendimento', grupo:'Integrações', descricao:'Central de atendimento: filas, equipes, prioridade, macros e relatório', palavras:'atendimento central whatsapp conversa equipe macro etiqueta prioridade adiar relatorio relatório' },
   { href:'/whatsapp/configuracao', label:'Configuração do WhatsApp', grupo:'Integrações', descricao:'Configurar atendimento e integração do WhatsApp', palavras:'whatsapp whats configuracao configuração integração integracao horario mensagem automatica gateway', masterOnly:true },
+  { href:'/chat/whatsapp', label:'WhatsApp particular', grupo:'Integrações', descricao:'Receber o chat interno e o plantão no seu WhatsApp; número só para enviar', palavras:'whatsapp particular pessoal chat interno plantao plantão numero número envio relatorio relatório metas' },
   { href:'/whatsapp/numeros', label:'Números do WhatsApp', grupo:'Integrações', descricao:'Gerenciar números e conexões do WhatsApp', palavras:'whatsapp whats numero números conexão conectar qr integração integracao', masterOnly:true },
 
   { href:'/atlas-ia', label:'Atlas IA', grupo:'Inteligência Artificial', descricao:'Central da inteligência artificial do Atlas', palavras:'ia inteligencia artificial atlas assistente chat pesquisa especialista' },

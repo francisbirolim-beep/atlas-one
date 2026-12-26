@@ -199,7 +199,7 @@ async function atlas(query = '', options = {}) {
 }
 
 async function listChannels() {
-  const json = await atlas('mode=channels', { method: 'GET' })
+  const json = await atlas('mode=channels&envio=1', { method: 'GET' })
   return Array.isArray(json.channels) ? json.channels : []
 }
 
@@ -483,6 +483,44 @@ async function baixarMidia(sock, msg) {
   }
 }
 
+// Número só de envio (particular de alguém). As conversas dele ficam neste computador e não são enviadas ao Atlas.
+// Só passam duas coisas: "@fulano recado" que o dono escreve para si mesmo e a resposta a uma mensagem que o Atlas mandou.
+const ENVIADAS_MAX = 5000
+function lerEnviadas(state) {
+  if (!state.enviadas) {
+    try { state.enviadas = new Set(JSON.parse(fs.readFileSync(path.join(state.sessionDir, 'atlas-enviadas.json'), 'utf8'))) }
+    catch { state.enviadas = new Set() }
+  }
+  return state.enviadas
+}
+function guardarEnviada(state, id) {
+  if (!id) return
+  const ids = lerEnviadas(state)
+  ids.add(id)
+  state.enviadas = new Set([...ids].slice(-ENVIADAS_MAX))
+  try { fs.writeFileSync(path.join(state.sessionDir, 'atlas-enviadas.json'), JSON.stringify([...state.enviadas])) } catch {}
+}
+async function registrarSomenteEnvio(state, sock, msg) {
+  const id = msg?.key?.id
+  const remoto = String(msg?.key?.remoteJid || '')
+  if (!id || !msg.message || remoto.endsWith('@g.us') || isStatusOrBroadcastJid(remoto)) return
+  if (Date.now() - Number(msg.messageTimestamp || 0) * 1000 > 24 * 60 * 60 * 1000) return
+  const extraida = extractMessage(msg.message, id)
+  if (extraida.messageType !== 'text') return
+  const texto = String(extraida.texto || '').trim()
+  let corpo = null
+  if (msg.key.fromMe === true) {
+    const eu = [sock.user?.id, sock.user?.lid].filter(Boolean).map(jidNormalizedUser)
+    const paraMim = [msg.key.remoteJid, msg.key.remoteJidAlt].filter(Boolean).map(jidNormalizedUser).some((jid) => eu.includes(jid))
+    if (paraMim && /^@[a-z]/i.test(texto) && !lerEnviadas(state).has(id)) corpo = { type: 'envio_proprio', texto }
+  } else {
+    const conteudo = extractMessageContent(msg.message)
+    const citada = conteudo?.[getContentType(conteudo || {})]?.contextInfo?.stanzaId
+    if (citada && lerEnviadas(state).has(citada)) corpo = { type: 'envio_resposta', texto, citada, telefone: chatIdentity(msg.key).telefone }
+  }
+  if (corpo) await atlas('', { method: 'POST', body: JSON.stringify({ ...corpo, channelId: state.channel.id, whatsappMessageId: id }) })
+}
+
 async function registerInbound(channel, msg, sock) {
   if (!msg?.message) return
 
@@ -600,6 +638,7 @@ async function registerInbound(channel, msg, sock) {
         isForwarded,
         ptt: extracted.ptt === true,
         reactionKey: extracted.reactionKey || null,
+        citada: contextInfo?.stanzaId || null,
         mediaError,
       },
     }),
@@ -681,6 +720,7 @@ function historyMessagePayload(msg, lidToPn) {
   }
 
   const extracted = extractMessage(msg.message, msg.key.id)
+  const conteudo = extractMessageContent(msg.message)
   const rawTs = Number(msg.messageTimestamp?.toString?.() || msg.messageTimestamp || 0)
   const timestamp = rawTs > 0 ? new Date(rawTs * 1000).toISOString() : null
 
@@ -709,6 +749,7 @@ function historyMessagePayload(msg, lidToPn) {
       historico: true,
       ptt: extracted.ptt === true,
       reactionKey: extracted.reactionKey || null,
+      citada: conteudo?.[getContentType(conteudo || {})]?.contextInfo?.stanzaId || null,
     },
   }
 }
@@ -858,6 +899,7 @@ async function processQueue(channelId) {
       }
 
       const sent = await state.sock.sendMessage(jid, conteudo, sendOptions)
+      if (state.channel.somente_envio === true) guardarEnviada(state, sent?.key?.id)
       await atlas('', {
         method: 'POST',
         body: JSON.stringify({
@@ -938,6 +980,8 @@ async function connectChannel(channel) {
       // O backend deduplica pelo whatsapp_message_id, então reprocessar é seguro.
       syncFullHistory: true,
       shouldSyncHistoryMessage: () => true,
+      // Número só de envio: o histórico particular nem é pedido.
+      ...(channel.somente_envio === true ? { syncFullHistory: false, shouldSyncHistoryMessage: () => false } : {}),
       ...(versionInfo?.version ? { version: versionInfo.version } : {}),
     })
     stateEntry.sock = sock
@@ -1003,7 +1047,7 @@ async function connectChannel(channel) {
         console.log(
           `[gateway] conectado: ${channel.nome} -> ${result?.connectedNumber || connectedJid || 'ok'}`,
         )
-        agendarSyncGroups(channel, sock, 250)
+        if (channel.somente_envio !== true) agendarSyncGroups(channel, sock, 250)
       }
 
       if (connection === 'close') {
@@ -1039,6 +1083,17 @@ async function connectChannel(channel) {
         setTimeout(() => void connectChannel(channel), delay)
       }
     })
+
+    if (channel.somente_envio === true) {
+      // Nenhum dos leitores abaixo é ligado: contatos, grupos, conversas e mensagens não saem daqui.
+      sock.ev.on('messages.upsert', async ({ messages }) => {
+        for (const msg of messages || []) {
+          try { await registrarSomenteEnvio(stateEntry, sock, msg) }
+          catch (error) { console.error(`[gateway:${channel.id}] envio:`, error.message) }
+        }
+      })
+      return
+    }
 
     sock.ev.on('messaging-history.set', async ({ chats, contacts, messages, lidPnMappings, progress, syncType }) => {
       try {

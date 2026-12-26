@@ -3,6 +3,7 @@ import { aplicarVinculoEncerrado } from "../_shared/atlasChatAplicarVinculo.ts";
 import { avaliarArrobaEntrada } from "../_shared/atlasChatArrobaEntrada.ts";
 import { avaliarRoteamentoAtlas } from "../_shared/atlasChatRoteamento.ts";
 import { atlasChatNotificacao } from "../_shared/atlasChatNotificacao.ts";
+import { canaisEnvio, canalEnvio, confirmarEnvio, entradaEquipe, eventoEnvio, foraDoAtendimento, proximoEnvio } from "../_shared/whatsappEnvio.ts";
 
 const db = createClient(
   Deno.env.get("SUPABASE_URL")!,
@@ -633,7 +634,7 @@ async function syncChats(config: any, channel: any, rawChats: any[]) {
 }
 
 async function syncHistoryMessages(config: any, channel: any, rawMessages: any[], gatewayToken = "") {
-  const messages = (Array.isArray(rawMessages) ? rawMessages : [])
+  let messages = (Array.isArray(rawMessages) ? rawMessages : [])
     .map((item: any) => {
       const whatsappMessageId = String(item?.whatsappMessageId || "").trim();
       const chatJid = String(item?.chatJid || "").trim();
@@ -663,6 +664,8 @@ async function syncHistoryMessages(config: any, channel: any, rawMessages: any[]
     .filter(Boolean)
     .slice(0, 500) as any[];
 
+  const daEquipe = await foraDoAtendimento(db, config.empresa_id, channel, messages);
+  if (daEquipe.size) messages = messages.filter((item: any) => !daEquipe.has(item.whatsappMessageId));
   if (!messages.length) return { total: 0, inseridas: 0, duplicadas: 0 };
 
   const chatsMap = new Map<string, any>();
@@ -2206,13 +2209,20 @@ Deno.serve(async (req) => {
         .order("principal", { ascending: false })
         .order("created_at", { ascending: true });
       if (error) throw error;
-      return reply({ ok: true, channels: data || [] });
+      // Só o gateway que sabe tratar número de envio o recebe: um antigo copiaria as conversas particulares.
+      const envio = url.searchParams.get("envio") === "1" ? await canaisEnvio(db, config.empresa_id) : [];
+      return reply({ ok: true, channels: [...(data || []), ...envio] });
     }
 
     const channelId = url.searchParams.get("channelId") || "";
     if (req.method === "GET") {
       const channel = await getChannel(config.empresa_id, channelId);
-      if (!channel) return reply({ error: "Canal nao encontrado." }, 404);
+      if (!channel) {
+        const envio = await canalEnvio(db, config.empresa_id, channelId);
+        if (!envio) return reply({ error: "Canal nao encontrado." }, 404);
+        if (envio.conexao_pausada === true) return reply({ ok: true, item: null, paused: true });
+        return reply({ ok: true, item: await proximoEnvio(db, config.empresa_id, envio.id, MEDIA_BUCKET) });
+      }
       if (channel.conexao_pausada === true) return reply({ ok: true, item: null, paused: true });
 
       const staleBefore = new Date(Date.now() - 5 * 60_000).toISOString();
@@ -2236,7 +2246,8 @@ Deno.serve(async (req) => {
         .limit(1)
         .maybeSingle();
       if (error) throw error;
-      if (!item) return reply({ ok: true, item: null });
+      // Avisos à equipe só saem quando não há mensagem de cliente esperando.
+      if (!item) return reply({ ok: true, item: channel.principal === true ? await proximoEnvio(db, config.empresa_id, channel.id, MEDIA_BUCKET) : null });
 
       const { error: lockError } = await db.from("atendimento_fila_saida").update({
         status: "processando",
@@ -2279,6 +2290,8 @@ Deno.serve(async (req) => {
 
     const bodyChannelId = String(body?.channelId || "");
     const channel = await getChannel(config.empresa_id, bodyChannelId);
+    const envio = channel ? null : await canalEnvio(db, config.empresa_id, bodyChannelId);
+    if (envio) { const r = await eventoEnvio(db, envio, body); return reply(r.corpo, r.status || 200); }
     if (!channel) return reply({ error: "Canal nao encontrado." }, 404);
     if (channel.conexao_pausada === true) {
       // Respeitar desconexão manual mesmo se um gateway antigo ainda estiver ativo.
@@ -2390,6 +2403,8 @@ Deno.serve(async (req) => {
           .maybeSingle();
         if (duplicate) return reply({ ok: true, duplicate: true });
       }
+      const equipe = await entradaEquipe(db, config.empresa_id, channel, telefone || "", body);
+      if (equipe) return reply({ ok: true, equipe });
 
       const conversation = await conversationForInbound(
         config,
@@ -2526,7 +2541,10 @@ Deno.serve(async (req) => {
         .eq("whatsapp_canal_id", channel.id)
         .maybeSingle();
       if (queueReadError) throw queueReadError;
-      if (!queue) return reply({ error: "Item da fila nao encontrado." }, 404);
+      if (!queue) {
+        if (await confirmarEnvio(db, config.empresa_id, channel.id, body)) return reply({ ok: true });
+        return reply({ error: "Item da fila nao encontrado." }, 404);
+      }
 
       const success = body.sucesso === true;
       const now = new Date().toISOString();

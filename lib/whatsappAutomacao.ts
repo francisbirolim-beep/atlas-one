@@ -138,6 +138,11 @@ export function inicioRecesso(r: Recesso | null, data: Date, timeZone = 'America
   for (let h = -14; h <= 14; h++) if (diaLocal(new Date(base + h * 3600000), timeZone) === r.inicio) return base + h * 3600000
   return base
 }
+/** Entre o recesso e os outros dias sem atendimento, o que vale agora; sem nenhum, o que terminou há pouco. */
+export function recessoDoMomento(lista: (Recesso | null | undefined)[], data: Date, timeZone = 'America/Sao_Paulo'): Recesso | null {
+  const l = lista.filter((r): r is Recesso => !!r).sort((a, b) => a.fim < b.fim ? 1 : -1)
+  return l.find(r => recessoAtivo(r, data, timeZone)) || l.find(r => inicioRecesso(r, data, timeZone) !== null) || l[0] || null
+}
 export function textoRetorno(r: Recesso, horario: HorarioSemanal | null | undefined) {
   for (let i = 1; i <= 8; i++) {
     const d = maisDias(r.fim, i), dia = new Date(d + 'T12:00:00Z').getUTCDay(), abre = horario ? intervalosDoDia(horario, dia)[0] : null
