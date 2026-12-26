@@ -3,6 +3,8 @@ import { NextRequest, NextResponse } from 'next/server'
 import { autenticarTenant } from '@/lib/tenantServer'
 import { supabaseAdmin as db } from '@/lib/supabaseAdmin'
 import { ehMaster } from '@/lib/perfilAcesso'
+import { configVoz, gastoVozMes, salvarConfigVoz } from '@/lib/voz/relatorios'
+import { LIMITE_MAXIMO_USD } from '@/lib/voz/base'
 
 export const dynamic = 'force-dynamic'
 const json = (c: any, status = 200) => NextResponse.json(c, { status, headers: { 'Cache-Control': 'private, no-store' } })
@@ -24,6 +26,7 @@ export async function GET(req: NextRequest) {
     ])
     for (const r of [p, c, n, pr, d, a]) ok(r)
     const us = ok(await db.from('usuarios').select('id,nome').eq('empresa_id', E).order('nome')).data!, nome = new Map(us.map(x => [x.id, x.nome])), eu = p.data!.find(x => x.usuario_id === u.id)
+    const voz = M ? await Promise.all([configVoz(E), gastoVozMes(E)]).then(([v, gasto]) => ({ metas: v.ativo && v.metas && v.usuarioId === u.id, leis: v.ativo && v.leis && v.usuarioId === u.id, outro: v.ativo && (v.metas || v.leis) && v.usuarioId !== u.id ? nome.get(v.usuarioId || '') || 'outra pessoa' : null, limite: v.limiteUsd, gasto })).catch(e => { console.error('voz dos relatorios', e); return null }) : null
     return json({
       master: M, chatAtivo: !!c.data?.chat_ativo, plantao: !!(d.data?.ativo && d.data.fora_horario_ativo && d.data.responsavel_fora_horario_id === u.id),
       numeroEmpresa: String(pr.data?.numero_conectado || pr.data?.numero_declarado || '').replace(/\D/g, '') || null, empresaConectada: pr.data?.gateway_status === 'connected',
@@ -32,7 +35,7 @@ export async function GET(req: NextRequest) {
       pessoas: us.filter(x => x.id !== u.id).map(x => ({ id: x.id, nome: x.nome, apelido: (a.data as any[]).find(y => y.usuario_id === x.id)?.apelido || null, recebe: !!p.data!.find(y => y.usuario_id === x.id)?.receber_chat })),
       // O QR vincula o aparelho: só para o dono do número ou para o Master.
       canais: n.data!.filter(x => M || x.usuario_id === u.id).map(({ gateway_qr_data_url: qr, ...x }) => ({ ...x, dono: nome.get(x.usuario_id) || '', meu: x.usuario_id === u.id, qr: x.gateway_status === 'qr' && !x.conexao_pausada ? qr : null })),
-      ...(M ? { usuarios: us, metasCanal: c.data?.metas_canal_id || null, tributarioCanal: c.data?.tributario_canal_id || null } : {}),
+      ...(M ? { usuarios: us, metasCanal: c.data?.metas_canal_id || null, tributarioCanal: c.data?.tributario_canal_id || null, voz } : {}),
     })
   } catch (e) { return falha(e) }
 }
@@ -63,6 +66,14 @@ export async function POST(req: NextRequest) {
         campos[col] = b[k] || null
       }
       ok(await db.from('whatsapp_envio_config').upsert({ empresa_id: E, ...campos, atualizado_por: u.id, updated_at: agora }, { onConflict: 'empresa_id' })); return json({ ok: true })
+    }
+    if (acao === 'voz') {
+      const limite = Number(b.limite)
+      if (typeof b.metas !== 'boolean' || typeof b.leis !== 'boolean' || !Number.isFinite(limite) || limite < 1 || limite > LIMITE_MAXIMO_USD) throw new Erro(`Escolha um limite de 1 a ${LIMITE_MAXIMO_USD} dólares.`)
+      if ((b.metas || b.leis) && !ok(await db.from('whatsapp_pessoas').select('telefone').eq('empresa_id', E).eq('usuario_id', u.id).not('telefone', 'is', null).maybeSingle()).data) throw new Erro('Confirme seu número primeiro.', 409)
+      const k = ok(await db.from('whatsapp_envio_config').select('metas_canal_id,tributario_canal_id').eq('empresa_id', E).maybeSingle()).data
+      if (b.metas && !k?.metas_canal_id || b.leis && !k?.tributario_canal_id) throw new Erro('Escolha antes um número particular para esse relatório. O áudio não sai pelo número da empresa.', 409)
+      await salvarConfigVoz(E, { ...await configVoz(E), ativo: b.metas || b.leis, metas: b.metas, leis: b.leis, limiteUsd: limite, usuarioId: u.id }); return json({ ok: true })
     }
     if (acao === 'canal_criar') {
       const dono = ok(await db.from('usuarios').select('id,nome').eq('empresa_id', E).eq('id', String(b.usuarioId || u.id)).maybeSingle()).data; if (!dono) throw new Erro('Pessoa não encontrada.', 404)

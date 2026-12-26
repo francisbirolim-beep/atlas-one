@@ -10,12 +10,16 @@ export const MODELOS_VOZ: Record<string, ModeloVoz> = {
 }
 export const LIMITE_MAXIMO_USD = 50
 export const chaveVoz = (empresa: string) => `voz_relatorios:${empresa}`
-/** Teto de gasto do mês em dólar. Empresa sem configuração não gasta nada. */
-export function lerLimiteVoz(valor: unknown): number {
-  let v: any = null; try { v = typeof valor === 'string' ? JSON.parse(valor) : valor } catch { /* ilegível vale como desligado */ }
-  const n = Number(v?.limiteUsd)
-  return v?.ativo === true && Number.isFinite(n) && n > 0 ? Math.min(n, LIMITE_MAXIMO_USD) : 0
+export type ConfigVoz = { ativo: boolean; limiteUsd: number; usuarioId: string | null; metas: boolean; leis: boolean; modelo: string; voz: string }
+export const VOZ_PADRAO = { modelo: 'elevenlabs/eleven-v4', voz: 'EXAVITQu4vr4xnSDxMaL' }
+/** Empresa sem configuração, ou com configuração ilegível, fica desligada e não gasta nada. */
+export function lerConfigVoz(valor: unknown): ConfigVoz {
+  let v: any = null; try { v = typeof valor === 'string' ? JSON.parse(valor) : valor } catch { /* desligada */ }
+  const n = Number(v?.limiteUsd), escolhida = MODELOS_VOZ[v?.modelo] && typeof v?.voz === 'string' && v.voz
+  return { ativo: v?.ativo === true, limiteUsd: Number.isFinite(n) && n > 0 ? Math.min(n, LIMITE_MAXIMO_USD) : 0, usuarioId: typeof v?.usuarioId === 'string' ? v.usuarioId : null, metas: v?.metas === true, leis: v?.leis === true, modelo: escolhida ? v.modelo : VOZ_PADRAO.modelo, voz: escolhida ? v.voz : VOZ_PADRAO.voz }
 }
+/** Teto de gasto do mês em dólar. */
+export const lerLimiteVoz = (valor: unknown): number => { const c = lerConfigVoz(valor); return c.ativo ? c.limiteUsd : 0 }
 export const cabeNoLimite = (limite: number, gasto: number, custo: number) => limite > 0 && gasto + custo <= limite + 1e-9
 /** Começo do mês no horário de Brasília. */
 export const inicioDoMes = (agora: Date) => new Date(`${new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(agora).slice(0, 8)}01T00:00:00-03:00`).toISOString()
