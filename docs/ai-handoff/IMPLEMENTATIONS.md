@@ -17,6 +17,10 @@
 - 24/12/2026 (AINDA NÃO INSTALADO): Backup completo para uma pasta como o OneDrive em scripts/backup-completo (banco inteiro, arquivos, código com histórico e LEIA-ME para outro programador remontar). O /api/backup diário cobre só 11 tabelas. Login de teste (PR 1304) PUBLICADO 24/12, migration 20261224230000 aplicada.
 - 24/12/2026 (NÃO PUBLICADO, migration 20261224230000 NÃO aplicada): Login de teste com prazo. Em Configurações › Usuários › Novo usuário escolhe-se "Teste" (horas ou dias, até 90 dias; Ponto, Chat da equipe, Sistema). O Master vê quanto falta, prorroga, encerra ou torna definitivo. Trava no servidor em lib/supabaseAdmin.ts (auth.getUser) e no banco (regra restritiva teste_prazo em cada tabela + atlas_conferir_acesso antes de cada pedido à API). Usuário comum não muda. Ver docs/ai-handoff/LOGIN_TESTE_20261224.md.
 - 24/12/2026: Catálogo Feld: 238 desenhos de perfis em public/perfis/feld (produtos.foto_url aponta para o site) e cadastro de MG25-247, Y 343 e FC 244 (dados_origem.carga=feld-20261224). Backup das fotos: private.atlas_backup_20261224_fotos_feld.
+## 2026-12-26 — Iniciar orçamento pelo card do Kanban
+
+Botão no fim do card, tela de orçamento sob medida por esquadria e sugestões pelo histórico. Migration `20261226220000` (função só de leitura). Teste: `scripts/test-orcamento-sugestoes.cjs`.
+
 ## 2026-12-26 — CEP pelo GPS com nome de rua parecido
 
 Rua "Olívia Groco Magion" (mapa) x "Olivia Croco Magron" (Correios): o CEP ficava vazio. Agora aparece como sugestão. Teste em `scripts/test-cep-faixa-20261213.cjs`.
