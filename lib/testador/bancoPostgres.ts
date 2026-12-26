@@ -16,7 +16,8 @@ const id = (x: string) => '"' + x.replace(/"/g, '""') + '"'
 const lit = (v: any): string => v == null ? 'null' : "'" + (typeof v === 'object' ? JSON.stringify(v) : String(v)).replace(/'/g, "''") + "'"
 const vetor = (v: any[]) => lit('{' + v.map(x => '"' + String(x).replace(/(["\\])/g, '\\$1') + '"').join(',') + '}')
 
-export async function criarBancoPostgres() {
+/** `migrations`: SQL ainda não publicado, aplicado inteiro sobre a cópia. */
+export async function criarBancoPostgres(migrations: string[] = []) {
   const { PGlite } = await import('@electric-sql/pglite')
   const pg = await PGlite.create()
   await pg.exec(PREPARO)
@@ -31,6 +32,7 @@ export async function criarBancoPostgres() {
     if (falta.length) throw new Error(`A cópia do banco não montou (${falta.length} regra(s)): ${ultimo?.message} em ${falta[0].slice(0, 120)}`)
   }
   await pg.exec('set check_function_bodies = on')
+  for (const m of migrations) await pg.exec('begin;' + m + ';commit;')
   const colunas = new Map<string, Map<string, string>>(), argumentos = new Map<string, Map<string, string>>(), ligacoes: { de: string; coluna: string; para: string }[] = []
   for (const r of (await pg.query<any>("select table_name t, column_name c, data_type d from information_schema.columns where table_schema='public'")).rows) (colunas.get(r.t) || colunas.set(r.t, new Map()).get(r.t)!).set(r.c, r.d)
   for (const r of (await pg.query<any>("select p.proname n, a.nome, format_type(a.tipo, null) tipo from pg_proc p cross join lateral unnest(p.proargnames, p.proargtypes::oid[]) a(nome, tipo) where p.pronamespace='public'::regnamespace and a.tipo is not null")).rows) (argumentos.get(r.n) || argumentos.set(r.n, new Map()).get(r.n)!).set(r.nome, r.tipo)

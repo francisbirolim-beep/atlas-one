@@ -1,8 +1,8 @@
 import {NextRequest,NextResponse} from 'next/server'
 import {autenticarTenant} from '@/lib/tenantServer'
 import {supabaseAdmin as db} from '@/lib/supabaseAdmin'
-import {apurarCompetencia,selecionarPolitica,ajusteSobreApurado,validarFaixas,type Faixa} from '@/lib/comissaoMotor'
-import {acessoComissao,politicaDoBanco,vendasDaCompetencia,itensPorBeneficiario,recebidoDaCompetencia,combinacaoSuportada} from '@/lib/comissaoServer'
+import {ajusteSobreApurado,validarFaixas,type Faixa} from '@/lib/comissaoMotor'
+import {acessoComissao,calcularComissao as calcular,combinacaoSuportada,diaPagamentoComissao} from '@/lib/comissaoServer'
 export const runtime='nodejs'
 export const dynamic='force-dynamic'
 const resp=(body:unknown,status=200)=>NextResponse.json(body,{status,headers:{'Cache-Control':'private, no-store'}})
@@ -11,25 +11,6 @@ const dia=(s:unknown):s is string=>typeof s==='string'&&/^\d{4}-\d{2}-\d{2}$/.te
 const comp=(s:unknown):s is string=>typeof s==='string'&&/^\d{4}-(0[1-9]|1[0-2])$/.test(s)
 const auditar=(empresa:string,entidade:string,id:string,acao:string,dados:unknown,usuario:string)=>db.from('comercial_comissao_auditoria').insert({empresa_id:empresa,entidade,entidade_id:id,acao,dados:dados??null,usuario_id:usuario})
 const SEM_SUPORTE='Esta política usa base ou momento que o cálculo automático ainda não suporta (hoje: valor da venda na venda, ou valor recebido no recebimento). Nada foi calculado.'
-
-async function calcular(empresaId:string,benefId:string,competencia:string){
- const [bn,po]=await Promise.all([
-  db.from('comercial_beneficiarios').select('id,nome,usuario_id,rh_pessoa_id,tipo,ativo').eq('empresa_id',empresaId).eq('tipo','vendedor'),
-  db.from('comercial_politicas_comissao').select('*').eq('empresa_id',empresaId)
- ])
- if(bn.error||po.error)throw Error('Cadastros indisponíveis')
- const b=(bn.data||[]).find(x=>x.id===benefId&&x.ativo)
- if(!b)throw Error('Vendedor inválido ou inativo.')
- const porUsuario=new Map((bn.data||[]).filter(x=>x.usuario_id).map(x=>[x.usuario_id as string,x.id as string]))
- const politicas=(po.data||[]).map(politicaDoBanco)
- const sel=selecionarPolitica(politicas,empresaId,benefId,competencia+'-01').politica
- const usaRecebido=sel?.base==='valor_recebido'&&sel.gatilho==='recebimento'
- const {itens,semVinculo}=usaRecebido?await recebidoDaCompetencia(empresaId,competencia,porUsuario):itensPorBeneficiario(await vendasDaCompetencia(empresaId,competencia),porUsuario)
- const r=apurarCompetencia(politicas,empresaId,benefId,competencia,itens)
- const pol=politicas.find(p=>p.id===r.politicaId)||null
- const suportada=!pol||combinacaoSuportada(pol.base,pol.gatilho)
- return {benef:b,calc:suportada?r:{...r,estado:'base_nao_suportada' as const,comissaoCentavos:null},politica:pol,semVinculo,suportada}
-}
 
 export async function GET(req:NextRequest){
  const u=await autenticarTenant(req)
@@ -54,7 +35,7 @@ export async function GET(req:NextRequest){
     ac.master?db.from('comercial_comissao_acessos').select('usuario_id,consultar,configurar,aprovar').eq('empresa_id',u.empresa_id):Promise.resolve({data:[],error:null})
    ])
    if(bn.error||po.error||us.error||acs.error)throw Error('x')
-   return resp({acesso:ac,vendedores:(bn.data||[]).filter(b=>meu(b.id)),politicas:(po.data||[]).filter(p=>meu(p.beneficiario_id)),usuarios:us.data,acessos:acs.data})
+   return resp({acesso:ac,diaPagamento:await diaPagamentoComissao(u.empresa_id),vendedores:(bn.data||[]).filter(b=>meu(b.id)),politicas:(po.data||[]).filter(p=>meu(p.beneficiario_id)),usuarios:us.data,acessos:acs.data})
   }
   if(modo==='apuracao'){
    const c=req.nextUrl.searchParams.get('competencia')

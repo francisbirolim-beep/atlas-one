@@ -14,6 +14,8 @@
     "test:rh-afastamentos": "node scripts/test-rh-afastamentos.cjs",
     "test:rh-lembretes": "node scripts/test-rh-lembretes.cjs",
     "test:rh-pendencias": "node scripts/test-rh-pendencias.cjs",
+    "test:comissao-rh": "node scripts/test-comissao-rh.cjs",
+    "test:premios-parceiros": "node scripts/test-premios-parceiros.cjs",
     "test:orcamento-vendedor": "node scripts/test-orcamento-vendedor.cjs",
     "test:rh-endereco": "node scripts/test-rh-endereco.cjs",
     "test:telefone": "node scripts/test-telefone-mascara.cjs",

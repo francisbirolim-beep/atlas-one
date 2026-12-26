@@ -37,6 +37,10 @@
       "schedule": "30 0 * * *"
     },
     {
+      "path": "/api/comercial/comissoes/fechamento",
+      "schedule": "40 9 * * *"
+    },
+    {
       "path": "/api/ponto/lembretes",
       "schedule": "* * * * *"
     }

@@ -3,6 +3,7 @@ import {useState,useEffect} from 'react'
 import Link from 'next/link'
 import {tokenAtual} from '@/lib/auth'
 import {categoriasParceiro} from '@/lib/cadastroBeneficiarios'
+import RtParceiros from '@/components/comissoes/RtParceiros'
 import {percentualPontosBase} from '@/lib/simulacaoComissoes'
 type Pessoa={id:string;nome:string;cargo?:string;tipo?:string;categoria?:string;ativo?:boolean;telefone?:string;nascimento?:string;pix_tipo?:string}
 type Regra={id:string;beneficiario_id:string;inicio:string;percentual_bps:number;gatilho:string;dia_referencia:number|null;meta_economica_centavos:number|null;premio_centavos:number|null;estado:string}
@@ -22,7 +23,7 @@ export default function VendedoresParceiros(){
  return <main className="mx-auto max-w-6xl space-y-4 p-4">
  <Link href="/crm/comercial" className="text-sm text-blue-700">Voltar ao comercial</Link>
  <h1 className="text-xl font-bold">Vendedores e parceiros</h1>
- <p className="rounded border border-amber-200 bg-amber-50 p-3 text-sm">Cadastro Master e propostas de regras a partir de janeiro de 2027. As propostas permanecem em rascunho, sem ativação financeira nesta versão. Pagamento dos empregados e premiação dependem de validação do RH/contador. O código de ética do CAU manda o arquiteto recusar comissão de fornecedor: confira com o advogado antes de definir o percentual dele.</p>
+ <p className="rounded border border-amber-200 bg-amber-50 p-3 text-sm">A comissão do vendedor é definida no RH, no cadastro dele. A do parceiro é definida aqui, em Comissão do parceiro. As propostas mais abaixo continuam só como rascunho e não geram pagamento. Pagamento dos empregados e premiação dependem de validação do RH/contador. O código de ética do CAU manda o arquiteto recusar comissão de fornecedor: confira com o advogado antes de definir o percentual dele.</p>
  {erro&&<p role="alert" className="text-sm text-red-700">{erro}</p>}{ok&&<p role="status" className="text-sm text-green-700">{ok}</p>}
  {!d&&<button disabled={busy} onClick={()=>void carregar()} className="rounded border p-2">{busy?'Consultando…':'Consultar cadastro'}</button>}
  {d&&<><p className="text-xs text-slate-600">{d.preview?'Prévia somente leitura.':'Cadastros vinculados por ID, sem associar nomes automaticamente.'}</p>
@@ -42,6 +43,7 @@ export default function VendedoresParceiros(){
  <button disabled={busy||d.preview||(tipo==='vendedor'&&(!usuarioId||!rhId||!confere))||(tipo==='parceiro'&&!nome.trim())} className="rounded bg-blue-700 px-3 py-2 text-sm text-white disabled:opacity-50">Cadastrar</button></form>
  <section className="rounded-xl border p-4"><h2 className="font-bold">Beneficiários cadastrados</h2><input className={campo+' mt-2'} value={busca} onChange={e=>setBusca(e.target.value)} placeholder="Pesquisar nome ou categoria"/>
  <div className="mt-2 space-y-2">{d.beneficiarios.filter(p=>(p.nome+' '+p.categoria).toLowerCase().includes(busca.toLowerCase())).map(p=><div key={p.id} className="rounded border p-2 text-sm"><strong>{p.nome}</strong> · {p.categoria} · {p.ativo?'Ativo no cadastro':'Inativo'}{p.pix_tipo&&<span> · Pix cadastrado ({p.pix_tipo})</span>}</div>)}</div></section>
+ <RtParceiros parceiros={d.beneficiarios.filter(p=>p.tipo==='parceiro'&&p.ativo)}/>
  <form className="space-y-3 rounded-xl border p-4" onSubmit={e=>{e.preventDefault();const bps=percentualPontosBase(percentual);if(bps===null){setErro('Percentual inválido.');return}void enviar({acao:'regra',beneficiarioId,inicio,bps,gatilho,diaReferencia:selecionado?.tipo==='vendedor'?Number(dia):null,metaCentavos:selecionado?.tipo==='vendedor'?centavos(meta):null,premioCentavos:selecionado?.tipo==='vendedor'?centavos(premio):null})}}>
  <h2 className="font-bold">Programar regra em rascunho</h2>
  <label className="block text-sm">Beneficiário<select required className={campo} value={beneficiarioId} onChange={e=>{setBeneficiario(e.target.value);const p=d.beneficiarios.find(x=>x.id===e.target.value);setPercentual(p?.tipo==='vendedor'?'0,5':'5')}}><option value="">Selecionar</option>{d.beneficiarios.filter(p=>p.ativo).map(p=><option key={p.id} value={p.id}>{p.nome} · {p.categoria}</option>)}</select></label>
