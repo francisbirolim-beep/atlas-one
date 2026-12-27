@@ -8,6 +8,7 @@
     "test:rh-ponto": "node scripts/test-rh-ponto.cjs",
     "test:inatividade": "node scripts/test-inatividade.cjs",
     "test:chat-anexos": "node scripts/test-chat-anexos.cjs",
+    "test:plantao-midia": "node scripts/test-plantao-midia.cjs",
     "test:modo-teste": "node scripts/test-modo-teste.cjs",
     "test:login-teste": "node scripts/test-login-teste.cjs",
     "test:backup-completo": "node scripts/test-backup-completo.mjs",
