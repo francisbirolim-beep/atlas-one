@@ -13,7 +13,7 @@ let T, log; const E = 'emp'
 const db = { rpc: async (n, a) => { T.plantao = (T.plantao || 0) + 1; T.plantaoPara = a.p_usuario; return { data: 0, error: null } }, from(t) {
   const c = { t }, q = {}; for (const k of ['select', 'eq', 'gte', 'or', 'limit', 'in', 'like', 'order', 'filter']) q[k] = (...a) => { if (k === 'gte') c.gte = a; if (k === 'eq' && a[0] === 'id') c.id = a[1]; return q }
   q.insert = d => { c.insert = d; log.push(c); return q }; q.update = d => { c.update = d; log.push(c); return q }
-  const r = () => { if (c.insert) { const o = { id: t + T[t].length, created_at: new Date(T.agora).toISOString(), ...c.insert }; T[t].push(o); return o } if (c.update) { const o = T[t].find(x => x.id === c.id); Object.assign(o, c.update); return [o] } return T[t].filter(x => !c.gte || x[c.gte[0]] >= c.gte[1]) }
+  const r = () => { if (c.insert) { const o = { id: t + T[t].length, created_at: new Date(T.agora).toISOString(), ...c.insert }; T[t].push(o); return o } if (c.update) { const o = T[t].find(x => x.id === c.id); Object.assign(o, c.update); return [o] } return T[t].filter(x => !c.gte || x[c.gte[0]] >= c.gte[1]).map(x => ({ ...x })) }
   const um = async () => { const x = r(); return { data: Array.isArray(x) ? x[0] : x, error: null } }
   q.single = um; q.maybeSingle = um; q.then = (a, b) => Promise.resolve({ data: r(), error: null }).then(a, b); return q
 } }
@@ -33,5 +33,14 @@ const rodar = s => { T.agora = em(s).getTime(); return mod.exports.executarAutom
   montar(); T.atendimento_whatsapp_canais[0].recesso_inicio = null; conversa('h', '2026-12-28T10:00:00'); await rodar('2026-12-28T10:01:00'); assert.equal(enviados().length, 0); assert.equal(T.atendimento_conversas[0].responsavel_id, 'K', 'sem recesso nada muda'); assert.equal(T.plantao, undefined, 'aberta: o plantão não é chamado')
   montar({ atendimento_recessos: [{ inicio: '2026-12-29', fim: '2026-12-29', mensagem: 'Hoje não abrimos, voltamos {{retorno}}.' }] }); T.atendimento_whatsapp_canais[0].recesso_inicio = null; conversa('j', '2026-12-29T10:00:00'); await rodar('2026-12-29T10:01:00'); assert.deepEqual(enviados(), ['Hoje não abrimos, voltamos na quarta-feira, 30 de dezembro, às 08:00.'], 'dia avulso'); assert.equal(T.atendimento_conversas[0].responsavel_id, 'F')
   montar(); T.atendimento_whatsapp_canais[0].recesso_inicio = null; conversa('i', '2026-12-26T10:00:00'); await rodar('2026-12-26T10:01:00'); assert.deepEqual(enviados(), ['Fechado.'], 'fora do horário comum continua igual')
+  // Almoço e conversa que já estava com alguém da equipe
+  const semRecesso = () => { montar(); T.atendimento_whatsapp_canais[0].recesso_inicio = null }
+  semRecesso(); conversa('k', '2027-01-11T12:20:00'); await rodar('2027-01-11T12:21:00'); assert.equal(T.atendimento_conversas[0].responsavel_id, 'F', 'almoço conta como fechado'); assert.equal(T.plantaoPara, 'F', 'almoço avisa o plantão')
+  semRecesso(); conversa('l', '2027-01-11T12:20:00', { responsavel_id: 'D', status: 'em_atendimento' }); await rodar('2027-01-11T12:25:00'); assert.equal(T.atendimento_conversas[0].responsavel_id, 'D', 'espera 10 minutos por quem está atendendo')
+  await rodar('2027-01-11T12:31:00'); assert.equal(T.atendimento_conversas[0].responsavel_id, 'F', 'ninguém respondeu: vai para o plantão'); assert.equal(T.atendimento_conversas[0].status, 'aguardando'); assert.equal(enviados().length, 0, 'sem mensagem automática no meio da conversa')
+  await rodar('2027-01-11T12:32:00'); assert.equal(enviados().length, 0, 'nem no minuto seguinte')
+  await rodar('2027-01-11T13:01:00'); assert.equal(T.atendimento_conversas[0].responsavel_id, 'D', 'na abertura volta para quem estava com o cliente')
+  semRecesso(); conversa('m', '2027-01-11T12:20:00', { responsavel_id: 'D', status: 'em_atendimento' }); T.atendimento_mensagens.push({ conversa_id: 'm', created_at: em('2027-01-11T12:24:00').toISOString(), texto: 'Já vejo.', payload: {} }); await rodar('2027-01-11T12:40:00'); assert.equal(T.atendimento_conversas[0].responsavel_id, 'D', 'respondida fica com a pessoa')
+  semRecesso(); conversa('n', '2027-01-11T11:55:00', { responsavel_id: 'D', status: 'em_atendimento' }); await rodar('2027-01-11T12:30:00'); assert.equal(T.atendimento_conversas[0].responsavel_id, 'D', 'chegou com a empresa aberta: não muda de mão')
   console.log('PASS: recesso com datas, texto, uma mensagem por conversa, encaminhamento e volta ao principal.')
 })().catch(e => { console.error(e); process.exitCode = 1 })
