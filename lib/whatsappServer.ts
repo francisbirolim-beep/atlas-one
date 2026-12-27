@@ -2467,6 +2467,9 @@ export async function enviarTextoWhatsApp(
     throw new Error('Faltam credenciais da Meta no ambiente do Atlas.')
   }
 
+  const emTeste = await supabaseAdmin.from('modo_teste_usuarios').select('usuario_id').eq('usuario_id', usuario.id).maybeSingle()
+  if (emTeste.error || emTeste.data) throw new Error(emTeste.error ? 'Não foi possível conferir o login. Tente de novo.' : 'Modo teste: a mensagem não é enviada.')
+
   const resposta = await fetch(`https://graph.facebook.com/${meta.graphVersion}/${phoneNumberId}/messages`, {
     method: 'POST',
     headers: { Authorization: `Bearer ${meta.accessToken}`, 'Content-Type': 'application/json' },
