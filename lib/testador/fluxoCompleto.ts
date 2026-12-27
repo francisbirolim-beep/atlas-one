@@ -11,12 +11,16 @@ export type PassoFluxo = PassoTeste & { etapa: string; manual?: boolean }
 export type ConfigFluxo = { workflow_automacoes: any[]; setor_kanban_colunas: any[]; kanban_colunas: any[]; setores: any[]; medicao_colunas: any[] }
 export type OpcoesFluxo = { vendedor?: string; valor?: number; comissaoPct?: number; vencimentoComissao?: string }
 
-export async function testarFluxoCompleto(config: ConfigFluxo, opcoes: OpcoesFluxo = {}) {
-  const banco = await criarBancoPostgres()
-  try { return await percorrer(banco, config, opcoes) } finally { await banco.fechar() }
+type Banco = Awaited<ReturnType<typeof criarBancoPostgres>>
+/** `migrations`: SQL aplicado sobre a cópia. `antes`: depois de montar a empresa, antes do primeiro passo. `depois`: com o fluxo pronto. */
+export type GanchosFluxo = { migrations?: string[]; antes?: (b: Banco, master: { id: string; empresa_id: string }) => Promise<void>; depois?: (b: Banco) => Promise<void> }
+
+export async function testarFluxoCompleto(config: ConfigFluxo, opcoes: OpcoesFluxo = {}, ganchos: GanchosFluxo = {}) {
+  const banco = await criarBancoPostgres(ganchos.migrations)
+  try { const r = await percorrer(banco, config, opcoes, ganchos); await ganchos.depois?.(banco); return r } finally { await banco.fechar() }
 }
 
-async function percorrer(banco: Awaited<ReturnType<typeof criarBancoPostgres>>, config: ConfigFluxo, opcoes: OpcoesFluxo) {
+async function percorrer(banco: Banco, config: ConfigFluxo, opcoes: OpcoesFluxo, ganchos: GanchosFluxo) {
   const novo = banco.novoId, E = novo(), OUTRA = novo(), eu = { id: novo(), nome: 'MASTER TESTE', role: 'master', empresa_id: E }, vend = { id: novo(), nome: opcoes.vendedor?.trim() || 'VENDEDOR TESTE' }
   const valor = opcoes.valor || 10000, pct = opcoes.comissaoPct ?? 3, hoje = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(new Date()), mes = hoje.slice(0, 7)
   const venceComissao = opcoes.vencimentoComissao || new Date(Date.parse(hoje) + 30 * 86400000).toISOString().slice(0, 10)
@@ -53,6 +57,7 @@ async function percorrer(banco: Awaited<ReturnType<typeof criarBancoPostgres>>, 
   const produtos: any[] = []
   for (const [categoria, nome, unidadeP] of MATERIAIS) produtos.push(await por('produtos', { empresa_id: E, categoria, nome, codigo: nome.replace(' ', '-'), unidade: unidadeP, preco: 0, ativo: true, foto_url: 'https://teste.invalid/foto.png' }))
   await banco.sql('set session_replication_role = default')
+  await ganchos.antes?.(banco, eu)
 
   // O código do Atlas chama as próprias rotas pelo endereço: aqui o endereço cai na rota real, sobre o banco de ensaio.
   const sim = async () => true, rotas: Record<string, string> = {}
