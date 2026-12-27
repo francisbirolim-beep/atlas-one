@@ -20,7 +20,8 @@ export type Base = 'L' | 'H'
 // multiplo: medida padrão de fábrica, arredondada para cima até o próximo múltiplo (ex.: box de 50 em 50 mm).
 // porModulo: a base é dividida pelo nº de módulos do item; desvios guarda o desvio de cada nº de módulos.
 // informada: soma (1) ou desconta (−1) a medida informada no orçamento (ex.: fixo = H − altura da folha − 83).
-export type RegraMedida = { base: Base; fator: number; desvio: number; porModulo?: boolean; desvios?: Record<string, number>; multiplo?: number; informada?: number }
+// divisao: módulos separados por montante (ou travessa): peça = (base − perda − (n − 1) × entre) ÷ n; desvios já traz o resultado de 1 a 12 módulos.
+export type RegraMedida = { base: Base; fator: number; desvio: number; porModulo?: boolean; desvios?: Record<string, number>; divisao?: { perda: number; entre: number }; multiplo?: number; informada?: number }
 // porModulo: a regra vale para 1 módulo (eixo dividido pelo nº de módulos) e o resultado é multiplicado por ele.
 export type RegraQuantidade = { porModulo?: Base } & (
   | { tipo: 'fixo'; valor: number }
@@ -233,7 +234,35 @@ function medidaPorModulo(validos: { L: number; H: number; v: number; n: number }
     ok += ds.filter(d => quaseIgual(d, desvios[String(n)], TOL_MM)).length
     if (ds.length > maior) { maior = ds.length; desvio = desvios[String(n)] }
   }
-  return { regra: { base, fator: arred(fator, 6), desvio, porModulo: true, desvios } as RegraMedida, ok, pontos: ok - (grupos.size - 1) }
+  const porGrupo = { regra: { base, fator: arred(fator, 6), desvio, porModulo: true, desvios } as RegraMedida, ok, pontos: ok - (grupos.size - 1) }
+  const div = grupos.size >= 2 ? divisaoEntreModulos(validos, base, fator) : null
+  // A divisão vale para qualquer nº de módulos (inclusive os ainda não orçados) com só dois números,
+  // então ganha do desvio por grupo quando acerta pelo menos o mesmo.
+  if (!div || div.ok < ok) return porGrupo
+  const modal = [...grupos.entries()].sort((a, b) => b[1].length - a[1].length)[0][0]
+  const todos: Record<string, number> = {}
+  for (let n = 1; n <= MAX_MODULOS; n++) todos[String(n)] = desvioDivisao(div.perda, div.entre, n)
+  return { regra: { base, fator: arred(fator, 6), desvio: todos[String(modal)], porModulo: true, desvios: todos, divisao: { perda: div.perda, entre: div.entre } } as RegraMedida, ok: div.ok, pontos: div.ok - 1 }
+}
+
+// Divisão entre módulos: a peça de cada módulo é (base − perda − (n − 1) × entre) ÷ n, em que "perda" é o que o
+// marco come no total e "entre" é a largura de cada montante (ou travessa) entre dois módulos. Ex.: fixo de 2 e
+// 4 vidros com montante de 30 mm: (1900 − 46 − 30) ÷ 2 = 912 e (3800 − 46 − 3 × 30) ÷ 4 = 916.
+const MAX_MODULOS = 12
+const desvioDivisao = (perda: number, entre: number, n: number) => arred((-perda - (n - 1) * entre) / n, 2)
+function divisaoEntreModulos(validos: { L: number; H: number; v: number; n: number }[], base: Base, fator: number): { perda: number; entre: number; ok: number } | null {
+  const y = validos.map(p => ({ n: p.n, y: p.n * p.v - fator * (base === 'L' ? p.L : p.H) }))
+  const contar = (perda: number, entre: number) => validos.filter(p => quaseIgual(p.v, (fator * (base === 'L' ? p.L : p.H)) / p.n + desvioDivisao(perda, entre, p.n), TOL_MM)).length
+  let melhor: { perda: number; entre: number; ok: number } | null = null
+  for (let i = 0; i < y.length; i++) for (let j = i + 1; j < y.length; j++) {
+    if (y[i].n === y[j].n) continue
+    const entre = Math.round((-(y[i].y - y[j].y) / (y[i].n - y[j].n)) * 2) / 2
+    const perda = Math.round((-y[i].y - (y[i].n - 1) * entre) * 2) / 2
+    if (entre < 0 || perda < 0) continue
+    const ok = contar(perda, entre)
+    if (!melhor || ok > melhor.ok) melhor = { perda, entre, ok }
+  }
+  return melhor
 }
 
 // Medida padrão de fábrica: todas as peças saem em múltiplos de 50 mm, arredondadas para cima.
@@ -516,10 +545,12 @@ const mdc = (a: number, b: number): number => (b ? mdc(b, a % b) : a)
 
 // Nº de módulos: mesma tipologia orçada com 1, 2, 3... módulos. Procura a peça sempre presente cuja
 // quantidade muda e cuja medida só fecha dividindo a largura (ou altura) pelo nº de módulos.
+const MIN_MODULOS = 6
+const MIN_DIVISAO = 5
 function descobrirModulos(porChave: Map<string, Ponto[]>, total: number): { chave: string; regra: RegraModulos; porItem: Map<string, number> } | null {
   let melhor: { chave: string; regra: RegraModulos; porItem: Map<string, number>; pontos: number } | null = null
   for (const [chave, pts] of porChave) {
-    if (pts[0].o.categoria !== 'perfil' || pts.length < 6 || (100 * pts.length) / total < PRESENCA_SEMPRE) continue
+    if (pts[0].o.categoria !== 'perfil' || pts.length < MIN_DIVISAO || (100 * pts.length) / total < PRESENCA_SEMPRE) continue
     const q = pts.map(p => p.o.qtd)
     if (!q.every(x => x > 0 && Math.abs(x - Math.round(x)) < 1e-6)) continue
     const divisor = q.map(Math.round).reduce(mdc)
@@ -530,7 +561,9 @@ function descobrirModulos(porChave: Map<string, Ponto[]>, total: number): { chav
     const sem = aprenderMedida(validos)?.ok ?? 0
     for (const eixo of ['L', 'H'] as const) {
       const m = medidaPorModulo(validos, eixo, 1)
-      if (m.pontos < validos.length * 0.75 || m.pontos < sem + Math.max(2, validos.length * 0.05)) continue
+      // Divisão que fecha em todos os itens com só dois números também vale, mesmo com poucos itens.
+      const divisaoCompleta = !!m.regra.divisao && m.ok === validos.length && m.ok >= sem + 2
+      if (!divisaoCompleta && (pts.length < MIN_MODULOS || m.pontos < validos.length * 0.75 || m.pontos < sem + Math.max(2, validos.length * 0.05))) continue
       if (melhor && m.pontos <= melhor.pontos) continue
       melhor = { chave, regra: { eixo, divisor, padrao: moda(ns, 1), vistos }, porItem: new Map(pts.map((p, i) => [p.item || '', ns[i]])), pontos: m.pontos }
     }
@@ -693,7 +726,9 @@ function aprenderBase(validas: Amostra[]): ResultadoAprendizado {
       porChave.get(o.chave)!.push({ L: a.largura, H: a.altura, o, item: a.itemId, orc: a.orcamentoId || a.itemId, n: 1, metros })
     }
   }
-  const modulos = descobrirModulos(porChave, validas.length)
+  // Item só de vidro (sem nenhum perfil, ex.: troca de vidro) não conta para a peça que revela os módulos.
+  const comPerfil = validas.filter(a => Array.isArray(a.composicao?.perfis) && a.composicao.perfis.length > 0).length
+  const modulos = descobrirModulos(porChave, comPerfil || validas.length)
   const eixo = modulos?.regra.eixo
   if (modulos) for (const pts of porChave.values()) for (const p of pts) p.n = modulos.porItem.get(p.item || '') ?? modulos.regra.padrao
   const componentes: ComponenteAprendido[] = []
@@ -1025,6 +1060,10 @@ export function descreverMedida(r?: RegraMedida): string {
     return `${resto}${sinal}medida informada${r.desvio ? ` ${r.desvio > 0 ? '+' : '−'} ${String(Math.abs(r.desvio)).replace('.', ',')}` : ''}`
   }
   if (!r.fator) return `${String(r.desvio).replace('.', ',')} fixo`
+  if (r.divisao && r.fator === 1) {
+    const n = (v: number) => String(v).replace('.', ',')
+    return `(${r.base} − ${n(r.divisao.perda)} − (módulos − 1) × ${n(r.divisao.entre)}) ÷ módulos`
+  }
   const base = r.porModulo ? `${r.base}/módulos` : r.base
   const fr = r.fator === 1 ? base : r.fator > 1 ? `${String(r.fator).replace('.', ',')} × ${base}` : `${base}/${Math.round(1 / r.fator)}`
   const texto = r.desvio ? `${fr} ${r.desvio > 0 ? '+' : '−'} ${String(Math.abs(r.desvio)).replace('.', ',')}` : fr

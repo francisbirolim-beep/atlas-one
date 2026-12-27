@@ -82,6 +82,13 @@ Pendente:
 4. Conferir a decisão do Plenário do STF sobre o início da CBS em 01/03/2027 e a orientação para o Simples; atualizar lib/vigia/base.ts.
 5. Próximo: fontes do DOU e da SEFAZ-SP; revisão de NCM (466 inválidos).
 
+## 2026-12-27 — Clone W.Vetro: divisão entre módulos
+
+1. Publicar na ordem #1269, #1279, #1282, #1289, #1292, #1298, #1307, #1315 e o PR desta data; depois rodar "Revisar agora" em Engenharia › Clone W.Vetro. A revisão diária de produção continua em 94,70% porque nenhum desses PRs foi publicado.
+2. Francis conferir: *SUCB-PC2-01-EF e *SUCB-PC3-01EF: botão tampa furo NYL042 e parafuso PAR435 (4,8 × 32) saem com 4 por folha na maioria e 6 por folha em alguns orçamentos (PC2-01: 553, 566, 616, 619, 633, 634, 655, 710, 728; PC3-01: 497, 503, 511, 696), sem outra peça diferente. É uma opção do W.Vetro (qual)?
+3. *SUCB-JC2-10-EF (janela com persiana): a altura da caixa (H − montante da folha) é 274 mm na maioria e 256 mm nos orçamentos 525 e 627 (270 no 621). Depende do tamanho do rolo ou é escolhida no orçamento?
+4. Continuam abertas as perguntas de 26/12 e anteriores abaixo.
+
 ## 2026-12-26 — Clone W.Vetro: fixação com peso diferente na altura
 
 1. Publicar na ordem #1269, #1279, #1282, #1289, #1292, #1298, #1307 e o PR desta data; depois rodar "Revisar agora" em Engenharia › Clone W.Vetro. A revisão diária de produção continua em 94,70% porque nenhum desses PRs foi publicado.

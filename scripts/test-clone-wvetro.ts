@@ -110,6 +110,38 @@ assert.deepEqual(calcularItem(m.componentes, 1500, 1000), um)
 assert.equal(r.componentes.some(c => c.regra.modulos), false)
 console.log('OK clone W.Vetro: módulos, fixação em degraus, medida fixa, fórmulas, opções, preço sugerido, cálculo e comparação')
 
+// Fixo fictício com 1, 2 ou 4 vidros separados por montante de 30 mm: baguete e vidro = (L − perda − (n − 1) × 30) ÷ n.
+// Só 5 itens com perfil (mais um item só de vidro, que não conta): a divisão fecha em todos e vale para 3 vidros, nunca orçado.
+const fixoDiv = (L: number, n: number, perda: number) => (L - perda - (n - 1) * 30) / n
+const divididos: Amostra[] = ([[1100, 1300, 1], [1900, 2300, 2], [2400, 2600, 2], [2900, 2000, 2], [3800, 2400, 4]] as const).map(([L, H, n], i) => ({
+  itemId: 'div-' + i, largura: L, altura: H, quantidade: 1,
+  composicao: {
+    perfis: [
+      { Codigo: 'YM01', Nome: 'MARCO', Posicao: 'L', Corte: '45/45', Medida: String((L - 4) / 1000), Qtde: '2', CustoVlr: '10' },
+      { Codigo: 'YB01', Nome: 'BAGUETE', Posicao: 'L', Corte: '90/90', Medida: String(fixoDiv(L, n, 46) / 1000), Qtde: String(2 * n), CustoVlr: '5' },
+    ],
+    vidros: [{ Codigo: 'VIDRO', Posicao: '1', Largura: fixoDiv(L, n, 50), Altura: H - 50, Qtde: String(n), CustoVlr: '50' }],
+    acessorios: [],
+  },
+}))
+const soVidro: Amostra = { itemId: 'div-so-vidro', largura: 1500, altura: 1500, quantidade: 1, composicao: { perfis: [], vidros: [{ Codigo: 'VIDRO', Posicao: '1', Largura: 1450, Altura: 1450, Qtde: '1', CustoVlr: '50' }], acessorios: [] } }
+assert.deepEqual(aprender([...divididos, soVidro]).componentes.find(c => c.codigo === 'YB01')!.regra.modulos?.vistos, [1, 2, 4])
+const dv = aprender(divididos)
+const pd = (cod: string) => dv.componentes.find(c => c.codigo === cod)!
+assert.deepEqual(pd('YB01').regra.modulos?.vistos, [1, 2, 4])
+assert.deepEqual(pd('YB01').regra.medida?.divisao, { perda: 46, entre: 30 })
+assert.equal(descreverMedida(pd('YB01').regra.medida), '(L − 46 − (módulos − 1) × 30) ÷ módulos')
+const tres = calcularItem(dv.componentes, 3000, 2000, new Set([opcaoModulos(3)]))
+assert.equal(linha(tres, 'YB01').quantidade, 6)
+assert.ok(Math.abs(linha(tres, 'YB01').medida! - fixoDiv(3000, 3, 46)) < 0.1)
+assert.equal(linha(tres, 'VIDRO').quantidade, 3)
+assert.ok(Math.abs(linha(tres, 'VIDRO').largura! - fixoDiv(3000, 3, 50)) < 0.1)
+for (const a of divididos) {
+  const c = comparar(calcularItem(dv.componentes, a.largura, a.altura, opcoesDoItem(dv.componentes, a.composicao, 1)), linhasWvetro(a.composicao, 1))
+  assert.ok(c.every(l => l.situacao === 'igual'), a.itemId + ': ' + JSON.stringify(c.filter(l => l.situacao !== 'igual')))
+}
+console.log('OK clone W.Vetro: divisão entre módulos (montante), com poucos itens e nº de módulos novo')
+
 // Porta fictícia: sem a travessa inferior, o baguete e o vidro ficam mais altos (fórmula muda com a opção).
 // Peça repetida com o mesmo código (largura e altura) mantém a identidade mesmo quando L > H.
 const porta: Amostra[] = [[900, 2100], [1000, 2200], [1100, 2150], [2600, 2300], [2500, 2000], [2400, 2250], [1500, 2400], [2700, 2100], [1300, 2500], [3000, 2350]].map(([L, H], i) => {
