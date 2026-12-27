@@ -14,6 +14,7 @@ export const FONTES_VIGIA: FonteVigia[] = [
 
 const semAcento = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
 const limpar = (s: string) => s.replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#x27;|&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>')
+  .replace(/&([a-z])(acute|grave|circ|tilde|cedil|uml);/gi, (_, l, a) => (l + ({ acute: '\u0301', grave: '\u0300', circ: '\u0302', tilde: '\u0303', cedil: '\u0327', uml: '\u0308' } as Record<string, string>)[a.toLowerCase()]).normalize('NFC')).replace(/&(ordm|ordf|ndash|mdash|rsquo|lsquo|ldquo|rdquo);/g, (_, n) => ({ ordm: 'º', ordf: 'ª', ndash: '–', mdash: '—', rsquo: '’', lsquo: '‘', ldquo: '“', rdquo: '”' } as Record<string, string>)[n])
   .replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n))).replace(/\s+/g, ' ').trim()
 
 // Assuntos que interessam a uma indústria de esquadrias. O que não bate com nada é ignorado.

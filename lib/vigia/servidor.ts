@@ -1,5 +1,6 @@
 import { supabaseAdmin } from '@/lib/supabaseAdmin'
 import { consultarFonteHttp } from '@/lib/contabilidade/monitoramento'
+import { enviarAvisos } from './avisosServidor'
 import { FONTES_VIGIA, extrairPublicacoes, extrairResumo, type FonteVigia, type Publicacao } from './fontes'
 
 export type SaudeFonte = { id: string; nome: string; url: string; ok: boolean; encontradas: number; erro?: string }
@@ -51,9 +52,12 @@ export async function rodarVigia(somenteEmpresa?: string) {
     if (!importantes.length) continue
     const { error: e3 } = await supabaseAdmin.from('notificacoes').insert((masters || []).filter(m => m.empresa_id === empresa_id).map(m => ({
       empresa_id, usuario_id: m.id, categoria: 'operacao', tipo: 'vigia_leis', titulo: importantes.length === 1 ? 'Mudança de lei para ver com o contador' : `${importantes.length} mudanças de lei para ver com o contador`,
-      mensagem: importantes.slice(0, 3).map(n => n.titulo).join(' | ').slice(0, 500), href: '/tributario/vigia', origem_tipo: 'vigia_alertas', origem_id: `${empresa_id}:${hojeBR()}`, push_status: 'pendente',
+      mensagem: importantes.slice(0, 3).map(n => n.titulo).join(' | ').slice(0, 500), href: '/juridico', origem_tipo: 'vigia_alertas', origem_id: `${empresa_id}:${importantes[0].chave.slice(-80)}:${hojeBR()}`, push_status: 'pendente',
     })))
     if (e3) console.error('vigia: aviso não registrado', e3.message)
   }
-  return { fontes: saude, empresas: empresas.length, novos: novosTotal }
+  // Fora do laço: o resumo do dia sai mesmo quando a última consulta não achou nada novo.
+  let avisos = 0
+  for (const empresa_id of empresas) avisos += await enviarAvisos(empresa_id).catch(e => { console.error('vigia: aviso no WhatsApp', empresa_id, e); return 0 })
+  return { fontes: saude, empresas: empresas.length, novos: novosTotal, avisos }
 }

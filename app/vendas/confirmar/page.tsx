@@ -1,5 +1,6 @@
 'use client'
 
+import VendedorOrcamento from '@/components/orcamento/VendedorOrcamento'
 import { useEffect, useMemo, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { ArrowLeft, CheckCircle2, FileText, Play, UserRound, AlertTriangle, Paperclip, Building2, Plus, Trash2 } from 'lucide-react'
@@ -459,6 +460,7 @@ export default function ConfirmarVendaPage() {
 
           {selecionado && (
             <div className="space-y-4">
+              <VendedorOrcamento key={selecionado.id} orcamentoId={selecionado.id}/>
               {consolidarParceiros(selecionado.parceiros_obra).length > 0 && (
                 <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
                   <p className="text-sm font-semibold text-slate-800">Parceiros vinculados ao orçamento</p>

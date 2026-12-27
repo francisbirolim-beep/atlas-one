@@ -224,7 +224,7 @@ export default function Sidebar() {
   const relatoriosCombina = !termo || correspondePesquisaAtlas(termo, 'Relatórios', 'Geral', '/relatorios')
   const consultoriaCombina = usuario?.role === 'master' && (!termo || correspondePesquisaAtlas(termo, 'Esquadrifácio', 'Relatórios gerenciais', '/relatorios/esquadrifacio'))
   const contabilCombina = usuario?.role === 'master' && (!termo || correspondePesquisaAtlas(termo, 'Contabilidade', 'Fechamento contábil', '/contabilidade'))
-  const especialistasCombina = usuario?.role === 'master' && (!termo || correspondePesquisaAtlas(termo, 'Consultoria especializada', 'Tributária RH Jurídica', '/consultoria/especialistas'))
+  const juridicoCombina = usuario?.role === 'master' && (!termo || correspondePesquisaAtlas(termo, 'Jurídico e Fiscal', 'Tributário impostos leis RH trabalhista contrato vigia', '/juridico') || correspondePesquisaAtlas(termo, 'Tributário', 'Simulação de regimes', '/tributario') || correspondePesquisaAtlas(termo, 'Consultoria especializada', 'Tributária RH Jurídica', '/consultoria/especialistas'))
   const iaCombina = !termo || correspondePesquisaAtlas(termo, 'IA Atlas', 'Inteligência Artificial', '/atlas-ia')
   const supervisaoIaCombina = usuario?.role === 'master' && (!termo || correspondePesquisaAtlas(termo, 'Supervisão da IA', 'Inteligência Artificial', '/atlas-ia/supervisao'))
   // O Kanban tem um acesso próprio, mas cada item preserva a permissão da rota original.
@@ -252,7 +252,7 @@ export default function Sidebar() {
   }, [gruposVisiveis, balcaoCombina, entradaNfCombina])
 
   const mostrarAdmin = usuario?.role === 'master' && (adminAberto || !!termo)
-  const semResultados = !inicioCombina && !balcaoCombina && !entradaNfCombina && !relatoriosCombina && !consultoriaCombina && !contabilCombina && !especialistasCombina && !iaCombina && !supervisaoIaCombina
+  const semResultados = !inicioCombina && !balcaoCombina && !entradaNfCombina && !relatoriosCombina && !consultoriaCombina && !contabilCombina && !juridicoCombina && !iaCombina && !supervisaoIaCombina
     && gruposVisiveis.length === 0 && !kanbanCombina
     && atalhosVisiveis.length === 0
     && (!usuario || usuario.role !== 'master' || adminVisiveis.length === 0)
@@ -351,8 +351,20 @@ export default function Sidebar() {
           )}
 
           {contabilCombina && <Link href="/contabilidade" className="flex items-center gap-2 rounded-lg px-3 py-2 text-[13px] font-semibold text-slate-600 hover:bg-slate-100"><BarChart3 size={16}/> Contabilidade</Link>}
-          {contabilCombina && <Link href="/tributario" className="flex items-center gap-2 rounded-lg px-3 py-2 text-[13px] font-semibold text-slate-600 hover:bg-slate-100"><BarChart3 size={16}/> Tributário</Link>}
-          {especialistasCombina && <Link href="/consultoria/especialistas" className="flex items-center gap-2 rounded-lg px-3 py-2 text-[13px] font-semibold text-slate-600 hover:bg-slate-100"><BookOpen size={16}/> Consultoria especializada</Link>}
+          {juridicoCombina && (
+            <section>
+              <button type="button" aria-expanded={!!termo || !!gruposAbertos['Jurídico e Fiscal']} onClick={() => setGruposAbertos(prev => ({...prev,'Jurídico e Fiscal':!prev['Jurídico e Fiscal']}))}
+                className="flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-[13px] font-semibold text-slate-600 hover:bg-slate-50 hover:text-slate-800">
+                <span className="flex items-center gap-2"><BookOpen size={16}/> Jurídico e Fiscal</span>
+                {(!!termo || !!gruposAbertos['Jurídico e Fiscal'])?<ChevronDown size={15}/>:<ChevronRight size={15}/>}
+              </button>
+              {(!!termo || !!gruposAbertos['Jurídico e Fiscal']) && <div className="ml-3 space-y-0.5 border-l border-slate-200 pl-2">
+                <Link href="/juridico" className={`flex items-center gap-2 rounded-lg px-2.5 py-2 text-[13px] ${ativo('/juridico')?'bg-brand-navy font-semibold text-white':'text-slate-600 hover:bg-slate-100'}`}><Eye size={16}/> Mudanças e assistente</Link>
+                <Link href="/tributario" className={`flex items-center gap-2 rounded-lg px-2.5 py-2 text-[13px] ${ativo('/tributario')?'bg-brand-navy font-semibold text-white':'text-slate-600 hover:bg-slate-100'}`}><BarChart3 size={16}/> Simulação de regimes</Link>
+                <Link href="/consultoria/especialistas" className={`flex items-center gap-2 rounded-lg px-2.5 py-2 text-[13px] ${ativo('/consultoria/especialistas')?'bg-brand-navy font-semibold text-white':'text-slate-600 hover:bg-slate-100'}`}><BookOpen size={16}/> Consultoria especializada</Link>
+              </div>}
+            </section>
+          )}
 
           {(iaCombina || supervisaoIaCombina) && (
             <section>

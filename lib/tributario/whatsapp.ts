@@ -1,6 +1,7 @@
 import { supabaseAdmin as db } from '@/lib/supabaseAdmin'
 import type { UsuarioTenant } from '@/lib/tenantServer'
 import { enviarTextoWhatsApp, iniciarConversaWhatsApp, normalizarTelefone } from '@/lib/whatsappServer'
+import { canalDoAviso, enfileirarEnvio } from '@/lib/whatsappAvisos'
 import type { Alerta } from './diagnostico'
 
 const brl = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
@@ -19,11 +20,12 @@ export async function enviarResumoTributarioMaster(empresaId: string, masterId: 
   if (!u || u.role !== 'master') return 'sem Master responsável'
   const telefone = normalizarTelefone(u.whatsapp as string)
   if (telefone.length < 12) return 'Master sem WhatsApp cadastrado'
-  const canal = await db.from('atendimento_whatsapp_canais').select('id,numero_declarado').eq('empresa_id', empresaId).eq('ativo', true).eq('gateway_status', 'connected').limit(2)
-  if (canal.error || (canal.data || []).length !== 1) return 'canal WhatsApp indisponível'
-  if (normalizarTelefone(canal.data![0].numero_declarado as string) === telefone) return 'número conectado igual ao do Master'
+  const canal = await canalDoAviso(empresaId, 'tributario').catch(() => null)
+  if (!canal) return 'canal WhatsApp indisponível'
+  if (canal.envio) { await enfileirarEnvio(empresaId, canal, { telefone, texto, usuarioId: u.id }); return 'enviado' }
+  if (canal.numero === telefone) return 'número conectado igual ao do Master'
   const ator = { id: u.id, nome: u.nome, role: u.role, empresa_id: u.empresa_id } as UsuarioTenant
-  const conversa = await iniciarConversaWhatsApp(ator, { canalId: canal.data![0].id as string, tipo: 'contato', jid: `${telefone}@s.whatsapp.net`, telefone, nome: u.nome })
+  const conversa = await iniciarConversaWhatsApp(ator, { canalId: canal.id, tipo: 'contato', jid: `${telefone}@s.whatsapp.net`, telefone, nome: u.nome })
   await enviarTextoWhatsApp((conversa as { id: string }).id, texto, ator)
   return 'enviado'
 }

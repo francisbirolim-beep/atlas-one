@@ -6,6 +6,7 @@ import { supabaseAdmin } from '@/lib/supabaseAdmin'
 import { consultarOpenCode } from '@/lib/ai/opencode'
 import { CONTEXTO_IA_CLIENTE360, limiteMensalIA } from '@/lib/assistenteObraIA'
 import { CLAUSULAS, CONFERIDO_EM, NOMES_REGIME, OPORTUNIDADES, O_QUE_MUDA, responderPelaBase } from '@/lib/vigia/base'
+import { periodoPergunta } from '@/lib/vigia/avisos'
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
 export const maxDuration = 90
@@ -17,6 +18,15 @@ export async function POST(req: NextRequest) {
   if (u.role !== 'master') return json({ error: 'Acesso reservado ao Master.' }, 403)
   const b = await req.json().catch(() => ({})), pergunta = String(b?.pergunta || '').trim().slice(0, 1000)
   if (pergunta.length < 5) return json({ error: 'Escreva a pergunta.' }, 400)
+  const periodo = periodoPergunta(pergunta)
+  if (periodo) {
+    let q = supabaseAdmin.from('vigia_alertas').select('id,titulo,url,fonte,nivel,areas,publicado_em,resumo,created_at').eq('empresa_id', u.empresa_id).neq('situacao', 'descartado').or(`publicado_em.gte.${periodo.desde},and(publicado_em.is.null,created_at.gte.${periodo.desde}T03:00:00Z)`)
+    if (periodo.area) q = q.contains('areas', [periodo.area])
+    const { data, error } = await q.limit(200)
+    if (error) return json({ error: 'Não foi possível buscar as mudanças.' }, 500)
+    const peso = { urgente: 0, atencao: 1, info: 2 } as Record<string, number>
+    return json({ ok: true, origem: 'alertas', titulo: `O que saiu ${periodo.nome}`, itens: (data || []).sort((a, b) => peso[a.nivel] - peso[b.nivel] || String(b.publicado_em || b.created_at).localeCompare(String(a.publicado_em || a.created_at))) })
+  }
   const base = responderPelaBase(pergunta)
   if (base) return json({ ok: true, origem: 'base', titulo: base.regimes.length ? 'O que muda: ' + base.regimes.map(r => NOMES_REGIME[r]).join(', ') : 'O que muda', itens: base.itens, conferidoEm: CONFERIDO_EM })
   const inicio = new Date(); inicio.setUTCDate(1); inicio.setUTCHours(3, 0, 0, 0)

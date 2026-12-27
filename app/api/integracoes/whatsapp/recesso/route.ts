@@ -21,8 +21,9 @@ async function dados(empresa: string) {
 export async function GET(req: NextRequest) {
   const u = await autenticarTenant(req); if (u?.role !== 'master') return erro('Somente o Master pode configurar o recesso.', 403)
   try {
-    const { canal: c, quemRecebe } = await dados(u.empresa_id)
-    return NextResponse.json({ temCanal: !!c, conectado: c?.gateway_status === 'connected', quemRecebe, horario: c?.horario_atendimento_ativo ? c.horario_semanal : null, recesso: c?.recesso_inicio ? { inicio: c.recesso_inicio, fim: c.recesso_fim, mensagem: c.recesso_mensagem } : null }, semCache)
+    const { canal: c, quemRecebe } = await dados(u.empresa_id), o = await supabaseAdmin.from('atendimento_recessos').select('id,inicio,fim,mensagem').eq('empresa_id', u.empresa_id).gte('fim', new Date(Date.now() - 86400000).toISOString().slice(0, 10)).order('inicio').limit(60)
+    if (o.error) throw o.error
+    return NextResponse.json({ temCanal: !!c, conectado: c?.gateway_status === 'connected', quemRecebe, horario: c?.horario_atendimento_ativo ? c.horario_semanal : null, recesso: c?.recesso_inicio ? { inicio: c.recesso_inicio, fim: c.recesso_fim, mensagem: c.recesso_mensagem } : null, outros: o.data }, semCache)
   } catch (e) { console.error('Recesso GET', e); return erro('Não foi possível consultar o recesso.', 500) }
 }
 
@@ -43,4 +44,22 @@ export async function PUT(req: NextRequest) {
     if (r.error) throw r.error
     return NextResponse.json({ ok: true }, semCache)
   } catch (e) { console.error('Recesso PUT', e); return erro('Não foi possível salvar o recesso.', 500) }
+}
+
+// Outros dias sem atendimento, além do recesso: feriado, ponte, um dia avulso.
+export async function POST(req: NextRequest) {
+  const u = await autenticarTenant(req); if (u?.role !== 'master') return erro('Somente o Master pode configurar o recesso.', 403)
+  try {
+    const b = await req.json().catch(() => null), { canal, quemRecebe } = await dados(u.empresa_id)
+    if (b?.apagar) { const r = await supabaseAdmin.from('atendimento_recessos').delete().eq('empresa_id', u.empresa_id).eq('id', String(b.apagar)); if (r.error) throw r.error; return NextResponse.json({ ok: true }, semCache) }
+    if (!canal) return erro('Número principal não encontrado.', 404)
+    const hoje = new Intl.DateTimeFormat('en-CA', { timeZone: canal.horario_timezone || 'America/Sao_Paulo' }).format(new Date()), v = validarRecesso({ ...b, fim: b?.fim || b?.inicio }, hoje)
+    if (!v.recesso) return erro(v.erro!)
+    if (!quemRecebe) return erro('Antes, ligue "Fora do horário e fim de semana" e escolha quem recebe as conversas.', 409)
+    const ja = await supabaseAdmin.from('atendimento_recessos').select('id').eq('empresa_id', u.empresa_id).lte('inicio', v.recesso.fim).gte('fim', v.recesso.inicio).limit(1)
+    if (ja.error) throw ja.error
+    if (ja.data.length || canal.recesso_inicio && canal.recesso_inicio <= v.recesso.fim && canal.recesso_fim >= v.recesso.inicio) return erro('Já há um período programado nessas datas.', 409)
+    const r = await supabaseAdmin.from('atendimento_recessos').insert({ ...v.recesso, empresa_id: u.empresa_id, criado_por: u.id }); if (r.error) throw r.error
+    return NextResponse.json({ ok: true }, semCache)
+  } catch (e) { console.error('Recesso POST', e); return erro('Não foi possível salvar.', 500) }
 }

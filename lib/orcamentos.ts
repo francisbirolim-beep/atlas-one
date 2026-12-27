@@ -88,6 +88,7 @@ export interface DadosOrcamentoForm {
   arquitetoNome: string
   arquitetoContato: string
   parceirosObra?: ParceiroPedido[]
+  vendedorId?: string
   fotos: File[]
   arquivos: File[]
 }
@@ -399,6 +400,7 @@ export async function criarOrcamentoNoServidor(dados: DadosOrcamentoForm): Promi
     const margemInicial = await resolverMargemOrcamentoCliente(obraCidade || cidade)
     const inserido = await supabase.from('orcamentos').insert({
     ...(parceiros.length?{parceiros_obra:parceiros}:{}),
+    ...(dados.vendedorId?{vendedor_id:dados.vendedorId}:{}),
     id: novoId, cliente_id: clienteId, obra_id: obraIdEfetiva || null, cliente_nome: clienteNome,
     cliente_whatsapp: clienteWhatsapp, cidade, origem,
     tipo_esquadria: primeiro?.tipo_esquadria || 'outro', largura_mm: primeiro?.largura_mm || null,

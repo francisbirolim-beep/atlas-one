@@ -1,7 +1,8 @@
 import {NextRequest} from 'next/server'
 import {supabaseAdmin as db} from '@/lib/supabaseAdmin'
 import {consolidarDesempenhoVendedores,type ObraComercial,type VinculoComercial} from '@/lib/desempenhoVendedores'
-import type {PoliticaComissao,ItemApuracao} from '@/lib/comissaoMotor'
+import {apurarCompetencia,selecionarPolitica,type PoliticaComissao,type ItemApuracao} from '@/lib/comissaoMotor'
+import {chaveDiaComissao,lerDiaComissao} from '@/lib/comissaoPagamento'
 import type {UsuarioTenant} from '@/lib/tenantServer'
 
 export type AcessoComissao={consultar:boolean;configurar:boolean;aprovar:boolean;master:boolean}
@@ -45,7 +46,15 @@ export async function vendasDaCompetencia(empresaId:string,competencia:string){
   if(a.error||b.error)throw Error('Vínculos indisponíveis')
   obras.push(...a.data||[]);vinculos.push(...b.data||[])
  }
- return consolidarDesempenhoVendedores([],[],vendas,obras,vinculos).fila
+ const fila=consolidarDesempenhoVendedores([],[],vendas,obras,vinculos).fila
+ // Uma obra pode ter orçamentos de vendedores diferentes: vale o vendedor do orçamento que foi vendido.
+ const doOrcamento=new Map<string,string>(),orcIds=[...new Set(fila.map(f=>f.orcamentoId).filter(Boolean))]
+ for(let i=0;i<orcIds.length;i+=100){
+  const r=await db.from('orcamentos').select('id,vendedor_id').eq('empresa_id',empresaId).in('id',orcIds.slice(i,i+100))
+  if(r.error)throw Error('Vendedores dos orçamentos indisponíveis')
+  for(const o of r.data||[])if(o.vendedor_id)doOrcamento.set(o.id,o.vendedor_id)
+ }
+ return fila.map(f=>doOrcamento.has(f.orcamentoId)?{...f,vendedorId:doOrcamento.get(f.orcamentoId)!}:f)
 }
 export function itensPorBeneficiario(fila:Array<{id:string;valorVenda:number;vendedorId:string|null}>,beneficiarioPorUsuario:Map<string,string>):{itens:ItemApuracao[];semVinculo:number}{
  const itens:ItemApuracao[]=[];let semVinculo=0
@@ -96,4 +105,29 @@ export async function recebidoDaCompetencia(empresaId:string,competencia:string,
   itens.push({vendaId:a.id,vendedorId:b,baseCentavos:centavos,estado:'ativo'})
  }
  return {itens,semVinculo}
+}
+
+export async function calcularComissao(empresaId:string,benefId:string,competencia:string){
+ const [bn,po]=await Promise.all([
+  db.from('comercial_beneficiarios').select('id,nome,usuario_id,rh_pessoa_id,tipo,ativo').eq('empresa_id',empresaId).eq('tipo','vendedor'),
+  db.from('comercial_politicas_comissao').select('*').eq('empresa_id',empresaId)
+ ])
+ if(bn.error||po.error)throw Error('Cadastros indisponíveis')
+ const b=(bn.data||[]).find(x=>x.id===benefId&&x.ativo)
+ if(!b)throw Error('Vendedor inválido ou inativo.')
+ const porUsuario=new Map((bn.data||[]).filter(x=>x.usuario_id).map(x=>[x.usuario_id as string,x.id as string]))
+ const politicas=(po.data||[]).map(politicaDoBanco)
+ const sel=selecionarPolitica(politicas,empresaId,benefId,competencia+'-01').politica
+ const usaRecebido=sel?.base==='valor_recebido'&&sel.gatilho==='recebimento'
+ const {itens,semVinculo}=usaRecebido?await recebidoDaCompetencia(empresaId,competencia,porUsuario):itensPorBeneficiario(await vendasDaCompetencia(empresaId,competencia),porUsuario)
+ const r=apurarCompetencia(politicas,empresaId,benefId,competencia,itens)
+ const pol=politicas.find(p=>p.id===r.politicaId)||null
+ const suportada=!pol||combinacaoSuportada(pol.base,pol.gatilho)
+ return {benef:b,calc:suportada?r:{...r,estado:'base_nao_suportada' as const,comissaoCentavos:null},politica:pol,semVinculo,suportada}
+}
+
+export async function diaPagamentoComissao(empresaId:string){
+ const r=await db.from('configuracoes_gerais').select('valor').eq('empresa_id',empresaId).eq('chave',chaveDiaComissao(empresaId)).maybeSingle()
+ if(r.error)throw Error('Configuração indisponível')
+ return lerDiaComissao(r.data?.valor)
 }

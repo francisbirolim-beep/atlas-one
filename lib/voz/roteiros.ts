@@ -1,0 +1,44 @@
+// O que a voz fala em cada relatório. Sem banco, sem IA: o texto sai dos números do próprio Atlas.
+import type { ItemMeta } from '../metasPdf'
+const U = ['zero', 'um', 'dois', 'três', 'quatro', 'cinco', 'seis', 'sete', 'oito', 'nove', 'dez', 'onze', 'doze', 'treze', 'quatorze', 'quinze', 'dezesseis', 'dezessete', 'dezoito', 'dezenove']
+const D = ['', '', 'vinte', 'trinta', 'quarenta', 'cinquenta', 'sessenta', 'setenta', 'oitenta', 'noventa'], C = ['', 'cento', 'duzentos', 'trezentos', 'quatrocentos', 'quinhentos', 'seiscentos', 'setecentos', 'oitocentos', 'novecentos']
+const ate999 = (n: number): string => n === 100 ? 'cem' : [C[Math.floor(n / 100)], n % 100 < 20 ? (n % 100 ? U[n % 100] : '') : [D[Math.floor(n % 100 / 10)], n % 10 ? U[n % 10] : ''].filter(Boolean).join(' e ')].filter(Boolean).join(' e ')
+/** Números por extenso até 999 milhões, para a voz não tropeçar em pontos e cifrões. */
+export function porExtenso(valor: number, feminino = false): string {
+  const n = Math.floor(Math.abs(valor)); if (!n) return 'zero'
+  const mi = Math.floor(n / 1e6), mil = Math.floor(n % 1e6 / 1e3), r = n % 1e3
+  const partes = [mi ? `${ate999(mi)} ${mi === 1 ? 'milhão' : 'milhões'}` : '', mil ? (mil === 1 ? 'mil' : `${ate999(mil)} mil`) : '', r ? ate999(r) : ''].filter(Boolean)
+  const ligaE = r > 0 && (r < 100 || r % 100 === 0) || !r && mil > 0 && mi > 0
+  const t = partes.length === 1 ? partes[0] : partes.slice(0, -1).join(', ') + (ligaE ? ' e ' : ', ') + partes[partes.length - 1]
+  return feminino ? t.replace(/\bum\b/g, 'uma').replace(/\bdois\b/g, 'duas').replace(/entos\b/g, 'entas') : t
+}
+export const reaisFalado = (centavos: number) => { const r = Math.round(centavos / 100); return `${porExtenso(r)}${r >= 1e6 && r % 1e6 === 0 ? ' de' : ''} ${r === 1 ? 'real' : 'reais'}` }
+const primeiro = (nome: string) => { const n = (nome || '').trim().split(/\s+/)[0] || ''; return n ? n[0].toUpperCase() + n.slice(1).toLowerCase() : '' }
+const oi = (nome: string) => primeiro(nome) ? `Oi, ${primeiro(nome)}, tudo bem?` : 'Oi, tudo bem?'
+
+export type DadosFalaMetas = { vendas: ItemMeta; visitas: ItemMeta; orcamentos: ItemMeta; conversao: number | null; aValidarCentavos: number }
+export function roteiroMetas(nome: string, d: DadosFalaMetas): string {
+  const p = (i: ItemMeta) => i.meta ? Math.round(i.real / i.meta * 100) : null, f = [`${oi(nome)} Aqui é o Atlas, com o resumo das vendas.`]
+  const v = p(d.vendas)
+  f.push(d.vendas.real > 0 ? `Neste mês, a empresa vendeu ${reaisFalado(d.vendas.real)}.` : 'Neste mês, ainda não tem venda validada.')
+  if (v !== null) f.push(v >= 100 ? `A meta era ${reaisFalado(d.vendas.meta!)}, e ela já foi batida! Parabéns.` : `Isso dá ${porExtenso(v)} por cento da meta. Faltam ${reaisFalado(d.vendas.meta! - d.vendas.real)}.`)
+  if (d.aValidarCentavos > 0) f.push(`Fora isso, tem ${reaisFalado(d.aValidarCentavos)} em vendas sem vendedor confirmado. Vale conferir.`)
+  const V = d.visitas.real, O = d.orcamentos.real
+  if (!V && !O) f.push('Nesta semana, ainda não tem visita nem orçamento lançado.')
+  else f.push(`Nesta semana, o time fez ${V ? `${porExtenso(V, true)} ${V === 1 ? 'visita' : 'visitas'}` : 'nenhuma visita'} e ${O ? `${porExtenso(O)} ${O === 1 ? 'orçamento' : 'orçamentos'}` : 'nenhum orçamento'}.`)
+  const metas = [d.visitas.meta ? `${porExtenso(d.visitas.meta, true)} visitas` : '', d.orcamentos.meta ? `${porExtenso(d.orcamentos.meta)} orçamentos` : ''].filter(Boolean)
+  if (metas.length) f.push(`A meta da semana é de ${metas.join(' e ')}.`)
+  if (d.conversao !== null && d.conversao > 0) f.push(`E de cada cem reais orçados no mês, ${porExtenso(Math.round(d.conversao))} viraram venda.`)
+  f.push('Os detalhes estão no PDF. Até mais!')
+  return f.join(' ')
+}
+
+export type AlertaFala = { titulo: string; areas: string[]; publicado_em?: string | null }
+export function roteiroLeis(nome: string, alertas: AlertaFala[], urgente: boolean): string {
+  const n = alertas.length, limpa = (t: string) => t.replace(/https?:\/\/\S+/g, '').replace(/\s+/g, ' ').trim().replace(/[.;:]+$/, '').slice(0, 220)
+  const f = [`${oi(nome)} Aqui é o Atlas.`, urgente ? (n === 1 ? 'Saiu uma mudança de lei que tem prazo, ou que já começa a valer.' : `Saíram ${porExtenso(n, true)} mudanças de lei que têm prazo, ou que já começam a valer.`) : (n === 1 ? 'Hoje saiu uma novidade importante nas leis.' : `Hoje saíram ${porExtenso(n, true)} novidades importantes nas leis.`)]
+  alertas.slice(0, 3).forEach((a, i) => f.push(`${n === 1 ? 'É esta' : ['A primeira', 'A segunda', 'A terceira'][i]}, ${a.areas.includes('rh') ? (a.areas.length > 1 ? 'de funcionários e de impostos' : 'de funcionários') : 'de impostos'}: ${limpa(a.titulo)}.`))
+  if (n > 3) f.push(`As outras ${porExtenso(n - 3, true)} estão no PDF.`)
+  f.push(`O PDF ${n > 3 ? 'também traz' : 'traz'} os links oficiais. Antes de mudar qualquer coisa, confirme com o contador ou com o advogado, tá bom? Até mais!`)
+  return f.join(' ')
+}

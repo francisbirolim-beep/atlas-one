@@ -1,7 +1,7 @@
 // Executor das regras automáticas do número principal (chamado pelo cron a cada minuto).
 // Por empresa, a partir da configuração de distribuição; sem nomes fixos.
 import { supabaseAdmin } from '@/lib/supabaseAdmin'
-import { decidir, dentroDoHorario, inicioRecesso, minutosDesdeAbertura, montarMensagemForaHorario, montarMensagemRecesso, recessoAtivo, type ConfigAutomacao, type HorarioSemanal, type Recesso } from '@/lib/whatsappAutomacao'
+import { decidir, dentroDoHorario, inicioRecesso, minutosDesdeAbertura, montarMensagemForaHorario, montarMensagemRecesso, recessoAtivo, recessoDoMomento, type ConfigAutomacao, type HorarioSemanal, type Recesso } from '@/lib/whatsappAutomacao'
 
 const EVENTO_FORA = 'automacao_fora_horario'
 const EVENTO_DEVOLVIDA = 'automacao_devolvida_principal'
@@ -9,7 +9,7 @@ const EVENTO_REPASSE = 'automacao_repasse'
 const EVENTO_MENSAGEM = 'automacao_mensagem_fora_horario'
 const JANELA_MS = 3 * 86400000
 
-type Resultado = { empresa: string; repasses: number; foraHorario: number; devolvidas: number; mensagens: number; erros: number }
+type Resultado = { empresa: string; repasses: number; foraHorario: number; devolvidas: number; mensagens: number; erros: number; plantao?: number }
 
 async function nomeUsuario(id: string) {
   const { data } = await supabaseAdmin.from('usuarios').select('nome').eq('id', id).maybeSingle()
@@ -42,7 +42,9 @@ export async function executarAutomacaoWhatsApp(agoraData = new Date()): Promise
       if (!canal) continue
       const tz = canal.horario_timezone || 'America/Sao_Paulo'
       const horario = canal.horario_atendimento_ativo ? (canal.horario_semanal as HorarioSemanal) : null
-      const recesso: Recesso | null = canal.recesso_inicio ? { inicio: canal.recesso_inicio, fim: canal.recesso_fim, mensagem: canal.recesso_mensagem } : null
+      // Recesso e outros dias sem atendimento. Se a lista falhar, vale o recesso de sempre.
+      const { data: outros } = await supabaseAdmin.from('atendimento_recessos').select('inicio,fim,mensagem').eq('empresa_id', d.empresa_id).gte('fim', new Date(agora - 5 * 86400000).toISOString().slice(0, 10))
+      const recesso: Recesso | null = recessoDoMomento([canal.recesso_inicio ? { inicio: canal.recesso_inicio, fim: canal.recesso_fim, mensagem: canal.recesso_mensagem } : null, ...((outros || []) as Recesso[])], agoraData, tz)
       const emRecesso = !!d.fora_horario_ativo && recessoAtivo(recesso, agoraData, tz), comecoRecesso = d.fora_horario_ativo ? inicioRecesso(recesso, agoraData, tz) : null
       const aberto = !emRecesso && !canal.fechado_manual && dentroDoHorario(horario, agoraData, tz)
       const cfg: ConfigAutomacao = {
@@ -60,7 +62,13 @@ export async function executarAutomacaoWhatsApp(agoraData = new Date()): Promise
         .gte('ultima_entrada_em', desde).or('whatsapp_chat_tipo.is.null,whatsapp_chat_tipo.neq.grupo').limit(300)
       if (e1) throw e1
       const lista = (conversas || []).filter(c => c.ultima_entrada_em)
-      if (!lista.length) continue
+      // Fechada: quem está de plantão recebe no particular, se ligou isso para si.
+      const avisarPlantao = async () => {
+        if (aberto || !cfg.foraHorarioAtivo || !cfg.foraHorarioId) return
+        const { data: n, error: e } = await supabaseAdmin.rpc('atlas_plantao_avisar', { p_empresa: d.empresa_id, p_canal: canal.id, p_usuario: cfg.foraHorarioId })
+        if (e) { r.erros++; console.error('aviso de plantao', d.empresa_id, e) } else r.plantao = n || 0
+      }
+      if (!lista.length) { await avisarPlantao(); continue }
       const ids = lista.map(c => c.id)
       // Últimas ações automáticas e respostas de saída de cada conversa.
       const [{ data: eventos }, { data: saidas }] = await Promise.all([
@@ -146,6 +154,7 @@ export async function executarAutomacaoWhatsApp(agoraData = new Date()): Promise
           }
         } catch (e) { r.erros++; console.error('automacao whatsapp conversa', c.id, e) }
       }
+      await avisarPlantao()
     } catch (e) { r.erros++; console.error('automacao whatsapp empresa', d.empresa_id, e) }
   }
   return resultados

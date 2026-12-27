@@ -1,4 +1,5 @@
 'use client'
+import EnderecoSeparado from '@/components/system/EnderecoSeparado'
 import LocalizacaoObra from '@/components/clientes/LocalizacaoObra'
 
 import { useEffect, useState } from 'react'
@@ -36,10 +37,6 @@ const camposCliente: Array<{
   { chave:'telefone', titulo:'Telefone adicional', tipo:'tel' },
   { chave:'email', titulo:'E-mail', tipo:'email' },
   { chave:'origem', titulo:'Origem do cliente' },
-  { chave:'endereco', titulo:'Endereço do cliente (não da obra)', placeholder:'Rua, avenida, número, complemento' },
-  { chave:'bairro', titulo:'Bairro do cliente' },
-  { chave:'cidade', titulo:'Cidade do cliente' },
-  { chave:'cep', titulo:'CEP do cliente' },
   { chave:'responsavel', titulo:'Responsável / contato' },
 ]
 const origens: Array<{ value: string; label: string }> = [
@@ -55,13 +52,7 @@ const camposObra: Array<{
 }> = [
   {chave:'nome',titulo:'Identificação / nome da obra *',placeholder:'Ex.: Residência Silva — etapa 2'},
   {chave:'responsavel',titulo:'Responsável pela obra',placeholder:'Engenheiro, mestre de obras ou contato'},
-  {chave:'endereco',titulo:'Rua / avenida da obra',placeholder:'Logradouro da obra'},
-  {chave:'numero_endereco',titulo:'Número',placeholder:'123 ou S/N'},
   {chave:'complemento',titulo:'Complemento / referência'},
-  {chave:'bairro',titulo:'Bairro'},
-  {chave:'cidade',titulo:'Cidade'},
-  {chave:'uf',titulo:'UF',placeholder:'SP'},
-  {chave:'cep',titulo:'CEP',placeholder:'00000-000'},
   {chave:'data_inicio',titulo:'Início da obra',tipo:'date'},
   {chave:'previsao_entrega',titulo:'Previsão de entrega',tipo:'date'},
 ]
@@ -206,6 +197,10 @@ export default function CadastroCliente360({ cliente, obras, onAtualizado, podeE
                 className={campoInput()}/>}
             </label>
           )}
+          <EnderecoSeparado className="sm:col-span-2 lg:col-span-3" titulo="Endereço do cliente (não da obra)" campo={campoInput()}
+            desativado={!podeEditarCliente || !editarCliente}
+            valor={{endereco:formCliente.endereco,bairro:formCliente.bairro,cidade:formCliente.cidade,cep:formCliente.cep}}
+            aoMudar={partes=>setFormCliente(f=>({...f,...partes}))}/>
         </div>
         {mostrarObservacoes&&<label className="mt-3 block text-xs font-semibold text-slate-600">
           Observações do cliente
@@ -285,6 +280,9 @@ export default function CadastroCliente360({ cliente, obras, onAtualizado, podeE
                 onChange={e=>setFormObra(f=>({...f,[campo.chave]:e.target.value}))}
                 placeholder={campo.placeholder} className={campoInput('bg-white')}/>
             </label>)}
+            <EnderecoSeparado key={obraAberta} className="sm:col-span-2 lg:col-span-3" titulo="Endereço da obra" campo={campoInput('bg-white')}
+              valor={{endereco:formObra.endereco,numero:formObra.numero_endereco,bairro:formObra.bairro,cidade:formObra.cidade,uf:formObra.uf,cep:formObra.cep}}
+              aoMudar={({numero,...partes})=>setFormObra(f=>({...f,...partes,...(numero===undefined?{}:{numero_endereco:numero})}))}/>
           </div>
           <label className="mt-3 block text-xs font-semibold text-slate-600">
             Observações da obra

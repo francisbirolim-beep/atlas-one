@@ -1,5 +1,6 @@
 'use client'
 
+import EnderecoSeparado from '@/components/system/EnderecoSeparado'
 import { useEffect, useMemo, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
@@ -406,14 +407,12 @@ export default function NovoOrcamentoBalcao() {
           <div className="grid gap-3 sm:grid-cols-2">
             <label className="text-xs text-slate-600">Nome *<input value={clienteNome} onChange={e => setClienteNome(e.target.value)} className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm" /></label>
             <label className="text-xs text-slate-600">Apelido<input value={clienteApelido} onChange={e => setClienteApelido(e.target.value)} className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm" placeholder="Nome pelo qual é conhecido" /></label>
-            <label className="text-xs text-slate-600">Cidade<input value={clienteCidade} onChange={e => setClienteCidade(e.target.value)} className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm" /></label>
-            <label className="text-xs text-slate-600">Bairro<input value={clienteBairro} onChange={e => setClienteBairro(e.target.value)} className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm" /></label>
             <label className="text-xs text-slate-600">WhatsApp<input value={clienteWhatsapp} onChange={e => setClienteWhatsapp(e.target.value)} className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm" /></label>
             <label className="text-xs text-slate-600">Telefone<input value={clienteTelefone} onChange={e => setClienteTelefone(e.target.value)} className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm" /></label>
             <label className="text-xs text-slate-600">E-mail<input value={clienteEmail} onChange={e => setClienteEmail(e.target.value)} className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm" /></label>
             <label className="text-xs text-slate-600">CPF/CNPJ<input value={clienteCpfCnpj} onChange={e => setClienteCpfCnpj(e.target.value)} className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm" /></label>
-            <label className="text-xs text-slate-600 sm:col-span-2">Endereço<input value={clienteEndereco} onChange={e => setClienteEndereco(e.target.value)} className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm" /></label>
-            <label className="text-xs text-slate-600">CEP<input value={clienteCep} onChange={e => setClienteCep(e.target.value)} className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm" /></label>
+            <EnderecoSeparado className="sm:col-span-2" valor={{ endereco: clienteEndereco, bairro: clienteBairro, cidade: clienteCidade, cep: clienteCep }}
+              aoMudar={p => { if (p.endereco !== undefined) setClienteEndereco(p.endereco); if (p.bairro !== undefined) setClienteBairro(p.bairro); if (p.cidade !== undefined) setClienteCidade(p.cidade); if (p.cep !== undefined) setClienteCep(p.cep) }} />
           </div>
         </section>
 

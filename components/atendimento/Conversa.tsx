@@ -10,7 +10,7 @@ const LEGENDAS = ['🎤 Áudio', '📷 Imagem', '🖼️ Figurinha', '🎥 Víde
 function textoEvento(e: Detalhe['eventos'][number]) {
   const q = e.usuario_nome || 'O sistema', d = e.dados || {}
   const f: Record<string, string> = {
-    conversa_assumida: `${q} assumiu a conversa`, conversa_transferida: `${q} passou a conversa para ${d.destino_nome || 'outra pessoa'}`, conversa_finalizada: `${q} resolveu a conversa`, conversa_reaberta: `${q} reabriu a conversa`, conversa_arquivada: `${q} arquivou a conversa`,
+    conversa_assumida: `${q} assumiu a conversa`, conversa_transferida: `${q} passou a conversa para ${d.destino_nome || 'outra pessoa'}`, conversa_finalizada: d.automatico ? 'Encerrada por ficar parada' : `${q} resolveu a conversa`, regra_rodizio: `Rodízio: ficou com ${d.para}`, regra_aplicada: `Regra "${d.regra}": ${(d.feitas || []).join(', ') || 'nada a fazer'}`, avaliacao_pedida: 'Pedido de nota enviado ao cliente', avaliacao_recebida: `O cliente deu nota ${d.nota}`, conversa_reaberta: `${q} reabriu a conversa`, conversa_arquivada: `${q} arquivou a conversa`,
     conversa_adiada: `${q} adiou a conversa ${d.ate ? 'até ' + diaHora(d.ate) : 'até o cliente responder'}`, prioridade_alterada: `${q} mudou a prioridade para ${d.para}`, equipe_alterada: `${q} mudou a equipe para ${d.para}`, etiqueta_alterada: `${q} ${d.colocada ? 'colocou' : 'tirou'} a etiqueta ${d.etiqueta}`, macro_executada: `${q} usou a macro ${d.macro}`,
     automacao_repasse: 'Repassada por demora na resposta', automacao_fora_horario: 'Encaminhada para o plantão', automacao_devolvida_principal: 'Devolvida na abertura do atendimento', contato_bloqueado: `${q} bloqueou o contato`, cliente_360_vinculado: `${q} ligou a conversa ao cadastro do cliente`,
   }

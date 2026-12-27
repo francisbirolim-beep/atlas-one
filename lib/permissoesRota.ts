@@ -26,6 +26,7 @@ export function podeAcessarRotaCatalogada(
  if(pathname==='/consultoria/alertas'||pathname.startsWith('/consultoria/alertas/'))return false
  if(pathname==='/consultoria/validacao'||pathname.startsWith('/consultoria/validacao/'))return false
  if(pathname==='/consultoria/central')return podeExecutarAcao(role,setores,config,'consultoria','consultoria.acompanhamentos','consulta')
+ if(pathname==='/juridico'||pathname.startsWith('/juridico/'))return false
  if(pathname==='/contabilidade'||pathname.startsWith('/contabilidade/')||pathname==='/consultoria/especialistas'||pathname.startsWith('/consultoria/especialistas/'))return false
  // RH só abre com ação nominalmente liberada.
  const rotaRH=Object.keys(ROTAS_RH).find(prefixo=>pathname===prefixo || pathname.startsWith(prefixo+'/'))
