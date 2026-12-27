@@ -1189,6 +1189,14 @@ await registrarHistorico(cardSelecionado.id, usuario, 'Iniciou o orçamento')
 }
 }
 
+// Do pedido para o orçamento técnico. Mudança não salva no card não pode se perder no caminho.
+async function abrirSobMedida() {
+if (!cardSelecionado || !editando) return
+if (resumoMudancas(cardSelecionado, editando) && !window.confirm('Este card tem mudanças que não foram salvas. Quer sair e perder essas mudanças?')) return
+await registrarHistorico(cardSelecionado.id, usuario, 'Abriu o orçamento sob medida').catch(() => {})
+window.location.assign(`/orcamento/${cardSelecionado.id}/sob-medida`)
+}
+
 async function retornarOrcamento() {
 if (!cardSelecionado) return
 setSessaoAtiva(true)
@@ -3643,6 +3651,17 @@ className="w-full py-3 bg-brand-navy text-white rounded-xl font-medium hover:bg-
 >
 {salvando ? 'Salvando...' : ehOrcamentoWVetro(cardSelecionado) ? 'Salvar rascunho / alterações' : 'Salvar alterações'}
 </button>
+
+{!ehOrcamentoWVetro(cardSelecionado) && String(cardSelecionado.status) !== 'vendido' && (cardSelecionado.itens || []).some((i: any) => !i?.item_tipo || i.item_tipo === 'sob_medida') && (
+<button
+type="button"
+disabled={salvando || enviandoAnexo}
+onClick={() => void abrirSobMedida()}
+className="w-full min-h-11 py-3 flex items-center justify-center gap-2 border border-brand-navy text-brand-navy bg-white rounded-xl font-medium hover:bg-slate-50 transition disabled:opacity-50"
+>
+<Play size={16} /> {(cardSelecionado.itens || []).some((i: any) => i?.tipologia_id) ? 'Continuar orçamento' : 'Iniciar orçamento'}
+</button>
+)}
 
 {podeRetirarCard && (
 <button
