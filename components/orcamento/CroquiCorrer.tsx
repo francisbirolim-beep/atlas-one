@@ -1,0 +1,27 @@
+import { croquiCorrer } from '@/lib/croquiCorrer'
+
+const LEGENDA = { dois: 'Folhas móveis', esquerda: 'Folhas móveis', direita: 'Folhas móveis', fixa: 'F = folha fixa' }
+
+/** Croqui de correr na proporção da medida, com o movimento das folhas quando a montagem já foi definida. */
+export default function CroquiCorrer({ nome, folhas, largura, altura, variaveis }: { nome: string; folhas: number; largura?: string; altura?: string; variaveis?: Record<string, string> }) {
+  const c = croquiCorrer(folhas, largura, altura, variaveis?.montagem), base = c.y + c.altura, meio = c.y + c.altura / 2
+  const fixas = c.folhas.some(f => f.movimento === 'fixa'), move = c.folhas.find(f => f.movimento && f.movimento !== 'fixa')
+  return <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-slate-50 to-blue-50">
+    <svg viewBox="0 0 240 180" className="h-full w-full" role="img" aria-label={`${nome}, ${c.folhas.length} folhas${c.cotas ? `, ${c.cotas.largura} por ${c.cotas.altura} milímetros` : ''}`}>
+      <rect x={c.x} y={c.y} width={c.largura} height={c.altura} fill="#eff6ff" stroke="#334155" strokeWidth="4" />
+      {c.folhas.map((f, i) => { const m = f.x + f.largura / 2, s = Math.min(13, f.largura / 2 - 5), e = f.x + 3, d = f.x + f.largura - 3
+        return <g key={i}>
+          <rect x={e} y={c.y + 4} width={d - e} height={c.altura - 8} fill="#dbeafe" stroke="#475569" strokeWidth="2" />
+          {variaveis?.usa_travessa === 'sim' && <line x1={e} x2={d} y1={meio + c.altura * 0.18} y2={meio + c.altura * 0.18} stroke="#475569" strokeWidth="2" />}
+          {f.movimento === 'fixa' ? <text x={m} y={meio + 4} textAnchor="middle" fontSize="12" fontWeight="700" fill="#475569">F</text>
+            : f.movimento && s > 3 && <path d={`M${m - s} ${meio}H${m + s}${f.movimento !== 'direita' ? `M${m - s + 4} ${meio - 4}L${m - s} ${meio}l4 4` : ''}${f.movimento !== 'esquerda' ? `M${m + s - 4} ${meio - 4}L${m + s} ${meio}l-4 4` : ''}`} fill="none" stroke="#1d4ed8" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />}
+        </g> })}
+      {c.cotas && <g fill="#334155" fontSize="11" fontWeight="600">
+        <path d={`M${c.x} ${base + 9}H${c.x + c.largura}M${c.x} ${base + 5}v8M${c.x + c.largura} ${base + 5}v8M${c.x - 9} ${c.y}V${base}M${c.x - 13} ${c.y}h8M${c.x - 13} ${base}h8`} stroke="#64748b" strokeWidth="1" />
+        <text x={c.x + c.largura / 2} y={base + 21} textAnchor="middle">{c.cotas.largura}</text>
+        <text x={c.x - 14} y={meio} textAnchor="middle" transform={`rotate(-90 ${c.x - 14} ${meio})`}>{c.cotas.altura}</text>
+      </g>}
+      {(move || fixas) && <text x="120" y="176" textAnchor="middle" fontSize="9" fill="#475569">{[move?.movimento && LEGENDA[move.movimento], fixas && LEGENDA.fixa].filter(Boolean).join(' · ')}</text>}
+    </svg>
+  </div>
+}

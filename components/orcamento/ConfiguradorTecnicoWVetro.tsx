@@ -12,12 +12,15 @@ import { listarTipologias } from '@/lib/tipologias'
 import { listarTodasFormulasCorte, type RegistroFormulaCorte } from '@/lib/engenhariaFormulasCorte'
 import { supabase } from '@/lib/supabase'
 import type { Tipologia } from '@/lib/tipos'
+import { ajustarRespostas, estadosDasPerguntas, respostasIniciais, semRespostas } from '@/lib/orcamentoVariaveisPadrao'
+import { opcaoPermitida, type RegraTipologia } from '@/lib/engenhariaRegrasTipologia'
 import TipologiaMiniatura from './TipologiaMiniatura'
 import type { SelecaoEsquadriaOrcamento } from './SeletorEsquadriaInteligenteV3'
 
 type Props = {
   value: SelecaoEsquadriaOrcamento
   onChange: (patch: Partial<SelecaoEsquadriaOrcamento>) => void
+  contramarco?: string | null
 }
 
 type ReferenciaVariavelWVetro = {
@@ -144,20 +147,23 @@ function folhasDaTipologia(tipologia: Tipologia | null) {
   return Number.isFinite(numero) && numero > 0 ? String(numero) : ''
 }
 
-async function carregarReferenciaWVetro(tipologiaId: string): Promise<ReferenciaTipologiaWVetro | null> {
+type DadosReferencia = { referencia: ReferenciaTipologiaWVetro | null; regras: RegraTipologia[] }
+const SEM_REFERENCIA: DadosReferencia = { referencia: null, regras: [] }
+
+async function carregarReferenciaWVetro(tipologiaId: string): Promise<DadosReferencia> {
   const { data: { session } } = await supabase.auth.getSession()
-  if (!session?.access_token) return null
+  if (!session?.access_token) return SEM_REFERENCIA
   try {
     const resposta = await fetch('/api/orcamento/wvetro-referencias', {
       method: 'GET',
       cache: 'no-store',
       headers: { Authorization: `Bearer ${session.access_token}` },
     })
-    if (!resposta.ok) return null
+    if (!resposta.ok) return SEM_REFERENCIA
     const json = await resposta.json().catch(() => ({}))
-    return (json?.referencias?.[tipologiaId] || null) as ReferenciaTipologiaWVetro | null
+    return { referencia: json?.referencias?.[tipologiaId] || null, regras: json?.regras?.[tipologiaId] || [] }
   } catch {
-    return null
+    return SEM_REFERENCIA
   }
 }
 
@@ -209,13 +215,16 @@ function valorCompleto(valor?: string | null) {
   return Boolean(String(valor || '').trim())
 }
 
-export default function ConfiguradorTecnicoWVetro({ value, onChange }: Props) {
+export default function ConfiguradorTecnicoWVetro({ value, onChange, contramarco }: Props) {
   const [aberto, setAberto] = useState(false)
   const [carregando, setCarregando] = useState(false)
   const [tipologia, setTipologia] = useState<Tipologia | null>(null)
   const [variaveis, setVariaveis] = useState<TipologiaVariavelComVariavel[]>([])
   const [opcoes, setOpcoes] = useState<EngenhariaVariavelOpcao[]>([])
   const [referenciaWVetro, setReferenciaWVetro] = useState<ReferenciaTipologiaWVetro | null>(null)
+  const [regras, setRegras] = useState<RegraTipologia[]>([])
+  // Tipologia cujos dados já chegaram: antes disso nada é preenchido.
+  const [carregada, setCarregada] = useState('')
   const [formulaSelecionada, setFormulaSelecionada] = useState<RegistroFormulaCorte | null>(null)
   const [rascunho, setRascunho] = useState<Record<string, string>>({})
 
@@ -226,6 +235,8 @@ export default function ConfiguradorTecnicoWVetro({ value, onChange }: Props) {
       setVariaveis([])
       setOpcoes([])
       setReferenciaWVetro(null)
+      setRegras([])
+      setCarregada('')
       setFormulaSelecionada(null)
       return
     }
@@ -243,11 +254,13 @@ export default function ConfiguradorTecnicoWVetro({ value, onChange }: Props) {
       setTipologia(atual)
       setVariaveis(vars)
       setOpcoes(todasOpcoes)
-      setReferenciaWVetro(referencia)
+      setReferenciaWVetro(referencia.referencia)
+      setRegras(referencia.regras)
       const candidatas = formulas
         .filter(formula => formula.tipologia_id === value.tipologiaId && formula.variaveis.length > 0)
         .sort((a, b) => Number(b.ativo) - Number(a.ativo) || (b.status === 'validada' ? 1 : 0) - (a.status === 'validada' ? 1 : 0) || b.variaveis.length - a.variaveis.length || b.versao - a.versao)
       setFormulaSelecionada(candidatas[0] || null)
+      setCarregada(value.tipologiaId || '')
       setCarregando(false)
     }).catch(() => {
       if (ativo) setCarregando(false)
@@ -258,9 +271,16 @@ export default function ConfiguradorTecnicoWVetro({ value, onChange }: Props) {
 
   const folhasDefinidas = useMemo(() => folhasDaTipologia(tipologia), [tipologia])
 
+  const opcoesPorChave = useMemo(
+    () => Object.fromEntries(variaveis.map(v => [v.variavel.chave, opcoes.filter(o => o.variavel_id === v.variavel_id).map(o => o.chave)] as const).filter(([, lista]) => lista.length)) as Record<string, string[]>,
+    [variaveis, opcoes],
+  )
+  const respostasAtuais = aberto ? rascunho : value.variaveis
+  const estados = useMemo(() => estadosDasPerguntas(regras, contramarco, respostasAtuais || {}), [regras, contramarco, respostasAtuais])
+
   const variaveisVisiveis = useMemo(
-    () => variaveis.filter(v => !(folhasDefinidas && v.variavel.chave === 'folhas')),
-    [variaveis, folhasDefinidas],
+    () => variaveis.filter(v => !(folhasDefinidas && v.variavel.chave === 'folhas') && !estados[v.variavel.chave]?.oculta),
+    [variaveis, folhasDefinidas, estados],
   )
 
   const variaveisFormulaVisiveis = useMemo(() => {
@@ -295,14 +315,13 @@ export default function ConfiguradorTecnicoWVetro({ value, onChange }: Props) {
   }, [tipologia, referenciaWVetro, variaveisVisiveis, variaveisFormulaVisiveis])
 
   const defaults = useMemo(() => {
-    const base = defaultsParaTipologia(tipologia)
     const historico = Object.fromEntries(
       (referenciaWVetro?.variaveis || [])
         .filter(v => v.chave && v.valor)
         .map(v => [v.chave, v.valor]),
     )
     if (folhasDefinidas) historico.folhas = folhasDefinidas
-    return { ...base, ...historico }
+    return { padroes: defaultsParaTipologia(tipologia), referencia: historico as Record<string, string> }
   }, [tipologia, referenciaWVetro, folhasDefinidas])
 
   const obrigatorias = useMemo(
@@ -331,6 +350,16 @@ export default function ConfiguradorTecnicoWVetro({ value, onChange }: Props) {
   const temVariaveisTecnicas = variaveisVisiveis.length > 0 || variaveisFormulaVisiveis.length > 0 || variaveisOperacionais.length > 0
   const semVariaveisTecnicas = !carregando && !temVariaveisTecnicas
   const completa = temVariaveisTecnicas && obrigatoriasTotal.length > 0 && preenchidas === obrigatoriasTotal.length
+
+  const iniciais = (atuais: Record<string, string>) => respostasIniciais({ regras, opcoes: opcoesPorChave, contramarco, ...defaults, atuais })
+
+  // Traz as respostas padrão assim que a tipologia é escolhida. O item continua pendente até alguém conferir e confirmar.
+  useEffect(() => {
+    if (!variaveis.length || !tipologia || carregada !== value.tipologiaId || tipologia.id !== value.tipologiaId || !semRespostas(value.variaveis)) return
+    onChange({ variaveis: iniciais(value.variaveis || {}), configuracaoStatus: 'pendente' })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [carregada, value.tipologiaId])
+  const aConferir = !carregando && completa && value.configuracaoStatus === 'pendente'
 
   function rotuloValor(chave: string, valor: string) {
     const campo = CAMPOS_WVETRO.find(item => item.chave === chave)
@@ -366,17 +395,15 @@ export default function ConfiguradorTecnicoWVetro({ value, onChange }: Props) {
   function abrir() {
     const sequencial = tipologia?.chave === 'porta_correr_sequencial_suprema'
     const folhas = value.variaveis?.numero_folhas || value.folhas || '2'
-    const base = {
-      ...defaults,
-      ...(value.variaveis || {}),
-      ...(sequencial ? { numero_folhas: folhas, folhas } : {}),
-    }
-    setRascunho(base)
+    setRascunho(iniciais({ ...(value.variaveis || {}), ...(sequencial ? { numero_folhas: folhas, folhas } : {}) }))
     setAberto(true)
   }
 
   function alterar(chave: string, valor: string) {
-    setRascunho(prev => ({ ...prev, [chave]: valor, ...(tipologia?.chave === 'porta_correr_sequencial_suprema' && (chave === 'numero_folhas' || chave === 'folhas') ? { folhas: valor, numero_folhas: valor } : {}) }))
+    setRascunho(prev => {
+      const novo = { ...prev, [chave]: valor, ...(tipologia?.chave === 'porta_correr_sequencial_suprema' && (chave === 'numero_folhas' || chave === 'folhas') ? { folhas: valor, numero_folhas: valor } : {}) }
+      return valor ? ajustarRespostas(regras, opcoesPorChave, contramarco, novo) : novo
+    })
   }
 
   function confirmar() {
@@ -406,9 +433,9 @@ export default function ConfiguradorTecnicoWVetro({ value, onChange }: Props) {
     <>
       <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
         <div className="grid gap-4 lg:grid-cols-[180px_minmax(0,1fr)]">
-          <div className="overflow-hidden rounded-xl border border-slate-200 bg-slate-50">
+          <div className="self-start overflow-hidden rounded-xl border border-slate-200 bg-slate-50">
             <div className="aspect-[4/3]">
-              <TipologiaMiniatura nome={tipologia?.label || value.tipoOutroTexto || value.tipo || 'Esquadria'} />
+              <TipologiaMiniatura nome={tipologia?.label || value.tipoOutroTexto || value.tipo || 'Esquadria'} detalhes={{ folhas: value.folhas || folhasDefinidas, largura: value.largura, altura: value.altura, variaveis: value.variaveis }} />
             </div>
           </div>
 
@@ -421,8 +448,8 @@ export default function ConfiguradorTecnicoWVetro({ value, onChange }: Props) {
                   Mesmo conceito do W.Vetro: a tipologia define quais variáveis precisam ser informadas antes do cálculo técnico.
                 </p>
               </div>
-              <span className={`shrink-0 rounded-full px-2.5 py-1 text-[10px] font-bold ${completa ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-800'}`}>
-                {carregando ? 'Carregando...' : semVariaveisTecnicas ? 'BASE TÉCNICA PENDENTE' : completa ? 'VARIÁVEIS PREENCHIDAS' : `${preenchidas}/${obrigatoriasTotal.length} OBRIGATÓRIAS`}
+              <span className={`shrink-0 rounded-full px-2.5 py-1 text-[10px] font-bold ${completa && !aConferir ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-800'}`}>
+                {carregando ? 'Carregando...' : semVariaveisTecnicas ? 'BASE TÉCNICA PENDENTE' : aConferir ? 'PREENCHIDO PELO PADRÃO, CONFIRA' : completa ? 'VARIÁVEIS PREENCHIDAS' : `${preenchidas}/${obrigatoriasTotal.length} OBRIGATÓRIAS`}
               </span>
             </div>
 
@@ -465,7 +492,7 @@ export default function ConfiguradorTecnicoWVetro({ value, onChange }: Props) {
               className="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-brand-navy px-4 py-3 text-sm font-bold text-white shadow-sm hover:opacity-95 disabled:opacity-60 sm:w-auto"
             >
               <Settings2 size={17} />
-              {Object.keys(value.variaveis || {}).length ? 'Revisar variáveis' : 'Informar variáveis'}
+              {Object.keys(value.variaveis || {}).length ? (aConferir ? 'Conferir variáveis' : 'Revisar variáveis') : 'Informar variáveis'}
             </button>
           </div>
         </div>
@@ -490,7 +517,7 @@ export default function ConfiguradorTecnicoWVetro({ value, onChange }: Props) {
                 <aside className="self-start lg:sticky lg:top-0">
                   <div className="overflow-hidden rounded-2xl border border-slate-200 bg-slate-50">
                     <div className="aspect-[4/3]">
-                      <TipologiaMiniatura nome={tipologia?.label || value.tipo || 'Esquadria'} />
+                      <TipologiaMiniatura nome={tipologia?.label || value.tipo || 'Esquadria'} detalhes={{ folhas: rascunho.numero_folhas || rascunho.folhas || value.folhas, largura: value.largura, altura: value.altura, variaveis: rascunho }} />
                     </div>
                     <div className="border-t border-slate-200 bg-white p-3">
                       <p className="text-xs font-bold text-slate-800">{tipologia?.label}</p>
@@ -555,13 +582,15 @@ export default function ConfiguradorTecnicoWVetro({ value, onChange }: Props) {
                     {variaveisVisiveis.length ? (
                       <div className="space-y-2.5">
                         {variaveisVisiveis.map(item => {
-                          const lista = opcoes.filter(opcao => opcao.variavel_id === item.variavel_id)
                           const chave = item.variavel.chave
                           const atual = rascunho[chave] || ''
+                          const estado = estados[chave]
+                          const lista = opcoes.filter(opcao => opcao.variavel_id === item.variavel_id && opcaoPermitida(estado, opcao.chave))
                           return (
                             <div key={item.id} className="grid gap-2 rounded-xl border border-slate-200 bg-white p-3 sm:grid-cols-[minmax(0,1fr)_minmax(220px,340px)] sm:items-center">
                               <div>
-                                <p className="text-sm font-semibold text-slate-800">{item.variavel.label}{item.obrigatorio ? ' *' : ''}</p>
+                                <p className="text-sm font-semibold text-slate-800">{estado?.rotulo || item.variavel.label}{item.obrigatorio ? ' *' : ''}</p>
+                                {estado?.mensagens.map(m => <p key={m} className="mt-0.5 text-xs text-amber-800">{m}</p>)}
                                 <p className="mt-0.5 text-[10px] uppercase tracking-wide text-slate-400">{chave}</p>
                               </div>
                               {lista.length ? (

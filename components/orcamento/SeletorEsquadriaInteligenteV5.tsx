@@ -12,6 +12,8 @@ export type { SelecaoEsquadriaOrcamento, StatusConfiguracaoOrcamento }
 type Props = {
   value: SelecaoEsquadriaOrcamento
   onChange: (patch: Partial<SelecaoEsquadriaOrcamento>) => void
+  /** 'com' ou 'sem', do pedido: muda as perguntas da tipologia. */
+  contramarco?: string | null
 }
 
 type CampoAprendizado = 'ambiente' | 'descricao'
@@ -104,7 +106,7 @@ function habilitarDigitacaoInteligente(input: HTMLInputElement | null, listId?: 
   if (listId) input.setAttribute('list', listId)
 }
 
-export default function SeletorEsquadriaInteligenteV5({ value, onChange }: Props) {
+export default function SeletorEsquadriaInteligenteV5({ value, onChange, contramarco }: Props) {
   const raizRef = useRef<HTMLDivElement>(null)
   const ambienteListId = `atlas-ambientes-${useId().replace(/:/g, '')}`
   const descricaoListId = `atlas-descricoes-${useId().replace(/:/g, '')}`
@@ -216,7 +218,7 @@ export default function SeletorEsquadriaInteligenteV5({ value, onChange }: Props
       <datalist id={descricaoListId}>
         {sugestoesDescricao.map(opcao => <option key={opcao} value={opcao} />)}
       </datalist>
-      <SeletorV4 value={value} onChange={aplicarPatch} />
+      <SeletorV4 value={value} onChange={aplicarPatch} contramarco={contramarco} />
     </div>
   )
 }

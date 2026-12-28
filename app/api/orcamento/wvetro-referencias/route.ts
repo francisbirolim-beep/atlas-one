@@ -75,7 +75,7 @@ export async function GET(req: NextRequest) {
   if (!await autenticar(req)) return NextResponse.json({ error: 'Sessão inválida.' }, { status: 401 })
 
   try {
-    const [{ data: refs, error: erroRefs }, { data: vars, error: erroVars }, { data: comps, error: erroComps }] = await Promise.all([
+    const [{ data: refs, error: erroRefs }, { data: vars, error: erroVars }, { data: comps, error: erroComps }, { data: regrasDb, error: erroRegras }] = await Promise.all([
       supabaseAdmin
         .from('wvetro_referencias_tipologias')
         .select('id,tipologia_atlas_id,linha_raw,modelo_raw,imagem_url,ocorrencias,status_mapeamento')
@@ -87,10 +87,18 @@ export async function GET(req: NextRequest) {
       supabaseAdmin
         .from('wvetro_tipologia_componentes')
         .select('referencia_tipologia_id,tipo,produto_atlas_id,codigo,codigo_wvetro,nome,cor,unidade_origem,ncm,imagem_url,ocorrencias,quantidade_min,quantidade_max,quantidade_soma,medida_min,medida_max,custo_min,custo_max,custo_ultimo,venda_min,venda_max,venda_ultimo,ultimo_custo_em,posicoes,cortes,status_mapeamento'),
+      supabaseAdmin
+        .from('engenharia_tipologia_regras')
+        .select('tipologia_id,tipo,quando,variavel_chave,opcoes,valor_padrao,mensagem,ordem')
+        .eq('ativo', true),
     ])
     if (erroRefs) throw erroRefs
     if (erroVars) throw erroVars
     if (erroComps) throw erroComps
+    // Sem as regras o orçamento continua funcionando, só não ajusta as perguntas.
+    if (erroRegras) console.error('Regras das tipologias no orçamento:', erroRegras)
+    const regras: Record<string, unknown[]> = {}
+    for (const { tipologia_id, ...regra } of regrasDb || []) (regras[tipologia_id] ||= []).push(regra)
 
     const produtoIds = Array.from(new Set(((comps || []) as RefComponente[]).map(c => c.produto_atlas_id).filter(Boolean))) as string[]
     const produtosPorId = new Map<string, any>()
@@ -181,7 +189,7 @@ export async function GET(req: NextRequest) {
       }
     }
 
-    return NextResponse.json({ ok: true, referencias })
+    return NextResponse.json({ ok: true, referencias, regras })
   } catch (error) {
     console.error('Erro ao carregar referências W.Vetro para orçamento:', error)
     return NextResponse.json({ error: 'Não foi possível carregar as referências W.Vetro.' }, { status: 500 })
