@@ -50,6 +50,8 @@ for (const m of sql28.matchAll(/set opcoes = array\[([^\]]*)\][^;]*?variavel_cha
   assert.equal(alvo.length, 1, 'uma regra por mudança: ' + m[0]); alvo[0].opcoes = lista(m[1]); trocadas++
 }
 assert.equal(trocadas, 4)
+assert.match(sql28, /'trilho', array\['embutir'\], 'embutir', null, 56/)
+regras.push({ tipo: 'permitir', quando: {}, variavel_chave: 'trilho', opcoes: ['embutir'], valor_padrao: 'embutir', ordem: 56 })
 opcoes.montante_lateral_movel.push('largo_reforco_aba_dupla')
 const padroes = { perfil_contramarco: 'cm060', montagem_contramarco: 'conexao_cunha', montante_mao_amigo: 'comum_sem_reforco', roldana: '100kg' }
 const base = { regras, opcoes, padroes, referencia: {}, atuais: {} }
@@ -88,13 +90,19 @@ assert.deepEqual(estadosDasPerguntas(regras, 'sem', v).montante_lateral_movel.pe
 assert.equal(ajustarRespostas(regras, opcoes, 'sem', { ...v, montante_lateral_movel: 'largo_reforco_aba_dupla' }).montante_lateral_movel, 'largo_reforco_aba_dupla')
 const { calcularFormulasCorte } = require('../lib/formulasCorteEngine.ts')
 const { receita } = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures/pc4-suprema-receita-v4-largo.json'), 'utf8'))
+const mapas = Object.fromEntries([...sql28.matchAll(/'(mao_amiga_\w+)' then jsonb_set\(p\.peca, '\{mapa_codigo\}', \(p\.peca->'mapa_codigo'\) \|\| '(\{[^']*\})'/g)].map(m => [m[1], JSON.parse(m[2])])); assert.equal(Object.keys(mapas).length, 2)
 const troca = JSON.parse(sql28.match(/\|\| '(\{"grupo"[^']*)'::jsonb/)[1])
-const novas = receita.pecas.map(p => { if (p.codigo !== 'SU280') return p; const { codigo, ...r } = p; return { ...r, ...troca } })
+const novas = receita.pecas.map(p => { if (mapas[p.grupo]) return { ...p, mapa_codigo: { ...p.mapa_codigo, ...mapas[p.grupo] } }; if (p.codigo !== 'SU280') return p; const { codigo, ...r } = p; return { ...r, ...troca } })
 const cortar = (pecas, op) => calcularFormulasCorte({ tipologia_id: 'pc4', variaveis: [], pecas, folgas: { largura_mm: 4, altura_mm: 4 } }, 3500, 2200, op).map(p => [p.codigo, p.tamanho, p.quantidade])
 for (const lateral of [undefined, 'comum_sem_reforco', 'largo_sem_reforco', 'largo_reforco_aba', 'largo_reforco_tubular']) { const op = lateral ? { montante_lateral_movel: lateral } : {}; assert.deepEqual(cortar(novas, op), cortar(receita.pecas, op), 'sem aba dupla nada muda') }
 const dupla = cortar(novas, { montante_lateral_movel: 'largo_reforco_aba_dupla' })
 assert.deepEqual(dupla, cortar(receita.pecas, {}).map(([c, ...r]) => [c === 'SU280' ? 'SU280D' : c, ...r]))
 assert.deepEqual(dupla.find(p => p[0] === 'SU280D'), ['SU280D', 2166, 2], 'altura 2200: 2 peças de 2166, como no W.Vetro')
+// Trilho: só embutir, mesmo que o item antigo tenha convencional.
+assert.equal(ajustarRespostas(regras, opcoes, 'sem', { ...v, trilho: 'convencional' }).trilho, 'embutir'); assert.deepEqual(estadosDasPerguntas(regras, 'sem', v).trilho.permitidas, ['embutir'])
+// Mão-de-amigo comum: o reforço troca só o perfil; corte e quantidade são os do comum sem reforço.
+for (const [op, interna, externa] of [['comum_sem_reforco', 'SU040', 'SU041'], ['comum_reforco_externo', 'SU040', 'SU049'], ['comum_reforco_interno', 'SU047', 'SU041'], ['comum_reforco_interno_externo', 'SU047', 'SU049']])
+  assert.deepEqual(cortar(novas, { montante_mao_amigo: op }), cortar(receita.pecas, { montante_mao_amigo: 'comum_sem_reforco' }).map(([c, ...r]) => [c === 'SU040' ? interna : c === 'SU041' ? externa : c, ...r]), op)
 // Acessórios medidos pelo montante lateral: mesma quantidade com aba interna e com aba dupla.
 const { calcularAcessoriosTecnicos } = require('../lib/formulasAcessoriosEngine.ts')
 const folgas = { largura_mm: 4, altura_mm: 4 }, acNovos = receita.acessorios.map(x => ({ ...x, formula_quantidade: x.formula_quantidade?.replace(/\bSU280\b/g, 'montante_lateral') }))

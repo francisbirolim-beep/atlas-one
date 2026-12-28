@@ -1,7 +1,8 @@
 -- PC4 Suprema (Francis, 28/12/2026): com contramarco o arremate é sempre na face interna, sem outra escolha;
 -- com reforço de aba, a única escolha é aba interna (SU280) ou aba dupla, interna e externa (SU280D).
 -- O corte do SU280D é igual ao do SU280: 2 peças na mesma altura, como nos orçamentos do W.Vetro.
--- Rollback: restaurar opcoes/valor_padrao/mensagem das regras e pecas da receita a partir dos backups abaixo,
+-- O trilho é sempre o de embutir. Mão-de-amigo comum com reforço interno usa SU047 no lugar do SU040, como no W.Vetro.
+-- Rollback: apagar a regra 'permitir' do trilho (ordem 56) e restaurar opcoes/valor_padrao/mensagem das regras e pecas da receita a partir dos backups abaixo,
 -- voltar o nome da opção largo_reforco_aba para 'Perfil largo com reforço de aba' e apagar a opção largo_reforco_aba_dupla.
 
 create table if not exists backup.engenharia_tipologia_regras_pc4_20261228 as
@@ -39,10 +40,17 @@ set opcoes = array['largo_reforco_aba','largo_reforco_aba_dupla']
 where tipologia_id = 'ee553629-edd9-46bb-a68f-35eb0b9f3ef4'
   and variavel_chave = 'montante_lateral_movel' and tipo = 'validadas';
 
--- 4) Receita ativa: só a aba dupla troca o perfil. As outras respostas continuam no SU280, como hoje.
+insert into public.engenharia_tipologia_regras (tipologia_id, tipo, quando, variavel_chave, opcoes, valor_padrao, mensagem, ordem)
+select 'ee553629-edd9-46bb-a68f-35eb0b9f3ef4', 'permitir', '{}'::jsonb, 'trilho', array['embutir'], 'embutir', null, 56
+where not exists (select 1 from public.engenharia_tipologia_regras x where x.tipologia_id = 'ee553629-edd9-46bb-a68f-35eb0b9f3ef4' and x.variavel_chave = 'trilho' and x.tipo = 'permitir');
+
+-- 4) Receita ativa: aba dupla usa SU280D (as outras respostas do lateral continuam no SU280) e o mão-de-amigo comum ganha os perfis com reforço interno.
 update public.engenharia_tipologia_formulas_corte f
 set pecas = (
-  select jsonb_agg(case when p.peca->>'codigo' = 'SU280' then (p.peca - 'codigo') || '{"grupo":"montante_lateral","variaveis_chave":["montante_lateral_movel"],"mapa_codigo":{"":"SU280","comum_sem_reforco":"SU280","comum_reforco_aba":"SU280","comum_reforco_tubular":"SU280","largo_sem_reforco":"SU280","largo_reforco_aba":"SU280","largo_reforco_tubular":"SU280","largo_reforco_aba_dupla":"SU280D"}}'::jsonb else p.peca end order by p.ordem)
+  select jsonb_agg(case when p.peca->>'codigo' = 'SU280' then (p.peca - 'codigo') || '{"grupo":"montante_lateral","variaveis_chave":["montante_lateral_movel"],"mapa_codigo":{"":"SU280","comum_sem_reforco":"SU280","comum_reforco_aba":"SU280","comum_reforco_tubular":"SU280","largo_sem_reforco":"SU280","largo_reforco_aba":"SU280","largo_reforco_tubular":"SU280","largo_reforco_aba_dupla":"SU280D"}}'::jsonb 
+    when p.peca->>'grupo' = 'mao_amiga_interna' then jsonb_set(p.peca, '{mapa_codigo}', (p.peca->'mapa_codigo') || '{"comum_reforco_interno":"SU047","comum_reforco_interno_externo":"SU047"}'::jsonb)
+    when p.peca->>'grupo' = 'mao_amiga_externa' then jsonb_set(p.peca, '{mapa_codigo}', (p.peca->'mapa_codigo') || '{"comum_reforco_interno":"SU041","comum_reforco_interno_externo":"SU049"}'::jsonb)
+    else p.peca end order by p.ordem)
   from jsonb_array_elements(f.pecas) with ordinality as p(peca, ordem)
 ),
 -- Vedações medidas pelo montante lateral passam a seguir o perfil escolhido, SU280 ou SU280D.
