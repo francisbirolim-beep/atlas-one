@@ -9,6 +9,10 @@ import {
 } from './materialPlanejamento'
 import { registrarOverrideOrcamento, substituirComponenteDefinitivo } from './historicoTipologias'
 import { lerRegraSobraOrcamento } from './configGeral'
+import { listarCores } from './cores'
+import { adicionalDaCor, corDoPerfil } from './orcamentoCor'
+import { valorM2Vidro } from './orcamentoVidro'
+export { valorM2Vidro }
 
 export type CategoriaPrecificacao = 'perfil' | 'acessorio' | 'vidro' | 'mao_obra' | 'instalacao' | 'deslocamento' | 'frete' | 'pintura' | 'terceiro' | 'consumivel' | 'outro'
 
@@ -207,18 +211,6 @@ function nomeKey(v?: string | null) {
   return (v || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/[^A-Z0-9]+/g, ' ').trim()
 }
 
-/** R$/m² de um vidro da referência W.Vetro. custoUltimo é o total da última peça, de medida
- *  desconhecida: só dá para dividir quando ele é o da maior ou o da menor peça. Fora disso,
- *  vale maior custo ÷ maior medida. Peça abaixo de 1 m² tem cobrança mínima e não serve de base. */
-export function valorM2Vidro(c: { custoUltimo?: number | null; custoMin?: number | null; custoMax?: number | null; medidaMin?: number | null; medidaMax?: number | null }) {
-  const ultimo = num(c.custoUltimo), menor = num(c.custoMin), maior = num(c.custoMax) || ultimo
-  const m2Menor = num(c.medidaMin), m2Maior = num(c.medidaMax) || m2Menor
-  const usarMenor = ultimo > 0 && ultimo === menor && menor < maior && m2Menor >= 1
-  const custo = usarMenor ? menor : maior
-  const m2 = usarMenor ? m2Menor : m2Maior
-  return { custo, m2, valor: custo > 0 && m2 > 0 ? custo / m2 : 0 }
-}
-
 /** Preço do vidro escolhido (pelo nome), nunca de outro vidro da mesma tipologia. */
 function custoM2VidroWvetro(
   referencias: Record<string, ReferenciaWvetroPrecificacao>,
@@ -316,12 +308,14 @@ async function aplicarOverridesAoPacote(orcamentoId: string, pacoteId: string) {
   await recalcularAproveitamentoPacote(pacoteId, [])
 }
 
-async function custoMaterial(material: MaterialPacote, produto: any, catalogo: any, cfg: { precoKg: number; pinturaKg: number }) {
+async function custoMaterial(material: MaterialPacote, produto: any, catalogo: any, cfg: { precoKg: number; pinturaKg: number }, adicionalCor: number | null = null) {
   if ((material.categoria === 'perfil' || material.categoria === 'contramarco') && num(material.comprimento_corte_mm) > 0) {
     const pesoM = num(produto?.peso_kg_m)
     if (pesoM > 0 && pesoM < 50 && cfg.precoKg > 0) {
       const kg = pesoM * (num(material.comprimento_corte_mm) / 1000)
-      return { custo: kg * (cfg.precoKg + cfg.pinturaKg), origem: 'calculado' as const, pendente: false, motivo: null }
+      // Contramarco é sempre alumínio natural, em qualquer cor de esquadria (confere com os custos do W.Vetro).
+      const adicional = adicionalCor === null ? cfg.pinturaKg : material.categoria === 'contramarco' ? 0 : adicionalCor
+      return { custo: kg * (cfg.precoKg + adicional), origem: 'calculado' as const, pendente: false, motivo: null }
     }
   }
 
@@ -408,11 +402,12 @@ function retirarCustoDiretoWvetro(
 }
 
 async function gerarComponentesDoPacote(orcamentoId: string, pacoteId: string, referenciasWvetro: Record<string, ReferenciaWvetroPrecificacao> = {}) {
-  const [{ data: materiais }, produtos, { data: catalogo }, { data: orc }] = await Promise.all([
+  const [{ data: materiais }, produtos, { data: catalogo }, { data: orc }, cores] = await Promise.all([
     supabase.from('pacote_tecnico_materiais').select('*').eq('pacote_id', pacoteId).eq('excluido', false).order('ordem'),
     carregarProdutosAtivosPaginados(),
     supabase.from('catalogo_custos_tecnicos').select('*').eq('ativo', true),
     supabase.from('orcamentos').select('margem_padrao_pct,itens').eq('id', orcamentoId).single(),
+    listarCores(),
   ])
   const cfg = await carregarConfigs()
   const pMap = new Map<string, any>(((produtos || []) as any[]).map((p: any) => [String(p.id), p]))
@@ -424,10 +419,12 @@ async function gerarComponentesDoPacote(orcamentoId: string, pacoteId: string, r
   const linhas: any[] = []
   const itensOrcamento: any[] = Array.isArray(orc?.itens) ? orc.itens : []
   const tipologiaPorItemRef = new Map<string, string>()
+  const adicionalPorItemRef = new Map<string, number | null>()
   const custosWvetro = custosDiretosWvetro(itensOrcamento)
   itensOrcamento.forEach((item: any, idx: number) => {
     const tipologiaId = String(item?.tipologia_id || '')
     if (tipologiaId) tipologiaPorItemRef.set(itemRef(item, idx), tipologiaId)
+    adicionalPorItemRef.set(itemRef(item, idx), adicionalDaCor(cores, item))
   })
 
   for (const m of (materiais || []) as MaterialPacote[]) {
@@ -438,7 +435,7 @@ async function gerarComponentesDoPacote(orcamentoId: string, pacoteId: string, r
       origem: 'produto' | 'catalogo' | 'calculado' | 'pendente'
       pendente: boolean
       motivo: string | null
-    } = await custoMaterial(m, produto, cat, cfg)
+    } = await custoMaterial(m, produto, cat, cfg, m.item_ref ? adicionalPorItemRef.get(String(m.item_ref)) ?? null : null)
     const tipologiaId = m.item_ref ? tipologiaPorItemRef.get(String(m.item_ref)) : null
     const referencia = referenciaComponenteWvetro(referenciasWvetro, tipologiaId, m.categoria, m.codigo, m.descricao)
     const custoDiretoWvetro = retirarCustoDiretoWvetro(custosWvetro, m.item_ref, m.categoria, m.codigo)
@@ -553,7 +550,7 @@ function normalizarCorSobra(valor: unknown) {
 
 function corItemOrcamento(item: any, orcamento: any) {
   const raw = item?.wvetro_item || {}
-  return item?.cor || item?.acabamento || item?.cor_nome || raw?.Cor || raw?.Acabamento || orcamento?.acabamento || ''
+  return item?.cor || item?.acabamento || item?.cor_nome || raw?.Cor || raw?.Acabamento || corDoPerfil(item) || orcamento?.acabamento || ''
 }
 
 async function garantirPoliticas(orcamento: any) {

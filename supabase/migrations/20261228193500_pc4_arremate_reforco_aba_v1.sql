@@ -3,12 +3,20 @@
 -- O corte do SU280D é igual ao do SU280: 2 peças na mesma altura, como nos orçamentos do W.Vetro.
 -- O trilho é sempre o de embutir. Mão-de-amigo comum com reforço interno usa SU047 no lugar do SU040, como no W.Vetro.
 -- Rollback: apagar a regra 'permitir' do trilho (ordem 56) as 'ocultar' do perfil_contramarco, do arremate_piso e da altura_travessa_mm, a variável folhas_lado_esquerdo com suas opções e regras, as regras novas de modo_fechamento, puxador e roldana com as opções delas, as regras e variáveis usa_bandeira e altura_bandeira_mm, a variável altura_travessa_mm, as seis opções novas de montagem e restaurar opcoes/valor_padrao/mensagem das regras e pecas da receita a partir dos backups abaixo,
--- voltar o nome da opção largo_reforco_aba para 'Perfil largo com reforço de aba' e apagar a opção largo_reforco_aba_dupla.
+-- apagar os três vidros incluídos na linha Suprema (ordem acima de 100), voltar o nome da opção largo_reforco_aba para 'Perfil largo com reforço de aba' e apagar a opção largo_reforco_aba_dupla.
 
 create table if not exists backup.engenharia_tipologia_regras_pc4_20261228 as
   select * from public.engenharia_tipologia_regras where tipologia_id = 'ee553629-edd9-46bb-a68f-35eb0b9f3ef4';
 create table if not exists backup.engenharia_tipologia_formulas_corte_pc4_20261228 as
   select * from public.engenharia_tipologia_formulas_corte where tipologia_id = 'ee553629-edd9-46bb-a68f-35eb0b9f3ef4';
+
+-- Vidros da linha Suprema: entram o incolor 4 mm comum, o mini boreal 4 mm e o laminado 3+3. O de 8 mm continua fora.
+create table if not exists backup.engenharia_vidros_permitidos_20261228 as select * from public.engenharia_vidros_permitidos;
+insert into public.engenharia_vidros_permitidos (empresa_id, linha_id, tipologia_id, vidro_referencia_id, padrao, ordem)
+select '87897d68-1334-491c-b29b-4065cd83760c', '739bc0f7-90b5-48e3-93cd-13e9f375f215', null, v.id, false, 100 + row_number() over (order by v.especificacao)
+from public.wvetro_referencias_vidros v
+where v.especificacao in ('INCOLOR 04MM - COMUM', 'MINI-BOREAL 04MM - COMUM', 'LAMINADO INCOLOR 3+3 - LAPIDADO')
+on conflict do nothing;
 
 -- 1) Arremate travado com contramarco.
 update public.engenharia_tipologia_regras

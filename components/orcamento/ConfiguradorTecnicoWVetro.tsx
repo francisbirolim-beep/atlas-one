@@ -11,6 +11,9 @@ import {
 import { listarTipologias } from '@/lib/tipologias'
 import { listarTodasFormulasCorte, type RegistroFormulaCorte } from '@/lib/engenhariaFormulasCorte'
 import { supabase } from '@/lib/supabase'
+import { listarCores } from '@/lib/cores'
+import { opcoesDeVidro, vidroPadrao, type VidrosOrcamento } from '@/lib/orcamentoVidro'
+import { opcoesDeCor, type CorCadastro } from '@/lib/orcamentoCor'
 import type { Tipologia } from '@/lib/tipos'
 import { ajustarRespostas, estadosDasPerguntas, respostasIniciais, semRespostas } from '@/lib/orcamentoVariaveisPadrao'
 import { opcaoNaoValidada, opcaoPermitida, type RegraTipologia } from '@/lib/engenhariaRegrasTipologia'
@@ -114,6 +117,13 @@ const CAMPOS_WVETRO: CampoExtra[] = [
   { chave: 'wvetro_ordem', label: 'Ordem', tipo: 'number', defaultValue: '1' },
 ]
 
+// Acessório: preto e branco, mais as cores que algum acessório tiver no cadastro.
+async function coresDosAcessorios(cores: Array<CorCadastro & { id: string }>): Promise<CorCadastro[]> {
+  const { data } = await supabase.from('produtos').select('cor_id').eq('categoria', 'acessorio').eq('ativo', true).not('cor_id', 'is', null).limit(1000)
+  const ids = new Set((data || []).map(p => p.cor_id))
+  return [{ nome: 'Preto' }, { nome: 'Branco' }, ...cores.filter(c => ids.has(c.id))]
+}
+
 const DEFAULT_PC4_SUPREMA: Record<string, string> = {
   trilho: 'embutir',
   perfil_contramarco: 'cm060',
@@ -147,8 +157,8 @@ function folhasDaTipologia(tipologia: Tipologia | null) {
   return Number.isFinite(numero) && numero > 0 ? String(numero) : ''
 }
 
-type DadosReferencia = { referencia: ReferenciaTipologiaWVetro | null; regras: RegraTipologia[] }
-const SEM_REFERENCIA: DadosReferencia = { referencia: null, regras: [] }
+type DadosReferencia = { referencia: ReferenciaTipologiaWVetro | null; regras: RegraTipologia[]; vidros: VidrosOrcamento | null }
+const SEM_REFERENCIA: DadosReferencia = { referencia: null, regras: [], vidros: null }
 
 async function carregarReferenciaWVetro(tipologiaId: string): Promise<DadosReferencia> {
   const { data: { session } } = await supabase.auth.getSession()
@@ -161,7 +171,7 @@ async function carregarReferenciaWVetro(tipologiaId: string): Promise<DadosRefer
     })
     if (!resposta.ok) return SEM_REFERENCIA
     const json = await resposta.json().catch(() => ({}))
-    return { referencia: json?.referencias?.[tipologiaId] || null, regras: json?.regras?.[tipologiaId] || [] }
+    return { referencia: json?.referencias?.[tipologiaId] || null, regras: json?.regras?.[tipologiaId] || [], vidros: json?.vidros || null }
   } catch {
     return SEM_REFERENCIA
   }
@@ -227,6 +237,26 @@ export default function ConfiguradorTecnicoWVetro({ value, onChange, contramarco
   const [carregada, setCarregada] = useState('')
   const [formulaSelecionada, setFormulaSelecionada] = useState<RegistroFormulaCorte | null>(null)
   const [rascunho, setRascunho] = useState<Record<string, string>>({})
+  const [vidros, setVidros] = useState<VidrosOrcamento | null>(null)
+  const [cores, setCores] = useState<{ aluminio: CorCadastro[]; acessorios: CorCadastro[] }>({ aluminio: [], acessorios: [] })
+
+  // As listas de cor saem do cadastro: cor nova cadastrada aparece aqui sozinha.
+  useEffect(() => {
+    let ativo = true
+    listarCores(true).then(async lista => {
+      const acessorios = await coresDosAcessorios(lista)
+      if (ativo) setCores({ aluminio: lista, acessorios })
+    }).catch(() => {})
+    return () => { ativo = false }
+  }, [])
+
+  function opcoesDoCampo(campo: CampoExtra, atual: string) {
+    const antigas = campo.opcoes || []
+    if (campo.chave === 'wvetro_cor_aluminio') return opcoesDeCor(cores.aluminio, atual, antigas)
+    if (campo.chave === 'wvetro_cor_acessorios') return opcoesDeCor(cores.acessorios, atual, antigas)
+    if (campo.chave === 'vidro') return opcoesDeVidro(vidros, value.linhaId, value.tipologiaId, atual, antigas)
+    return antigas
+  }
 
   useEffect(() => {
     let ativo = true
@@ -256,6 +286,7 @@ export default function ConfiguradorTecnicoWVetro({ value, onChange, contramarco
       setOpcoes(todasOpcoes)
       setReferenciaWVetro(referencia.referencia)
       setRegras(referencia.regras)
+      setVidros(referencia.vidros)
       const candidatas = formulas
         .filter(formula => formula.tipologia_id === value.tipologiaId && formula.variaveis.length > 0)
         .sort((a, b) => Number(b.ativo) - Number(a.ativo) || (b.status === 'validada' ? 1 : 0) - (a.status === 'validada' ? 1 : 0) || b.variaveis.length - a.variaveis.length || b.versao - a.versao)
@@ -300,7 +331,8 @@ export default function ConfiguradorTecnicoWVetro({ value, onChange, contramarco
       'folhas',
     ])
     const lista = variaveisOperacionaisDaTipologia(tipologia).filter(item => !ocupadas.has(item.chave))
-    for (const ref of referenciaWVetro?.variaveis || []) {
+    // Com as regras da tipologia cadastradas, os campos soltos do histórico W.Vetro saem: as perguntas do Atlas já respondem tudo.
+    for (const ref of regras.length ? [] : referenciaWVetro?.variaveis || []) {
       // Com ou sem contramarco já vem do pedido; o histórico não pergunta de novo.
       if (!ref.chave || !valorCompleto(ref.valor) || ocupadas.has(ref.chave) || (contramarco && ref.chave === 'contramarco')) continue
       ocupadas.add(ref.chave)
@@ -313,19 +345,21 @@ export default function ConfiguradorTecnicoWVetro({ value, onChange, contramarco
       })
     }
     return lista
-  }, [tipologia, referenciaWVetro, variaveisVisiveis, variaveisFormulaVisiveis, contramarco])
+  }, [tipologia, referenciaWVetro, variaveisVisiveis, variaveisFormulaVisiveis, contramarco, regras])
 
   const defaults = useMemo(() => {
     const historico = Object.fromEntries(
       (referenciaWVetro?.variaveis || [])
-        .filter(v => v.chave && v.valor && !(contramarco && v.chave === 'contramarco'))
+        .filter(v => v.chave && v.valor && !(contramarco && v.chave === 'contramarco') && (!regras.length || v.chave === 'folhas' || variaveis.some(x => x.variavel.chave === v.chave)))
         .map(v => [v.chave, v.valor]),
     )
     if (folhasDefinidas) historico.folhas = folhasDefinidas
     const padroes = defaultsParaTipologia(tipologia)
+    const vidro = vidroPadrao(vidros, value.linhaId, tipologia?.id)
+    if (vidro) padroes.vidro = vidro
     if (contramarco === 'sem') delete padroes.wvetro_tipo_medida_contramarco
     return { padroes, referencia: historico as Record<string, string> }
-  }, [tipologia, referenciaWVetro, folhasDefinidas, contramarco])
+  }, [tipologia, referenciaWVetro, folhasDefinidas, contramarco, vidros, value.linhaId, regras, variaveis])
 
   const obrigatorias = useMemo(
     () => variaveisVisiveis.filter(v => v.obrigatorio),
@@ -366,7 +400,7 @@ export default function ConfiguradorTecnicoWVetro({ value, onChange, contramarco
 
   function rotuloValor(chave: string, valor: string) {
     const campo = CAMPOS_WVETRO.find(item => item.chave === chave)
-    const opcaoCampo = campo?.opcoes?.find(item => item.chave === valor)
+    const opcaoCampo = campo && opcoesDoCampo(campo, valor).find(item => item.chave === valor)
     if (opcaoCampo) return opcaoCampo.label
     const operacional = variaveisOperacionais.find(item => item.chave === chave)
     const opcaoOperacional = operacional?.opcoes?.find(item => item.chave === valor)
@@ -467,7 +501,7 @@ export default function ConfiguradorTecnicoWVetro({ value, onChange, contramarco
               </div>
               <div className="rounded-xl bg-slate-50 px-3 py-2.5">
                 <p className="text-[10px] uppercase text-slate-400">Vidro</p>
-                <p className="mt-0.5 text-sm font-semibold text-slate-800">{value.variaveis?.vidro ? value.variaveis.vidro.replaceAll('_', ' ') : 'A definir'}</p>
+                <p className="mt-0.5 text-sm font-semibold text-slate-800">{value.variaveis?.vidro ? rotuloValor('vidro', value.variaveis.vidro) : 'A definir'}</p>
               </div>
             </div>
 
@@ -556,7 +590,7 @@ export default function ConfiguradorTecnicoWVetro({ value, onChange, contramarco
                                 className="w-full appearance-none rounded-lg border border-slate-300 bg-white px-3 py-2.5 pr-9 text-sm"
                               >
                                 <option value="">A definir</option>
-                                {(campo.opcoes || []).map(opcao => <option key={opcao.chave} value={opcao.chave}>{opcao.label}</option>)}
+                                {opcoesDoCampo(campo, rascunho[campo.chave] || '').map(opcao => <option key={opcao.chave} value={opcao.chave}>{opcao.label}</option>)}
                               </select>
                               <ChevronDown size={15} className="pointer-events-none absolute right-3 top-3 text-slate-400" />
                             </div>

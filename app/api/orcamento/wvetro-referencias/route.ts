@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { supabaseAdmin } from '@/lib/supabaseAdmin'
+import { valorM2Vidro } from '@/lib/orcamentoVidro'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -11,7 +12,7 @@ async function autenticar(req: NextRequest) {
   if (error || !data?.user) return null
   const { data: usuario } = await supabaseAdmin
     .from('usuarios')
-    .select('id,nome,role')
+    .select('id,nome,role,empresa_id')
     .eq('id', data.user.id)
     .maybeSingle()
   return usuario || null
@@ -71,11 +72,14 @@ type RefComponente = {
   status_mapeamento: string | null
 }
 
+const CAMPOS_COMPONENTE = 'referencia_tipologia_id,tipo,produto_atlas_id,codigo,codigo_wvetro,nome,cor,unidade_origem,ncm,imagem_url,ocorrencias,quantidade_min,quantidade_max,quantidade_soma,medida_min,medida_max,custo_min,custo_max,custo_ultimo,venda_min,venda_max,venda_ultimo,ultimo_custo_em,posicoes,cortes,status_mapeamento'
+
 export async function GET(req: NextRequest) {
-  if (!await autenticar(req)) return NextResponse.json({ error: 'Sessão inválida.' }, { status: 401 })
+  const usuario = await autenticar(req)
+  if (!usuario) return NextResponse.json({ error: 'Sessão inválida.' }, { status: 401 })
 
   try {
-    const [{ data: refs, error: erroRefs }, { data: vars, error: erroVars }, { data: comps, error: erroComps }, { data: regrasDb, error: erroRegras }] = await Promise.all([
+    const [{ data: refs, error: erroRefs }, { data: vars, error: erroVars }, { data: outros, error: erroComps }, { data: regrasDb, error: erroRegras }, { data: compVidros, error: erroVidros }, { data: permitidos, error: erroPermitidos }] = await Promise.all([
       supabaseAdmin
         .from('wvetro_referencias_tipologias')
         .select('id,tipologia_atlas_id,linha_raw,modelo_raw,imagem_url,ocorrencias,status_mapeamento')
@@ -86,15 +90,29 @@ export async function GET(req: NextRequest) {
         .neq('status_mapeamento', 'descartada'),
       supabaseAdmin
         .from('wvetro_tipologia_componentes')
-        .select('referencia_tipologia_id,tipo,produto_atlas_id,codigo,codigo_wvetro,nome,cor,unidade_origem,ncm,imagem_url,ocorrencias,quantidade_min,quantidade_max,quantidade_soma,medida_min,medida_max,custo_min,custo_max,custo_ultimo,venda_min,venda_max,venda_ultimo,ultimo_custo_em,posicoes,cortes,status_mapeamento'),
+        .select(CAMPOS_COMPONENTE).neq('tipo', 'vidro'),
       supabaseAdmin
         .from('engenharia_tipologia_regras')
         .select('tipologia_id,tipo,quando,variavel_chave,opcoes,valor_padrao,mensagem,ordem')
         .eq('ativo', true),
+      // Consulta separada: a API devolve no máximo 1000 linhas por vez e os vidros ficavam de fora.
+      supabaseAdmin.from('wvetro_tipologia_componentes').select(CAMPOS_COMPONENTE).eq('tipo', 'vidro').order('id').limit(1000),
+      supabaseAdmin
+        .from('engenharia_vidros_permitidos')
+        .select('linha_id,tipologia_id,padrao,ordem,wvetro_referencias_vidros(especificacao)')
+        .eq('empresa_id', usuario.empresa_id)
+        .order('ordem')
+        .limit(1000),
     ])
     if (erroRefs) throw erroRefs
     if (erroVars) throw erroVars
     if (erroComps) throw erroComps
+    if (erroVidros) throw erroVidros
+    const comps = [...((outros || []) as unknown as RefComponente[]), ...((compVidros || []) as unknown as RefComponente[])]
+    if (erroPermitidos) console.error('Vidros por linha no orçamento:', erroPermitidos)
+    // Só aparece no orçamento o vidro que já tem preço por m².
+    const comPreco = Array.from(new Set(((compVidros || []) as unknown as RefComponente[]).filter(c => valorM2Vidro({ custoUltimo: c.custo_ultimo, custoMin: c.custo_min, custoMax: c.custo_max, medidaMin: c.medida_min, medidaMax: c.medida_max }).valor > 0).map(c => c.nome))).sort()
+    const liberados = (permitidos || []).map(p => ({ linha_id: p.linha_id, tipologia_id: p.tipologia_id, padrao: !!p.padrao, nome: (p.wvetro_referencias_vidros as unknown as { especificacao: string } | null)?.especificacao || '' })).filter(p => p.nome)
     // Sem as regras o orçamento continua funcionando, só não ajusta as perguntas.
     if (erroRegras) console.error('Regras das tipologias no orçamento:', erroRegras)
     const regras: Record<string, unknown[]> = {}
@@ -189,7 +207,7 @@ export async function GET(req: NextRequest) {
       }
     }
 
-    return NextResponse.json({ ok: true, referencias, regras })
+    return NextResponse.json({ ok: true, referencias, regras, vidros: { liberados, comPreco } })
   } catch (error) {
     console.error('Erro ao carregar referências W.Vetro para orçamento:', error)
     return NextResponse.json({ error: 'Não foi possível carregar as referências W.Vetro.' }, { status: 500 })

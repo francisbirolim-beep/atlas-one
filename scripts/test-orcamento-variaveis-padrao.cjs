@@ -160,4 +160,25 @@ opcoes.folhas_lado_esquerdo = ['1', '2', '3', '4', '5', '6', '7']
 regras.push({ tipo: 'ocultar', quando: { montagem: ['todas_moveis', 'fixa_movel_esquerda', 'fixa_movel_direita', 'abertura_central_fixas', 'abertura_central_lateral'] }, variavel_chave: 'folhas_lado_esquerdo', opcoes: [], ordem: 42 }, { tipo: 'permitir', quando: { montagem: ['canto_fixas', 'canto_lateral'] }, variavel_chave: 'folhas_lado_esquerdo', opcoes: ['1', '2', '3'], valor_padrao: '2', ordem: 43 })
 opcoes.montagem.push('fixa_movel_esquerda', 'fixa_movel_direita', 'abertura_central_fixas', 'abertura_central_lateral', 'canto_fixas', 'canto_lateral')
 assert.ok(!('folhas_lado_esquerdo' in ajustarRespostas(regras, opcoes, 'sem', { ...fim, montagem: 'todas_moveis' }))); assert.equal(ajustarRespostas(regras, opcoes, 'sem', { ...fim, montagem: 'canto_lateral' }).folhas_lado_esquerdo, '2'); assert.equal(ajustarRespostas(regras, opcoes, 'sem', { ...fim, montagem: 'canto_lateral', folhas_lado_esquerdo: '3' }).folhas_lado_esquerdo, '3')
+// Cor: a lista vem do cadastro e o preço por quilo é o natural mais o adicional da cor.
+const { opcoesDeCor, adicionalDaCor, corDoPerfil, corDoAcessorio } = require('../lib/orcamentoCor.ts')
+const cores = [{ nome: 'NATURAL', adicional_kg: 0 }, { nome: 'PRETO', adicional_kg: 3 }, { nome: 'AÇO CORTEN', adicional_kg: 18 }]
+assert.deepEqual(opcoesDeCor(cores, 'preto').map(o => o.label), ['NATURAL', 'PRETO', 'AÇO CORTEN'])
+assert.ok(opcoesDeCor(cores, 'preto').some(o => o.chave === 'preto'), 'pedido salvo como "preto" continua marcado')
+assert.match(opcoesDeCor(cores, 'madeirado', [{ chave: 'madeirado', label: 'Amadeirado' }]).at(-1).label, /^Amadeirado \(escolha/)
+assert.equal(opcoesDeCor([], 'preto', [{ chave: 'preto', label: 'Preto' }]).length, 1, 'sem cadastro carregado, fica a lista antiga')
+const comCor = wvetro_cor_aluminio => ({ variaveis: { wvetro_cor_aluminio } })
+assert.deepEqual(['preto', 'aco corten', 'natural', 'outro'].map(c => adicionalDaCor(cores, comCor(c))), [3, 18, 0, null])
+assert.equal(adicionalDaCor(cores, { cor: 'PRETO' }), null, 'item importado, sem a escolha nas variáveis, não muda de preço')
+assert.deepEqual([corDoPerfil({ cor: 'BRANCO', ...comCor('preto') }), corDoPerfil(comCor('preto')), corDoAcessorio({ variaveis: { wvetro_cor_aluminio: 'natural', wvetro_cor_acessorios: 'preto' } }), corDoAcessorio({ variaveis: { wvetro_cor_aluminio: 'natural', wvetro_cor_acessorios: 'mesma_cor_perfil' } })], ['BRANCO', 'preto', 'preto', 'natural'])
+// Vidro: só o liberado para a linha e com preço; a lista da tipologia vale no lugar da lista da linha.
+const { opcoesDeVidro, vidroPadrao, rotuloVidro } = require('../lib/orcamentoVidro.ts')
+const vidros = { comPreco: ['INCOLOR 06MM - TEMPERADO', 'INCOLOR 04MM - COMUM', 'INCOLOR 08MM - TEMPERADO', 'MINI-BOREAL 04MM - COMUM'], liberados: [
+  { linha_id: 'S', tipologia_id: null, nome: 'INCOLOR 06MM - TEMPERADO', padrao: true }, { linha_id: 'S', tipologia_id: null, nome: 'INCOLOR 04MM - COMUM', padrao: false },
+  { linha_id: 'S', tipologia_id: null, nome: 'VERDE 06MM - COMUM', padrao: false }, { linha_id: 'S', tipologia_id: 'maxim', nome: 'MINI-BOREAL 04MM - COMUM', padrao: true }] }
+assert.deepEqual(opcoesDeVidro(vidros, 'S', 'pc4').map(o => o.label), ['Incolor 6 mm temperado', 'Incolor 4 mm comum'], '8 mm e vidro sem preço não aparecem')
+assert.deepEqual([vidroPadrao(vidros, 'S', 'pc4'), vidroPadrao(vidros, 'S', 'maxim')], ['INCOLOR 06MM - TEMPERADO', 'MINI-BOREAL 04MM - COMUM'])
+assert.equal(opcoesDeVidro(vidros, 'outra', 'x').length, 4, 'linha sem lista mostra todos com preço')
+assert.match(opcoesDeVidro(vidros, 'S', 'pc4', 'incolor_08mm', [{ chave: 'incolor_08mm', label: 'Incolor 08 mm' }]).at(-1).label, /escolha um da lista/)
+assert.equal(opcoesDeVidro(null, 'S', 'pc4', '', [{ chave: 'a', label: 'A' }]).length, 1); assert.equal(rotuloVidro('LAMINADO INCOLOR 3+3 - LAPIDADO'), 'Laminado incolor 3+3 lapidado')
 console.log('PASS: variáveis iniciais e croqui de correr')
