@@ -14,6 +14,8 @@ export type { SelecaoEsquadriaOrcamento, StatusConfiguracaoOrcamento }
 type Props = {
   value: SelecaoEsquadriaOrcamento
   onChange: (patch: Partial<SelecaoEsquadriaOrcamento>) => void
+  /** 'com' ou 'sem', do pedido: muda as perguntas da tipologia. */
+  contramarco?: string | null
 }
 
 type LinhaBusca = LinhaTecnica & { virtualBox?: boolean }
@@ -59,7 +61,7 @@ function folhasDaTipologia(t: Tipologia | null) {
   return Number.isFinite(numero) && numero > 0 ? String(numero) : ''
 }
 
-export default function SeletorEsquadriaInteligenteV4({ value, onChange }: Props) {
+export default function SeletorEsquadriaInteligenteV4({ value, onChange, contramarco }: Props) {
   const [tipologias, setTipologias] = useState<Tipologia[]>([])
   const [linhas, setLinhas] = useState<LinhaTecnica[]>([])
   const [tipologiasValidadas, setTipologiasValidadas] = useState<Set<string>>(new Set())
@@ -540,7 +542,7 @@ export default function SeletorEsquadriaInteligenteV4({ value, onChange }: Props
         </div>
       )}
 
-      {value.tipologiaId && <ConfiguradorTecnicoWVetro value={value} onChange={onChange} />}
+      {value.tipologiaId && <ConfiguradorTecnicoWVetro value={value} onChange={onChange} contramarco={contramarco} />}
 
       {carregando && <p className="text-[11px] text-slate-400">Carregando catálogo...</p>}
     </div>

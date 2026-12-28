@@ -1,5 +1,6 @@
 import { supabase } from './supabase'
 import { calcularFormulasCorte, type TipologiaFormulasCorte } from './formulasCorteEngine'
+import { corDoPerfil } from './orcamentoCor'
 import { otimizarPerfis, type CortePerfil, type ResultadoAproveitamento } from './aproveitamentoPerfis'
 
 export type ItemSimulacaoAproveitamento = {
@@ -113,7 +114,7 @@ export async function simularAproveitamentoOrcamento(
           item_ref: item.id || `item-${idx + 1}`,
           produto_id: produto.id,
           codigo: corte.codigo,
-          cor_ref: item.cor || acabamento || null,
+          cor_ref: corDoPerfil(item) || acabamento || null,
           comprimento_mm: corte.tamanho,
           quantidade: Math.max(1, Number(corte.quantidade || 1)) * qtdItem,
           comprimento_barra_mm: barra,
