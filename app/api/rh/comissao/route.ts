@@ -12,7 +12,7 @@ async function situacao(empresaId: string, pessoaId: string) {
   const p = await db.from('rh_pessoas').select('id,nome,tipo,ativo,usuario_id').eq('empresa_id', empresaId).eq('id', pessoaId).maybeSingle()
   if (p.error) throw p.error
   if (!p.data) return null
-  const b = await db.from('comercial_beneficiarios').select('id,usuario_id').eq('empresa_id', empresaId).eq('tipo', 'vendedor').eq('rh_pessoa_id', pessoaId).maybeSingle()
+  const b = await db.from('comercial_beneficiarios').select('id,usuario_id,pagar_no_holerite').eq('empresa_id', empresaId).eq('tipo', 'vendedor').eq('rh_pessoa_id', pessoaId).maybeSingle()
   if (b.error) throw b.error
   const r = b.data ? await db.from('comercial_politicas_comissao').select('id,inicio,fim,estado,base,gatilho,modo,faixas').eq('empresa_id', empresaId).eq('beneficiario_id', b.data.id).order('inicio', { ascending: false }).limit(100) : null
   if (r?.error) throw r.error
@@ -32,7 +32,7 @@ export async function GET(req: NextRequest) {
   try {
     const s = await situacao(a.u.empresa_id, id)
     if (!s) return erroRH('Colaborador não encontrado.', 404)
-    return okRH({ permitido: true, temLogin: !!s.pessoa.usuario_id, vendedor: !!s.vendedor, regras: s.regras, diaPagamento: await diaPagamentoComissao(a.u.empresa_id) })
+    return okRH({ permitido: true, temLogin: !!s.pessoa.usuario_id, vendedor: !!s.vendedor, noHolerite: s.vendedor?.pagar_no_holerite === true, regras: s.regras, diaPagamento: await diaPagamentoComissao(a.u.empresa_id) })
   } catch (e) { console.error('RH comissão GET', e); return erroRH('Não foi possível carregar a comissão.', 500) }
 }
 
@@ -43,6 +43,15 @@ export async function POST(req: NextRequest) {
   try {
     const b = await req.json().catch(() => null)
     if (!uuidRH(b?.rh_pessoa_id)) return erroRH('Colaborador inválido.')
+    if (b.acao === 'forma') {
+      if (typeof b.noHolerite !== 'boolean') return erroRH('Escolha como a comissão é paga.')
+      const s = await situacao(E, b.rh_pessoa_id)
+      if (!s?.vendedor) return erroRH('Defina a comissão dele primeiro.', 409)
+      const r = await db.from('comercial_beneficiarios').update({ pagar_no_holerite: b.noHolerite }).eq('empresa_id', E).eq('id', s.vendedor.id)
+      if (r.error) throw r.error
+      await auditar(E, s.vendedor.id, 'forma_pagamento', { noHolerite: b.noHolerite }, a.u.id)
+      return okRH({})
+    }
     if (!mesValido(b.mes)) return erroRH('Informe a partir de qual mês vale.')
     const parar = b.acao === 'parar', inicio = b.mes + '-01'
     if (!parar) {

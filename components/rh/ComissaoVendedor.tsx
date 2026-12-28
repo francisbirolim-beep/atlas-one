@@ -7,7 +7,7 @@ import { campoRH } from './EditorSemana'
 import { apiRH, mensagemErro } from './apiRH'
 
 type Regra = { id: string; inicio: string; fim: string | null; estado: string; base: string; modo: ModoFaixa; faixas: Faixa[] }
-type Dados = { permitido: boolean; temLogin?: boolean; vendedor?: boolean; regras?: Regra[]; diaPagamento?: number | null }
+type Dados = { permitido: boolean; temLogin?: boolean; vendedor?: boolean; noHolerite?: boolean; regras?: Regra[]; diaPagamento?: number | null }
 type Linha = { de: string; pct: string }
 const brl = (c: number) => (c / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
 const mesBR = (d: string) => d.slice(0, 7).split('-').reverse().join('/')
@@ -41,8 +41,10 @@ export default function ComissaoVendedor({ pessoaId }: { pessoaId: string }) {
     {d && d.temLogin && !aberto && <button type="button" onClick={abrir} className={b}>{vigentes.length ? 'Mudar comissão' : 'É vendedor: definir comissão'}</button>}</div>
     {erro && <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-800">{erro}</p>}
     {aviso && <p role="status" className="rounded-xl bg-blue-50 p-3 text-sm text-blue-800">{aviso}</p>}
-    {d && !aberto && (vigentes.length ? <ul className="space-y-1 text-sm">{vigentes.map(r => <li key={r.id}><strong>{resumo(r)}</strong><br /><span className="text-xs text-slate-600">De {mesBR(r.inicio)}{r.fim ? ` até antes de ${mesBR(r.fim)}` : ' em diante'}{r.faixas.length > 1 ? r.modo === 'marginal' ? ' · cada parte com o seu percentual' : ' · percentual sobre o total do mês' : ''}{d.diaPagamento ? ` · paga no dia ${d.diaPagamento} do mês seguinte` : ''}</span></li>)}</ul>
+    {d && !aberto && (vigentes.length ? <ul className="space-y-1 text-sm">{vigentes.map(r => <li key={r.id}><strong>{resumo(r)}</strong><br /><span className="text-xs text-slate-600">De {mesBR(r.inicio)}{r.fim ? ` até antes de ${mesBR(r.fim)}` : ' em diante'}{r.faixas.length > 1 ? r.modo === 'marginal' ? ' · cada parte com o seu percentual' : ' · percentual sobre o total do mês' : ''}{d.noHolerite ? ' · paga no holerite' : d.diaPagamento ? ` · paga no dia ${d.diaPagamento} do mês seguinte` : ''}</span></li>)}</ul>
       : <p className="text-sm text-slate-600">{d.temLogin ? 'Não recebe comissão.' : 'Para receber comissão, ligue primeiro o login dele ao RH, na faixa azul da lista de funcionários.'}</p>)}
+    {d?.vendedor && !aberto && vigentes.length > 0 && <fieldset disabled={ocupado} className="space-y-1"><legend className="text-xs font-semibold">Como a comissão é paga</legend>
+      {([[false, 'Separada, em Contas a pagar'], [true, 'Junto no holerite, com descanso semanal, INSS e imposto de renda']] as const).map(([v, t]) => <label key={String(v)} className="flex min-h-10 items-center gap-2 text-sm"><input type="radio" name="forma-comissao" checked={!!d.noHolerite === v} onChange={() => void enviar({ acao: 'forma', noHolerite: v }, v ? 'A próxima comissão aprovada vai para o holerite.' : 'A próxima comissão aprovada vai para Contas a pagar.')} />{t}</label>)}</fieldset>}
     {aberto && <div className="space-y-3">
       <div className="grid gap-3 sm:grid-cols-2"><label className="min-w-0 text-xs font-semibold">Vale a partir do mês<input type="month" value={mes} onChange={e => setMes(e.target.value)} className={campoRH} /></label>
         <label className="min-w-0 text-xs font-semibold">Dia do pagamento, no mês seguinte (vale para todos os vendedores)<input inputMode="numeric" maxLength={2} placeholder="1 a 28" value={dia} onChange={e => setDia(e.target.value.replace(/\D/g, ''))} className={campoRH} /></label></div>
