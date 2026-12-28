@@ -40,6 +40,9 @@ const opcoes = {
 
 // 1) Com contramarco: arremate obrigatório, face interna, sem "sem arremate".
 
+// Regra de 28/12/2026: com contramarco, só arremate face interna.
+assert.match(fs.readFileSync(path.join(__dirname, '../supabase/migrations/20261228193500_pc4_arremate_com_contramarco_v1.sql'), 'utf8'), /set opcoes = array\['face_interna'\]/)
+const arremate = regras.filter(r => r.variavel_chave === 'arremate' && r.tipo === 'permitir' && r.quando._contramarco?.[0] === 'com'); assert.equal(arremate.length, 1); arremate[0].opcoes = ['face_interna']
 const padroes = { perfil_contramarco: 'cm060', montagem_contramarco: 'conexao_cunha', montante_mao_amigo: 'comum_sem_reforco', roldana: '100kg' }
 const base = { regras, opcoes, padroes, referencia: {}, atuais: {} }
 let v = respostasIniciais({ ...base, contramarco: 'sem' })
@@ -50,6 +53,16 @@ assert.deepEqual([v.fechadura, v.reforco_aba, v.montante_lateral_movel, v.roldan
 assert.ok(!('_contramarco' in v), 'o contexto do pedido não é gravado como variável')
 v = respostasIniciais({ ...base, contramarco: 'com' }); assert.equal(v.perfil_contramarco, 'cm200')
 assert.equal(respostasIniciais({ ...base, contramarco: 'com', atuais: { perfil_contramarco: 'cm060' } }).perfil_contramarco, 'cm060', 'resposta permitida do usuário é mantida')
+for (const perfil of ['cm200', 'cm060']) assert.equal(respostasIniciais({ ...base, contramarco: 'com', atuais: { perfil_contramarco: perfil } }).montagem_contramarco, 'conector_plastico', 'conector plástico é o padrão no ' + perfil)
+for (const a of ['sem', 'arremate_face_interna_reto', '']) assert.equal(respostasIniciais({ ...base, contramarco: 'com', atuais: { arremate: a } }).arremate, 'face_interna', 'com contramarco o arremate é sempre face interna')
+assert.equal(respostasIniciais({ ...base, contramarco: 'sem', atuais: { arremate: 'sem' } }).arremate, 'sem', 'sem contramarco continua dando para escolher')
+for (const reforco of ['sim', 'nao']) for (const lateral of opcoes.montante_lateral_movel) {
+  const x = ajustarRespostas(regras, opcoes, 'com', { ...v, fechadura: 'sim', reforco_aba: reforco, montante_lateral_movel: lateral })
+  assert.ok(!String(x.montante_lateral_movel || '').startsWith('comum'), 'com fechadura o montante lateral nunca é estreito')
+  assert.ok(estadosDasPerguntas(regras, 'com', x).montante_lateral_movel.permitidas.every(o => o.startsWith('largo')), 'e o estreito nem aparece na lista')
+}
+assert.ok(estadosDasPerguntas(regras, 'com', { fechadura: 'nao', reforco_aba: 'nao' }).montante_lateral_movel.permitidas.includes('comum_sem_reforco'))
+assert.equal(ajustarRespostas(regras, opcoes, 'com', { ...v, montagem_contramarco: 'conexao_cunha' }).montagem_contramarco, 'conexao_cunha', 'a outra montagem continua disponível')
 assert.equal(ajustarRespostas(regras, opcoes, 'com', { ...v, reforco_aba: 'nao' }).montante_lateral_movel !== 'largo_reforco_aba', true)
 assert.deepEqual(respostasIniciais({ ...base, regras: [], referencia: { roldana: '200kg' }, atuais: { trilho: 'embutir' } }), { ...padroes, roldana: '200kg', trilho: 'embutir' }, 'sem regras vale a ordem antiga')
 assert.ok(semRespostas({ folhas: '4', numero_folhas: '4' }) && semRespostas(undefined) && !semRespostas({ trilho: 'embutir' }))

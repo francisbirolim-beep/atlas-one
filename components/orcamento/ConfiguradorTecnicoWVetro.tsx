@@ -13,7 +13,7 @@ import { listarTodasFormulasCorte, type RegistroFormulaCorte } from '@/lib/engen
 import { supabase } from '@/lib/supabase'
 import type { Tipologia } from '@/lib/tipos'
 import { ajustarRespostas, estadosDasPerguntas, respostasIniciais, semRespostas } from '@/lib/orcamentoVariaveisPadrao'
-import { opcaoPermitida, type RegraTipologia } from '@/lib/engenhariaRegrasTipologia'
+import { AVISO_NAO_VALIDADO, opcaoNaoValidada, opcaoPermitida, type RegraTipologia } from '@/lib/engenhariaRegrasTipologia'
 import TipologiaMiniatura from './TipologiaMiniatura'
 import type { SelecaoEsquadriaOrcamento } from './SeletorEsquadriaInteligenteV3'
 
@@ -117,7 +117,7 @@ const CAMPOS_WVETRO: CampoExtra[] = [
 const DEFAULT_PC4_SUPREMA: Record<string, string> = {
   trilho: 'embutir',
   perfil_contramarco: 'cm060',
-  montagem_contramarco: 'conexao_cunha',
+  montagem_contramarco: 'conector_plastico',
   arremate: 'face_interna',
   arremate_piso: 'nao',
   montagem: 'todas_moveis',
@@ -586,14 +586,20 @@ export default function ConfiguradorTecnicoWVetro({ value, onChange, contramarco
                           const atual = rascunho[chave] || ''
                           const estado = estados[chave]
                           const lista = opcoes.filter(opcao => opcao.variavel_id === item.variavel_id && opcaoPermitida(estado, opcao.chave))
+                          // Pergunta de duas respostas (sim ou não) mostra as duas juntas.
+                          const separar = lista.length > 2, usuais = lista.filter(o => !separar || !opcaoNaoValidada(estado, o.chave)), outras = lista.filter(o => !usuais.includes(o))
                           return (
                             <div key={item.id} className="grid gap-2 rounded-xl border border-slate-200 bg-white p-3 sm:grid-cols-[minmax(0,1fr)_minmax(220px,340px)] sm:items-center">
                               <div>
                                 <p className="text-sm font-semibold text-slate-800">{estado?.rotulo || item.variavel.label}{item.obrigatorio ? ' *' : ''}</p>
                                 {estado?.mensagens.map(m => <p key={m} className="mt-0.5 text-xs text-amber-800">{m}</p>)}
+                                {opcaoNaoValidada(estado, atual) && <p className="mt-0.5 text-xs font-semibold text-amber-800">Esta opção {AVISO_NAO_VALIDADO}. Confira os materiais e o custo.</p>}
                                 <p className="mt-0.5 text-[10px] uppercase tracking-wide text-slate-400">{chave}</p>
                               </div>
-                              {lista.length ? (
+                              {/* Quando a regra só deixa uma resposta, ela aparece pronta, sem escolha. */}
+                              {estado?.permitidas && lista.length === 1 && lista[0].chave === atual ? (
+                                <p className="rounded-lg bg-slate-100 px-3 py-2.5 text-sm font-semibold text-slate-800">{lista[0].label}</p>
+                              ) : lista.length ? (
                                 <div className="relative">
                                   <select
                                     value={atual}
@@ -601,7 +607,8 @@ export default function ConfiguradorTecnicoWVetro({ value, onChange, contramarco
                                     className={`w-full appearance-none rounded-lg border px-3 py-2.5 pr-9 text-sm ${atual ? 'border-rose-200 bg-rose-50' : 'border-slate-300 bg-white'}`}
                                   >
                                     <option value="">Selecione</option>
-                                    {lista.map(opcao => <option key={opcao.id} value={opcao.chave}>{opcao.label}</option>)}
+                                    {usuais.map(opcao => <option key={opcao.id} value={opcao.chave}>{opcao.label}</option>)}
+                                    {outras.length > 0 && <optgroup label="Outras, só quando precisar">{outras.map(opcao => <option key={opcao.id} value={opcao.chave}>{opcao.label}</option>)}</optgroup>}
                                   </select>
                                   <ChevronDown size={15} className="pointer-events-none absolute right-3 top-3 text-slate-400" />
                                 </div>
