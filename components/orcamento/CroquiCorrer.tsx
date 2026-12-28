@@ -5,13 +5,16 @@ const LEGENDA = { dois: 'Folhas móveis', esquerda: 'Folhas móveis', direita: '
 /** Croqui de correr na proporção da medida, com o movimento das folhas quando a montagem já foi definida. */
 export default function CroquiCorrer({ nome, folhas, largura, altura, variaveis }: { nome: string; folhas: number; largura?: string; altura?: string; variaveis?: Record<string, string> }) {
   const c = croquiCorrer(folhas, largura, altura, variaveis?.montagem), base = c.y + c.altura, meio = c.y + c.altura / 2
+  // No canto, o encontro das paredes fica no centro e mais perto de quem olha.
+  const centro = c.x + c.largura / 2, recuo = (x: number) => c.canto ? 16 * Math.abs(x - centro) / (c.largura / 2) : 0
+  const quadro = (e: number, d: number, m: number) => `M${e} ${c.y + m + recuo(e)}L${d} ${c.y + m + recuo(d)}V${base - m - recuo(d)}L${e} ${base - m - recuo(e)}Z`
   const fixas = c.folhas.some(f => f.movimento === 'fixa'), move = c.folhas.find(f => f.movimento && f.movimento !== 'fixa')
   return <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-slate-50 to-blue-50">
     <svg viewBox="0 0 240 180" className="h-full w-full" role="img" aria-label={`${nome}, ${c.folhas.length} folhas${c.cotas ? `, ${c.cotas.largura} por ${c.cotas.altura} milímetros` : ''}`}>
-      <rect x={c.x} y={c.y} width={c.largura} height={c.altura} fill="#eff6ff" stroke="#334155" strokeWidth="4" />
+      <path d={c.canto ? quadro(c.x, centro, 0) + quadro(centro, c.x + c.largura, 0) : quadro(c.x, c.x + c.largura, 0)} fill="#eff6ff" stroke="#334155" strokeWidth="4" strokeLinejoin="round" />
       {c.folhas.map((f, i) => { const m = f.x + f.largura / 2, s = Math.min(13, f.largura / 2 - 5), e = f.x + 3, d = f.x + f.largura - 3
         return <g key={i}>
-          <rect x={e} y={c.y + 4} width={d - e} height={c.altura - 8} fill="#dbeafe" stroke="#475569" strokeWidth="2" />
+          <path d={quadro(e, d, 4)} fill="#dbeafe" stroke="#475569" strokeWidth="2" />
           {variaveis?.usa_travessa === 'sim' && <line x1={e} x2={d} y1={meio + c.altura * 0.18} y2={meio + c.altura * 0.18} stroke="#475569" strokeWidth="2" />}
           {f.movimento === 'fixa' ? <text x={m} y={meio + 4} textAnchor="middle" fontSize="12" fontWeight="700" fill="#475569">F</text>
             : f.movimento && s > 3 && <path d={`M${m - s} ${meio}H${m + s}${f.movimento !== 'direita' ? `M${m - s + 4} ${meio - 4}L${m - s} ${meio}l4 4` : ''}${f.movimento !== 'esquerda' ? `M${m + s - 4} ${meio - 4}L${m + s} ${meio}l-4 4` : ''}`} fill="none" stroke="#1d4ed8" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />}
@@ -21,7 +24,7 @@ export default function CroquiCorrer({ nome, folhas, largura, altura, variaveis 
         <text x={c.x + c.largura / 2} y={base + 21} textAnchor="middle">{c.cotas.largura}</text>
         <text x={c.x - 14} y={meio} textAnchor="middle" transform={`rotate(-90 ${c.x - 14} ${meio})`}>{c.cotas.altura}</text>
       </g>}
-      {(move || fixas) && <text x="120" y="176" textAnchor="middle" fontSize="9" fill="#475569">{[move?.movimento && LEGENDA[move.movimento], fixas && LEGENDA.fixa].filter(Boolean).join(' · ')}</text>}
+      {(move || fixas) && <text x="120" y="176" textAnchor="middle" fontSize="9" fill="#475569">{[move?.movimento && LEGENDA[move.movimento], fixas && LEGENDA.fixa, c.canto && 'canto no centro'].filter(Boolean).join(' · ')}</text>}
     </svg>
   </div>
 }

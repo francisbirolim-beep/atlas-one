@@ -49,7 +49,8 @@ for (const m of sql28.matchAll(/set opcoes = array\[([^\]]*)\][^;]*?variavel_cha
   const alvo = regras.filter(r => r.variavel_chave === m[2] && r.tipo === m[3] && (!m[4] || JSON.stringify(r.quando) === JSON.stringify(JSON.parse(m[4]))))
   assert.equal(alvo.length, 1, 'uma regra por mudança: ' + m[0]); alvo[0].opcoes = lista(m[1]); trocadas++
 }
-assert.equal(trocadas, 4)
+assert.equal(trocadas, 5)
+assert.match(sql28, /'ocultar', '\{\}'::jsonb, 'arremate_piso'/); regras.push({ tipo: 'ocultar', quando: {}, variavel_chave: 'arremate_piso', opcoes: [], ordem: 35 })
 assert.match(sql28, /set valor_padrao = null, mensagem = 'Escolha conforme a obra[^;]*variavel_chave = 'montante_mao_amigo' and tipo = 'padrao'/)
 for (const r of regras) if (r.tipo === 'padrao' && r.variavel_chave === 'montante_mao_amigo') { r.valor_padrao = null; r.mensagem = 'Escolha conforme a obra.' }
 assert.match(sql28, /'trilho', array\['embutir'\], 'embutir', null, 56/)
@@ -87,6 +88,10 @@ let c = croquiCorrer(4, '3500', '2200', 'todas_moveis')
 assert.ok(Math.abs(c.largura / c.altura - 3500 / 2200) < 0.001); assert.equal(c.folhas.length, 4); assert.ok(c.folhas.every(f => f.movimento === 'dois')); assert.deepEqual(c.cotas, { largura: '3.500', altura: '2.200' })
 assert.deepEqual(croquiCorrer(4, 1, 1, 'fixa_movel').folhas.map(f => f.movimento), ['fixa', 'esquerda', 'direita', 'fixa'])
 assert.ok(croquiCorrer(3, 1, 1, 'fixa_movel').folhas.every(f => f.movimento === null), 'não inventa qual folha é fixa')
+assert.deepEqual(croquiCorrer(4, 1, 1, 'abertura_central').folhas.map(f => f.movimento), ['esquerda', 'esquerda', 'direita', 'direita'])
+assert.deepEqual([croquiCorrer(4, 1, 1, 'canto').canto, croquiCorrer(3, 1, 1, 'canto').canto, croquiCorrer(4, 1, 1, 'todas_moveis').canto], [true, false, false])
+assert.ok(!('arremate_piso' in v)); assert.equal(ajustarRespostas(regras, opcoes, 'sem', { arremate_piso: 'nao' }).arremate_piso, undefined, 'arremate de piso não aparece nem fica gravado')
+assert.deepEqual(estadosDasPerguntas(regras, 'com', v).montagem.permitidas, ['todas_moveis', 'fixa_movel', 'abertura_central', 'canto']); assert.equal(v.montagem, 'todas_moveis')
 c = croquiCorrer(2, '', 'abc'); assert.equal(c.cotas, null)
 for (const [l, a] of [[100, 9000], [9000, 100], [3500, 2200], [800, 2200]]) { const x = croquiCorrer(8, l, a); assert.ok(x.x >= 36 && x.x + x.largura <= 220.01 && x.y >= 10 && x.y + x.altura <= 144.01, 'cabe no desenho') }
 // Reforço de aba: só interna ou dupla, e a dupla troca o perfil sem mudar o corte.

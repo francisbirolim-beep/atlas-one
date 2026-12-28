@@ -2,7 +2,7 @@
 -- com reforço de aba, a única escolha é aba interna (SU280) ou aba dupla, interna e externa (SU280D).
 -- O corte do SU280D é igual ao do SU280: 2 peças na mesma altura, como nos orçamentos do W.Vetro.
 -- O trilho é sempre o de embutir. Mão-de-amigo comum com reforço interno usa SU047 no lugar do SU040, como no W.Vetro.
--- Rollback: apagar a regra 'permitir' do trilho (ordem 56) e restaurar opcoes/valor_padrao/mensagem das regras e pecas da receita a partir dos backups abaixo,
+-- Rollback: apagar a regra 'permitir' do trilho (ordem 56) e a 'ocultar' do arremate_piso e restaurar opcoes/valor_padrao/mensagem das regras e pecas da receita a partir dos backups abaixo,
 -- voltar o nome da opção largo_reforco_aba para 'Perfil largo com reforço de aba' e apagar a opção largo_reforco_aba_dupla.
 
 create table if not exists backup.engenharia_tipologia_regras_pc4_20261228 as
@@ -49,6 +49,17 @@ update public.engenharia_tipologia_regras
 set valor_padrao = null, mensagem = 'Escolha conforme a obra. O comum é o mais usado e o largo é para porta muito grande. O reforço depende da pressão do vento.'
 where tipologia_id = 'ee553629-edd9-46bb-a68f-35eb0b9f3ef4'
   and variavel_chave = 'montante_mao_amigo' and tipo = 'padrao';
+
+-- Arremate de piso não é usado: some da tela.
+insert into public.engenharia_tipologia_regras (tipologia_id, tipo, quando, variavel_chave, opcoes, valor_padrao, mensagem, ordem)
+select 'ee553629-edd9-46bb-a68f-35eb0b9f3ef4', 'ocultar', '{}'::jsonb, 'arremate_piso', array[]::text[], null, null, 35
+where not exists (select 1 from public.engenharia_tipologia_regras x where x.tipologia_id = 'ee553629-edd9-46bb-a68f-35eb0b9f3ef4' and x.variavel_chave = 'arremate_piso' and x.tipo = 'ocultar');
+
+-- Montagem: sequencial é o mesmo que todas móveis; abertura central e canto entram como opção, ainda sem receita própria.
+update public.engenharia_tipologia_regras
+set opcoes = array['todas_moveis','fixa_movel','abertura_central','canto']
+where tipologia_id = 'ee553629-edd9-46bb-a68f-35eb0b9f3ef4'
+  and variavel_chave = 'montagem' and tipo = 'permitir' and quando = '{}'::jsonb;
 
 -- 4) Receita ativa: aba dupla usa SU280D (as outras respostas do lateral continuam no SU280) e o mão-de-amigo comum ganha os perfis com reforço interno.
 update public.engenharia_tipologia_formulas_corte f
