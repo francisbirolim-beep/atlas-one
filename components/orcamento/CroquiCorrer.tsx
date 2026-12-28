@@ -1,6 +1,6 @@
 import { croquiCorrer } from '@/lib/croquiCorrer'
 
-const LEGENDA = { dois: 'Folhas móveis', esquerda: 'Folhas móveis', direita: 'Folhas móveis', fixa: 'F = folha fixa' }
+const LEGENDA = { dois: 'Folhas móveis', esquerda: 'Folhas móveis', direita: 'Folhas móveis', fixa: 'F = fixa' }
 
 /** Croqui de correr na proporção da medida, com o movimento das folhas quando a montagem já foi definida. */
 export default function CroquiCorrer({ nome, folhas, largura, altura, variaveis }: { nome: string; folhas: number; largura?: string; altura?: string; variaveis?: Record<string, string> }) {
@@ -26,7 +26,7 @@ export default function CroquiCorrer({ nome, folhas, largura, altura, variaveis 
         <text x={c.x + c.largura / 2} y={base + 21} textAnchor="middle">{c.cotas.largura}</text>
         <text x={c.x - 14} y={meio} textAnchor="middle" transform={`rotate(-90 ${c.x - 14} ${meio})`}>{c.cotas.altura}</text>
       </g>}
-      {(move || fixas) && <text x="120" y="176" textAnchor="middle" fontSize="9" fill="#475569">{[move?.movimento && LEGENDA[move.movimento], fixas && LEGENDA.fixa, c.canto && 'canto no centro', variaveis?.fechadura !== 'nao' && c.fechaduras.length > 0 && 'laranja = fechadura'].filter(Boolean).join(' · ')}</text>}
+      {(move || fixas) && <text x="120" y="176" textAnchor="middle" fontSize="9" fill="#475569">{[move?.movimento && LEGENDA[move.movimento], fixas && LEGENDA.fixa, variaveis?.fechadura !== 'nao' && c.fechaduras.length > 0 && 'laranja = fechadura'].filter(Boolean).join(' · ')}</text>}
     </svg>
   </div>
 }
