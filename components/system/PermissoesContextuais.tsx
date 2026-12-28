@@ -61,6 +61,8 @@ function nivelResumo(entrada: Edicao, modulo: ItemPermissaoBloco | undefined, re
 
 export default function PermissoesContextuais() {
   const pathname = usePathname()
+  // Nas telas de conversa o botão vira uma aba na lateral, para não cobrir os botões do cliente.
+  const telaDeConversa = /^\/(whatsapp|chat|atendimento)(\/|$)/.test(pathname || '')
   const [master, setMaster] = useState(false)
   const [aberto, setAberto] = useState(false)
   const [abaCliente, setAbaCliente] = useState<RecursoCliente360>('visao')
@@ -295,11 +297,13 @@ export default function PermissoesContextuais() {
       <button
         type="button"
         onClick={() => { setAberto(true); void carregar() }}
-        className="fixed right-3 top-[73px] z-[42] flex items-center gap-1.5 rounded-xl border border-indigo-200 bg-white/95 px-3 py-2 text-xs font-bold text-indigo-800 shadow-md backdrop-blur-sm hover:bg-indigo-50 sm:right-5"
+        className={telaDeConversa
+          ? 'fixed right-0 top-1/2 z-[42] flex h-11 w-7 items-center justify-center rounded-l-lg border border-r-0 border-slate-300 bg-white text-slate-600 hover:bg-slate-50'
+          : 'fixed right-3 top-[73px] z-[42] flex items-center gap-1.5 rounded-xl border border-indigo-200 bg-white/95 px-3 py-2 text-xs font-bold text-indigo-800 shadow-md backdrop-blur-sm hover:bg-indigo-50 sm:right-5'}
         aria-label="Gerenciar permissões desta tela"
         title="Atalho do Master: quem pode ver e editar esta tela"
       >
-        <ShieldCheck size={16} /> {pathname === '/kanban/comercial' ? 'Autorizar cards' : 'Permissões'}
+        <ShieldCheck size={16} /> {telaDeConversa ? null : pathname === '/kanban/comercial' ? 'Autorizar cards' : 'Permissões'}
       </button>
       {aberto && (
         <div className="fixed inset-0 z-[120] flex items-start justify-center overflow-y-auto bg-slate-950/55 px-2 py-5 sm:items-center sm:px-4" role="presentation">

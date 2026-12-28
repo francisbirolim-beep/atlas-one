@@ -1,3 +1,8 @@
+## 2026-12-27 — Visual das conversas
+
+1. Francis olha as fotos do visual novo e autoriza a publicação do PR.
+2. Depois, percorrer o orçamento passo a passo com o Funcionário Teste.
+
 ## 2026-12-27 — Holerite e modo teste
 
 1. Francis percorre o fluxo com o login de teste e reverte em Configurações › Testes.
