@@ -2,7 +2,7 @@
 -- com reforço de aba, a única escolha é aba interna (SU280) ou aba dupla, interna e externa (SU280D).
 -- O corte do SU280D é igual ao do SU280: 2 peças na mesma altura, como nos orçamentos do W.Vetro.
 -- O trilho é sempre o de embutir. Mão-de-amigo comum com reforço interno usa SU047 no lugar do SU040, como no W.Vetro.
--- Rollback: apagar a regra 'permitir' do trilho (ordem 56) as 'ocultar' do perfil_contramarco, do arremate_piso e da altura_travessa_mm, as regras novas de modo_fechamento, puxador e roldana com as opções delas, as regras e variáveis usa_bandeira e altura_bandeira_mm, a variável altura_travessa_mm, as seis opções novas de montagem e restaurar opcoes/valor_padrao/mensagem das regras e pecas da receita a partir dos backups abaixo,
+-- Rollback: apagar a regra 'permitir' do trilho (ordem 56) as 'ocultar' do perfil_contramarco, do arremate_piso e da altura_travessa_mm, a variável folhas_lado_esquerdo com suas opções e regras, as regras novas de modo_fechamento, puxador e roldana com as opções delas, as regras e variáveis usa_bandeira e altura_bandeira_mm, a variável altura_travessa_mm, as seis opções novas de montagem e restaurar opcoes/valor_padrao/mensagem das regras e pecas da receita a partir dos backups abaixo,
 -- voltar o nome da opção largo_reforco_aba para 'Perfil largo com reforço de aba' e apagar a opção largo_reforco_aba_dupla.
 
 create table if not exists backup.engenharia_tipologia_regras_pc4_20261228 as
@@ -117,6 +117,25 @@ insert into public.engenharia_tipologia_regras (tipologia_id, tipo, quando, vari
 select 'ee553629-edd9-46bb-a68f-35eb0b9f3ef4', n.tipo, '{}'::jsonb, n.chave, n.opcoes, n.padrao, null, n.ordem
 from (values ('ocultar', 'modo_fechamento', array[]::text[], null, 39), ('permitir', 'puxador', array['nao','600','800','1000','1200'], 'nao', 40), ('permitir', 'roldana', array['80kg','100kg'], '100kg', 41)) as n(tipo, chave, opcoes, padrao, ordem)
 where not exists (select 1 from public.engenharia_tipologia_regras x where x.tipologia_id = 'ee553629-edd9-46bb-a68f-35eb0b9f3ef4' and x.variavel_chave = n.chave and x.tipo = n.tipo);
+
+-- Canto: quantas folhas ficam do lado esquerdo; o resto vai para o direito.
+insert into public.engenharia_variaveis (chave, label, ordem)
+select 'folhas_lado_esquerdo', 'Canto: quantas folhas do lado esquerdo', coalesce(max(ordem), 0) + 1 from public.engenharia_variaveis
+having not exists (select 1 from public.engenharia_variaveis where chave = 'folhas_lado_esquerdo');
+insert into public.engenharia_variavel_opcoes (variavel_id, chave, label, ordem)
+select v.id, n::text, case n when 1 then '1 folha' else n || ' folhas' end, n from public.engenharia_variaveis v cross join generate_series(1, 7) as n
+where v.chave = 'folhas_lado_esquerdo' and not exists (select 1 from public.engenharia_variavel_opcoes x where x.variavel_id = v.id and x.chave = n::text);
+update public.engenharia_tipologia_variaveis tv set ordem = tv.ordem + 1
+where tv.tipologia_id = 'ee553629-edd9-46bb-a68f-35eb0b9f3ef4' and tv.ordem >= 11
+  and not exists (select 1 from public.engenharia_tipologia_variaveis x join public.engenharia_variaveis v on v.id = x.variavel_id where x.tipologia_id = tv.tipologia_id and v.chave = 'folhas_lado_esquerdo');
+insert into public.engenharia_tipologia_variaveis (tipologia_id, variavel_id, ordem, obrigatorio)
+select 'ee553629-edd9-46bb-a68f-35eb0b9f3ef4', v.id, 11, true from public.engenharia_variaveis v
+where v.chave = 'folhas_lado_esquerdo' and not exists (select 1 from public.engenharia_tipologia_variaveis x where x.tipologia_id = 'ee553629-edd9-46bb-a68f-35eb0b9f3ef4' and x.variavel_id = v.id);
+insert into public.engenharia_tipologia_regras (tipologia_id, tipo, quando, variavel_chave, opcoes, valor_padrao, mensagem, ordem)
+select 'ee553629-edd9-46bb-a68f-35eb0b9f3ef4', n.tipo, n.quando::jsonb, 'folhas_lado_esquerdo', n.opcoes, n.padrao, n.mensagem, n.ordem
+from (values ('ocultar', '{"montagem":["todas_moveis","fixa_movel_esquerda","fixa_movel_direita","abertura_central_fixas","abertura_central_lateral"]}', array[]::text[], null, null, 42),
+  ('permitir', '{"montagem":["canto_fixas","canto_lateral"]}', array['1','2','3'], '2', 'As outras folhas ficam do lado direito.', 43)) as n(tipo, quando, opcoes, padrao, mensagem, ordem)
+where not exists (select 1 from public.engenharia_tipologia_regras x where x.tipologia_id = 'ee553629-edd9-46bb-a68f-35eb0b9f3ef4' and x.variavel_chave = 'folhas_lado_esquerdo' and x.tipo = n.tipo);
 
 -- 4) Receita ativa: aba dupla usa SU280D (as outras respostas do lateral continuam no SU280) e o mão-de-amigo comum ganha os perfis com reforço interno.
 update public.engenharia_tipologia_formulas_corte f

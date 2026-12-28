@@ -89,7 +89,6 @@ assert.ok(semRespostas({ folhas: '4', numero_folhas: '4' }) && semRespostas(unde
 
 let c = croquiCorrer(4, '3500', '2200', 'todas_moveis')
 assert.ok(Math.abs(c.largura / c.altura - 3500 / 2200) < 0.001); assert.equal(c.folhas.length, 4); assert.ok(c.folhas.every(f => f.movimento === 'dois')); assert.deepEqual(c.cotas, { largura: '3.500', altura: '2.200' })
-assert.deepEqual([croquiCorrer(4, 1, 1, 'canto').canto, croquiCorrer(3, 1, 1, 'canto').canto, croquiCorrer(4, 1, 1, 'todas_moveis').canto], [true, false, false])
 assert.ok(!('arremate_piso' in v)); assert.equal(ajustarRespostas(regras, opcoes, 'sem', { arremate_piso: 'nao' }).arremate_piso, undefined, 'arremate de piso não aparece nem fica gravado')
 assert.deepEqual(estadosDasPerguntas(regras, 'com', v).montagem.permitidas, ['todas_moveis', 'fixa_movel_esquerda', 'fixa_movel_direita', 'abertura_central_fixas', 'abertura_central_lateral', 'canto_fixas', 'canto_lateral']); assert.equal(v.montagem, 'todas_moveis')
 const mov = (m, n = 4) => croquiCorrer(n, 3500, 2200, m).folhas.map(f => f.movimento)
@@ -97,8 +96,12 @@ assert.deepEqual(mov('fixa_movel_esquerda'), ['fixa', 'dois', 'fixa', 'dois']); 
 assert.deepEqual(mov('abertura_central_fixas'), ['fixa', 'esquerda', 'direita', 'fixa']); assert.deepEqual(mov('abertura_central_lateral'), ['dois', 'esquerda', 'direita', 'dois'])
 assert.deepEqual(mov('canto_fixas'), mov('abertura_central_fixas')); assert.deepEqual(mov('canto_lateral'), mov('abertura_central_lateral'))
 const trancas = m => croquiCorrer(4, 3500, 2200, m).fechaduras.length
-assert.deepEqual(['todas_moveis', 'abertura_central_fixas', 'abertura_central_lateral', 'canto_fixas', 'canto_lateral'].map(trancas), [0, 1, 3, 1, 3])
-assert.deepEqual([croquiCorrer(4, 1, 1, 'canto_fixas').canto, croquiCorrer(3, 1, 1, 'canto_lateral').canto], [true, false])
+assert.deepEqual(['todas_moveis', 'abertura_central_fixas', 'abertura_central_lateral', 'canto_fixas', 'canto_lateral'].map(trancas), [2, 1, 3, 1, 3])
+// Canto com lados diferentes: 5 folhas, 3 de um lado e 2 do outro, fechadura no encontro e nas pontas.
+const canto = croquiCorrer(5, 5000, 2500, 'canto_lateral', undefined, undefined, '3')
+assert.deepEqual(canto.folhas.map(f => f.movimento), ['dois', 'dois', 'esquerda', 'direita', 'dois']); assert.ok(Math.abs(canto.canto - (canto.x + canto.largura * 0.6)) < 0.001); assert.deepEqual(canto.fechaduras, [canto.x, canto.canto, canto.x + canto.largura])
+assert.deepEqual(croquiCorrer(5, 5000, 2500, 'canto_fixas', undefined, undefined, '2').folhas.map(f => f.movimento), ['fixa', 'esquerda', 'direita', 'dois', 'fixa'])
+assert.equal(croquiCorrer(4, 1, 1, 'todas_moveis').canto, null); assert.ok(croquiCorrer(4, 1, 1, 'canto_fixas', undefined, undefined, '9').canto, 'quantidade impossível cai na divisão ao meio')
 assert.deepEqual(mov('fixa_movel'), [null, null, null, null], 'opção antiga não inventa posição'); assert.deepEqual(mov('abertura_central_fixas', 3), [null, null, null])
 // Travessa na altura escolhida, medida do piso.
 c = croquiCorrer(4, 3500, 3000, 'todas_moveis', '1000'); assert.ok(Math.abs((c.y + c.altura - c.travessa.y) / c.altura - 1 / 3) < 0.001); assert.equal(c.travessa.cota, '1.000')
@@ -152,4 +155,9 @@ opcoes.modo_fechamento = ['fechadura']; opcoes.puxador = ['sim', 'nao', '600', '
 regras.push({ tipo: 'ocultar', quando: {}, variavel_chave: 'modo_fechamento', opcoes: [], ordem: 39 }, { tipo: 'permitir', quando: {}, variavel_chave: 'puxador', opcoes: ['nao', '600', '800', '1000', '1200'], valor_padrao: 'nao', ordem: 40 }, { tipo: 'permitir', quando: {}, variavel_chave: 'roldana', opcoes: ['80kg', '100kg'], valor_padrao: '100kg', ordem: 41 })
 const fim = respostasIniciais({ ...base, contramarco: 'sem', padroes: { modo_fechamento: 'fechadura', roldana: '200kg' } })
 assert.deepEqual([fim.modo_fechamento, fim.puxador, fim.roldana], [undefined, 'nao', '100kg']); assert.equal(ajustarRespostas(regras, opcoes, 'sem', { ...fim, puxador: '800', roldana: '80kg' }).puxador, '800')
+// Folhas por lado: só aparece no canto.
+opcoes.folhas_lado_esquerdo = ['1', '2', '3', '4', '5', '6', '7']
+regras.push({ tipo: 'ocultar', quando: { montagem: ['todas_moveis', 'fixa_movel_esquerda', 'fixa_movel_direita', 'abertura_central_fixas', 'abertura_central_lateral'] }, variavel_chave: 'folhas_lado_esquerdo', opcoes: [], ordem: 42 }, { tipo: 'permitir', quando: { montagem: ['canto_fixas', 'canto_lateral'] }, variavel_chave: 'folhas_lado_esquerdo', opcoes: ['1', '2', '3'], valor_padrao: '2', ordem: 43 })
+opcoes.montagem.push('fixa_movel_esquerda', 'fixa_movel_direita', 'abertura_central_fixas', 'abertura_central_lateral', 'canto_fixas', 'canto_lateral')
+assert.ok(!('folhas_lado_esquerdo' in ajustarRespostas(regras, opcoes, 'sem', { ...fim, montagem: 'todas_moveis' }))); assert.equal(ajustarRespostas(regras, opcoes, 'sem', { ...fim, montagem: 'canto_lateral' }).folhas_lado_esquerdo, '2'); assert.equal(ajustarRespostas(regras, opcoes, 'sem', { ...fim, montagem: 'canto_lateral', folhas_lado_esquerdo: '3' }).folhas_lado_esquerdo, '3')
 console.log('PASS: variáveis iniciais e croqui de correr')
