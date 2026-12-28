@@ -56,10 +56,13 @@ for (const r of regras) if (r.tipo === 'padrao' && r.variavel_chave === 'montant
 assert.match(sql28, /'trilho', array\['embutir'\], 'embutir', null, 56/)
 regras.push({ tipo: 'permitir', quando: {}, variavel_chave: 'trilho', opcoes: ['embutir'], valor_padrao: 'embutir', ordem: 56 })
 opcoes.montante_lateral_movel.push('largo_reforco_aba_dupla')
+assert.match(sql28, /'ocultar', '\{"_contramarco":\["sem"\]\}'::jsonb, 'perfil_contramarco'/)
+regras.push({ tipo: 'ocultar', quando: { _contramarco: ['sem'] }, variavel_chave: 'perfil_contramarco', opcoes: [], ordem: 11 })
 const padroes = { perfil_contramarco: 'cm060', montagem_contramarco: 'conexao_cunha', montante_mao_amigo: 'comum_sem_reforco', roldana: '100kg' }
 const base = { regras, opcoes, padroes, referencia: {}, atuais: {} }
 let v = respostasIniciais({ ...base, contramarco: 'sem' })
-assert.equal(v.perfil_contramarco, 'sem_contramarco', 'pedido sem contramarco não recebe CM060')
+assert.ok(!('perfil_contramarco' in v), 'pedido sem contramarco nem pergunta o perfil'); assert.equal(estadosDasPerguntas(regras, 'sem', v).perfil_contramarco.oculta, true); assert.ok(!estadosDasPerguntas(regras, 'com', {}).perfil_contramarco.oculta)
+assert.equal(estadosDasPerguntas(regras, 'sem', v).arremate.oculta, false, 'o arremate continua como escolha')
 assert.ok(!('montagem_contramarco' in v), 'pergunta oculta não fica respondida')
 assert.equal(estadosDasPerguntas(regras, 'sem', v).montagem_contramarco.oculta, true)
 assert.deepEqual([v.fechadura, v.reforco_aba, v.montante_lateral_movel, v.roldana], ['sim', 'sim', 'largo_reforco_aba', '100kg'])
@@ -137,6 +140,8 @@ const folgas = { largura_mm: 4, altura_mm: 4 }, acNovos = receita.acessorios.map
 assert.ok(acNovos.some(x => /montante_lateral/.test(x.formula_quantidade || '')))
 const acess = (pecas, itens, op) => { const perfis = calcularFormulasCorte({ tipologia_id: 'pc4', variaveis: [], pecas, folgas }, 3500, 2200, op); return calcularAcessoriosTecnicos(itens, 3500, 2200, 4, perfis, op, folgas).map((x, i) => [itens[i].codigo, x.ativo, x.valor, x.erro]) }
 for (const cm of ['sem_contramarco', 'cm200']) for (const lateral of ['largo_reforco_aba', 'largo_reforco_aba_dupla']) { const op = { perfil_contramarco: cm, montagem_contramarco: 'conector_plastico' }; assert.deepEqual(acess(novas, acNovos, { ...op, montante_lateral_movel: lateral }), acess(receita.pecas, receita.acessorios, op), 'acessórios iguais: ' + lateral) }
+// Sem a pergunta do contramarco, o cálculo é o mesmo de responder 'sem contramarco'.
+assert.deepEqual(cortar(novas, {}), cortar(novas, { perfil_contramarco: 'sem_contramarco' })); assert.deepEqual(acess(novas, acNovos, {}), acess(novas, acNovos, { perfil_contramarco: 'sem_contramarco' }))
 // Fechadura: sem ela, a bico de papagaio e o contrafecho saem do custo; o resto não muda.
 assert.match(sql28, /in \('FRA820', 'CON409'\) then a\.item \|\| '\{"condicao_inativa":\{"fechadura":\["nao"\]\}\}'/)
 const ligados = op => acess(novas, acNovos, op).filter(x => x[1] !== false).map(x => x[0]), comTrava = ligados({ perfil_contramarco: 'sem_contramarco', fechadura: 'sim' })

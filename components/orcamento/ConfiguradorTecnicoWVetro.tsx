@@ -301,7 +301,8 @@ export default function ConfiguradorTecnicoWVetro({ value, onChange, contramarco
     ])
     const lista = variaveisOperacionaisDaTipologia(tipologia).filter(item => !ocupadas.has(item.chave))
     for (const ref of referenciaWVetro?.variaveis || []) {
-      if (!ref.chave || !valorCompleto(ref.valor) || ocupadas.has(ref.chave)) continue
+      // Com ou sem contramarco já vem do pedido; o histórico não pergunta de novo.
+      if (!ref.chave || !valorCompleto(ref.valor) || ocupadas.has(ref.chave) || (contramarco && ref.chave === 'contramarco')) continue
       ocupadas.add(ref.chave)
       lista.push({
         chave: ref.chave,
@@ -312,17 +313,19 @@ export default function ConfiguradorTecnicoWVetro({ value, onChange, contramarco
       })
     }
     return lista
-  }, [tipologia, referenciaWVetro, variaveisVisiveis, variaveisFormulaVisiveis])
+  }, [tipologia, referenciaWVetro, variaveisVisiveis, variaveisFormulaVisiveis, contramarco])
 
   const defaults = useMemo(() => {
     const historico = Object.fromEntries(
       (referenciaWVetro?.variaveis || [])
-        .filter(v => v.chave && v.valor)
+        .filter(v => v.chave && v.valor && !(contramarco && v.chave === 'contramarco'))
         .map(v => [v.chave, v.valor]),
     )
     if (folhasDefinidas) historico.folhas = folhasDefinidas
-    return { padroes: defaultsParaTipologia(tipologia), referencia: historico as Record<string, string> }
-  }, [tipologia, referenciaWVetro, folhasDefinidas])
+    const padroes = defaultsParaTipologia(tipologia)
+    if (contramarco === 'sem') delete padroes.wvetro_tipo_medida_contramarco
+    return { padroes, referencia: historico as Record<string, string> }
+  }, [tipologia, referenciaWVetro, folhasDefinidas, contramarco])
 
   const obrigatorias = useMemo(
     () => variaveisVisiveis.filter(v => v.obrigatorio),
@@ -542,7 +545,7 @@ export default function ConfiguradorTecnicoWVetro({ value, onChange, contramarco
                       <p className="text-[11px] text-slate-500">Campos equivalentes aos que aparecem antes das variáveis no W.Vetro.</p>
                     </div>
                     <div className="grid gap-3 sm:grid-cols-2">
-                      {CAMPOS_WVETRO.map(campo => (
+                      {CAMPOS_WVETRO.filter(campo => !(contramarco === 'sem' && campo.chave === 'wvetro_tipo_medida_contramarco')).map(campo => (
                         <label key={campo.chave} className="rounded-xl border border-slate-200 bg-slate-50 p-3">
                           <span className="mb-1.5 block text-xs font-semibold text-slate-700">{campo.label}</span>
                           {campo.tipo === 'select' ? (

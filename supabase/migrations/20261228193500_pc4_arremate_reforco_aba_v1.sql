@@ -2,7 +2,7 @@
 -- com reforço de aba, a única escolha é aba interna (SU280) ou aba dupla, interna e externa (SU280D).
 -- O corte do SU280D é igual ao do SU280: 2 peças na mesma altura, como nos orçamentos do W.Vetro.
 -- O trilho é sempre o de embutir. Mão-de-amigo comum com reforço interno usa SU047 no lugar do SU040, como no W.Vetro.
--- Rollback: apagar a regra 'permitir' do trilho (ordem 56) as 'ocultar' do arremate_piso e da altura_travessa_mm, as regras novas de modo_fechamento, puxador e roldana com as opções delas, as regras e variáveis usa_bandeira e altura_bandeira_mm, a variável altura_travessa_mm, as seis opções novas de montagem e restaurar opcoes/valor_padrao/mensagem das regras e pecas da receita a partir dos backups abaixo,
+-- Rollback: apagar a regra 'permitir' do trilho (ordem 56) as 'ocultar' do perfil_contramarco, do arremate_piso e da altura_travessa_mm, as regras novas de modo_fechamento, puxador e roldana com as opções delas, as regras e variáveis usa_bandeira e altura_bandeira_mm, a variável altura_travessa_mm, as seis opções novas de montagem e restaurar opcoes/valor_padrao/mensagem das regras e pecas da receita a partir dos backups abaixo,
 -- voltar o nome da opção largo_reforco_aba para 'Perfil largo com reforço de aba' e apagar a opção largo_reforco_aba_dupla.
 
 create table if not exists backup.engenharia_tipologia_regras_pc4_20261228 as
@@ -15,6 +15,11 @@ update public.engenharia_tipologia_regras
 set opcoes = array['face_interna'], valor_padrao = 'face_interna', mensagem = 'Com contramarco o arremate é sempre na face interna.'
 where tipologia_id = 'ee553629-edd9-46bb-a68f-35eb0b9f3ef4'
   and variavel_chave = 'arremate' and tipo = 'permitir' and quando = '{"_contramarco":["com"]}'::jsonb;
+
+-- Pedido sem contramarco: o perfil do contramarco nem aparece (a montagem dele já era ocultada). Só fica o arremate, para escolher.
+insert into public.engenharia_tipologia_regras (tipologia_id, tipo, quando, variavel_chave, opcoes, valor_padrao, mensagem, ordem)
+select 'ee553629-edd9-46bb-a68f-35eb0b9f3ef4', 'ocultar', '{"_contramarco":["sem"]}'::jsonb, 'perfil_contramarco', array[]::text[], null, null, 11
+where not exists (select 1 from public.engenharia_tipologia_regras x where x.tipologia_id = 'ee553629-edd9-46bb-a68f-35eb0b9f3ef4' and x.variavel_chave = 'perfil_contramarco' and x.tipo = 'ocultar');
 
 -- 2) Opção nova do montante lateral.
 update public.engenharia_variavel_opcoes o set label = 'Perfil largo com reforço de aba interna'
