@@ -86,12 +86,19 @@ assert.ok(semRespostas({ folhas: '4', numero_folhas: '4' }) && semRespostas(unde
 
 let c = croquiCorrer(4, '3500', '2200', 'todas_moveis')
 assert.ok(Math.abs(c.largura / c.altura - 3500 / 2200) < 0.001); assert.equal(c.folhas.length, 4); assert.ok(c.folhas.every(f => f.movimento === 'dois')); assert.deepEqual(c.cotas, { largura: '3.500', altura: '2.200' })
-assert.deepEqual(croquiCorrer(4, 1, 1, 'fixa_movel').folhas.map(f => f.movimento), ['fixa', 'esquerda', 'direita', 'fixa'])
-assert.ok(croquiCorrer(3, 1, 1, 'fixa_movel').folhas.every(f => f.movimento === null), 'não inventa qual folha é fixa')
-assert.deepEqual(croquiCorrer(4, 1, 1, 'abertura_central').folhas.map(f => f.movimento), ['esquerda', 'esquerda', 'direita', 'direita'])
 assert.deepEqual([croquiCorrer(4, 1, 1, 'canto').canto, croquiCorrer(3, 1, 1, 'canto').canto, croquiCorrer(4, 1, 1, 'todas_moveis').canto], [true, false, false])
 assert.ok(!('arremate_piso' in v)); assert.equal(ajustarRespostas(regras, opcoes, 'sem', { arremate_piso: 'nao' }).arremate_piso, undefined, 'arremate de piso não aparece nem fica gravado')
-assert.deepEqual(estadosDasPerguntas(regras, 'com', v).montagem.permitidas, ['todas_moveis', 'fixa_movel', 'abertura_central', 'canto']); assert.equal(v.montagem, 'todas_moveis')
+assert.deepEqual(estadosDasPerguntas(regras, 'com', v).montagem.permitidas, ['todas_moveis', 'fixa_movel_esquerda', 'fixa_movel_direita', 'abertura_central_fixas', 'abertura_central_lateral', 'canto']); assert.equal(v.montagem, 'todas_moveis')
+const mov = (m, n = 4) => croquiCorrer(n, 3500, 2200, m).folhas.map(f => f.movimento)
+assert.deepEqual(mov('fixa_movel_esquerda'), ['fixa', 'dois', 'fixa', 'dois']); assert.deepEqual(mov('fixa_movel_direita'), ['dois', 'fixa', 'dois', 'fixa'])
+assert.deepEqual(mov('abertura_central_fixas'), ['fixa', 'esquerda', 'direita', 'fixa']); assert.deepEqual(mov('abertura_central_lateral'), ['dois', 'esquerda', 'direita', 'dois'])
+assert.deepEqual(mov('fixa_movel'), [null, null, null, null], 'opção antiga não inventa posição'); assert.deepEqual(mov('abertura_central_fixas', 3), [null, null, null])
+// Travessa na altura escolhida, medida do piso.
+c = croquiCorrer(4, 3500, 3000, 'todas_moveis', '1000'); assert.ok(Math.abs((c.y + c.altura - c.travessa.y) / c.altura - 1 / 3) < 0.001); assert.equal(c.travessa.cota, '1.000')
+assert.equal(croquiCorrer(4, 3500, 3000, 'todas_moveis').travessa, null); assert.equal(croquiCorrer(4, 3500, 3000, 'todas_moveis', '3500').travessa.cota, null)
+regras.push({ tipo: 'ocultar', quando: { usa_travessa: ['nao'] }, variavel_chave: 'altura_travessa_mm', opcoes: [], ordem: 36 })
+assert.equal(ajustarRespostas(regras, opcoes, 'sem', { usa_travessa: 'sim', altura_travessa_mm: '1000' }).altura_travessa_mm, '1000')
+assert.ok(!('altura_travessa_mm' in ajustarRespostas(regras, opcoes, 'sem', { usa_travessa: 'nao', altura_travessa_mm: '1000' })), 'sem travessa a altura sai')
 c = croquiCorrer(2, '', 'abc'); assert.equal(c.cotas, null)
 for (const [l, a] of [[100, 9000], [9000, 100], [3500, 2200], [800, 2200]]) { const x = croquiCorrer(8, l, a); assert.ok(x.x >= 36 && x.x + x.largura <= 220.01 && x.y >= 10 && x.y + x.altura <= 144.01, 'cabe no desenho') }
 // Reforço de aba: só interna ou dupla, e a dupla troca o perfil sem mudar o corte.

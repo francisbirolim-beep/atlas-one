@@ -23,7 +23,10 @@ export function respostasIniciais({ regras, opcoes, contramarco, padroes, refere
 
 /** Reaplica as regras depois de cada mudança. Sem regras cadastradas, nada muda. */
 export function ajustarRespostas(regras: RegraTipologia[], opcoes: Record<string, string[]>, contramarco: string | null | undefined, respostas: Respostas): Respostas {
-  return regras.length ? semContexto(aplicarRegrasNasRespostas(regras, comContexto(respostas, contramarco), opcoes).respostas) : respostas
+  if (!regras.length) return respostas
+  const r = aplicarRegrasNasRespostas(regras, comContexto(respostas, contramarco), opcoes)
+  // Medida digitada de uma pergunta que ficou oculta também sai.
+  return semContexto(Object.fromEntries(Object.entries(r.respostas).filter(([k]) => !r.estados[k]?.oculta)))
 }
 
 export const estadosDasPerguntas = (regras: RegraTipologia[], contramarco: string | null | undefined, respostas: Respostas) => avaliarRegrasTipologia(regras, comContexto(respostas, contramarco))

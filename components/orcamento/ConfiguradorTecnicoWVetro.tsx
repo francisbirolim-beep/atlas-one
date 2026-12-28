@@ -593,6 +593,7 @@ export default function ConfiguradorTecnicoWVetro({ value, onChange, contramarco
                               <div>
                                 <p className="text-sm font-semibold text-slate-800">{estado?.rotulo || item.variavel.label}{item.obrigatorio ? ' *' : ''}</p>
                                 {estado?.mensagens.map(m => <p key={m} className="mt-0.5 text-xs text-amber-800">{m}</p>)}
+                                {chave === 'altura_travessa_mm' && Number(atual) >= Number(value.altura) && Number(value.altura) > 0 && <p className="mt-0.5 text-xs font-semibold text-amber-800">A travessa precisa ficar abaixo da altura da porta.</p>}
                                 {opcaoNaoValidada(estado, atual) && <p className="mt-0.5 text-xs font-semibold text-amber-800">Esta opção {AVISO_NAO_VALIDADO}. Confira os materiais e o custo.</p>}
                                 <p className="mt-0.5 text-[10px] uppercase tracking-wide text-slate-400">{chave}</p>
                               </div>

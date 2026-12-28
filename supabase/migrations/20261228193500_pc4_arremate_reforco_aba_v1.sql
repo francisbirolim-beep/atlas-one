@@ -2,7 +2,7 @@
 -- com reforço de aba, a única escolha é aba interna (SU280) ou aba dupla, interna e externa (SU280D).
 -- O corte do SU280D é igual ao do SU280: 2 peças na mesma altura, como nos orçamentos do W.Vetro.
 -- O trilho é sempre o de embutir. Mão-de-amigo comum com reforço interno usa SU047 no lugar do SU040, como no W.Vetro.
--- Rollback: apagar a regra 'permitir' do trilho (ordem 56) e a 'ocultar' do arremate_piso e restaurar opcoes/valor_padrao/mensagem das regras e pecas da receita a partir dos backups abaixo,
+-- Rollback: apagar a regra 'permitir' do trilho (ordem 56) as 'ocultar' do arremate_piso e da altura_travessa_mm, a variável altura_travessa_mm, as quatro opções novas de montagem e restaurar opcoes/valor_padrao/mensagem das regras e pecas da receita a partir dos backups abaixo,
 -- voltar o nome da opção largo_reforco_aba para 'Perfil largo com reforço de aba' e apagar a opção largo_reforco_aba_dupla.
 
 create table if not exists backup.engenharia_tipologia_regras_pc4_20261228 as
@@ -55,11 +55,31 @@ insert into public.engenharia_tipologia_regras (tipologia_id, tipo, quando, vari
 select 'ee553629-edd9-46bb-a68f-35eb0b9f3ef4', 'ocultar', '{}'::jsonb, 'arremate_piso', array[]::text[], null, null, 35
 where not exists (select 1 from public.engenharia_tipologia_regras x where x.tipologia_id = 'ee553629-edd9-46bb-a68f-35eb0b9f3ef4' and x.variavel_chave = 'arremate_piso' and x.tipo = 'ocultar');
 
--- Montagem: sequencial é o mesmo que todas móveis; abertura central e canto entram como opção, ainda sem receita própria.
+-- Montagem: sequencial é o mesmo que todas móveis e sai. As outras entram como opção, ainda sem receita própria.
+insert into public.engenharia_variavel_opcoes (variavel_id, chave, label, ordem)
+select v.id, n.chave, n.label, n.ordem
+from public.engenharia_variaveis v
+cross join (values ('fixa_movel_esquerda', 'Uma fixa e uma móvel, fixa à esquerda', 11), ('fixa_movel_direita', 'Uma fixa e uma móvel, fixa à direita', 12),
+  ('abertura_central_fixas', 'Abertura central com as laterais fixas', 13), ('abertura_central_lateral', 'Abertura central e lateral', 14)) as n(chave, label, ordem)
+where v.chave = 'montagem' and not exists (select 1 from public.engenharia_variavel_opcoes x where x.variavel_id = v.id and x.chave = n.chave);
 update public.engenharia_tipologia_regras
-set opcoes = array['todas_moveis','fixa_movel','abertura_central','canto']
+set opcoes = array['todas_moveis','fixa_movel_esquerda','fixa_movel_direita','abertura_central_fixas','abertura_central_lateral','canto']
 where tipologia_id = 'ee553629-edd9-46bb-a68f-35eb0b9f3ef4'
   and variavel_chave = 'montagem' and tipo = 'permitir' and quando = '{}'::jsonb;
+
+-- Travessa: quando usa, pergunta a altura dela, logo abaixo.
+insert into public.engenharia_variaveis (chave, label, ordem)
+select 'altura_travessa_mm', 'Altura da travessa, medida do piso (mm)', coalesce(max(ordem), 0) + 1 from public.engenharia_variaveis
+having not exists (select 1 from public.engenharia_variaveis where chave = 'altura_travessa_mm');
+update public.engenharia_tipologia_variaveis tv set ordem = tv.ordem + 1
+where tv.tipologia_id = 'ee553629-edd9-46bb-a68f-35eb0b9f3ef4' and tv.ordem >= 14
+  and not exists (select 1 from public.engenharia_tipologia_variaveis x join public.engenharia_variaveis v on v.id = x.variavel_id where x.tipologia_id = tv.tipologia_id and v.chave = 'altura_travessa_mm');
+insert into public.engenharia_tipologia_variaveis (tipologia_id, variavel_id, ordem, obrigatorio)
+select 'ee553629-edd9-46bb-a68f-35eb0b9f3ef4', v.id, 14, true from public.engenharia_variaveis v
+where v.chave = 'altura_travessa_mm' and not exists (select 1 from public.engenharia_tipologia_variaveis x where x.tipologia_id = 'ee553629-edd9-46bb-a68f-35eb0b9f3ef4' and x.variavel_id = v.id);
+insert into public.engenharia_tipologia_regras (tipologia_id, tipo, quando, variavel_chave, opcoes, valor_padrao, mensagem, ordem)
+select 'ee553629-edd9-46bb-a68f-35eb0b9f3ef4', 'ocultar', '{"usa_travessa":["nao"]}'::jsonb, 'altura_travessa_mm', array[]::text[], null, null, 36
+where not exists (select 1 from public.engenharia_tipologia_regras x where x.tipologia_id = 'ee553629-edd9-46bb-a68f-35eb0b9f3ef4' and x.variavel_chave = 'altura_travessa_mm' and x.tipo = 'ocultar');
 
 -- 4) Receita ativa: aba dupla usa SU280D (as outras respostas do lateral continuam no SU280) e o mão-de-amigo comum ganha os perfis com reforço interno.
 update public.engenharia_tipologia_formulas_corte f

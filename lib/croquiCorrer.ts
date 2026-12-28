@@ -1,11 +1,11 @@
 // Geometria do croqui de portas e janelas de correr, na proporção da medida (testado em scripts/test-orcamento-variaveis-padrao.cjs).
 export type FolhaCroqui = { x: number; largura: number; movimento: 'dois' | 'esquerda' | 'direita' | 'fixa' | null }
-export type Croqui = { x: number; y: number; largura: number; altura: number; folhas: FolhaCroqui[]; canto: boolean; cotas: { largura: string; altura: string } | null }
+export type Croqui = { x: number; y: number; largura: number; altura: number; folhas: FolhaCroqui[]; canto: boolean; travessa: { y: number; cota: string | null } | null; cotas: { largura: string; altura: string } | null }
 
 const numero = (v: unknown) => { const n = Number(String(v ?? '').replace(',', '.')); return Number.isFinite(n) && n > 0 ? n : 0 }
 
 /** Área de desenho de 240 x 180. Sem medida, usa uma proporção neutra e não mostra cotas. */
-export function croquiCorrer(folhas: number, larguraMm: unknown, alturaMm: unknown, montagem?: string | null): Croqui {
+export function croquiCorrer(folhas: number, larguraMm: unknown, alturaMm: unknown, montagem?: string | null, travessaMm?: unknown): Croqui {
   const l = numero(larguraMm), a = numero(alturaMm), temMedida = l > 0 && a > 0
   // Medida muito fora do comum continua legível: a proporção é limitada.
   const proporcao = Math.min(4, Math.max(0.4, temMedida ? l / a : 1.5)), maxL = 184, maxA = 134
@@ -13,11 +13,18 @@ export function croquiCorrer(folhas: number, larguraMm: unknown, alturaMm: unkno
   const n = Math.min(8, Math.max(1, Math.round(folhas) || 1)), w = largura / n
   const movimento = (i: number): FolhaCroqui['movimento'] => {
     if (montagem === 'todas_moveis' || montagem === 'sequencial') return 'dois'
-    // Abertura central abre do meio para os lados; no canto, abre do encontro das duas paredes.
-    if ((montagem === 'abertura_central' || montagem === 'canto') && n % 2 === 0) return i < n / 2 ? 'esquerda' : 'direita'
-    // Só com 4 folhas a posição das fixas é conhecida: pontas fixas e centro móvel.
-    if (montagem === 'fixa_movel' && n === 4) return i === 0 || i === 3 ? 'fixa' : i === 1 ? 'esquerda' : 'direita'
+    // Uma fixa e uma móvel, alternadas, começando pela fixa no lado escolhido.
+    if (montagem === 'fixa_movel_esquerda') return i % 2 === 0 ? 'fixa' : 'dois'
+    if (montagem === 'fixa_movel_direita') return (n - 1 - i) % 2 === 0 ? 'fixa' : 'dois'
+    if (n % 2) return null
+    // Abre no meio e também nas laterais: as quatro correm.
+    if (montagem === 'abertura_central_lateral') return i === n / 2 - 1 ? 'esquerda' : i === n / 2 ? 'direita' : 'dois'
+    if (montagem === 'abertura_central_fixas' && n === 4) return i === 0 || i === 3 ? 'fixa' : i === 1 ? 'esquerda' : 'direita'
+    if (montagem === 'abertura_central' || montagem === 'canto') return i < n / 2 ? 'esquerda' : 'direita'
     return null
   }
-  return { x, y, largura, altura, folhas: Array.from({ length: n }, (_, i) => ({ x: x + w * i, largura: w, movimento: movimento(i) })), canto: montagem === 'canto' && n % 2 === 0, cotas: temMedida ? { largura: l.toLocaleString('pt-BR'), altura: a.toLocaleString('pt-BR') } : null }
+  // Travessa medida do piso. Sem altura informada (ou maior que a porta), aparece sem cota.
+  const t = numero(travessaMm), certa = temMedida && t > 0 && t < a
+  const travessa = travessaMm === undefined ? null : { y: y + altura * (1 - (certa ? t / a : 0.4)), cota: certa ? t.toLocaleString('pt-BR') : null }
+  return { x, y, largura, altura, travessa, folhas: Array.from({ length: n }, (_, i) => ({ x: x + w * i, largura: w, movimento: movimento(i) })), canto: montagem === 'canto' && n % 2 === 0, cotas: temMedida ? { largura: l.toLocaleString('pt-BR'), altura: a.toLocaleString('pt-BR') } : null }
 }
