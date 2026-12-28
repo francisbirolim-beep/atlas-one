@@ -900,14 +900,15 @@ export function medidaEscolhida(c?: ComponenteRegra, opcoes?: Set<string>): numb
 
 // Folga do vão: o orçamento foi digitado com a medida do vão e o W.Vetro descontou a folga, calculando a
 // esquadria com (L − dL) × (H − dH). Janela desconta nos 4 lados (dH = dL); porta não tem folga embaixo
-// (dH = dL ÷ 2). Viaja nas opções como "folga:25|12.5". Sem a opção, nada muda.
+// (dH = dL ÷ 2). Viaja nas opções como "folga:25|12.5". Sem a opção, nada muda. Folga negativa é acréscimo:
+// o W.Vetro cortou a esquadria maior que a medida digitada (ex.: "folga:-24|-24"); os dois eixos têm o mesmo sinal.
 const PREFIXO_FOLGA = 'folga:'
 export const opcaoFolga = (dL: number, dH: number) => `${PREFIXO_FOLGA}${dL}|${dH}`
 export function folgaDe(opcoes?: Set<string>): { dL: number; dH: number } {
   for (const o of opcoes || []) {
     if (!o.startsWith(PREFIXO_FOLGA)) continue
     const [dL, dH] = o.slice(PREFIXO_FOLGA.length).split('|').map(Number)
-    if (Number.isFinite(dL) && Number.isFinite(dH) && dL >= 0 && dH >= 0 && dL <= 200 && dH <= 200) return { dL, dH }
+    if (Number.isFinite(dL) && Number.isFinite(dH) && Math.abs(dL) <= 200 && Math.abs(dH) <= 200 && Math.sign(dL) * Math.sign(dH) >= 0) return { dL, dH }
   }
   return { dL: 0, dH: 0 }
 }
@@ -925,9 +926,11 @@ export function descobrirFolga(componentes: ComponenteRegra[], comp: ComposicaoW
   // Janela (4 lados) e porta (3 lados). Várias folgas seguidas acertam por causa da tolerância de 1 mm:
   // fica a do meio da faixa.
   let melhor: { dL: number; dH: number; e: number } | null = null
-  for (const porta of [false, true]) {
+  // Também testa o acréscimo (folga negativa): o W.Vetro cortou tudo maior que a medida digitada.
+  // Cada sinal é uma busca separada, para a mediana não misturar desconto com acréscimo.
+  for (const sinal of [1, -1]) for (const porta of [false, true]) {
     let e = Infinity, lados: number[] = []
-    for (const lado of FOLGAS_LADO) {
+    for (const lado of FOLGAS_LADO.map(x => sinal * x)) {
       const x = erros(2 * lado, porta ? lado : 2 * lado)
       if (x < e) { e = x; lados = [lado] } else if (x === e) lados.push(lado)
     }

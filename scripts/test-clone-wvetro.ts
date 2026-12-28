@@ -377,6 +377,26 @@ assert.deepEqual(calcularItem(fo.componentes, 1500, 2200, new Set([opcaoFolga(24
 assert.equal([...opcoesDoItem(fo.componentes, janelaFolga(1500, 1200), 1, 1503, 1200)].some(o => o.startsWith('folga:')), false)
 console.log('OK clone W.Vetro: folga do vão descontada pelo W.Vetro')
 
+// Acréscimo (folga negativa): porta fictícia com só 5 itens, em que 2 itens de um orçamento foram digitados com a medida
+// menor e o W.Vetro cortou tudo 24 mm maior na largura e na altura. O clone reconhece o acréscimo no item e bate tudo.
+const comAcrescimo: Amostra[] = [[840, 2100], [840, 2100], [900, 2200], [900, 2150], [900, 2150]].map(([L, H], i) => {
+  const maior = i >= 3
+  return { itemId: 'acr-' + i, orcamentoId: maior ? 'acr-b' : 'acr-a', largura: L, altura: H, quantidade: 1, composicao: maior ? janelaFolga(L + 24, H + 24) : janelaFolga(L, H) }
+})
+const ac = aprender(comAcrescimo)
+assert.equal(descreverMedida(ac.componentes.find(c => c.codigo === 'FFMAR')!.regra.medida), 'L − 30')
+for (const a of comAcrescimo) {
+  const op = opcoesDoItem(ac.componentes, a.composicao, 1, a.largura, a.altura)
+  assert.equal([...op].find(o => o.startsWith('folga:')), a.orcamentoId === 'acr-b' ? opcaoFolga(-24, -24) : undefined, a.itemId)
+  const c = comparar(calcularItem(ac.componentes, a.largura, a.altura, op), linhasWvetro(a.composicao, 1))
+  assert.ok(c.every(l => l.situacao === 'igual'), a.itemId + ': ' + JSON.stringify(c.filter(l => l.situacao !== 'igual')))
+}
+assert.deepEqual(folgaDe(new Set([opcaoFolga(-24, -24)])), { dL: -24, dH: -24 })
+assert.deepEqual(calcularItem(ac.componentes, 900, 2150, new Set([opcaoFolga(-24, -24)])), calcularItem(ac.componentes, 924, 2174, new Set()))
+// Sinais trocados (um eixo desconta e o outro acrescenta) não valem.
+assert.deepEqual(folgaDe(new Set([opcaoFolga(24, -12)])), { dL: 0, dH: 0 })
+console.log('OK clone W.Vetro: acréscimo (folga negativa) do W.Vetro')
+
 // Porta fictícia de 1 folha que corre atrás da parede: o tubo superior e o trilho têm o dobro do vão
 // (2 × L + 38 e 2 × L), a travessa continua L − 35.
 const portaParede = (L: number, H: number) => ({

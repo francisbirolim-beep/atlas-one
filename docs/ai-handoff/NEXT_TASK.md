@@ -101,6 +101,14 @@ Pendente:
 4. Conferir a decisão do Plenário do STF sobre o início da CBS em 01/03/2027 e a orientação para o Simples; atualizar lib/vigia/base.ts.
 5. Próximo: fontes do DOU e da SEFAZ-SP; revisão de NCM (466 inválidos).
 
+## 2026-12-28 — Clone W.Vetro: acréscimo (folga negativa)
+
+1. Publicar na ordem #1269, #1279, #1282, #1289, #1292, #1298, #1307, #1315, #1325 e o PR desta data; depois rodar "Revisar agora" em Engenharia › Clone W.Vetro. A revisão diária de produção continua em 94,70% porque nenhum desses PRs foi publicado.
+2. Francis conferir: VENKO-PG107, orçamento 323 (900 × 2150): o W.Vetro cortou tudo 24 mm maior que no orçamento 322. A medida do 323 foi digitada sem o contramarco (ou é o 322 que foi digitado pelo vão)?
+3. *SUCB-PC3-01EF: a mata-junta SU008 sai com H − 17 na maioria e H − 21 nos orçamentos 124, 324, 325, 337, 410, 434 e 590, sem nenhuma outra peça diferente. Que opção do W.Vetro muda isso?
+4. 30-PG1-03: rebite REBACA4X10 não segue a medida (ex.: 956 × 2423 → 9, 1000 × 2425 → 10, 975 × 2468 → 11). Depende da fechadura/puxador escolhido?
+5. Continuam abertas as perguntas de 27/12 e anteriores abaixo.
+
 ## 2026-12-27 — Clone W.Vetro: divisão entre módulos
 
 1. Publicar na ordem #1269, #1279, #1282, #1289, #1292, #1298, #1307, #1315 e o PR desta data; depois rodar "Revisar agora" em Engenharia › Clone W.Vetro. A revisão diária de produção continua em 94,70% porque nenhum desses PRs foi publicado.
