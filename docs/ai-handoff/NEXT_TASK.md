@@ -1,3 +1,13 @@
+## 2026-12-28 — Portas de correr no orçamento
+
+1. Conferência geral da porta de 4 folhas Suprema com o Francis; ela é o modelo das outras.
+2. Preço que falta: modelo e quantidade do puxador, roldana de 80 kg, SU246 (não está no cadastro de perfis), CM060, travessa, bandeira e outras montagens, com amostras do W.Vetro.
+3. /api/orcamento/wvetro-referencias lê perfis e acessórios da referência sem paginar: a API devolve no máximo 1000 linhas. Os vidros já têm consulta própria.
+4. Repetir nas portas de correr Suprema e Gold de 2 a 8 folhas; tubo da bandeira e trilho adaptado ficam pendentes.
+5. Canto: largura de cada parede no pedido.
+6. RH: cada usuário vê só o que é dele (RLS, com autorização do Francis).
+7. Francis: trocar o segredo SUPABASE_ACCESS_TOKEN no GitHub.
+
 ## 2026-12-27 — Visual das conversas
 
 1. Francis olha as fotos do visual novo e autoriza a publicação do PR.
