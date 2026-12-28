@@ -139,7 +139,7 @@ export default function HoleritesRH(){
       <label className="text-xs font-semibold">Setor<input value={form.setor_funcionario} onChange={e=>campoForm('setor_funcionario',e.target.value)} className={campo}/></label>
       <label className="text-xs font-semibold">Salário-base de referência (R$)<input type="text" inputMode="decimal" placeholder="0,00" value={formatarTextoMonetarioBR(form.salario_base)} onChange={e=>campoForm('salario_base',e.target.value?String(lerMoedaDigitada(e.target.value)):'')} className={campo}/></label>
      </div>
-     {!emitido&&podeEditar&&<div className="space-y-3 rounded-xl border border-blue-200 bg-blue-50 p-3">
+     {!emitido&&podeEditar&&<div className="space-y-3 rounded-xl border bg-slate-50 p-3">
       <h3 className="font-bold">Prévia automática</h3>
       <div className="grid gap-3 sm:grid-cols-3">
        <label className="text-xs font-semibold">Dependentes no imposto de renda<input inputMode="numeric" maxLength={2} value={previa.dependentes} onChange={e=>setPrevia(v=>({...v,dependentes:e.target.value.replace(/\D/g,'')}))} className={campo}/></label>
@@ -148,7 +148,7 @@ export default function HoleritesRH(){
       </div>
       <button type="button" onClick={()=>void calcularPrevia()} disabled={calculando||simulacao} className="flex min-h-11 items-center gap-2 rounded-lg bg-blue-900 px-4 py-2 text-sm font-bold text-white disabled:opacity-50">{calculando&&<Loader2 className="animate-spin" size={16}/>}{calculando?'Calculando...':form.calculo?'Calcular de novo':'Calcular prévia'}</button>
       <p className="text-xs text-slate-600">Calcular troca as linhas abaixo.</p>
-      {avisosPrevia.length>0&&<ul className="list-disc space-y-1 pl-5 text-sm text-amber-900">{avisosPrevia.map(a=><li key={a}>{a}</li>)}</ul>}
+      {avisosPrevia.length>0&&<ul className="list-disc space-y-1 rounded-lg border border-amber-200 bg-amber-50 p-3 pl-7 text-sm text-amber-900">{avisosPrevia.map(a=><li key={a}>{a}</li>)}</ul>}
      </div>}
      <div className="space-y-2">
       <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="font-bold">Rubricas — proventos e descontos</h3><button type="button" onClick={()=>campoForm('itens',[...form.itens,rubricaVazia()])} disabled={form.itens.length>=60} className="flex items-center gap-1 rounded-lg border px-3 py-2 text-xs font-bold"><Plus size={14}/>Adicionar linha</button></div>
