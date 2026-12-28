@@ -4,7 +4,7 @@ const LEGENDA = { dois: 'Setas = móveis', esquerda: 'Setas = móveis', direita:
 
 /** Croqui de correr na proporção da medida, com o movimento das folhas quando a montagem já foi definida. */
 export default function CroquiCorrer({ nome, folhas, largura, altura, variaveis }: { nome: string; folhas: number; largura?: string; altura?: string; variaveis?: Record<string, string> }) {
-  const c = croquiCorrer(folhas, largura, altura, variaveis?.montagem, variaveis?.usa_travessa === 'sim' ? variaveis.altura_travessa_mm || '' : undefined, variaveis?.usa_bandeira === 'sim' ? variaveis.altura_bandeira_mm || '' : undefined, variaveis?.folhas_lado_esquerdo), base = c.y + c.altura, topo = c.bandeira?.parte || 0, meio = c.y + c.altura * (1 + topo) / 2, seta = c.travessa && Math.abs(c.travessa.y - meio) < 12 ? c.travessa.y - 16 : meio
+  const c = croquiCorrer(folhas, largura, altura, variaveis?.montagem, variaveis?.usa_travessa === 'sim' ? variaveis.altura_travessa_mm || '' : undefined, variaveis?.usa_bandeira === 'sim' ? variaveis.altura_bandeira_mm || '' : undefined, variaveis?.folhas_lado_esquerdo, [variaveis?.largura_parede_esquerda_mm, variaveis?.largura_parede_direita_mm]), base = c.y + c.altura, topo = c.bandeira?.parte || 0, meio = c.y + c.altura * (1 + topo) / 2, seta = c.travessa && Math.abs(c.travessa.y - meio) < 12 ? c.travessa.y - 16 : meio
   // No canto, o encontro das paredes fica mais perto de quem olha.
   const centro = c.canto ?? c.x + c.largura / 2, recuo = (x: number) => c.canto !== null ? 16 * Math.abs(x - centro) / Math.max(centro - c.x, c.x + c.largura - centro) : 0
   const puxador = !!variaveis?.puxador && variaveis.puxador !== 'nao'

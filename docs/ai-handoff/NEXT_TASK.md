@@ -1,6 +1,13 @@
+## 2026-12-28 — Validar tipologias
+
+1. Francis abre Engenharia › Validar tipologias, compara cada porta de correr com o W.Vetro e valida. Suprema primeiro, depois Gold.
+2. Diferença anotada na tela: corrigir em lib/padroesTipologia e aumentar `revisao`; a fila atualiza sozinha o que ainda não foi liberado.
+3. Pedir no W.Vetro: porta de canto com a largura das duas paredes, porta de 7 folhas, bandeira, travessa e puxador.
+4. Próximas famílias, no mesmo formato: porta de giro Suprema, Gold, linha 30 e linha 42; pivotante linha 30 e 42.
+
 ## 2026-12-28 — Preços no orçamento
 
-1. Francis olha as fotos e autoriza a publicação. Aplicar a migration 20261228210000 ANTES do deploy (o código lê as colunas novas) e regerar lib/testador/esquema.json.
+1. Publicado em 28/12/2026.
 2. Romaneio que vai direto para a obra não passa pelo estoque, então ainda não atualiza o preço do acessório.
 3. Porta de canto: 5 folhas (3 e 2) e 7 folhas, com a largura de cada parede. A de 3 folhas fica para depois.
 4. Conferir a unidade do acessório quando a nota vem em caixa (fator de conversão).

@@ -1,5 +1,5 @@
 import Link from 'next/link'
-import { Beaker, Calculator, GlassWater, History, LayoutDashboard, ListOrdered, PackageOpen, Settings2, Wrench } from 'lucide-react'
+import { Beaker, Calculator, ClipboardCheck, GlassWater, History, LayoutDashboard, ListOrdered, PackageOpen, Settings2, Wrench } from 'lucide-react'
 
 export default function EngenhariaLayout({ children }: { children: React.ReactNode }) {
   return (
@@ -9,6 +9,9 @@ export default function EngenhariaLayout({ children }: { children: React.ReactNo
           <span className="mr-2 text-xs font-bold uppercase tracking-[0.18em] text-slate-400">Engenharia</span>
           <Link href="/engenharia" className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-700 hover:border-emerald-300 hover:bg-emerald-50 hover:text-emerald-800">
             <LayoutDashboard size={16} /> Painel da Engenharia
+          </Link>
+          <Link href="/engenharia/validar-tipologias" className="inline-flex items-center gap-2 rounded-lg border border-emerald-300 bg-emerald-600 px-3 py-2 text-sm font-semibold text-white hover:bg-emerald-700">
+            <ClipboardCheck size={16} /> Validar tipologias
           </Link>
           <Link href="/engenharia/bancada-tipologias" className="inline-flex items-center gap-2 rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-sm font-semibold text-blue-800 hover:bg-blue-100">
             <Beaker size={16} /> Bancada de Tipologias
