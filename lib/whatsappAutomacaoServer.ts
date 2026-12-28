@@ -8,6 +8,8 @@ const EVENTO_DEVOLVIDA = 'automacao_devolvida_principal'
 const EVENTO_REPASSE = 'automacao_repasse'
 const EVENTO_MENSAGEM = 'automacao_mensagem_fora_horario'
 const JANELA_MS = 3 * 86400000
+// Fechada, conversa que já está com alguém da equipe também vai para o plantão, se ninguém responder neste prazo.
+const ESPERA_EM_ATENDIMENTO_MS = 10 * 60000
 
 type Resultado = { empresa: string; repasses: number; foraHorario: number; devolvidas: number; mensagens: number; erros: number; plantao?: number }
 
@@ -58,10 +60,13 @@ export async function executarAutomacaoWhatsApp(agoraData = new Date()): Promise
       const desde = new Date(Math.max(inicioBusca, Date.parse(d.updated_at || '') || 0)).toISOString()
       const { data: conversas, error: e1 } = await supabaseAdmin.from('atendimento_conversas')
         .select('id,telefone,contato_nome,responsavel_id,status,ultima_entrada_em,ultima_saida_em,whatsapp_chat_tipo')
-        .eq('empresa_id', d.empresa_id).eq('whatsapp_canal_id', canal.id).eq('status', 'aguardando')
+        .eq('empresa_id', d.empresa_id).eq('whatsapp_canal_id', canal.id).in('status', aberto ? ['aguardando'] : ['aguardando', 'em_atendimento'])
         .gte('ultima_entrada_em', desde).or('whatsapp_chat_tipo.is.null,whatsapp_chat_tipo.neq.grupo').limit(300)
       if (e1) throw e1
-      const lista = (conversas || []).filter(c => c.ultima_entrada_em)
+      // Fechada: quem já está em atendimento só entra se a mensagem chegou com a empresa fechada e passou do prazo sem resposta.
+      const chegouFechada = (t: number) => recessoAtivo(recesso, new Date(t), tz) || !!canal.fechado_manual || !dentroDoHorario(horario, new Date(t), tz)
+      const lista = (conversas || []).filter(c => c.ultima_entrada_em && (c.status !== 'em_atendimento'
+        || c.responsavel_id !== cfg.foraHorarioId && agora - Date.parse(c.ultima_entrada_em) >= ESPERA_EM_ATENDIMENTO_MS && chegouFechada(Date.parse(c.ultima_entrada_em))))
       // Fechada: quem está de plantão recebe no particular, se ligou isso para si.
       const avisarPlantao = async () => {
         if (aberto || !cfg.foraHorarioAtivo || !cfg.foraHorarioId) return
@@ -89,15 +94,20 @@ export async function executarAutomacaoWhatsApp(agoraData = new Date()): Promise
           const respondidaRecente = minhas.some(t => t < entrada && t >= entrada - 12 * 3600000)
           const evs = evPor.get(c.id) || []
           const ultimaAcao = evs.find(e => e.tipo !== EVENTO_MENSAGEM)
+          // Na abertura, volta para quem estava com o cliente.
+          const antes = ultimaAcao?.tipo === EVENTO_FORA && ultimaAcao.dados?.em_atendimento ? ultimaAcao.dados.de as string | null : null
+          // No meio de uma conversa com a equipe, o cliente não recebe a mensagem automática de fechado.
+          const emAtendimento = c.status === 'em_atendimento'
+          const meioDeConversa = emAtendimento || ultimaAcao?.tipo === EVENTO_FORA && !!ultimaAcao.dados?.em_atendimento
           const dec = decidir({ responsavel_id: c.responsavel_id, ultima_entrada_em: c.ultima_entrada_em, respondida, respondidaRecente, movidaForaHorario: ultimaAcao?.tipo === EVENTO_FORA }, cfg, agora)
           const nomeContato = c.contato_nome || c.telefone || 'cliente'
           if (dec.acao !== 'nada') {
-            const para = dec.para
+            const para = dec.acao === 'devolver_principal' && antes ? antes : dec.para
             const paraNome = await nomeUsuario(para)
             // Grava só se a conversa ainda está como foi lida (sem corrida com quem está atendendo).
             const { data: mudou, error: e2 } = await supabaseAdmin.from('atendimento_conversas')
-              .update({ responsavel_id: para, responsavel_nome: paraNome, updated_at: agoraIso })
-              .eq('id', c.id).eq('empresa_id', d.empresa_id).eq('status', 'aguardando').eq('ultima_entrada_em', c.ultima_entrada_em!)
+              .update({ responsavel_id: para, responsavel_nome: paraNome, status: 'aguardando', updated_at: agoraIso })
+              .eq('id', c.id).eq('empresa_id', d.empresa_id).eq('status', c.status).eq('ultima_entrada_em', c.ultima_entrada_em!)
               .filter('responsavel_id', c.responsavel_id ? 'eq' : 'is', c.responsavel_id ?? null)
               .select('id')
             if (e2) throw e2
@@ -105,7 +115,7 @@ export async function executarAutomacaoWhatsApp(agoraData = new Date()): Promise
             const tipo = dec.acao === 'repasse' ? EVENTO_REPASSE : dec.acao === 'fora_horario' ? EVENTO_FORA : EVENTO_DEVOLVIDA
             await supabaseAdmin.from('atendimento_eventos').insert({
               empresa_id: d.empresa_id, conversa_id: c.id, tipo, usuario_id: null, usuario_nome: 'Regra automática',
-              dados: { de: c.responsavel_id, para, prazo_minutos: cfg.prazoMinutos },
+              dados: { de: c.responsavel_id, para, prazo_minutos: cfg.prazoMinutos, ...(emAtendimento ? { em_atendimento: true } : {}) },
             })
             if (dec.acao === 'repasse') {
               r.repasses++
@@ -129,7 +139,7 @@ export async function executarAutomacaoWhatsApp(agoraData = new Date()): Promise
             ? entrada < comecoRecesso! || minhas.some(t => t >= comecoRecesso!) || evs.some(e => e.tipo === EVENTO_MENSAGEM && e.dados?.recesso === recesso!.inicio)
             : evs.some(e => e.tipo === EVENTO_MENSAGEM && agora - Date.parse(e.created_at) <= 12 * 3600000)
           // Mensagem automática ao cliente fora do horário: uma vez a cada 12 h por conversa.
-          if (!cfg.aberto && cfg.foraHorarioAtivo && modeloFora && canal.gateway_status === 'connected' && !respondida) {
+          if (!cfg.aberto && cfg.foraHorarioAtivo && modeloFora && canal.gateway_status === 'connected' && !respondida && !meioDeConversa) {
             if (!jaAvisado) {
               const texto = emRecesso ? montarMensagemRecesso(recesso!, horario) : montarMensagemForaHorario(modeloFora, canal.horario_semanal as HorarioSemanal, agoraData, tz)
               if (texto && c.telefone) {

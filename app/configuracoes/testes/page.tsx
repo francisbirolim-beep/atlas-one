@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import { CheckCircle2, Download, FlaskConical, Loader2, Play, ShieldAlert, XCircle } from 'lucide-react'
 import { tokenAtual, usuarioAtual } from '@/lib/auth'
 import { baixarArquivo, nomeArquivo } from '@/lib/exportarRelatorio'
+import ModoTestePainel from '@/components/ModoTestePainel'
 import { gerarPdfTeste, type ResultadoTeste } from '@/lib/testador/pdf'
 
 // Testes do Atlas: o Master escolhe o fluxo e roda. Nada é gravado no sistema.
@@ -63,8 +64,9 @@ export default function TestesPage() {
     <div className="mx-auto max-w-4xl space-y-4 p-3 sm:p-6">
       <div>
         <h1 className="flex items-center gap-2 text-lg font-bold text-slate-900"><FlaskConical size={20} />Testes</h1>
-        <p className="text-sm text-slate-600">Escolha o fluxo e rode. O teste usa os cálculos do Atlas e não grava nada.</p>
+        <p className="text-sm text-slate-600">Escolha o fluxo e rode. O teste automático usa os cálculos do Atlas e não grava nada.</p>
       </div>
+      <ModoTestePainel />
       <section className="space-y-4 rounded-xl border bg-white p-4">
         <label className="block text-sm font-semibold text-slate-700">O que testar
           <select value={teste} onChange={e => { setTeste(e.target.value as typeof teste); setResultado(null); setErro('') }} className={campo}>

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { autenticarCompras } from '@/lib/comprasServer'
 import { supabaseAdmin } from '@/lib/supabaseAdmin'
 import { acessoRHServer } from '@/lib/rhAcessoServer'
+import { reservarComissoes, soltarComissoes } from '@/lib/holeriteComissaoServer'
 
 export const runtime='nodejs'
 export const dynamic='force-dynamic'
@@ -32,6 +33,15 @@ function diaValido(valor:string){
  const d=new Date(valor+'T12:00:00.000Z')
  return !Number.isNaN(d.getTime())&&d.toISOString().slice(0,10)===valor
 }
+// O cálculo acompanha o holerite para mostrar o FGTS e saber quais comissões ele paga.
+function lerCalculo(c:any){
+ if(!c||typeof c!=='object')return null
+ const n=(v:unknown)=>{const x=Number(v);return Number.isFinite(x)&&x>=0&&x<=999999999?x:0}
+ return {tabela:texto(c.tabela,10),dependentes:n(c.dependentes),feriadosLocais:n(c.feriadosLocais),comissaoCentavos:Math.round(n(c.comissaoCentavos)),baseInss:n(c.baseInss),baseIrrf:n(c.baseIrrf),fgts:n(c.fgts),totalProventos:n(c.totalProventos),
+  apuracaoIds:[...new Set((Array.isArray(c.apuracaoIds)?c.apuracaoIds:[]).filter((x:unknown)=>typeof x==='string'&&uuid.test(x)))].slice(0,100) as string[],
+  comissao:['aprovada','pendente','simulada'].includes(c.comissao)?c.comissao as string:'nenhuma'}
+}
+const COMISSAO_USADA='A comissão deste holerite mudou ou já foi paga em outro. Calcule a prévia de novo.'
 function validar(b:any){
  const pessoaId=texto(b.rh_pessoa_id,60),competencia=texto(b.competencia,7)
  if(!uuid.test(pessoaId))return {error:'Selecione um funcionário cadastrado para salvar.'}
@@ -56,7 +66,11 @@ function validar(b:any){
  const situacao=texto(b.situacao,15)
  if(!['rascunho','emitido'].includes(situacao))return {error:'Situação inválida.'}
  if(situacao==='emitido'&&(!b.conferido||!itens.length||proventos===0))return {error:'Confira os valores e confirme a emissão antes de finalizar.'}
+ const calculo=lerCalculo(b.calculo)
+ if(situacao==='emitido'&&calculo?.comissao==='simulada')return {error:'A comissão é uma simulação. Calcule de novo com o campo de comissão vazio para emitir.'}
+ if(situacao==='emitido'&&calculo?.comissao==='pendente')return {error:'Aprove a comissão deste mês em Comissões e calcule a prévia de novo para emitir.'}
  return {dados:{
+  calculo,
   rh_pessoa_id:pessoaId,competencia,
   empresa_nome:texto(b.empresa_nome,180),
   empresa_documento:texto(b.empresa_documento,30)||null,
@@ -78,7 +92,7 @@ export async function GET(req:NextRequest){
  try{
   const [pessoas,holerites]=await Promise.all([
    supabaseAdmin.from('rh_pessoas').select('id,nome,cpf_cnpj,cargo,setor,salario_base,ativo').eq('empresa_id',u.empresa_id).eq('tipo','funcionario').order('nome').limit(2000),
-   supabaseAdmin.from('rh_holerites').select('id,rh_pessoa_id,competencia,empresa_nome,empresa_documento,nome_funcionario,cpf_funcionario,cargo_funcionario,setor_funcionario,salario_base,data_pagamento,itens,total_proventos,total_descontos,valor_liquido,observacoes,situacao,created_at,emitido_em').eq('empresa_id',u.empresa_id).order('created_at',{ascending:false}).limit(500)
+   supabaseAdmin.from('rh_holerites').select('id,rh_pessoa_id,competencia,empresa_nome,empresa_documento,nome_funcionario,cpf_funcionario,cargo_funcionario,setor_funcionario,salario_base,data_pagamento,itens,total_proventos,total_descontos,valor_liquido,observacoes,situacao,created_at,emitido_em,calculo').eq('empresa_id',u.empresa_id).order('created_at',{ascending:false}).limit(500)
   ])
   if(pessoas.error||holerites.error){
    if(preview()&&[pessoas.error,holerites.error].filter(Boolean).every(e=>['42P01','PGRST205','42703'].includes(e!.code||''))){
@@ -99,12 +113,19 @@ export async function POST(req:NextRequest){
   const {data:pessoa,error:erroPessoa}=await pessoaDaEmpresa(u.empresa_id,validado.dados!.rh_pessoa_id)
   if(erroPessoa)throw erroPessoa
   if(!pessoa)return erro('Funcionário não encontrado na empresa.',404)
+  // Com comissão, nasce rascunho, reserva a comissão e só então é emitido.
+  const ids=validado.dados!.situacao==='emitido'?validado.dados!.calculo?.apuracaoIds||[]:[]
   const {data,error}=await supabaseAdmin.from('rh_holerites').insert({
-   ...validado.dados,nome_funcionario:pessoa.nome,cpf_funcionario:pessoa.cpf_cnpj||null,
+   ...validado.dados,...(ids.length?{situacao:'rascunho'}:{}),nome_funcionario:pessoa.nome,cpf_funcionario:pessoa.cpf_cnpj||null,
    empresa_id:u.empresa_id,criado_por_id:u.id,criado_por_nome:u.nome,
-   emitido_em:validado.dados!.situacao==='emitido'?new Date().toISOString():null
+   emitido_em:validado.dados!.situacao==='emitido'&&!ids.length?new Date().toISOString():null
   }).select('id').single()
   if(error)throw error
+  if(ids.length){
+   if(!await reservarComissoes(u.empresa_id,validado.dados!.rh_pessoa_id,data.id,ids))return NextResponse.json({error:COMISSAO_USADA+' O holerite ficou como rascunho.',id:data.id},{status:409})
+   const r=await supabaseAdmin.from('rh_holerites').update({situacao:'emitido',emitido_em:new Date().toISOString()}).eq('empresa_id',u.empresa_id).eq('id',data.id).select('id').maybeSingle()
+   if(r.error||!r.data){await soltarComissoes(u.empresa_id,data.id,ids);throw r.error||Error('Emissão não concluída')}
+  }
   return NextResponse.json({ok:true,id:data.id},{status:201})
  }catch(e){console.error('RH holerites POST',e);return erro('Falha ao salvar holerite.',500)}
 }
@@ -125,11 +146,14 @@ export async function PATCH(req:NextRequest){
   const {data:pessoa,error:erroPessoa}=await pessoaDaEmpresa(u.empresa_id,validado.dados!.rh_pessoa_id)
   if(erroPessoa)throw erroPessoa
   if(!pessoa)return erro('Funcionário não encontrado na empresa.',404)
+  const ids=validado.dados!.situacao==='emitido'?validado.dados!.calculo?.apuracaoIds||[]:[]
+  if(!await reservarComissoes(u.empresa_id,validado.dados!.rh_pessoa_id,id,ids))return erro(COMISSAO_USADA,409)
   const {data,error}=await supabaseAdmin.from('rh_holerites').update({
    ...validado.dados,nome_funcionario:pessoa.nome,cpf_funcionario:pessoa.cpf_cnpj||null,
    emitido_em:validado.dados!.situacao==='emitido'?new Date().toISOString():null,
    updated_at:new Date().toISOString()
   }).eq('empresa_id',u.empresa_id).eq('id',id).eq('situacao','rascunho').select('id').maybeSingle()
+  if(ids.length&&(error||!data))await soltarComissoes(u.empresa_id,id,ids)
   if(error)throw error
   if(!data)return erro('Holerite alterado por outra operação; atualize a lista.',409)
   return NextResponse.json({ok:true,id:data.id})

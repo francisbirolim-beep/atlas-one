@@ -1,5 +1,6 @@
 'use client'
 
+import { haQuanto, Rosto } from '@/components/atendimento/base'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ClipboardEvent as ReactClipboardEvent } from 'react'
@@ -2185,49 +2186,45 @@ export default function WhatsAppAtendimentoPage() {
     : '/cadastro/fornecedores'
 
   return (
-    <main className="h-[var(--atlas-vh,100dvh)] min-h-0 w-full max-w-full overflow-x-hidden overflow-y-hidden bg-white p-0 lg:pl-[156px]">
-      <nav aria-label="Navegação do WhatsApp Atlas" className="fixed bottom-0 left-0 top-[var(--atlas-topo,0px)] z-30 hidden w-[156px] flex-col bg-[#0e1b2b] text-slate-100 lg:flex">
-        <div className="flex flex-col items-center gap-1 border-b border-white/10 px-2 py-7">
-          <span className="text-4xl font-black tracking-tight text-blue-500">A</span>
-          <span className="text-xs font-black tracking-[0.15em]">ATLAS ONE</span>
-        </div>
-        <div className="mt-5 flex flex-col gap-1 px-2 text-xs font-semibold">
-          <button type="button" onClick={()=>mudarArea('individuais')} className={`flex items-center gap-2 rounded-lg px-3 py-3 text-left ${areaAtendimento==='individuais'&&filtro!=='aguardando'?'bg-blue-600 text-white':'text-slate-300 hover:bg-white/10'}`}>
-            <MessageCircle size={17}/> Atendimentos
-            <span className="ml-auto rounded-full bg-white/15 px-2 py-0.5 text-[11px] font-extrabold tabular-nums" title="Atendimentos individuais em aberto">{indicadores.atendimentos}</span>
+    <main className="h-[var(--atlas-vh,100dvh)] min-h-0 w-full max-w-full overflow-x-hidden overflow-y-hidden bg-white p-0 text-slate-900 lg:pl-60">
+      <nav aria-label="Navegação do WhatsApp Atlas" className="fixed bottom-0 left-0 top-[var(--atlas-topo,0px)] z-30 hidden w-60 flex-col overflow-y-auto bg-[#0e1b2b] p-2 lg:flex">
+        <Link href="/" className="flex min-h-10 items-center px-3 text-sm font-semibold text-white">Atlas One</Link>
+        <div className="flex flex-1 flex-col">
+          <button type="button" onClick={()=>mudarArea('individuais')} className={`flex min-h-10 w-full items-center gap-2 rounded-lg px-3 text-left text-sm ${areaAtendimento==='individuais'&&filtro!=='aguardando'?'bg-white/15 font-semibold text-white':'text-slate-300 hover:bg-white/10'}`}>
+            <MessageCircle size={16}/> Atendimentos
+            <span className="ml-auto text-xs tabular-nums text-slate-400" title="Atendimentos individuais em aberto">{indicadores.atendimentos}</span>
           </button>
-          <button type="button" onClick={()=>mudarArea('individuais','aguardando')} className={`flex items-center gap-2 rounded-lg px-3 py-3 text-left ${areaAtendimento==='individuais'&&filtro==='aguardando'?'bg-blue-600 text-white':'text-slate-300 hover:bg-white/10'}`}>
-            <Clock3 size={17}/> Aguardando
-            <span className="ml-auto rounded-full bg-amber-500 px-2 py-0.5 text-[11px] font-extrabold text-white tabular-nums" title="Conversas aguardando atendimento ou resposta">{indicadores.aguardando}</span>
+          <button type="button" onClick={()=>mudarArea('individuais','aguardando')} className={`flex min-h-10 w-full items-center gap-2 rounded-lg px-3 text-left text-sm ${areaAtendimento==='individuais'&&filtro==='aguardando'?'bg-white/15 font-semibold text-white':'text-slate-300 hover:bg-white/10'}`}>
+            <Clock3 size={16}/> Aguardando
+            <span className="ml-auto text-xs tabular-nums text-slate-400" title="Conversas aguardando atendimento ou resposta">{indicadores.aguardando}</span>
           </button>
-          <button type="button" onClick={()=>mudarArea('grupos')} className={`flex items-center gap-2 rounded-lg px-3 py-3 text-left ${areaAtendimento==='grupos'?'bg-blue-600 text-white':'text-slate-300 hover:bg-white/10'}`}>
-            <Users size={17}/> Grupos
-            <span className="ml-auto flex items-center gap-1.5 rounded-full bg-white/15 px-2 py-0.5 text-[11px] font-extrabold tabular-nums" title={`${indicadores.grupos} grupos em aberto; ${indicadores.gruposNaoLidos} com mensagens não lidas`}>
+          <button type="button" onClick={()=>mudarArea('grupos')} className={`flex min-h-10 w-full items-center gap-2 rounded-lg px-3 text-left text-sm ${areaAtendimento==='grupos'?'bg-white/15 font-semibold text-white':'text-slate-300 hover:bg-white/10'}`}>
+            <Users size={16}/> Grupos
+            <span className="ml-auto flex items-center gap-1.5 text-xs tabular-nums text-slate-400" title={`${indicadores.grupos} grupos em aberto; ${indicadores.gruposNaoLidos} com mensagens não lidas`}>
               {indicadores.grupos}{indicadores.gruposNaoLidos>0 && <span className="h-2 w-2 rounded-full bg-red-400" aria-label="Há mensagens novas nos grupos"/>}
             </span>
           </button>
-          {podeMonitorar && <button type="button" onClick={()=>mudarArea('monitoramento')} className={`flex items-center gap-2 rounded-lg px-3 py-3 text-left ${areaAtendimento==='monitoramento'?'bg-blue-600 text-white':'text-slate-300 hover:bg-white/10'}`}>
-            <Eye size={17}/> Monitoramento
+          {podeMonitorar && <button type="button" onClick={()=>mudarArea('monitoramento')} className={`flex min-h-10 w-full items-center gap-2 rounded-lg px-3 text-left text-sm ${areaAtendimento==='monitoramento'?'bg-white/15 font-semibold text-white':'text-slate-300 hover:bg-white/10'}`}>
+            <Eye size={16}/> Monitoramento
           </button>}
-          {!appAtlasChat && <button type="button" onClick={()=>mudarArea('internas')} className={`flex items-center gap-2 rounded-lg px-3 py-3 text-left ${areaAtendimento==='internas'?'bg-blue-600 text-white':'text-slate-300 hover:bg-white/10'}`}>
-            <Users size={17}/> Equipe interna
+          {!appAtlasChat && <button type="button" onClick={()=>mudarArea('internas')} className={`flex min-h-10 w-full items-center gap-2 rounded-lg px-3 text-left text-sm ${areaAtendimento==='internas'?'bg-white/15 font-semibold text-white':'text-slate-300 hover:bg-white/10'}`}>
+            <Users size={16}/> Equipe interna
           </button>}
-          {!appAtlasChat && <Link href="/atendimento" className="mt-4 flex items-center gap-2 rounded-lg px-3 py-3 text-slate-300 hover:bg-white/10">
-            <MessageCircle size={17}/> Atendimento novo
+          {!appAtlasChat && <Link href="/atendimento" className="mt-auto flex min-h-10 items-center gap-2 rounded-lg px-3 text-sm text-slate-300 hover:bg-white/10">
+            <MessageCircle size={16}/> Atendimento novo
           </Link>}
-          {eu?.role==='master' && <Link href="/whatsapp/configuracao" className="mt-4 flex items-center gap-2 rounded-lg px-3 py-3 text-slate-300 hover:bg-white/10">
-            <Settings size={17}/> Configurações
+          {eu?.role==='master' && <Link href="/whatsapp/configuracao" className={`${appAtlasChat ? 'mt-auto ' : ''}flex min-h-10 items-center gap-2 rounded-lg px-3 text-sm text-slate-300 hover:bg-white/10`}>
+            <Settings size={16}/> Configurações
           </Link>}
         </div>
       </nav>
       <div className="h-[var(--atlas-vh,100dvh)] w-full max-w-full overflow-x-hidden overflow-y-hidden bg-white">
-        <header className="flex h-[72px] items-center justify-between border-b border-slate-200 bg-white px-5">
+        <header className="flex h-14 items-center justify-between border-b border-slate-200 bg-white px-2 sm:px-3">
           <div className="flex items-center gap-3">
-            <Link href="/" className="rounded-lg p-2 hover:bg-slate-100"><ArrowLeft size={19}/></Link>
+            <Link href="/" aria-label="Voltar ao Atlas" className="grid h-10 w-10 place-items-center rounded-lg text-slate-600 hover:bg-slate-100"><ArrowLeft size={19}/></Link>
             <div>
               <div className="flex items-center gap-2">
-                <MessageCircle className="text-emerald-600" size={20}/>
-                <h1 className="font-bold text-slate-900">WhatsApp Atlas</h1>
+                                <h1 className="text-sm font-semibold text-slate-900">WhatsApp Atlas</h1>
               </div>
               <p className="text-xs text-slate-500">
                 {canalSelecionado
@@ -2239,7 +2236,7 @@ export default function WhatsAppAtendimentoPage() {
             </div>
           </div>
           <div className="flex items-center gap-2">
-            <span className="hidden rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-700 sm:inline-flex">
+            <span className="hidden text-xs text-slate-500 md:inline-flex">
               {canaisConectados === 1 ? '1 canal conectado' : `${canaisConectados} canais conectados`}
             </span>
             {pushDisponivel && !pushInscrito && (
@@ -2257,17 +2254,17 @@ export default function WhatsAppAtendimentoPage() {
 {!appAtlasChat && <button
               type="button"
               onClick={abrirConversaInterna}
-              className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-3.5 py-2 text-xs font-bold text-white shadow-sm hover:bg-blue-700"
+              className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-blue-300 bg-white px-3 text-sm font-semibold text-blue-800 hover:bg-blue-50"
               title="Iniciar conversa interna com alguém da empresa"
             >
               <Plus size={15}/>
               <span className="hidden sm:inline">Nova conversa interna</span>
             </button>}
-            <Link href="/whatsapp/numeros" className="rounded-xl border p-2 hover:bg-slate-50" title="Gerenciar canais WhatsApp">
+            <Link href="/whatsapp/numeros" className="grid h-10 w-10 place-items-center rounded-lg text-slate-600 hover:bg-slate-100" title="Gerenciar canais WhatsApp">
               <Smartphone size={18}/>
             </Link>
             {eu?.role === 'master' && (
-              <Link href="/whatsapp/configuracao" className="rounded-xl border p-2 hover:bg-slate-50" title="Configurar roteamento">
+              <Link href="/whatsapp/configuracao" className="grid h-10 w-10 place-items-center rounded-lg text-slate-600 hover:bg-slate-100" title="Configurar roteamento">
                 <Settings size={18}/>
               </Link>
             )}
@@ -2285,17 +2282,17 @@ export default function WhatsAppAtendimentoPage() {
           </div>
         )}
 
-        <div className="flex h-[54px] gap-1 overflow-x-auto border-b border-slate-200 bg-slate-50 px-2 py-2 lg:hidden">
-          <button type="button" onClick={()=>mudarArea('individuais')} className={`shrink-0 rounded-lg px-3 text-xs font-bold ${areaAtendimento==='individuais'&&filtro!=='aguardando'?'bg-blue-600 text-white':'bg-white text-slate-600'}`}>Atendimentos {indicadores.atendimentos}</button>
-          <button type="button" onClick={()=>mudarArea('individuais','aguardando')} className={`shrink-0 rounded-lg px-3 text-xs font-bold ${areaAtendimento==='individuais'&&filtro==='aguardando'?'bg-blue-600 text-white':'bg-white text-slate-600'}`}>Aguardando {indicadores.aguardando}</button>
-          <button type="button" onClick={()=>mudarArea('grupos')} className={`shrink-0 rounded-lg px-3 text-xs font-bold ${areaAtendimento==='grupos'?'bg-blue-600 text-white':'bg-white text-slate-600'}`}>Grupos {indicadores.grupos}{indicadores.gruposNaoLidos>0?' •':''}</button>
-          {podeMonitorar && <button type="button" onClick={()=>mudarArea('monitoramento')} className={`shrink-0 rounded-lg px-3 text-xs font-bold ${areaAtendimento==='monitoramento'?'bg-blue-600 text-white':'bg-white text-slate-600'}`}>Monitoramento</button>}
-          {!appAtlasChat && <button type="button" onClick={()=>mudarArea('internas')} className={`shrink-0 rounded-lg px-3 text-xs font-bold ${areaAtendimento==='internas'?'bg-blue-600 text-white':'bg-white text-slate-600'}`}>Equipe interna</button>}
+        <div className={`${ativa || conversaInternaAtiva ? 'hidden md:flex' : 'flex'} h-[50px] overflow-x-auto border-b border-slate-200 bg-white px-1 lg:hidden`}>
+          <button type="button" onClick={()=>mudarArea('individuais')} className={`shrink-0 border-b-2 px-3 text-sm ${areaAtendimento==='individuais'&&filtro!=='aguardando'?'border-emerald-700 font-semibold text-emerald-800':'border-transparent text-slate-600'}`}>Atendimentos {indicadores.atendimentos}</button>
+          <button type="button" onClick={()=>mudarArea('individuais','aguardando')} className={`shrink-0 border-b-2 px-3 text-sm ${areaAtendimento==='individuais'&&filtro==='aguardando'?'border-emerald-700 font-semibold text-emerald-800':'border-transparent text-slate-600'}`}>Aguardando {indicadores.aguardando}</button>
+          <button type="button" onClick={()=>mudarArea('grupos')} className={`shrink-0 border-b-2 px-3 text-sm ${areaAtendimento==='grupos'?'border-emerald-700 font-semibold text-emerald-800':'border-transparent text-slate-600'}`}>Grupos {indicadores.grupos}{indicadores.gruposNaoLidos>0?' •':''}</button>
+          {podeMonitorar && <button type="button" onClick={()=>mudarArea('monitoramento')} className={`shrink-0 border-b-2 px-3 text-sm ${areaAtendimento==='monitoramento'?'border-emerald-700 font-semibold text-emerald-800':'border-transparent text-slate-600'}`}>Monitoramento</button>}
+          {!appAtlasChat && <button type="button" onClick={()=>mudarArea('internas')} className={`shrink-0 border-b-2 px-3 text-sm ${areaAtendimento==='internas'?'border-emerald-700 font-semibold text-emerald-800':'border-transparent text-slate-600'}`}>Equipe interna</button>}
         </div>
 
-        <div className={`${areaAtendimento==='monitoramento'?'hidden':'grid'} h-[calc(var(--atlas-vh,100dvh)-126px)] min-h-0 w-full max-w-full grid-cols-[minmax(0,1fr)] overflow-hidden md:grid-cols-[360px_minmax(0,1fr)] ${appAtlasChat?'':'xl:grid-cols-[360px_minmax(0,1fr)_320px]'} lg:h-[calc(var(--atlas-vh,100dvh)-72px)]`}>
-          <aside className={`${ativa || conversaInternaAtiva ? 'hidden md:flex' : 'flex'} min-h-0 min-w-0 w-full max-w-full flex-col overflow-hidden border-r`}>
-            <div className="border-b p-3">
+        <div className={`${areaAtendimento==='monitoramento'?'hidden':'grid'} ${ativa || conversaInternaAtiva ? 'h-[calc(var(--atlas-vh,100dvh)-56px)] md:h-[calc(var(--atlas-vh,100dvh)-106px)]' : 'h-[calc(var(--atlas-vh,100dvh)-106px)]'} min-h-0 w-full max-w-full grid-cols-[minmax(0,1fr)] overflow-hidden md:grid-cols-[320px_minmax(0,1fr)] xl:grid-cols-[352px_minmax(0,1fr)] ${appAtlasChat?'':'2xl:grid-cols-[352px_minmax(0,1fr)_320px]'} lg:h-[calc(var(--atlas-vh,100dvh)-56px)]`}>
+          <aside className={`${ativa || conversaInternaAtiva ? 'hidden md:flex' : 'flex'} min-h-0 min-w-0 w-full max-w-full flex-col overflow-hidden border-r border-slate-200`}>
+            <div className="border-b border-slate-200 p-2">
               {canais.length > 1 && (
                 <div className="mb-3 md:hidden">
                   <div className="mb-1.5 flex items-center justify-between">
@@ -2320,8 +2317,8 @@ export default function WhatsAppAtendimentoPage() {
               )}
               <div className="mb-2 flex items-center justify-between gap-2">
                 <div>
-                  <p className="text-sm font-extrabold text-slate-900">{areaAtendimento==='grupos'?'Grupos':areaAtendimento==='internas'?'Equipe interna':'Conversas'}</p>
-                  <p className="text-[11px] text-slate-500">{areaAtendimento==='grupos'?'Grupos atribuídos a você':areaAtendimento==='internas'?'Mensagens privadas da equipe':'Atendimentos individuais'}</p>
+                  <p className="px-1 text-sm font-semibold text-slate-900">{areaAtendimento==='grupos'?'Grupos':areaAtendimento==='internas'?'Equipe interna':'Conversas'}</p>
+                  <p className="px-1 text-xs text-slate-500">{areaAtendimento==='grupos'?'Grupos atribuídos a você':areaAtendimento==='internas'?'Mensagens privadas da equipe':'Atendimentos individuais'}</p>
                 </div>
                 <div className="flex items-center gap-1">
                   {canais.length > 1 && (
@@ -2332,64 +2329,34 @@ export default function WhatsAppAtendimentoPage() {
                     </select>
                   )}
                   <button onClick={abrirDiretorio} disabled={canais.length===0}
-                    className="grid h-8 w-8 place-items-center rounded-lg border bg-white text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
+                    className="grid h-10 w-10 place-items-center rounded-lg text-slate-600 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-40"
                     title={canais.length ? 'Nova conversa ou abrir grupo' : 'Conecte um WhatsApp primeiro'}>
                     <Plus size={16}/>
                   </button>
                 </div>
               </div>
-              <div className="mb-3 grid grid-cols-2 gap-1 rounded-xl bg-slate-100 p-1">
+              <div className="-mx-2 mb-2 grid grid-cols-2 border-b border-slate-200 px-2">
                 <button type="button" onClick={()=>mudarArea('individuais')}
-                  className={`rounded-lg px-2 py-2 text-xs font-bold ${areaAtendimento==='individuais'?'bg-white text-emerald-700 shadow':'text-slate-500 hover:bg-white/70'}`}>Individuais</button>
+                  className={`min-h-10 border-b-2 px-2 text-sm ${areaAtendimento==='individuais'?'border-emerald-700 font-semibold text-emerald-800':'border-transparent text-slate-600 hover:text-slate-900'}`}>Individuais</button>
                 <button type="button" onClick={()=>mudarArea('grupos')}
-                  className={`rounded-lg px-2 py-2 text-xs font-bold ${areaAtendimento==='grupos'?'bg-white text-blue-700 shadow':'text-slate-500 hover:bg-white/70'}`}>Grupos</button>
+                  className={`min-h-10 border-b-2 px-2 text-sm ${areaAtendimento==='grupos'?'border-emerald-700 font-semibold text-emerald-800':'border-transparent text-slate-600 hover:text-slate-900'}`}>Grupos</button>
               </div>
-              <div className="flex items-center gap-2 rounded-xl border bg-slate-50 px-3">
+              <div className="flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-3 focus-within:border-emerald-600">
                 <Search size={16} className="text-slate-400"/>
                 <input value={areaAtendimento==='internas'?buscaInterna:busca} onChange={e=>areaAtendimento==='internas'?setBuscaInterna(e.target.value):setBusca(e.target.value)}
                   placeholder={areaAtendimento==='grupos'?'Buscar grupos...':areaAtendimento==='internas'?'Buscar equipe interna...':'Buscar por nome ou telefone...'} className="w-full bg-transparent py-2.5 text-sm outline-none"/>
               </div>
-              <div className="mt-3 flex items-center justify-between px-0.5">
-                <span className="text-xs font-extrabold text-slate-800">{areaAtendimento==='grupos'?'Grupos':areaAtendimento==='internas'?'Conversas internas':'Conversas'}</span>
-                <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-slate-400">{areaAtendimento==='internas'?internasFiltradas.length:totais.todas} no total</span>
-              </div>
-              <div className={`mt-2 min-w-0 max-w-full ${areaAtendimento==='internas'?'hidden':''}`}>
-                <div className="flex flex-wrap gap-1.5 text-xs font-semibold">
-                <button onClick={()=>setFiltro('todas')}
-                  className={`shrink-0 rounded-full border px-3 py-1.5 ${filtro==='todas'?'border-blue-600 bg-blue-600 text-white':'bg-white text-slate-600'}`}>
-                  Todas {totais.todas}
-                </button>
-                <button onClick={()=>setFiltro('aguardando')}
-                  className={`shrink-0 rounded-full border px-3 py-1.5 ${filtro==='aguardando'?'border-amber-500 bg-amber-50 text-amber-800':'bg-white text-slate-600'}`}>
-                  Aguardando {totais.aguardando}
-                </button>
-                <button onClick={()=>setFiltro('com_atendente')}
-                  className={`shrink-0 rounded-full border px-3 py-1.5 ${filtro==='com_atendente'?'border-emerald-500 bg-emerald-50 text-emerald-800':'bg-white text-slate-600'}`}>
-                  Com atendente {totais.comAtendente}
-                </button>
-                <button onClick={()=>setFiltro('nao_lidas')}
-                  className={`shrink-0 rounded-full border px-3 py-1.5 ${filtro==='nao_lidas'?'border-red-400 bg-red-50 text-red-700':'bg-white text-slate-600'}`}>
-                  Não lidas {totais.naoLidas}
-                </button>
-                <button onClick={()=>setFiltro('minhas')}
-                  className={`shrink-0 rounded-full border px-3 py-1.5 ${filtro==='minhas'?'border-blue-400 bg-blue-50 text-blue-700':'bg-white text-slate-600'}`}>
-                  Minhas {totais.minhas}
-                </button>
-                <button onClick={()=>setFiltro('acompanhando')}
-                  className={`shrink-0 rounded-full border px-3 py-1.5 ${filtro==='acompanhando'?'border-cyan-400 bg-cyan-50 text-cyan-700':'bg-white text-slate-600'}`}>
-                  Acompanhando {totais.acompanhando}
-                </button>
-                <button onClick={()=>setFiltro('transferidas')}
-                  className={`shrink-0 rounded-full border px-3 py-1.5 ${filtro==='transferidas'?'border-violet-400 bg-violet-50 text-violet-700':'bg-white text-slate-600'}`}>
-                  Transferidas {totais.transferidas}
-                </button>
-                <button onClick={()=>setFiltro('finalizadas')}
-                  className={`shrink-0 rounded-full border px-3 py-1.5 ${filtro==='finalizadas'?'border-slate-400 bg-slate-100 text-slate-700':'bg-white text-slate-600'}`}>
-                  Finalizadas {totais.finalizadas}
-                </button>
-
-                </div>
-              </div>
+              {areaAtendimento!=='internas' && <select aria-label="Mostrar" value={filtro} onChange={e=>setFiltro(e.target.value as typeof filtro)}
+                className="mt-2 min-h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm outline-none focus:border-emerald-600">
+                <option value="todas">Todas ({totais.todas})</option>
+                <option value="aguardando">Aguardando ({totais.aguardando})</option>
+                <option value="com_atendente">Com atendente ({totais.comAtendente})</option>
+                <option value="nao_lidas">Não lidas ({totais.naoLidas})</option>
+                <option value="minhas">Minhas ({totais.minhas})</option>
+                <option value="acompanhando">Acompanhando ({totais.acompanhando})</option>
+                <option value="transferidas">Transferidas ({totais.transferidas})</option>
+                <option value="finalizadas">Finalizadas ({totais.finalizadas})</option>
+              </select>}
             </div>
             <div className="min-h-0 flex-1 overflow-y-auto">
               {carregando ? (
@@ -2412,82 +2379,80 @@ export default function WhatsAppAtendimentoPage() {
                 <div key={c.id} role="button" tabIndex={0}
                   onClick={()=>selecionarConversa(c)}
                   onKeyDown={e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();selecionarConversa(c)}}}
-                  className={`group flex w-full cursor-pointer gap-3 border-b px-4 py-3 text-left outline-none transition hover:bg-slate-50 focus:bg-slate-50 ${ativa?.id===c.id?'bg-emerald-50':''}`}>
-                  <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-emerald-100 font-bold text-emerald-700">
-                    {c.whatsapp_chat_tipo === 'grupo'
-                      ? <Users size={18}/>
-                      : (c.contato_nome || c.telefone).slice(0,1).toUpperCase()}
-                  </span>
+                  className={`group flex w-full cursor-pointer gap-3 border-b border-slate-100 px-3 py-2.5 text-left outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-emerald-600 ${ativa?.id===c.id?'bg-emerald-50':'hover:bg-slate-50'}`}>
+                  {c.whatsapp_chat_tipo === 'grupo'
+                    ? <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-slate-200 text-slate-700"><Users size={16}/></span>
+                    : <Rosto nome={c.contato_nome || c.telefone} tamanho={36}/>}
                   <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-2">
-                      <b className="truncate text-sm">
+                    <div className="flex items-baseline gap-2">
+                      <b className={`truncate text-sm ${c.nao_lidas?'font-bold':'font-semibold'}`}>
                         {c.whatsapp_chat_tipo === 'grupo'
                           ? (c.grupo_nome || c.contato_nome || 'Grupo WhatsApp')
                           : (c.contato_nome || telefoneFormatado(c.telefone))}
                       </b>
-                      <span className="ml-auto shrink-0 text-[10px] text-slate-400">{hora(c.ultima_mensagem_em)}</span>
+                      <span className="ml-auto shrink-0 text-xs text-slate-500">{haQuanto(c.ultima_mensagem_em)}</span>
                     </div>
-                    <p className="truncate text-xs text-slate-500">
+                    <p className={`mt-0.5 truncate text-sm ${c.nao_lidas?'text-slate-900':'text-slate-500'}`}>
                       {c.ultimo_preview || (c.whatsapp_chat_tipo === 'grupo' ? 'Grupo sincronizado do WhatsApp' : 'Conversa WhatsApp')}
                     </p>
-                    <div className="mt-1 flex items-center gap-2 text-[10px]">
+                    <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-500">
                       {c.whatsapp_chat_tipo === 'grupo' && (
-                        <span className="rounded-full bg-violet-50 px-2 py-0.5 text-violet-700">Grupo</span>
+                        <span className="font-medium text-violet-700">Grupo</span>
                       )}
                       {c.status === 'finalizado' ? (
-                        <span className="rounded-full bg-slate-100 px-2 py-0.5 text-slate-600">Finalizado</span>
+                        <span className="font-medium text-slate-600">Finalizado</span>
                       ) : c.status === 'em_atendimento' && c.responsavel_id ? (
-                        <span className="rounded-full bg-emerald-50 px-2 py-0.5 font-semibold text-emerald-700">
+                        <span className="font-medium text-emerald-700">
                           Atendimento por {c.responsavel_nome || (c.responsavel_id===eu?.id ? 'você' : 'atendente')}
                         </span>
                       ) : c.responsavel_id ? (
-                        <span className="rounded-full bg-amber-50 px-2 py-0.5 text-amber-700">
+                        <span className="font-medium text-amber-700">
                           Aguardando {c.responsavel_id===eu?.id ? 'você' : (c.responsavel_nome || 'atendente')}
                         </span>
                       ) : (
-                        <span className="rounded-full bg-amber-50 px-2 py-0.5 text-amber-700">Aguardando atendimento</span>
+                        <span className="font-medium text-amber-700">Aguardando atendimento</span>
                       )}
                       {c.acompanhando && (
-                        <span className="rounded-full bg-cyan-50 px-2 py-0.5 text-cyan-700">Acompanhando</span>
+                        <span className="font-medium text-cyan-700">Acompanhando</span>
                       )}
                       {c.transferida_em && (
-                        <span className="rounded-full bg-violet-50 px-2 py-0.5 text-violet-700">Transferida</span>
+                        <span className="font-medium text-violet-700">Transferida</span>
                       )}
-                      {c.setor && <span className="truncate text-slate-400">{c.setor}</span>}
-                      {c.whatsapp_canal_id && (
-                        <span className="truncate text-emerald-700">
+                      {c.setor && <span className="truncate">{c.setor}</span>}
+                      {canais.length > 1 && c.whatsapp_canal_id && (
+                        <span className="truncate text-slate-500">
                           {canais.find(x=>x.id===c.whatsapp_canal_id)?.nome || c.whatsapp_numero || 'WhatsApp'}
                         </span>
                       )}
-                      {!!c.nao_lidas && <span className="ml-auto rounded-full bg-emerald-600 px-1.5 py-0.5 font-bold text-white">{c.nao_lidas}</span>}
+                      {!!c.nao_lidas && <span className="ml-auto rounded-full bg-emerald-700 px-1.5 text-xs font-bold text-white">{c.nao_lidas}</span>}
                     </div>
                     {c.status !== 'finalizado' && (
-                      <div className={`mt-2 flex flex-wrap gap-1.5 ${!c.responsavel_id ? 'flex' : 'hidden group-hover:flex group-focus-within:flex'}`}>
+                      <div className="flex flex-wrap gap-1.5">
                         {podeSupervisionarConversa(c) && (
                           <button type="button" onClick={async e=>{e.stopPropagation();await acaoConversaPorId(c.id,c.acompanhando?'parar_acompanhar':'acompanhar')}}
-                            className={`rounded-lg border px-2.5 py-1.5 text-[10px] font-semibold ${c.acompanhando?'border-amber-300 bg-amber-50 text-amber-800':'border-amber-200 bg-white text-amber-700 hover:bg-amber-50'}`}>
+                            className="mt-2 hidden min-h-8 items-center rounded-lg border border-slate-300 bg-white px-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 md:group-focus-within:inline-flex md:group-hover:inline-flex">
                             {c.acompanhando?'Acompanhando':'Acompanhar'}
                           </button>
                         )}
                         {podeTransferirConversa(c) && (
                           <button type="button" onClick={e=>{e.stopPropagation();selecionarConversa(c);setTransferenciaAberta(true)}}
-                            className="rounded-lg border border-emerald-200 bg-white px-2.5 py-1.5 text-[10px] font-semibold text-emerald-700 hover:bg-emerald-50">
+                            className="mt-2 hidden min-h-8 items-center rounded-lg border border-slate-300 bg-white px-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 md:group-focus-within:inline-flex md:group-hover:inline-flex">
                             Transferir
                           </button>
                         )}
                         <button type="button" onClick={e=>{e.stopPropagation();selecionarConversa(c);setApoioAberto('etiquetas')}}
-                          className="rounded-lg border border-blue-200 bg-white px-2.5 py-1.5 text-[10px] font-semibold text-blue-700 hover:bg-blue-50">
+                          className="mt-2 hidden min-h-8 items-center rounded-lg border border-slate-300 bg-white px-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 md:group-focus-within:inline-flex md:group-hover:inline-flex">
                           Etiquetas
                         </button>
                         {(!c.responsavel_id || (c.responsavel_id === eu?.id && c.status === 'aguardando')) && (
                           <button type="button" onClick={async e=>{e.stopPropagation();selecionarConversa(c);await acaoConversaPorId(c.id,'assumir')}}
-                            className="rounded-lg border border-emerald-300 bg-emerald-50 px-2.5 py-1.5 text-[10px] font-bold text-emerald-800 hover:bg-emerald-100">
+                            className="mt-2 inline-flex min-h-8 items-center rounded-lg bg-emerald-700 px-3 text-xs font-semibold text-white hover:bg-emerald-800">
                             {c.responsavel_id === eu?.id ? 'Aceitar atendimento' : 'Atender'}
                           </button>
                         )}
                         {c.responsavel_id === eu?.id && Number(c.nao_lidas || 0) > 0 && (
                           <button type="button" onClick={async e=>{e.stopPropagation();await acaoConversaPorId(c.id,'marcar_lida')}}
-                            className="rounded-lg border border-blue-300 bg-blue-50 px-2.5 py-1.5 text-[10px] font-bold text-blue-800 hover:bg-blue-100">
+                            className="mt-2 inline-flex min-h-8 items-center rounded-lg border border-slate-300 bg-white px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50">
                             Dar baixa
                           </button>
                         )}
@@ -2496,7 +2461,7 @@ export default function WhatsAppAtendimentoPage() {
                     {c.status === 'finalizado' && c.whatsapp_chat_tipo !== 'grupo' && podeAtenderConversa(c) && (
                       <div className="mt-2">
                         <button type="button" onClick={async e=>{e.stopPropagation();selecionarConversa(c);await acaoConversaPorId(c.id,'assumir')}}
-                          className="rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-1.5 text-[10px] font-bold text-emerald-800 hover:bg-emerald-100">
+                          className="inline-flex min-h-8 items-center rounded-lg border border-slate-300 bg-white px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50">
                           Nova conversa
                         </button>
                       </div>
@@ -2783,7 +2748,7 @@ export default function WhatsAppAtendimentoPage() {
                   }}
                 />
               )}
-              <div className="flex min-w-0 flex-wrap items-center gap-2 border-b bg-white px-3 py-2.5 sm:gap-3 sm:px-4 sm:py-3">
+              <div className="flex min-w-0 flex-wrap items-center gap-2 border-b border-slate-200 bg-white px-2 py-1.5 sm:px-3">
                 <button type="button" onClick={()=>setAtiva(null)}
                   className="grid h-9 w-9 shrink-0 place-items-center rounded-lg border bg-white text-slate-700 md:hidden"
                   aria-label="Voltar para conversas" title="Voltar para conversas">
@@ -2823,64 +2788,69 @@ export default function WhatsAppAtendimentoPage() {
                   )}
                 </div>}
                 {ativa.cliente_id && (
-                  <Link href={`/clientes/${ativa.cliente_id}`} className="rounded-lg border px-3 py-2 text-xs font-semibold">
+                  <Link href={`/clientes/${ativa.cliente_id}`} className="inline-flex min-h-10 items-center rounded-lg border border-slate-300 bg-white px-3 text-sm font-semibold text-slate-700 hover:bg-slate-50">
                     Cliente 360
                   </Link>
                 )}
-                {podeSupervisionarAtiva && (
-                  <button onClick={()=>void acaoConversa(ativa.acompanhando?'parar_acompanhar':'acompanhar')}
-                    className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-semibold ${ativa.acompanhando?'bg-cyan-50 text-cyan-700':'bg-white text-slate-600'}`}>
-                    {ativa.acompanhando ? <EyeOff size={15}/> : <Eye size={15}/>}
-                    {ativa.acompanhando ? 'Parar de acompanhar' : 'Acompanhar'}
-                  </button>
-                )}
                 {podeReabrirAtiva && (
                   <button onClick={()=>void acaoConversa('assumir')}
-                    className="inline-flex items-center gap-2 rounded-lg bg-emerald-600 px-3 py-2 text-xs font-bold text-white shadow-sm hover:bg-emerald-700">
+                    className="inline-flex items-center gap-2 min-h-10 rounded-lg bg-emerald-700 px-3 text-sm font-semibold text-white hover:bg-emerald-800">
                     <MessageCircle size={15}/> Reativar conversa
                   </button>
                 )}
                 {podeAssumirAtiva && (
                   <button onClick={()=>void acaoConversa('assumir')}
-                    className="inline-flex items-center gap-2 rounded-lg bg-emerald-600 px-3 py-2 text-xs font-bold text-white shadow-sm hover:bg-emerald-700">
+                    className="inline-flex items-center gap-2 min-h-10 rounded-lg bg-emerald-700 px-3 text-sm font-semibold text-white hover:bg-emerald-800">
                     <UserRoundCheck size={15}/>
                     {ativa.responsavel_id ? 'Assumir atendimento' : 'Atender'}
                   </button>
                 )}
                 {ativa.status === 'em_atendimento' && ativa.responsavel_nome && (
-                  <span className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-bold text-emerald-800">
+                  <span className="inline-flex items-center gap-1.5 px-1 text-xs text-slate-600">
                     <CheckCircle2 size={15}/> Atendimento por {ativa.responsavel_nome}
                   </span>
                 )}
-                {podeDelegarGrupo && (
-                  <button onClick={()=>setDelegacaoAberta(aberta=>!aberta)}
-                    className={`inline-flex items-center gap-2 rounded-lg border px-3 py-2 text-xs font-semibold ${delegacaoAberta?'bg-violet-50 text-violet-800':'bg-white text-violet-700'}`}>
-                    <Users size={15}/> {ativa.grupo_delegacao_ativa ? 'Responsável temporário' : 'Delegar grupo'}
-                  </button>
-                )}
                 {atendimentoMeu && Number(ativa.nao_lidas || 0) > 0 && (
                   <button type="button" onClick={()=>void acaoConversa('marcar_lida')}
-                    className="inline-flex items-center gap-2 rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-xs font-bold text-blue-800 hover:bg-blue-100">
+                    className="inline-flex items-center gap-2 min-h-10 rounded-lg border border-slate-300 bg-white px-3 text-sm font-semibold text-slate-700 hover:bg-slate-50">
                     <CheckCircle2 size={15}/> Dar baixa
                   </button>
                 )}
                 {ativa.responsavel_id && ativa.status !== 'finalizado' &&
                   (eu?.role === 'master' || ativa.responsavel_id === eu?.id) && (
                   <button onClick={()=>void acaoConversa('finalizar')}
-                    className="inline-flex items-center gap-2 rounded-lg border bg-white px-3 py-2 text-xs font-semibold">
+                    className="inline-flex items-center gap-2 min-h-10 rounded-lg border border-slate-300 bg-white px-3 text-sm font-semibold text-slate-700 hover:bg-slate-50">
                     <CheckCircle2 size={15}/> Finalizar
+                  </button>
+                )}
+                {(podeSupervisionarAtiva || podeDelegarGrupo || (podeTransferirAtiva && ativa.status !== 'finalizado') || podeArquivarAtiva || podeBloquearAtiva) && (
+                <details key={ativa.id} className="relative ml-auto" onClick={e=>{if((e.target as HTMLElement).closest('button'))e.currentTarget.open=false}}
+                  onBlur={e=>{if(!e.currentTarget.contains(e.relatedTarget as Node|null))e.currentTarget.open=false}}>
+                  <summary className="flex min-h-10 cursor-pointer list-none items-center rounded-lg px-3 text-sm font-semibold text-slate-700 hover:bg-slate-100 [&::-webkit-details-marker]:hidden">Mais ações</summary>
+                  <div className="absolute right-0 top-full z-20 mt-1 w-60 rounded-xl border border-slate-200 bg-white p-1 shadow-lg">
+                {podeSupervisionarAtiva && (
+                  <button onClick={()=>void acaoConversa(ativa.acompanhando?'parar_acompanhar':'acompanhar')}
+                    className="flex min-h-10 w-full items-center gap-2 rounded-lg px-3 text-left text-sm text-slate-700 hover:bg-slate-100">
+                    {ativa.acompanhando ? <EyeOff size={15}/> : <Eye size={15}/>}
+                    {ativa.acompanhando ? 'Parar de acompanhar' : 'Acompanhar'}
+                  </button>
+                )}
+                {podeDelegarGrupo && (
+                  <button onClick={()=>setDelegacaoAberta(aberta=>!aberta)}
+                    className="flex min-h-10 w-full items-center gap-2 rounded-lg px-3 text-left text-sm text-slate-700 hover:bg-slate-100">
+                    <Users size={15}/> {ativa.grupo_delegacao_ativa ? 'Responsável temporário' : 'Delegar grupo'}
                   </button>
                 )}
                 {podeTransferirAtiva && ativa.status !== 'finalizado' && (
                   <button onClick={()=>setTransferenciaAberta(aberta=>!aberta)}
-                    className={`inline-flex items-center gap-2 rounded-lg border px-3 py-2 text-xs font-semibold ${transferenciaAberta?'bg-slate-100 text-slate-900':'bg-white text-slate-600'}`}>
+                    className="flex min-h-10 w-full items-center gap-2 rounded-lg px-3 text-left text-sm text-slate-700 hover:bg-slate-100">
                     <ShieldCheck size={15}/> Transferir
                   </button>
                 )}
                 {podeArquivarAtiva && (
                   <button type="button"
                     onClick={()=>{if(window.confirm('Remover esta conversa da caixa? O histórico continuará salvo e poderá ser encontrado novamente pela busca.'))void acaoConversa('arquivar')}}
-                    className="inline-flex items-center gap-2 rounded-lg border bg-white px-3 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-50"
+                    className="flex min-h-10 w-full items-center gap-2 rounded-lg px-3 text-left text-sm text-slate-700 hover:bg-slate-100"
                     title="Remove da caixa, mas preserva todo o histórico">
                     <Archive size={15}/> Remover da lista
                   </button>
@@ -2888,9 +2858,12 @@ export default function WhatsAppAtendimentoPage() {
                 {podeBloquearAtiva && (
                   <button type="button"
                     onClick={()=>{if(window.confirm('Bloquear este contato neste número do WhatsApp? O histórico ficará salvo no Atlas.'))void acaoConversa('bloquear')}}
-                    className="inline-flex items-center gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-semibold text-red-700 hover:bg-red-100">
+                    className="flex min-h-10 w-full items-center gap-2 rounded-lg px-3 text-left text-sm text-red-700 hover:bg-red-50">
                     <Ban size={15}/> Bloquear
                   </button>
+                )}
+                  </div>
+                </details>
                 )}
               </div>
 
@@ -2955,7 +2928,7 @@ export default function WhatsAppAtendimentoPage() {
                 </div>
               )}
 
-              <div ref={listaMensagensRef} className="min-h-0 min-w-0 flex-1 space-y-2 overflow-x-hidden overflow-y-auto bg-[#fbfcfe] p-2.5 sm:p-4">
+              <div ref={listaMensagensRef} className="min-h-0 min-w-0 flex-1 space-y-2 overflow-x-hidden overflow-y-auto bg-slate-50 px-3 py-4 sm:px-5">
                 {temMensagensAnteriores && (
                   <div className="flex justify-center py-2">
                     <button type="button" onClick={() => void carregarMensagensAnteriores()}
@@ -2976,14 +2949,14 @@ export default function WhatsAppAtendimentoPage() {
                     (m.tipo === 'documento' && texto === '📎 Documento')
                   return (
                     <div key={m.id} className={`group/msg flex min-w-0 w-full ${saida?'justify-end':'justify-start'}`}>
-                      <div className={`relative min-w-0 max-w-[88%] overflow-visible rounded-xl px-3 py-2 shadow-sm sm:max-w-[82%] ${saida?'bg-[#d9fdd3]':'bg-white'}`}>
+                      <div className={`relative min-w-0 max-w-[88%] overflow-visible rounded-xl px-3 py-2 sm:max-w-[72%] ${saida?'bg-emerald-100':'border border-slate-200 bg-white'}`}>
                         {/* Ações sempre visíveis: no celular não existe hover.
                             Não alterar a regra de autorização do atendimento. */}
-                        <div className="mb-2 flex flex-wrap items-center gap-1 border-b border-slate-200/70 pb-1.5">
+                        <div className="mb-2 flex flex-wrap items-center gap-1 border-b border-slate-900/5 pb-1">
                           <button type="button" onClick={()=>setMensagemRespondendo(m)}
                             disabled={!podeResponder||!m.whatsapp_message_id}
                             aria-label="Responder à mensagem"
-                            className="inline-flex items-center gap-1 rounded-lg px-2 py-1.5 text-[11px] font-semibold text-slate-600 hover:bg-white/80 disabled:opacity-40"
+                            className="-ml-1 inline-flex min-h-8 items-center gap-1 rounded-lg px-1.5 text-xs text-slate-500 hover:bg-white/80 hover:text-slate-900 disabled:opacity-40"
                             title={!podeResponder?'Assuma o atendimento para responder':m.whatsapp_message_id?'Responder esta mensagem':'Mensagem antiga sem identificador de resposta'}>
                             <Reply size={14}/> Responder
                           </button>
@@ -2991,7 +2964,7 @@ export default function WhatsAppAtendimentoPage() {
                             disabled={!podeResponder||!m.whatsapp_message_id}
                             aria-label="Reagir à mensagem com emoji"
                             aria-expanded={emojiMensagemId===m.id}
-                            className="inline-flex items-center gap-1 rounded-lg px-2 py-1.5 text-[11px] font-semibold text-slate-600 hover:bg-white/80 disabled:opacity-40"
+                            className="-ml-1 inline-flex min-h-8 items-center gap-1 rounded-lg px-1.5 text-xs text-slate-500 hover:bg-white/80 hover:text-slate-900 disabled:opacity-40"
                             title={!podeResponder?'Assuma o atendimento para reagir':m.whatsapp_message_id?'Reagir com emoji':'Mensagem antiga sem identificador de reação'}>
                             <SmilePlus size={14}/> Reagir
                           </button>
@@ -3198,7 +3171,7 @@ export default function WhatsAppAtendimentoPage() {
                     </div>
                     {podeReabrirAtiva ? (
                       <button type="button" onClick={()=>void acaoConversa('assumir')}
-                        className="inline-flex items-center gap-2 rounded-lg bg-emerald-600 px-4 py-2 text-xs font-bold text-white shadow-sm hover:bg-emerald-700">
+                        className="inline-flex items-center gap-2 rounded-lg bg-emerald-700 px-4 py-2 text-xs font-bold text-white shadow-sm hover:bg-emerald-800">
                         <MessageCircle size={15}/> Reativar conversa
                       </button>
                     ) : (
@@ -3211,7 +3184,7 @@ export default function WhatsAppAtendimentoPage() {
                       <Clock3 size={16}/> {ativa.responsavel_id === eu?.id ? 'Atendimento transferido para você. Aceite para começar.' : 'Esta conversa está aguardando atendimento.'}
                     </div>
                     <button type="button" onClick={()=>void acaoConversa('assumir')}
-                      className="inline-flex items-center gap-2 rounded-lg bg-emerald-600 px-4 py-2 text-xs font-bold text-white shadow-sm hover:bg-emerald-700">
+                      className="inline-flex items-center gap-2 rounded-lg bg-emerald-700 px-4 py-2 text-xs font-bold text-white shadow-sm hover:bg-emerald-800">
                       <UserRoundCheck size={15}/> {ativa.responsavel_id === eu?.id ? 'Aceitar atendimento' : 'Atender agora'}
                     </button>
                   </div>
@@ -3222,7 +3195,7 @@ export default function WhatsAppAtendimentoPage() {
                     </div>
                     {eu?.role === 'master' ? (
                       <button type="button" onClick={()=>void acaoConversa('assumir')}
-                        className="inline-flex items-center gap-2 rounded-lg bg-emerald-600 px-4 py-2 text-xs font-bold text-white shadow-sm hover:bg-emerald-700">
+                        className="inline-flex items-center gap-2 rounded-lg bg-emerald-700 px-4 py-2 text-xs font-bold text-white shadow-sm hover:bg-emerald-800">
                         <UserRoundCheck size={15}/> Assumir atendimento
                       </button>
                     ) : (
@@ -3273,14 +3246,14 @@ export default function WhatsAppAtendimentoPage() {
                         onClick={()=>void colarPrintPeloBotao('whatsapp')}
                         title="Copie o print e cole nesta conversa sem baixar"
                         className="inline-flex items-center gap-1 rounded-lg px-2 py-2 text-xs font-semibold text-emerald-700 hover:bg-emerald-50 disabled:opacity-40">
-                        <ClipboardPaste size={18}/> Colar print
+                        <ClipboardPaste size={18}/> <span className="sr-only sm:not-sr-only">Colar print</span>
                       </button>
                       <button type="button" onClick={()=>setEmojiComposerAberto(v=>!v)}
                         aria-label="Inserir emoji na mensagem"
                         aria-expanded={emojiComposerAberto}
                         title="Inserir emoji no texto"
                         className={`inline-flex items-center gap-1 rounded-lg px-2 py-2 text-xs font-semibold hover:bg-slate-100 ${emojiComposerAberto?'bg-emerald-50 text-emerald-700':''}`}>
-                        <SmilePlus size={18}/> Emoji
+                        <SmilePlus size={18}/> <span className="sr-only sm:not-sr-only">Emoji</span>
                       </button>
                       <button onClick={()=>setApoioAberto(apoioAberto==='etiquetas'?null:'etiquetas')}
                         className={`rounded-lg p-2 hover:bg-slate-100 ${apoioAberto==='etiquetas'?'bg-slate-100 text-emerald-700':''}`}
@@ -3290,9 +3263,9 @@ export default function WhatsAppAtendimentoPage() {
                       <button onClick={()=>setApoioAberto(apoioAberto==='rapidas'?null:'rapidas')}
                         className={`inline-flex items-center gap-1 rounded-lg px-2 py-2 text-xs font-semibold hover:bg-slate-100 ${apoioAberto==='rapidas'?'bg-slate-100 text-blue-700':''}`}
                         title="Mensagens rápidas">
-                        <Zap size={17}/> Rápidas
+                        <Zap size={17}/> <span className="sr-only sm:not-sr-only">Rápidas</span>
                       </button>
-                      <span className="ml-auto text-[10px] text-slate-400">Ctrl+V cola print · Enter envia texto</span>
+                      <span className="ml-auto hidden text-xs text-slate-500 lg:inline">Ctrl+V cola print · Enter envia texto</span>
                     </div>
 
                     {emojiComposerAberto && (
@@ -3376,29 +3349,29 @@ export default function WhatsAppAtendimentoPage() {
                           if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();void enviar()}
                         }}
                         rows={2} placeholder={canalPronto?'Digite uma mensagem':'Conecte o WhatsApp pelo QR Code'}
-                        className="min-h-[58px] max-h-32 flex-1 resize-y rounded-2xl border px-4 py-3 text-sm leading-relaxed outline-none focus:ring-2 focus:ring-emerald-200"/>
+                        className="min-h-[3.5rem] max-h-48 min-w-0 flex-1 resize-y rounded-lg border border-slate-300 bg-white px-3 py-2 text-base outline-none focus:border-emerald-600 sm:text-sm"/>
                       <button disabled={enviandoMidia||!canalPronto}
                         onClick={()=>void alternarAudio()}
-                        className={`grid h-11 w-11 shrink-0 place-items-center rounded-full border disabled:opacity-40 ${gravando?'bg-red-600 text-white':'bg-white text-slate-500 hover:bg-slate-50'}`}
+                        className={`grid h-11 w-11 shrink-0 place-items-center rounded-lg disabled:opacity-40 ${gravando?'bg-red-600 text-white':'text-slate-600 hover:bg-slate-100'}`}
                         title={gravando?'Parar e enviar áudio':'Gravar áudio'}>
                         <Mic size={18}/>
                       </button>
                       <button disabled={!texto.trim()||enviando||enviandoMidia||gravando||!canalPronto}
                         onClick={()=>void enviar()}
-                        className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-emerald-600 text-white disabled:opacity-40">
+                        className="grid h-11 w-11 shrink-0 place-items-center rounded-lg bg-emerald-700 text-white hover:bg-emerald-800 disabled:opacity-40">
                         <Send size={18}/>
                       </button>
                     </div>
                   </div>
                 )}
-                <p className="mt-2 text-center text-[10px] text-slate-400">
-                  O Atlas preserva o historico de mensagens e eventos mesmo apos finalizar o atendimento.
+                <p className="sr-only">
+                  O Atlas preserva o histórico de mensagens e eventos mesmo após finalizar o atendimento.
                 </p>
               </div>
             </>}
           </section>
 
-          <aside aria-label="Equipe interna — minhas conversas" className={`hidden min-h-0 min-w-0 flex-col border-l border-slate-200 bg-white ${appAtlasChat?'':'xl:flex'}`}>
+          <aside aria-label="Equipe interna — minhas conversas" className={`hidden min-h-0 min-w-0 flex-col border-l border-slate-200 bg-white ${appAtlasChat?'':'2xl:flex'}`}>
             <div className="border-b border-slate-200 p-4">
               <div className="flex items-center justify-between gap-3">
                 <div className="min-w-0">
@@ -3487,7 +3460,7 @@ export default function WhatsAppAtendimentoPage() {
         </div>
 
         {areaAtendimento==='monitoramento' && podeMonitorar && (
-          <div className="h-[calc(var(--atlas-vh,100dvh)-126px)] overflow-y-auto bg-slate-50 px-4 py-5 lg:h-[calc(var(--atlas-vh,100dvh)-72px)] lg:px-8">
+          <div className="h-[calc(var(--atlas-vh,100dvh)-106px)] overflow-y-auto bg-slate-50 px-4 py-5 lg:h-[calc(var(--atlas-vh,100dvh)-56px)] lg:px-8">
             {eu?.role==='master' && (
               <div className="mx-auto mb-4 flex max-w-[1500px] gap-2 rounded-xl border border-slate-200 bg-white p-2">
                 <button type="button" onClick={()=>setVisaoSupervisao('atendimentos')}
@@ -3707,7 +3680,7 @@ export default function WhatsAppAtendimentoPage() {
                 </button>
                 <button type="button" disabled={enviandoPrintCopiado}
                   onClick={()=>void confirmarEnvioPrintCopiado()}
-                  className="inline-flex items-center gap-2 rounded-lg bg-emerald-600 px-4 py-2 text-sm font-bold text-white hover:bg-emerald-700 disabled:opacity-40">
+                  className="inline-flex items-center gap-2 rounded-lg bg-emerald-700 px-4 py-2 text-sm font-bold text-white hover:bg-emerald-800 disabled:opacity-40">
                   <Send size={17}/>{enviandoPrintCopiado?'Enviando...':'Enviar print'}
                 </button>
               </div>
@@ -3844,7 +3817,7 @@ export default function WhatsAppAtendimentoPage() {
                   className="rounded-lg border px-4 py-2 text-sm font-semibold text-slate-700 disabled:opacity-40">Cancelar</button>
                 <button type="button" disabled={!destinoEncaminhamentoId||encaminhandoImagem}
                   onClick={()=>void confirmarEncaminhamento()}
-                  className="inline-flex items-center gap-2 rounded-lg bg-emerald-600 px-4 py-2 text-sm font-bold text-white hover:bg-emerald-700 disabled:opacity-40">
+                  className="inline-flex items-center gap-2 rounded-lg bg-emerald-700 px-4 py-2 text-sm font-bold text-white hover:bg-emerald-800 disabled:opacity-40">
                   <Forward size={16}/>{encaminhandoImagem?'Encaminhando...':'Encaminhar'}
                 </button>
               </div>
@@ -3864,7 +3837,7 @@ export default function WhatsAppAtendimentoPage() {
               </div>
               {midiaAmpliada.tipo === 'imagem' && (
                 <button type="button" onClick={()=>abrirEncaminhamento(midiaAmpliada)}
-                  className="inline-flex items-center gap-2 rounded-lg bg-emerald-600 px-3 py-2 text-xs font-bold hover:bg-emerald-700">
+                  className="inline-flex items-center gap-2 rounded-lg bg-emerald-700 px-3 py-2 text-xs font-bold hover:bg-emerald-800">
                   <Forward size={17}/> <span className="hidden sm:inline">Encaminhar</span>
                 </button>
               )}
@@ -4032,7 +4005,7 @@ export default function WhatsAppAtendimentoPage() {
                     </label>
                     <button onClick={()=>void iniciarPorNumero()}
                       disabled={iniciandoNumero || novoDDD.replace(/\D/g,'').length !== 2 || ![8,9].includes(novoTelefone.replace(/\D/g,'').length)}
-                      className="self-end rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-bold text-white hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-40">
+                      className="self-end rounded-xl bg-emerald-700 px-4 py-2.5 text-sm font-bold text-white hover:bg-emerald-800 disabled:cursor-not-allowed disabled:opacity-40">
                       {iniciandoNumero ? 'Abrindo...' : 'Conversar'}
                     </button>
                   </div>

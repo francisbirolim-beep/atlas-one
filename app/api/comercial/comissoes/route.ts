@@ -29,7 +29,7 @@ export async function GET(req:NextRequest){
   const meu=(id:unknown)=>proprios===null||proprios.includes(String(id))
   if(modo==='painel'){
    const [bn,po,us,acs]=await Promise.all([
-    db.from('comercial_beneficiarios').select('id,nome,usuario_id,ativo').eq('empresa_id',u.empresa_id).eq('tipo','vendedor').order('nome'),
+    db.from('comercial_beneficiarios').select('id,nome,usuario_id,ativo,pagar_no_holerite').eq('empresa_id',u.empresa_id).eq('tipo','vendedor').order('nome'),
     db.from('comercial_politicas_comissao').select('*').eq('empresa_id',u.empresa_id).order('inicio',{ascending:false}).limit(500),
     ac.master?db.from('usuarios').select('id,nome').eq('empresa_id',u.empresa_id).order('nome').limit(500):Promise.resolve({data:[],error:null}),
     ac.master?db.from('comercial_comissao_acessos').select('usuario_id,consultar,configurar,aprovar').eq('empresa_id',u.empresa_id):Promise.resolve({data:[],error:null})
@@ -53,7 +53,7 @@ export async function GET(req:NextRequest){
    return resp({competencia:c,linhas})
   }
   if(modo==='historico'){
-   const r=await db.from('comercial_apuracoes_comissao').select('id,beneficiario_id,competencia,seq,tipo,valor_centavos,base_total_centavos,estado,conta_pagar_id,criado_em,aprovado_em').eq('empresa_id',u.empresa_id).order('competencia',{ascending:false}).order('seq').limit(500)
+   const r=await db.from('comercial_apuracoes_comissao').select('id,beneficiario_id,competencia,seq,tipo,valor_centavos,base_total_centavos,estado,conta_pagar_id,holerite_id,criado_em,aprovado_em').eq('empresa_id',u.empresa_id).order('competencia',{ascending:false}).order('seq').limit(500)
    if(r.error)throw Error('x')
    const ids=(r.data||[]).filter(x=>x.conta_pagar_id&&x.estado==='aprovada').map(x=>x.conta_pagar_id as string)
    if(ids.length){
@@ -160,18 +160,21 @@ export async function POST(req:NextRequest){
    if(a.error)throw Error('x')
    if(!a.data||a.data.estado!=='calculada')return resp({error:'Apuração não está pendente de aprovação.'},422)
    const valor=Number(a.data.valor_centavos)
-   if(valor>0){
+   const bn=await db.from('comercial_beneficiarios').select('nome,rh_pessoa_id,pagar_no_holerite').eq('empresa_id',u.empresa_id).eq('id',a.data.beneficiario_id).maybeSingle()
+   if(bn.error)throw Error('x')
+   // Paga no holerite: a conta a pagar separada pagaria duas vezes.
+   const gerarConta=valor>0&&!bn.data?.pagar_no_holerite
+   if(gerarConta){
     if(!dia(b.vencimento))return resp({error:'Informe o vencimento do pagamento.'},422)
-    const bn=await db.from('comercial_beneficiarios').select('nome,rh_pessoa_id').eq('empresa_id',u.empresa_id).eq('id',a.data.beneficiario_id).maybeSingle()
     if(!bn.data?.rh_pessoa_id)return resp({error:'Vendedor sem funcionário do RH vinculado.'},422)
     // O id da conta é o id da apuração: reprocessar nunca gera segunda conta.
     const c=await db.from('financeiro_contas_pagar').insert({id:a.data.id,empresa_id:u.empresa_id,fornecedor_nome:bn.data.nome,descricao:`Comissão ${a.data.competencia} (${a.data.tipo})`,parcela:'1/1',vencimento:b.vencimento,valor:valor/100,status:'aberto',origem:'comissao_vendedor',criado_por_id:u.id,criado_por_nome:u.nome,rh_pessoa_id:bn.data.rh_pessoa_id})
     if(c.error&&c.error.code!=='23505')throw Error('x')
    }
-   const r=await db.from('comercial_apuracoes_comissao').update({estado:'aprovada',aprovado_por:u.id,aprovado_em:new Date().toISOString(),conta_pagar_id:valor>0?a.data.id:null}).eq('id',b.id).eq('empresa_id',u.empresa_id).eq('estado','calculada').select('id').maybeSingle()
+   const r=await db.from('comercial_apuracoes_comissao').update({estado:'aprovada',aprovado_por:u.id,aprovado_em:new Date().toISOString(),conta_pagar_id:gerarConta?a.data.id:null}).eq('id',b.id).eq('empresa_id',u.empresa_id).eq('estado','calculada').select('id').maybeSingle()
    if(r.error)throw Error('x')
-   await auditar(u.empresa_id,'apuracao',b.id,'aprovada',{valor,vencimento:b.vencimento??null},u.id)
-   return resp({ok:true,contaGerada:valor>0,aviso:valor<0?'Estorno aprovado: cancele ou abata a conta da apuração original no Financeiro.':undefined})
+   await auditar(u.empresa_id,'apuracao',b.id,'aprovada',{valor,vencimento:gerarConta?b.vencimento:null,noHolerite:valor>0&&!gerarConta},u.id)
+   return resp({ok:true,contaGerada:gerarConta,aviso:valor<0?'Estorno aprovado: cancele ou abata a conta da apuração original no Financeiro.':undefined})
   }
   case 'cancelar_apuracao':{
    if(!ac.aprovar)return resp({error:'Sem autorização.'},403)

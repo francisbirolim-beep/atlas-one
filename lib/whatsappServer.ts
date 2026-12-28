@@ -1,3 +1,4 @@
+import { manterMensagemDoAtlas } from '@/lib/atlasChatEco'
 import { atlasChatNotificacao } from '@/supabase/functions/_shared/atlasChatNotificacao'
 import crypto from 'crypto'
 import { supabaseAdmin } from '@/lib/supabaseAdmin'
@@ -1966,9 +1967,17 @@ export async function listarMensagensAtendimento(
   const { data, error } = await query
   if (error) throw error
   const temAnteriores = (data || []).length > PAGE_SIZE
-  const mensagens = ((data || []).slice(0, PAGE_SIZE) as any[])
+  let mensagens = ((data || []).slice(0, PAGE_SIZE) as any[])
     .reverse()
     .filter(m => !ehStatusOuBroadcastPayload(m.payload))
+  // O que sai pelo Atlas volta como histórico do WhatsApp: sem isto, cada resposta aparece duas vezes.
+  const semConfirmacao = mensagens.filter(m => m.direcao === 'saida' && !m.whatsapp_message_id).map(m => m.id)
+  if (semConfirmacao.length) {
+    const eventos = await supabaseAdmin.from('atendimento_eventos').select('dados')
+      .in('conversa_id', conversaIds.length ? conversaIds : [conversaId]).eq('tipo', 'mensagem_enviada_qr').in('dados->>mensagem_id', semConfirmacao)
+    if (eventos.error) console.error('Cópias do WhatsApp não conferidas', eventos.error.message)
+    else mensagens = manterMensagemDoAtlas(mensagens, eventos.data || [])
+  }
   const caminhos = [...new Set(
     mensagens
       .map(m => String(m.media_url || ''))
@@ -2466,6 +2475,9 @@ export async function enviarTextoWhatsApp(
   if (!meta.accessToken || !meta.graphVersion || !phoneNumberId) {
     throw new Error('Faltam credenciais da Meta no ambiente do Atlas.')
   }
+
+  const emTeste = await supabaseAdmin.from('modo_teste_usuarios').select('usuario_id').eq('usuario_id', usuario.id).maybeSingle()
+  if (emTeste.error || emTeste.data) throw new Error(emTeste.error ? 'Não foi possível conferir o login. Tente de novo.' : 'Modo teste: a mensagem não é enviada.')
 
   const resposta = await fetch(`https://graph.facebook.com/${meta.graphVersion}/${phoneNumberId}/messages`, {
     method: 'POST',
