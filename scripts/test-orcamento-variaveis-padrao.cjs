@@ -133,8 +133,18 @@ for (const [op, interna, externa] of [['comum_sem_reforco', 'SU040', 'SU041'], [
   assert.deepEqual(cortar(novas, { montante_mao_amigo: op }), cortar(receita.pecas, { montante_mao_amigo: 'comum_sem_reforco' }).map(([c, ...r]) => [c === 'SU040' ? interna : c === 'SU041' ? externa : c, ...r]), op)
 // Acessórios medidos pelo montante lateral: mesma quantidade com aba interna e com aba dupla.
 const { calcularAcessoriosTecnicos } = require('../lib/formulasAcessoriosEngine.ts')
-const folgas = { largura_mm: 4, altura_mm: 4 }, acNovos = receita.acessorios.map(x => ({ ...x, formula_quantidade: x.formula_quantidade?.replace(/\bSU280\b/g, 'montante_lateral') }))
+const folgas = { largura_mm: 4, altura_mm: 4 }, acNovos = receita.acessorios.map(x => ({ ...x, ...(['FRA820', 'CON409'].includes(x.codigo) ? { condicao_inativa: { fechadura: ['nao'] } } : {}), formula_quantidade: x.formula_quantidade?.replace(/\bSU280\b/g, 'montante_lateral') }))
 assert.ok(acNovos.some(x => /montante_lateral/.test(x.formula_quantidade || '')))
 const acess = (pecas, itens, op) => { const perfis = calcularFormulasCorte({ tipologia_id: 'pc4', variaveis: [], pecas, folgas }, 3500, 2200, op); return calcularAcessoriosTecnicos(itens, 3500, 2200, 4, perfis, op, folgas).map((x, i) => [itens[i].codigo, x.ativo, x.valor, x.erro]) }
 for (const cm of ['sem_contramarco', 'cm200']) for (const lateral of ['largo_reforco_aba', 'largo_reforco_aba_dupla']) { const op = { perfil_contramarco: cm, montagem_contramarco: 'conector_plastico' }; assert.deepEqual(acess(novas, acNovos, { ...op, montante_lateral_movel: lateral }), acess(receita.pecas, receita.acessorios, op), 'acessórios iguais: ' + lateral) }
+// Fechadura: sem ela, a bico de papagaio e o contrafecho saem do custo; o resto não muda.
+assert.match(sql28, /in \('FRA820', 'CON409'\) then a\.item \|\| '\{"condicao_inativa":\{"fechadura":\["nao"\]\}\}'/)
+const ligados = op => acess(novas, acNovos, op).filter(x => x[1] !== false).map(x => x[0]), comTrava = ligados({ perfil_contramarco: 'sem_contramarco', fechadura: 'sim' })
+assert.ok(comTrava.includes('FRA820') && comTrava.includes('CON409')); assert.deepEqual(ligados({ perfil_contramarco: 'sem_contramarco' }), comTrava, 'orçamento antigo, sem a resposta, não muda')
+assert.deepEqual(ligados({ perfil_contramarco: 'sem_contramarco', fechadura: 'nao' }), comTrava.filter(c => c !== 'FRA820' && c !== 'CON409'))
+// Puxador com medida, roldana de 80 ou 100 kg e uma pergunta só sobre fechadura.
+opcoes.modo_fechamento = ['fechadura']; opcoes.puxador = ['sim', 'nao', '600', '800', '1000', '1200']; opcoes.roldana = ['80kg', '100kg', '200kg']
+regras.push({ tipo: 'ocultar', quando: {}, variavel_chave: 'modo_fechamento', opcoes: [], ordem: 39 }, { tipo: 'permitir', quando: {}, variavel_chave: 'puxador', opcoes: ['nao', '600', '800', '1000', '1200'], valor_padrao: 'nao', ordem: 40 }, { tipo: 'permitir', quando: {}, variavel_chave: 'roldana', opcoes: ['80kg', '100kg'], valor_padrao: '100kg', ordem: 41 })
+const fim = respostasIniciais({ ...base, contramarco: 'sem', padroes: { modo_fechamento: 'fechadura', roldana: '200kg' } })
+assert.deepEqual([fim.modo_fechamento, fim.puxador, fim.roldana], [undefined, 'nao', '100kg']); assert.equal(ajustarRespostas(regras, opcoes, 'sem', { ...fim, puxador: '800', roldana: '80kg' }).puxador, '800')
 console.log('PASS: variáveis iniciais e croqui de correr')

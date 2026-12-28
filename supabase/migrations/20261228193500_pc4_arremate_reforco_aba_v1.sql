@@ -2,7 +2,7 @@
 -- com reforço de aba, a única escolha é aba interna (SU280) ou aba dupla, interna e externa (SU280D).
 -- O corte do SU280D é igual ao do SU280: 2 peças na mesma altura, como nos orçamentos do W.Vetro.
 -- O trilho é sempre o de embutir. Mão-de-amigo comum com reforço interno usa SU047 no lugar do SU040, como no W.Vetro.
--- Rollback: apagar a regra 'permitir' do trilho (ordem 56) as 'ocultar' do arremate_piso e da altura_travessa_mm, as regras e variáveis usa_bandeira e altura_bandeira_mm, a variável altura_travessa_mm, as seis opções novas de montagem e restaurar opcoes/valor_padrao/mensagem das regras e pecas da receita a partir dos backups abaixo,
+-- Rollback: apagar a regra 'permitir' do trilho (ordem 56) as 'ocultar' do arremate_piso e da altura_travessa_mm, as regras novas de modo_fechamento, puxador e roldana com as opções delas, as regras e variáveis usa_bandeira e altura_bandeira_mm, a variável altura_travessa_mm, as seis opções novas de montagem e restaurar opcoes/valor_padrao/mensagem das regras e pecas da receita a partir dos backups abaixo,
 -- voltar o nome da opção largo_reforco_aba para 'Perfil largo com reforço de aba' e apagar a opção largo_reforco_aba_dupla.
 
 create table if not exists backup.engenharia_tipologia_regras_pc4_20261228 as
@@ -101,6 +101,18 @@ select 'ee553629-edd9-46bb-a68f-35eb0b9f3ef4', n.tipo, n.quando::jsonb, n.chave,
 from (values ('padrao', '{}', 'usa_bandeira', array[]::text[], 'nao', 37), ('ocultar', '{"usa_bandeira":["nao"]}', 'altura_bandeira_mm', array[]::text[], null, 38), ('validadas', '{}', 'usa_bandeira', array['nao'], null, 65)) as n(tipo, quando, chave, opcoes, padrao, ordem)
 where not exists (select 1 from public.engenharia_tipologia_regras x where x.tipologia_id = 'ee553629-edd9-46bb-a68f-35eb0b9f3ef4' and x.variavel_chave = n.chave and x.tipo = n.tipo);
 
+-- Fechamento: vale a pergunta "Fechadura" (bico de papagaio); "Modo de fechamento" repetia a mesma coisa e sai.
+-- Puxador com medida e roldana de 80 ou 100 kg.
+insert into public.engenharia_variavel_opcoes (variavel_id, chave, label, ordem)
+select v.id, n.chave, n.label, n.ordem from public.engenharia_variaveis v
+join (values ('puxador', '600', 'Puxador de 600 mm', 11), ('puxador', '800', 'Puxador de 800 mm', 12), ('puxador', '1000', 'Puxador de 1.000 mm', 13), ('puxador', '1200', 'Puxador de 1.200 mm', 14),
+  ('roldana', '80kg', 'Roldana até 80 kg', 0)) as n(variavel, chave, label, ordem) on n.variavel = v.chave
+where not exists (select 1 from public.engenharia_variavel_opcoes x where x.variavel_id = v.id and x.chave = n.chave);
+insert into public.engenharia_tipologia_regras (tipologia_id, tipo, quando, variavel_chave, opcoes, valor_padrao, mensagem, ordem)
+select 'ee553629-edd9-46bb-a68f-35eb0b9f3ef4', n.tipo, '{}'::jsonb, n.chave, n.opcoes, n.padrao, null, n.ordem
+from (values ('ocultar', 'modo_fechamento', array[]::text[], null, 39), ('permitir', 'puxador', array['nao','600','800','1000','1200'], 'nao', 40), ('permitir', 'roldana', array['80kg','100kg'], '100kg', 41)) as n(tipo, chave, opcoes, padrao, ordem)
+where not exists (select 1 from public.engenharia_tipologia_regras x where x.tipologia_id = 'ee553629-edd9-46bb-a68f-35eb0b9f3ef4' and x.variavel_chave = n.chave and x.tipo = n.tipo);
+
 -- 4) Receita ativa: aba dupla usa SU280D (as outras respostas do lateral continuam no SU280) e o mão-de-amigo comum ganha os perfis com reforço interno.
 update public.engenharia_tipologia_formulas_corte f
 set pecas = (
@@ -112,7 +124,10 @@ set pecas = (
 ),
 -- Vedações medidas pelo montante lateral passam a seguir o perfil escolhido, SU280 ou SU280D.
 acessorios = (
-  select jsonb_agg(case when a.item->>'formula_quantidade' ~ '\mSU280\M' then jsonb_set(a.item, '{formula_quantidade}', to_jsonb(regexp_replace(a.item->>'formula_quantidade', '\mSU280\M', 'montante_lateral', 'g'))) else a.item end order by a.ordem)
+  select jsonb_agg(case when a.item->>'formula_quantidade' ~ '\mSU280\M' then jsonb_set(a.item, '{formula_quantidade}', to_jsonb(regexp_replace(a.item->>'formula_quantidade', '\mSU280\M', 'montante_lateral', 'g')))
+    -- Sem fechadura, a fechadura e o contrafecho dela não entram no custo.
+    when a.item->>'codigo' in ('FRA820', 'CON409') then a.item || '{"condicao_inativa":{"fechadura":["nao"]}}'::jsonb
+    else a.item end order by a.ordem)
   from jsonb_array_elements(f.acessorios) with ordinality as a(item, ordem)
 )
 where f.id = '19bb34a2-dd8b-4511-881b-8ef7d716bd9f' and f.tipologia_id = 'ee553629-edd9-46bb-a68f-35eb0b9f3ef4'
