@@ -59,7 +59,7 @@ export default function ComissoesPage() {
       <nav className="mb-4 flex gap-2 overflow-x-auto pb-1">{abas.filter(a => a[2]).map(([id, nome]) => <button key={id} onClick={() => { setAba(id); setErro(''); setMsg('') }} className={'min-h-11 shrink-0 rounded-lg px-4 py-2 text-sm font-semibold ' + (aba === id ? 'bg-teal-700 text-white' : 'bg-white shadow-sm')}>{nome}</button>)}</nav>
       {aba === 'apuracao' && <Apuracao chamar={chamar} acao={acao} ac={ac} />}
       {aba === 'politicas' && <Politicas painel={painel} acao={async (c: any, o: string) => { const ok = await acao(c, o); if (ok) carregar(); return ok }} nomeVend={nomeVend} />}
-      {aba === 'historico' && <Historico chamar={chamar} acao={acao} ac={ac} nomeVend={nomeVend} dia={painel.diaPagamento} />}
+      {aba === 'historico' && <Historico chamar={chamar} acao={acao} ac={ac} nomeVend={nomeVend} dia={painel.diaPagamento} noHolerite={(id: string) => !!painel.vendedores.find((v: any) => v.id === id)?.pagar_no_holerite} />}
       {aba === 'extras' && <PremiosParceiros />}
       {aba === 'obras' && <Obras chamar={chamar} acao={acao} vendedores={painel.vendedores.filter((v: any) => v.ativo && v.usuario_id)} />}
       {aba === 'acessos' && <Acessos painel={painel} acao={async (c: any, o: string) => { const ok = await acao(c, o); if (ok) carregar(); return ok }} />}
@@ -127,13 +127,16 @@ function Politicas({ painel, acao, nomeVend }: any) {
   </section>
 }
 
-function Historico({ chamar, acao, ac, nomeVend, dia }: any) {
+function Historico({ chamar, acao, ac, nomeVend, dia, noHolerite }: any) {
   const [h, setH] = useState<any[] | null>(null); const [datas, setDatas] = useState<Record<string, string>>({})
   const data = (x: any) => datas[x.id] ?? vencimentoSugerido(x.competencia, dia, hojeBrasil())
   const carregar = useCallback(async () => { try { setH((await chamar('/api/comercial/comissoes?modo=historico')).historico) } catch { setH([]) } }, [chamar])
   useEffect(() => { carregar() }, [carregar])
   const rot: Record<string, string> = { calculada: 'Aguardando aprovação', aprovada: 'Aprovada (conta a pagar)', paga: 'Paga', cancelada: 'Cancelada' }
+  const comData = (x: any) => Number(x.valor_centavos) > 0 && !noHolerite(x.beneficiario_id)
+  const situacao = (x: any) => x.holerite_id ? 'Paga no holerite' : x.estado === 'aprovada' && !x.conta_pagar_id && Number(x.valor_centavos) > 0 ? 'Aprovada (vai no holerite)' : rot[x.estado] || x.estado
   async function aprovar(x: any) {
+    if (Number(x.valor_centavos) > 0 && !comData(x)) { if (confirm(`Aprovar ${brl(Number(x.valor_centavos))} para ${nomeVend(x.beneficiario_id)}, para pagar no holerite?`) && await acao({ acao: 'aprovar_apuracao', id: x.id, confirmo: true }, 'Comissão aprovada. Ela entra na prévia do holerite.')) carregar(); return }
     const venc = Number(x.valor_centavos) > 0 ? data(x) : ''
     if (!confirm(venc ? `Aprovar ${brl(Number(x.valor_centavos))} para ${nomeVend(x.beneficiario_id)}, com pagamento em ${venc.split('-').reverse().join('/')}?` : 'Aprovar este estorno?')) return
     if (await acao({ acao: 'aprovar_apuracao', id: x.id, confirmo: true, vencimento: venc || undefined }, 'Apuração aprovada' + (venc ? ' e conta a pagar gerada.' : '.'))) carregar()
@@ -144,8 +147,8 @@ function Historico({ chamar, acao, ac, nomeVend, dia }: any) {
     {h?.length === 0 && <p className="rounded bg-white p-3 text-sm">Nada registrado ainda.</p>}
     {h?.map(x => <article key={x.id} className="rounded-xl bg-white p-3 shadow-sm">
       <p className="font-semibold">{nomeVend(x.beneficiario_id)} · {x.competencia} · {x.tipo}{x.seq > 1 ? ' #' + x.seq : ''}</p>
-      <p className="text-sm">Base {brl(Number(x.base_total_centavos))} · Valor <b>{brl(Number(x.valor_centavos))}</b> · {rot[x.estado] || x.estado}</p>
-      {ac.aprovar && x.estado === 'calculada' && <div className="mt-2 flex flex-wrap items-end gap-2 print:hidden">{Number(x.valor_centavos) > 0 && <label className="grid gap-1 text-xs">Pagar em<input type="date" className="min-h-11 rounded border bg-white p-2 text-sm" value={data(x)} onChange={e => setDatas({ ...datas, [x.id]: e.target.value })} /></label>}<button disabled={Number(x.valor_centavos) > 0 && !data(x)} className="min-h-11 rounded-lg bg-slate-900 px-4 text-sm font-semibold text-white disabled:opacity-50" onClick={() => aprovar(x)}>Aprovar</button>
+      <p className="text-sm">Base {brl(Number(x.base_total_centavos))} · Valor <b>{brl(Number(x.valor_centavos))}</b> · {situacao(x)}</p>
+      {ac.aprovar && x.estado === 'calculada' && <div className="mt-2 flex flex-wrap items-end gap-2 print:hidden">{comData(x) && <label className="grid gap-1 text-xs">Pagar em<input type="date" className="min-h-11 rounded border bg-white p-2 text-sm" value={data(x)} onChange={e => setDatas({ ...datas, [x.id]: e.target.value })} /></label>}<button disabled={comData(x) && !data(x)} className="min-h-11 rounded-lg bg-slate-900 px-4 text-sm font-semibold text-white disabled:opacity-50" onClick={() => aprovar(x)}>Aprovar</button>
         <button className="min-h-11 rounded-lg border px-4 text-sm" onClick={async () => { const m = prompt('Motivo do cancelamento:'); if (m && await acao({ acao: 'cancelar_apuracao', id: x.id, motivo: m }, 'Cancelada.')) carregar() }}>Cancelar</button></div>}
     </article>)}
   </section>

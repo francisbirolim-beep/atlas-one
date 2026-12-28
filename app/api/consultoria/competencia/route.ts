@@ -22,11 +22,15 @@ export async function GET(req:NextRequest){
   const mes=req.nextUrl.searchParams.get('mes')||''
   if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(mes))return json({erro:'Competência inválida.'},400)
   const {inicio,fim}=periodoMensal(mes),storage=supabaseAdmin.storage.from(bucket),pasta=a.pasta+'/'+mes
-  const [l,nfs,rh]=await Promise.all([
+  const [l,nfs,rhTodos,testes]=await Promise.all([
    storage.list(pasta,{limit:1,sortBy:{column:'name',order:'desc'}}),
    supabaseAdmin.from('compras_nfs').select('valor_total,status,origem_entrada',{count:'exact'}).eq('empresa_id',a.u.empresa_id).gte('data_entrada',inicio+'T00:00:00-03:00').lte('data_entrada',fim+'T23:59:59.999999-03:00').eq('status','confirmada').limit(1000),
-   supabaseAdmin.from('rh_holerites').select('total_proventos,total_descontos,valor_liquido',{count:'exact'}).eq('empresa_id',a.u.empresa_id).eq('competencia',mes).eq('situacao','emitido').limit(1000)
+   supabaseAdmin.from('rh_holerites').select('total_proventos,total_descontos,valor_liquido,rh_pessoa_id',{count:'exact'}).eq('empresa_id',a.u.empresa_id).eq('competencia',mes).eq('situacao','emitido').limit(1000),
+   supabaseAdmin.from('modo_teste_usuarios').select('usuario_id').eq('empresa_id',a.u.empresa_id)
   ])
+  const deTeste=testes.data?.length?await supabaseAdmin.from('rh_pessoas').select('id').eq('empresa_id',a.u.empresa_id).in('usuario_id',testes.data.map(x=>x.usuario_id)):{data:[],error:null}
+  const folha=(rhTodos.data||[]).filter(x=>!deTeste.data?.some(t=>t.id===x.rh_pessoa_id))
+  const rh={data:folha,count:rhTodos.count==null?null:rhTodos.count-((rhTodos.data||[]).length-folha.length),error:rhTodos.error||testes.error||deTeste.error}
   if(l.error)throw l.error
   let registro=novaCompetencia(mes)
   if(l.data?.[0]){

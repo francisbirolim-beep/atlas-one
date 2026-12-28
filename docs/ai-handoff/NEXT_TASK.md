@@ -1,3 +1,9 @@
+## 2026-12-27 — Holerite e modo teste
+
+1. Francis percorre o fluxo com o login de teste e reverte em Configurações › Testes.
+2. Contador confere a prévia do holerite (descanso sobre comissão, tabela de 2027).
+3. Se pedirem: adiantamentos, faltas e horas extras do Ponto entrando sozinhos na prévia.
+
 ## 2026-12-26 — Comissões: próximos passos combinados com o Francis
 
 1. Publicar o PR 1319 (comissão no RH, prêmio por linha e parceiro). ANTES do deploy, aplicar a migration 20261226170000. Depois, regerar lib/testador/esquema.json.
