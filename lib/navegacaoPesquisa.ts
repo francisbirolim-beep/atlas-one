@@ -83,6 +83,7 @@ export const ATALHOS_PESQUISA_ATLAS: AtalhoPesquisaAtlas[] = [
   { href:'/cadastro/fornecedores', label:'Fornecedores', grupo:'Cadastros', descricao:'Cadastro de fornecedores', palavras:'fornecedor fornecedores compra compras cadastro' },
   { href:'/cadastro/catalogo-tecnico', label:'Catálogo técnico', grupo:'Cadastros', descricao:'Catálogo técnico de componentes', palavras:'catalogo catálogo tecnico técnica perfil acessorio vidro componente cadastro' },
   { href:'/cadastro/produtos/precificacao', label:'Precificação de produtos', grupo:'Cadastros', descricao:'Custos e precificação de produtos', palavras:'produto precificacao precificação custo preço margem cadastro' },
+  { href:'/cadastro/conferencia-precos', label:'Conferência de preços', grupo:'Cadastros', descricao:'Preços sem validar, vencidos ou provisórios', palavras:'preço preco validar atualizar vencido provisório provisorio perfil quilo acessorio acessório vidro tabela' },
 
   { href:'/engenharia/formulas-corte', label:'Fórmulas de corte', grupo:'Engenharia', descricao:'Fórmulas técnicas para perfis e cortes', palavras:'engenharia formula fórmulas corte perfil receita tipologia cálculo' },
   { href:'/engenharia/editor-tecnico', label:'Editor técnico', grupo:'Engenharia', descricao:'Editar regras e receitas técnicas', palavras:'engenharia editor tecnico receita tipologia perfil corte regra' },

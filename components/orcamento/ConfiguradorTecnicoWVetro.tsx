@@ -626,9 +626,9 @@ export default function ConfiguradorTecnicoWVetro({ value, onChange, contramarco
                           // Pergunta de duas respostas (sim ou não) mostra as duas juntas.
                           const separar = lista.length > 2, usuais = lista.filter(o => !separar || !opcaoNaoValidada(estado, o.chave)), outras = lista.filter(o => !usuais.includes(o))
                           return (
-                            <div key={item.id} className="grid gap-2 rounded-xl border border-slate-200 bg-white p-3 sm:grid-cols-[minmax(0,1fr)_minmax(220px,340px)] sm:items-center">
+                            <div key={item.id} className={`grid gap-2 rounded-xl border p-3 ${atual || !item.obrigatorio ? 'border-slate-200 bg-white' : 'border-red-300 bg-red-50/60'} sm:grid-cols-[minmax(0,1fr)_minmax(220px,340px)] sm:items-center`}>
                               <div>
-                                <p className="text-sm font-semibold text-slate-800">{estado?.rotulo || item.variavel.label}{item.obrigatorio ? ' *' : ''}</p>
+                                <p className="text-sm font-semibold text-slate-800">{estado?.rotulo || item.variavel.label}{item.obrigatorio ? ' *' : ''}{item.obrigatorio && !atual && <span className="ml-2 text-xs font-bold text-red-700">Falta escolher</span>}</p>
                                 {estado?.mensagens.map(m => <p key={m} className="mt-0.5 text-xs text-amber-800">{m}</p>)}
                                 {chave === 'altura_travessa_mm' && Number(atual) >= Number(value.altura) - (rascunho.usa_bandeira === 'sim' ? Number(rascunho.altura_bandeira_mm) || 0 : 0) && Number(value.altura) > 0 && <p className="mt-0.5 text-xs font-semibold text-amber-800">A travessa precisa ficar abaixo do topo da folha.</p>}
                                 {chave === 'altura_bandeira_mm' && Number(atual) >= Number(value.altura) && Number(value.altura) > 0 && <p className="mt-0.5 text-xs font-semibold text-amber-800">A bandeira precisa ser menor que a altura total.</p>}
@@ -643,7 +643,7 @@ export default function ConfiguradorTecnicoWVetro({ value, onChange, contramarco
                                   <select
                                     value={atual}
                                     onChange={e => alterar(chave, e.target.value)}
-                                    className={`w-full appearance-none rounded-lg border px-3 py-2.5 pr-9 text-sm ${atual ? 'border-rose-200 bg-rose-50' : 'border-slate-300 bg-white'}`}
+                                    className={`w-full appearance-none rounded-lg border px-3 py-2.5 pr-9 text-sm ${atual || !item.obrigatorio ? 'border-slate-300 bg-white' : 'border-2 border-red-400 bg-red-50'}`}
                                   >
                                     <option value="">Selecione</option>
                                     {usuais.map(opcao => <option key={opcao.id} value={opcao.chave}>{opcao.label}</option>)}
@@ -658,7 +658,7 @@ export default function ConfiguradorTecnicoWVetro({ value, onChange, contramarco
                                   value={atual}
                                   onChange={e => alterar(chave, e.target.value)}
                                   placeholder={chave.includes('folga_') ? '4' : 'Informe a medida'}
-                                  className={`w-full rounded-lg border px-3 py-2.5 text-sm ${atual ? 'border-rose-200 bg-rose-50' : 'border-slate-300 bg-white'}`}
+                                  className={`w-full rounded-lg border px-3 py-2.5 text-sm ${atual || !item.obrigatorio ? 'border-slate-300 bg-white' : 'border-2 border-red-400 bg-red-50'}`}
                                 />
                               )}
                             </div>

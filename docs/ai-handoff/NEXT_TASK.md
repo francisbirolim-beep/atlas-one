@@ -1,3 +1,10 @@
+## 2026-12-28 — Preços no orçamento
+
+1. Francis olha as fotos e autoriza a publicação. Aplicar a migration 20261228210000 ANTES do deploy (o código lê as colunas novas) e regerar lib/testador/esquema.json.
+2. Romaneio que vai direto para a obra não passa pelo estoque, então ainda não atualiza o preço do acessório.
+3. Porta de canto: 5 folhas (3 e 2) e 7 folhas, com a largura de cada parede. A de 3 folhas fica para depois.
+4. Conferir a unidade do acessório quando a nota vem em caixa (fator de conversão).
+
 ## 2026-12-28 — Portas de correr no orçamento
 
 1. Conferência geral da porta de 4 folhas Suprema com o Francis; ela é o modelo das outras.

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { supabaseAdmin } from '@/lib/supabaseAdmin'
 import { valorM2Vidro } from '@/lib/orcamentoVidro'
+import { chaveVidro } from '@/lib/orcamentoPrecoAcessorio'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -77,9 +78,27 @@ const CAMPOS_COMPONENTE = 'referencia_tipologia_id,tipo,produto_atlas_id,codigo,
 export async function GET(req: NextRequest) {
   const usuario = await autenticar(req)
   if (!usuario) return NextResponse.json({ error: 'Sessão inválida.' }, { status: 401 })
+  // Conferência de preços: só a sugestão por m² de cada vidro.
+  if (req.nextUrl.searchParams.get('so') === 'vidros') {
+    const [{ data, error }, { data: liberados }] = await Promise.all([
+      supabaseAdmin.from('wvetro_tipologia_componentes').select('nome,custo_ultimo,custo_min,custo_max,medida_min,medida_max,ultimo_custo_em').eq('tipo', 'vidro').order('ultimo_custo_em', { ascending: false, nullsFirst: false }).limit(1000),
+      supabaseAdmin.from('engenharia_vidros_permitidos').select('wvetro_referencias_vidros(especificacao)').eq('empresa_id', usuario.empresa_id).limit(1000),
+    ])
+    if (error) return NextResponse.json({ error: 'Não foi possível carregar os vidros.' }, { status: 500 })
+    const lista = new Map<string, { nome: string; sugerido: number; em: string | null }>()
+    for (const c of data || []) {
+      const { valor } = valorM2Vidro({ custoUltimo: c.custo_ultimo, custoMin: c.custo_min, custoMax: c.custo_max, medidaMin: c.medida_min, medidaMax: c.medida_max })
+      if (valor > 0 && !lista.has(c.nome)) lista.set(c.nome, { nome: c.nome, sugerido: valor, em: c.ultimo_custo_em })
+    }
+    for (const l of liberados || []) {
+      const nome = (l.wvetro_referencias_vidros as unknown as { especificacao: string } | null)?.especificacao
+      if (nome && nome !== 'SEM VIDRO' && !lista.has(nome)) lista.set(nome, { nome, sugerido: 0, em: null })
+    }
+    return NextResponse.json({ vidros: Array.from(lista.values()) })
+  }
 
   try {
-    const [{ data: refs, error: erroRefs }, { data: vars, error: erroVars }, { data: outros, error: erroComps }, { data: regrasDb, error: erroRegras }, { data: compVidros, error: erroVidros }, { data: permitidos, error: erroPermitidos }] = await Promise.all([
+    const [{ data: refs, error: erroRefs }, { data: vars, error: erroVars }, { data: outros, error: erroComps }, { data: regrasDb, error: erroRegras }, { data: compVidros, error: erroVidros }, { data: permitidos, error: erroPermitidos }, { data: vidrosTabela }] = await Promise.all([
       supabaseAdmin
         .from('wvetro_referencias_tipologias')
         .select('id,tipologia_atlas_id,linha_raw,modelo_raw,imagem_url,ocorrencias,status_mapeamento')
@@ -103,6 +122,7 @@ export async function GET(req: NextRequest) {
         .eq('empresa_id', usuario.empresa_id)
         .order('ordem')
         .limit(1000),
+      supabaseAdmin.from('catalogo_custos_tecnicos').select('chave').eq('empresa_id', usuario.empresa_id).eq('categoria', 'vidro').eq('ativo', true).gt('custo_unitario', 0).not('chave', 'is', null).limit(1000),
     ])
     if (erroRefs) throw erroRefs
     if (erroVars) throw erroVars
@@ -111,8 +131,14 @@ export async function GET(req: NextRequest) {
     const comps = [...((outros || []) as unknown as RefComponente[]), ...((compVidros || []) as unknown as RefComponente[])]
     if (erroPermitidos) console.error('Vidros por linha no orçamento:', erroPermitidos)
     // Só aparece no orçamento o vidro que já tem preço por m².
-    const comPreco = Array.from(new Set(((compVidros || []) as unknown as RefComponente[]).filter(c => valorM2Vidro({ custoUltimo: c.custo_ultimo, custoMin: c.custo_min, custoMax: c.custo_max, medidaMin: c.medida_min, medidaMax: c.medida_max }).valor > 0).map(c => c.nome))).sort()
+    const naTabela = new Set((vidrosTabela || []).map(v => chaveVidro(v.chave)))
     const liberados = (permitidos || []).map(p => ({ linha_id: p.linha_id, tipologia_id: p.tipologia_id, padrao: !!p.padrao, nome: (p.wvetro_referencias_vidros as unknown as { especificacao: string } | null)?.especificacao || '' })).filter(p => p.nome)
+    const sugeridos: Record<string, number> = {}
+    for (const c of (compVidros || []) as unknown as RefComponente[]) {
+      const { valor } = valorM2Vidro({ custoUltimo: c.custo_ultimo, custoMin: c.custo_min, custoMax: c.custo_max, medidaMin: c.medida_min, medidaMax: c.medida_max })
+      if (valor > 0) sugeridos[c.nome] = valor
+    }
+    const comPreco = Array.from(new Set([...Object.keys(sugeridos), ...liberados.map(l => l.nome).filter(n => naTabela.has(chaveVidro(n)))])).sort()
     // Sem as regras o orçamento continua funcionando, só não ajusta as perguntas.
     if (erroRegras) console.error('Regras das tipologias no orçamento:', erroRegras)
     const regras: Record<string, unknown[]> = {}

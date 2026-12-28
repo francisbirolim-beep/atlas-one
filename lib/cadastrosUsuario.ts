@@ -20,7 +20,7 @@ export const CADASTROS_360 = [
 ] as const
 
 export type Cadastro360Id = typeof CADASTROS_360[number]['id']
-export type Cadastro360Acao = 'ver' | 'criar' | 'editar' | 'excluir' | 'aprovar' | 'inativar' | 'reativar' | 'mesclar'
+export type Cadastro360Acao = 'ver' | 'criar' | 'editar' | 'excluir' | 'aprovar' | 'inativar' | 'reativar' | 'mesclar' | 'validar_preco'
 
 export const CADASTRO_360_ACOES: { id: Cadastro360Acao; label: string }[] = [
   { id: 'ver', label: 'Ver' },
@@ -31,6 +31,7 @@ export const CADASTRO_360_ACOES: { id: Cadastro360Acao; label: string }[] = [
   { id: 'inativar', label: 'Inativar' },
   { id: 'reativar', label: 'Reativar' },
   { id: 'mesclar', label: 'Unificar cadastros' },
+  { id: 'validar_preco', label: 'Validar preço' },
 ]
 
 export interface CadastrosUsuarioConfig {
@@ -138,7 +139,7 @@ export function temPermissaoCadastro360(
 export function cadastro360PorRota(pathname: string): Cadastro360Id | null {
   const regras: { id: Cadastro360Id; teste: (path: string) => boolean }[] = [
     { id: 'produtos_linha', teste: p => p.startsWith('/cadastro/produtos/por-linha') },
-    { id: 'precificacao', teste: p => p.startsWith('/cadastro/produtos/precificacao') },
+    { id: 'precificacao', teste: p => p.startsWith('/cadastro/produtos/precificacao') || p.startsWith('/cadastro/conferencia-precos') },
     { id: 'unidades', teste: p => p.startsWith('/cadastro/produtos/unidades-pendentes') },
     { id: 'catalogo_tecnico', teste: p => p.startsWith('/cadastro/catalogo-tecnico') },
     { id: 'linhas', teste: p => p.startsWith('/cadastro/linhas') },
