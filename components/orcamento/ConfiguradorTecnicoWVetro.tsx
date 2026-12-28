@@ -449,7 +449,7 @@ export default function ConfiguradorTecnicoWVetro({ value, onChange, contramarco
                 </p>
               </div>
               <span className={`shrink-0 rounded-full px-2.5 py-1 text-[10px] font-bold ${completa && !aConferir ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-800'}`}>
-                {carregando ? 'Carregando...' : semVariaveisTecnicas ? 'BASE TÉCNICA PENDENTE' : aConferir ? 'PREENCHIDO PELO PADRÃO, CONFIRA' : completa ? 'VARIÁVEIS PREENCHIDAS' : `${preenchidas}/${obrigatoriasTotal.length} OBRIGATÓRIAS`}
+                {carregando ? 'Carregando...' : semVariaveisTecnicas ? 'BASE TÉCNICA PENDENTE' : aConferir ? 'PREENCHIDO PELO PADRÃO, CONFIRA' : completa ? 'VARIÁVEIS PREENCHIDAS' : preenchidas > 0 ? `FALTA ESCOLHER ${obrigatoriasTotal.length - preenchidas}` : `${preenchidas}/${obrigatoriasTotal.length} OBRIGATÓRIAS`}
               </span>
             </div>
 
@@ -492,7 +492,7 @@ export default function ConfiguradorTecnicoWVetro({ value, onChange, contramarco
               className="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-brand-navy px-4 py-3 text-sm font-bold text-white shadow-sm hover:opacity-95 disabled:opacity-60 sm:w-auto"
             >
               <Settings2 size={17} />
-              {Object.keys(value.variaveis || {}).length ? (aConferir ? 'Conferir variáveis' : 'Revisar variáveis') : 'Informar variáveis'}
+              {Object.keys(value.variaveis || {}).length ? (value.configuracaoStatus === 'pendente' ? 'Conferir variáveis' : 'Revisar variáveis') : 'Informar variáveis'}
             </button>
           </div>
         </div>

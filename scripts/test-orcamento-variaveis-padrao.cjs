@@ -50,6 +50,8 @@ for (const m of sql28.matchAll(/set opcoes = array\[([^\]]*)\][^;]*?variavel_cha
   assert.equal(alvo.length, 1, 'uma regra por mudança: ' + m[0]); alvo[0].opcoes = lista(m[1]); trocadas++
 }
 assert.equal(trocadas, 4)
+assert.match(sql28, /set valor_padrao = null, mensagem = 'Escolha conforme a obra[^;]*variavel_chave = 'montante_mao_amigo' and tipo = 'padrao'/)
+for (const r of regras) if (r.tipo === 'padrao' && r.variavel_chave === 'montante_mao_amigo') { r.valor_padrao = null; r.mensagem = 'Escolha conforme a obra.' }
 assert.match(sql28, /'trilho', array\['embutir'\], 'embutir', null, 56/)
 regras.push({ tipo: 'permitir', quando: {}, variavel_chave: 'trilho', opcoes: ['embutir'], valor_padrao: 'embutir', ordem: 56 })
 opcoes.montante_lateral_movel.push('largo_reforco_aba_dupla')
@@ -61,6 +63,10 @@ assert.ok(!('montagem_contramarco' in v), 'pergunta oculta não fica respondida'
 assert.equal(estadosDasPerguntas(regras, 'sem', v).montagem_contramarco.oculta, true)
 assert.deepEqual([v.fechadura, v.reforco_aba, v.montante_lateral_movel, v.roldana], ['sim', 'sim', 'largo_reforco_aba', '100kg'])
 assert.ok(!('_contramarco' in v), 'o contexto do pedido não é gravado como variável')
+// Mão-de-amigo: a pessoa escolhe; nem o padrão geral nem o histórico respondem por ela.
+assert.ok(!('montante_mao_amigo' in v)); assert.ok(!('montante_mao_amigo' in respostasIniciais({ ...base, contramarco: 'sem', referencia: { montante_mao_amigo: 'comum_reforco_externo' } })))
+assert.equal(respostasIniciais({ ...base, contramarco: 'sem', atuais: { montante_mao_amigo: 'largo_reforco_externo' } }).montante_mao_amigo, 'largo_reforco_externo', 'a escolha feita é mantida')
+assert.deepEqual(estadosDasPerguntas(regras, 'sem', v).montante_mao_amigo.mensagens, ['Escolha conforme a obra.'])
 v = respostasIniciais({ ...base, contramarco: 'com' }); assert.equal(v.perfil_contramarco, 'cm200')
 assert.equal(respostasIniciais({ ...base, contramarco: 'com', atuais: { perfil_contramarco: 'cm060' } }).perfil_contramarco, 'cm060', 'resposta permitida do usuário é mantida')
 for (const perfil of ['cm200', 'cm060']) assert.equal(respostasIniciais({ ...base, contramarco: 'com', atuais: { perfil_contramarco: perfil } }).montagem_contramarco, 'conector_plastico', 'conector plástico é o padrão no ' + perfil)

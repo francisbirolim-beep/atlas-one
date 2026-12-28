@@ -14,8 +14,11 @@ const semContexto = ({ [CHAVE_CONTRAMARCO]: _, ...r }: Respostas) => r
 /** Ordem: o que já foi respondido, as regras do cadastro, a referência histórica e, por último, o padrão geral. */
 export function respostasIniciais({ regras, opcoes, contramarco, padroes, referencia, atuais }: Entrada): Respostas {
   const preenchidas = (r: Respostas) => Object.fromEntries(Object.entries(r).filter(([, v]) => String(v || '').trim()))
+  // Regra de padrão sem valor: a pessoa precisa escolher, então nenhum valor histórico ou geral entra no lugar dela.
+  const escolher = new Set(regras.filter(r => r.ativo !== false && r.tipo === 'padrao' && !r.valor_padrao).map(r => r.variavel_chave))
+  const sugeridas = Object.fromEntries(Object.entries({ ...padroes, ...preenchidas(referencia) }).filter(([k]) => !escolher.has(k)))
   const porRegra = regras.length ? aplicarRegrasNasRespostas(regras, comContexto(preenchidas(atuais), contramarco), opcoes).respostas : preenchidas(atuais)
-  return ajustarRespostas(regras, opcoes, contramarco, { ...padroes, ...preenchidas(referencia), ...semContexto(porRegra) })
+  return ajustarRespostas(regras, opcoes, contramarco, { ...sugeridas, ...semContexto(porRegra) })
 }
 
 /** Reaplica as regras depois de cada mudança. Sem regras cadastradas, nada muda. */

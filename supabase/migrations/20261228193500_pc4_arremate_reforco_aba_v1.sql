@@ -44,6 +44,12 @@ insert into public.engenharia_tipologia_regras (tipologia_id, tipo, quando, vari
 select 'ee553629-edd9-46bb-a68f-35eb0b9f3ef4', 'permitir', '{}'::jsonb, 'trilho', array['embutir'], 'embutir', null, 56
 where not exists (select 1 from public.engenharia_tipologia_regras x where x.tipologia_id = 'ee553629-edd9-46bb-a68f-35eb0b9f3ef4' and x.variavel_chave = 'trilho' and x.tipo = 'permitir');
 
+-- O reforço do mão-de-amigo depende do vento e do tamanho: a pessoa escolhe, sem padrão automático.
+update public.engenharia_tipologia_regras
+set valor_padrao = null, mensagem = 'Escolha conforme a obra. O comum é o mais usado e o largo é para porta muito grande. O reforço depende da pressão do vento.'
+where tipologia_id = 'ee553629-edd9-46bb-a68f-35eb0b9f3ef4'
+  and variavel_chave = 'montante_mao_amigo' and tipo = 'padrao';
+
 -- 4) Receita ativa: aba dupla usa SU280D (as outras respostas do lateral continuam no SU280) e o mão-de-amigo comum ganha os perfis com reforço interno.
 update public.engenharia_tipologia_formulas_corte f
 set pecas = (
