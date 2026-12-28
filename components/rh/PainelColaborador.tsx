@@ -5,6 +5,7 @@ import { supabase } from '@/lib/supabase'
 import { hojeBrasil, jornadaNaData, resumoJornada, semanaPadrao, type DiaJornada, type Jornada, type Turno } from '@/lib/rhJornada'
 import AfastamentosPessoa from './AfastamentosPessoa'
 import LocalPonto from './LocalPonto'
+import AcessosPessoa from './AcessosPessoa'
 import EditorSemana, { RodapeHorario, campoRH } from './EditorSemana'
 import AvisoPendencias from './AvisoPendencias'
 import type { ItemPendente } from '@/lib/rhPendencias'
@@ -16,7 +17,7 @@ const TIPOS = { contrato: 'Contrato', aditivo: 'Aditivo', outro: 'Outro' }
 const PESSOAIS = ['RG', 'CPF', 'CNH', 'Carteira de trabalho', 'Comprovante de endereço', 'Título de eleitor', 'Certidão de nascimento ou casamento', 'Certificado de reservista', 'Comprovante de escolaridade', 'Exame admissional', 'Certificado de curso']
 const docVazio = { tipo: 'contrato' as Documento['tipo'], titulo: '', data_documento: '', observacoes: '' }
 
-export default function PainelColaborador({ pessoa, turnos, podeEditar, aoMudar, fechar, pendencias = [], inicioSugerido = '', aoCompletarCadastro, definirHorario = false, dataMudanca = '' }: { pessoa: { id: string; nome: string; tipo: string }; turnos: Turno[]; podeEditar: boolean; aoMudar: () => Promise<void>; fechar: () => void; pendencias?: ItemPendente[]; inicioSugerido?: string; aoCompletarCadastro?: () => void; definirHorario?: boolean; dataMudanca?: string }) {
+export default function PainelColaborador({ pessoa, turnos, podeEditar, aoMudar, fechar, pendencias = [], inicioSugerido = '', aoCompletarCadastro, definirHorario = false, dataMudanca = '', acessos = false }: { pessoa: { id: string; nome: string; tipo: string; ativo: boolean }; turnos: Turno[]; podeEditar: boolean; aoMudar: () => Promise<void>; fechar: () => void; pendencias?: ItemPendente[]; inicioSugerido?: string; aoCompletarCadastro?: () => void; definirHorario?: boolean; dataMudanca?: string; acessos?: boolean }) {
   const [jornadas, setJornadas] = useState<Jornada[]>([]), [docs, setDocs] = useState<Documento[]>([])
   const [carregando, setCarregando] = useState(true), [erro, setErro] = useState(''), [aviso, setAviso] = useState(''), [ocupado, setOcupado] = useState(false)
   const [novo, setNovo] = useState(false), [usarTurno, setUsarTurno] = useState(false), [turnoId, setTurnoId] = useState(''), [desde, setDesde] = useState(hojeBrasil()), [motivo, setMotivo] = useState('')
@@ -95,6 +96,7 @@ export default function PainelColaborador({ pessoa, turnos, podeEditar, aoMudar,
       </section>}
       {pessoa.tipo === 'funcionario' && <AfastamentosPessoa pessoaId={pessoa.id} podeEditar={podeEditar} aoMudar={aoMudar} />}
       {pessoa.tipo === 'funcionario' && <LocalPonto pessoaId={pessoa.id} podeEditar={podeEditar} />}
+      {acessos && pessoa.tipo !== 'fornecedor' && <AcessosPessoa pessoa={pessoa} aoMudar={aoMudar} />}
       <section className="space-y-3"><h3 className="font-bold">Contrato e documentos</h3>
         {docs.length ? <ul className="divide-y rounded-xl border">{docs.map(d => <li key={d.id} className="flex flex-wrap items-center justify-between gap-2 p-3 text-sm"><div className="min-w-0"><p className="break-words font-semibold">{d.titulo}</p><p className="text-xs text-slate-600">{d.tipo === 'outro' && PESSOAIS.includes(d.titulo) ? 'Documento pessoal' : TIPOS[d.tipo]}{d.data_documento ? ' de ' + dataBR(d.data_documento) : ''}{d.criado_por_nome ? ' · enviado por ' + d.criado_por_nome : ''}</p>{d.observacoes && <p className="mt-1 whitespace-pre-wrap break-words text-xs">{d.observacoes}</p>}</div><div className="flex flex-wrap gap-2"><button onClick={() => void abrir(d.id)} className="rounded-lg border px-3 py-2 text-xs font-bold">Abrir</button>{podeEditar && botaoConfirmar('d' + d.id, 'Remover', () => void executar(() => apiRH('documentos?id=' + d.id, 'DELETE'), 'Documento removido da lista.'))}</div></li>)}</ul> : <p className="text-sm text-slate-600">Nenhum documento guardado.</p>}
         {podeEditar && <form onSubmit={enviarDocumento} className="grid gap-3 rounded-xl border p-3 sm:grid-cols-2">
