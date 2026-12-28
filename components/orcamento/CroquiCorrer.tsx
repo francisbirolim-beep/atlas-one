@@ -19,13 +19,14 @@ export default function CroquiCorrer({ nome, folhas, largura, altura, variaveis 
           {f.movimento === 'fixa' ? <text x={m} y={seta + 4} textAnchor="middle" fontSize="12" fontWeight="700" fill="#475569">F</text>
             : f.movimento && s > 3 && <path d={`M${m - s} ${seta}H${m + s}${f.movimento !== 'direita' ? `M${m - s + 4} ${seta - 4}L${m - s} ${seta}l4 4` : ''}${f.movimento !== 'esquerda' ? `M${m + s - 4} ${seta - 4}L${m + s} ${seta}l-4 4` : ''}`} fill="none" stroke="#1d4ed8" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />}
         </g> })}
+      {variaveis?.fechadura !== 'nao' && c.fechaduras.map(x => <rect key={x} x={x - 3} y={meio + 8} width="6" height="14" rx="2" fill="#b45309" stroke="#fff" strokeWidth="1" />)}
       {c.cotas && <g fill="#334155" fontSize="11" fontWeight="600">
         <path d={`M${c.x} ${base + 9}H${c.x + c.largura}M${c.x} ${base + 5}v8M${c.x + c.largura} ${base + 5}v8M${c.x - 9} ${c.y}V${base}M${c.x - 13} ${c.y}h8M${c.x - 13} ${base}h8`} stroke="#64748b" strokeWidth="1" />
         {c.travessa?.cota && <><path d={`M${c.x + c.largura + 7} ${c.travessa.y}V${base}M${c.x + c.largura + 3} ${c.travessa.y}h8M${c.x + c.largura + 3} ${base}h8`} stroke="#64748b" strokeWidth="1" /><text x={c.x + c.largura + 17} y={(c.travessa.y + base) / 2} textAnchor="middle" fontSize="9" transform={`rotate(-90 ${c.x + c.largura + 17} ${(c.travessa.y + base) / 2})`}>{c.travessa.cota}</text></>}
         <text x={c.x + c.largura / 2} y={base + 21} textAnchor="middle">{c.cotas.largura}</text>
         <text x={c.x - 14} y={meio} textAnchor="middle" transform={`rotate(-90 ${c.x - 14} ${meio})`}>{c.cotas.altura}</text>
       </g>}
-      {(move || fixas) && <text x="120" y="176" textAnchor="middle" fontSize="9" fill="#475569">{[move?.movimento && LEGENDA[move.movimento], fixas && LEGENDA.fixa, c.canto && 'canto no centro'].filter(Boolean).join(' · ')}</text>}
+      {(move || fixas) && <text x="120" y="176" textAnchor="middle" fontSize="9" fill="#475569">{[move?.movimento && LEGENDA[move.movimento], fixas && LEGENDA.fixa, c.canto && 'canto no centro', variaveis?.fechadura !== 'nao' && c.fechaduras.length > 0 && 'laranja = fechadura'].filter(Boolean).join(' · ')}</text>}
     </svg>
   </div>
 }

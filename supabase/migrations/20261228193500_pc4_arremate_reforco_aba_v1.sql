@@ -2,7 +2,7 @@
 -- com reforço de aba, a única escolha é aba interna (SU280) ou aba dupla, interna e externa (SU280D).
 -- O corte do SU280D é igual ao do SU280: 2 peças na mesma altura, como nos orçamentos do W.Vetro.
 -- O trilho é sempre o de embutir. Mão-de-amigo comum com reforço interno usa SU047 no lugar do SU040, como no W.Vetro.
--- Rollback: apagar a regra 'permitir' do trilho (ordem 56) as 'ocultar' do arremate_piso e da altura_travessa_mm, a variável altura_travessa_mm, as quatro opções novas de montagem e restaurar opcoes/valor_padrao/mensagem das regras e pecas da receita a partir dos backups abaixo,
+-- Rollback: apagar a regra 'permitir' do trilho (ordem 56) as 'ocultar' do arremate_piso e da altura_travessa_mm, a variável altura_travessa_mm, as seis opções novas de montagem e restaurar opcoes/valor_padrao/mensagem das regras e pecas da receita a partir dos backups abaixo,
 -- voltar o nome da opção largo_reforco_aba para 'Perfil largo com reforço de aba' e apagar a opção largo_reforco_aba_dupla.
 
 create table if not exists backup.engenharia_tipologia_regras_pc4_20261228 as
@@ -60,10 +60,11 @@ insert into public.engenharia_variavel_opcoes (variavel_id, chave, label, ordem)
 select v.id, n.chave, n.label, n.ordem
 from public.engenharia_variaveis v
 cross join (values ('fixa_movel_esquerda', 'Uma fixa e uma móvel, fixa à esquerda', 11), ('fixa_movel_direita', 'Uma fixa e uma móvel, fixa à direita', 12),
-  ('abertura_central_fixas', 'Abertura central com as laterais fixas', 13), ('abertura_central_lateral', 'Abertura central e lateral', 14)) as n(chave, label, ordem)
+  ('abertura_central_fixas', 'Abertura central com as laterais fixas', 13), ('abertura_central_lateral', 'Abertura central e lateral', 14),
+  ('canto_fixas', 'Canto, abre no meio com as laterais fixas', 15), ('canto_lateral', 'Canto, abre no meio e nas laterais', 16)) as n(chave, label, ordem)
 where v.chave = 'montagem' and not exists (select 1 from public.engenharia_variavel_opcoes x where x.variavel_id = v.id and x.chave = n.chave);
 update public.engenharia_tipologia_regras
-set opcoes = array['todas_moveis','fixa_movel_esquerda','fixa_movel_direita','abertura_central_fixas','abertura_central_lateral','canto']
+set opcoes = array['todas_moveis','fixa_movel_esquerda','fixa_movel_direita','abertura_central_fixas','abertura_central_lateral','canto_fixas','canto_lateral']
 where tipologia_id = 'ee553629-edd9-46bb-a68f-35eb0b9f3ef4'
   and variavel_chave = 'montagem' and tipo = 'permitir' and quando = '{}'::jsonb;
 

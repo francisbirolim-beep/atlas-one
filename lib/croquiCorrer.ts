@@ -1,6 +1,6 @@
 // Geometria do croqui de portas e janelas de correr, na proporção da medida (testado em scripts/test-orcamento-variaveis-padrao.cjs).
 export type FolhaCroqui = { x: number; largura: number; movimento: 'dois' | 'esquerda' | 'direita' | 'fixa' | null }
-export type Croqui = { x: number; y: number; largura: number; altura: number; folhas: FolhaCroqui[]; canto: boolean; travessa: { y: number; cota: string | null } | null; cotas: { largura: string; altura: string } | null }
+export type Croqui = { x: number; y: number; largura: number; altura: number; folhas: FolhaCroqui[]; canto: boolean; fechaduras: number[]; travessa: { y: number; cota: string | null } | null; cotas: { largura: string; altura: string } | null }
 
 const numero = (v: unknown) => { const n = Number(String(v ?? '').replace(',', '.')); return Number.isFinite(n) && n > 0 ? n : 0 }
 
@@ -18,13 +18,16 @@ export function croquiCorrer(folhas: number, larguraMm: unknown, alturaMm: unkno
     if (montagem === 'fixa_movel_direita') return (n - 1 - i) % 2 === 0 ? 'fixa' : 'dois'
     if (n % 2) return null
     // Abre no meio e também nas laterais: as quatro correm.
-    if (montagem === 'abertura_central_lateral') return i === n / 2 - 1 ? 'esquerda' : i === n / 2 ? 'direita' : 'dois'
-    if (montagem === 'abertura_central_fixas' && n === 4) return i === 0 || i === 3 ? 'fixa' : i === 1 ? 'esquerda' : 'direita'
+    if (montagem === 'abertura_central_lateral' || montagem === 'canto_lateral') return i === n / 2 - 1 ? 'esquerda' : i === n / 2 ? 'direita' : 'dois'
+    if ((montagem === 'abertura_central_fixas' || montagem === 'canto_fixas') && n === 4) return i === 0 || i === 3 ? 'fixa' : i === 1 ? 'esquerda' : 'direita'
     if (montagem === 'abertura_central' || montagem === 'canto') return i < n / 2 ? 'esquerda' : 'direita'
     return null
   }
+  // Abrindo no meio, a fechadura fica no encontro central; se as laterais também abrem, vai uma em cada ponta.
+  const lateral = montagem === 'abertura_central_lateral' || montagem === 'canto_lateral', central = lateral || montagem === 'abertura_central_fixas' || montagem === 'canto_fixas'
+  const fechaduras = n % 2 || !central ? [] : lateral ? [x, x + largura / 2, x + largura] : [x + largura / 2]
   // Travessa medida do piso. Sem altura informada (ou maior que a porta), aparece sem cota.
   const t = numero(travessaMm), certa = temMedida && t > 0 && t < a
   const travessa = travessaMm === undefined ? null : { y: y + altura * (1 - (certa ? t / a : 0.4)), cota: certa ? t.toLocaleString('pt-BR') : null }
-  return { x, y, largura, altura, travessa, folhas: Array.from({ length: n }, (_, i) => ({ x: x + w * i, largura: w, movimento: movimento(i) })), canto: montagem === 'canto' && n % 2 === 0, cotas: temMedida ? { largura: l.toLocaleString('pt-BR'), altura: a.toLocaleString('pt-BR') } : null }
+  return { x, y, largura, altura, travessa, folhas: Array.from({ length: n }, (_, i) => ({ x: x + w * i, largura: w, movimento: movimento(i) })), canto: !!montagem?.startsWith('canto') && n % 2 === 0, fechaduras, cotas: temMedida ? { largura: l.toLocaleString('pt-BR'), altura: a.toLocaleString('pt-BR') } : null }
 }
