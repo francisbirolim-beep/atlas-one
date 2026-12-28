@@ -3,6 +3,8 @@ const assert = require('node:assert/strict')
 const fs = require('node:fs')
 const ts = require('typescript')
 const path = require('node:path')
+const Module = require('node:module'), resolver = Module._resolveFilename
+Module._resolveFilename = function (id, ...r) { return resolver.call(this, id.startsWith('@/') ? path.join(__dirname, '..', id.slice(2)) : id, ...r) }
 require.extensions['.ts'] = function(module, filename) {
   module._compile(ts.transpileModule(fs.readFileSync(filename, 'utf8'), {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 }
@@ -40,9 +42,15 @@ const opcoes = {
 
 // 1) Com contramarco: arremate obrigatório, face interna, sem "sem arremate".
 
-// Regra de 28/12/2026: com contramarco, só arremate face interna.
-assert.match(fs.readFileSync(path.join(__dirname, '../supabase/migrations/20261228193500_pc4_arremate_com_contramarco_v1.sql'), 'utf8'), /set opcoes = array\['face_interna'\]/)
-const arremate = regras.filter(r => r.variavel_chave === 'arremate' && r.tipo === 'permitir' && r.quando._contramarco?.[0] === 'com'); assert.equal(arremate.length, 1); arremate[0].opcoes = ['face_interna']
+// Regras de 28/12/2026, lidas da migration.
+const sql28 = fs.readFileSync(path.join(__dirname, '../supabase/migrations/20261228193500_pc4_arremate_reforco_aba_v1.sql'), 'utf8')
+let trocadas = 0
+for (const m of sql28.matchAll(/set opcoes = array\[([^\]]*)\][^;]*?variavel_chave = '(\w+)' and tipo = '(\w+)'(?: and quando = '([^']*)')?/g)) {
+  const alvo = regras.filter(r => r.variavel_chave === m[2] && r.tipo === m[3] && (!m[4] || JSON.stringify(r.quando) === JSON.stringify(JSON.parse(m[4]))))
+  assert.equal(alvo.length, 1, 'uma regra por mudança: ' + m[0]); alvo[0].opcoes = lista(m[1]); trocadas++
+}
+assert.equal(trocadas, 4)
+opcoes.montante_lateral_movel.push('largo_reforco_aba_dupla')
 const padroes = { perfil_contramarco: 'cm060', montagem_contramarco: 'conexao_cunha', montante_mao_amigo: 'comum_sem_reforco', roldana: '100kg' }
 const base = { regras, opcoes, padroes, referencia: {}, atuais: {} }
 let v = respostasIniciais({ ...base, contramarco: 'sem' })
@@ -73,4 +81,24 @@ assert.deepEqual(croquiCorrer(4, 1, 1, 'fixa_movel').folhas.map(f => f.movimento
 assert.ok(croquiCorrer(3, 1, 1, 'fixa_movel').folhas.every(f => f.movimento === null), 'não inventa qual folha é fixa')
 c = croquiCorrer(2, '', 'abc'); assert.equal(c.cotas, null)
 for (const [l, a] of [[100, 9000], [9000, 100], [3500, 2200], [800, 2200]]) { const x = croquiCorrer(8, l, a); assert.ok(x.x >= 36 && x.x + x.largura <= 220.01 && x.y >= 10 && x.y + x.altura <= 144.01, 'cabe no desenho') }
+// Reforço de aba: só interna ou dupla, e a dupla troca o perfil sem mudar o corte.
+v = respostasIniciais({ ...base, contramarco: 'sem', atuais: { reforco_aba: 'sim' } })
+assert.equal(v.montante_lateral_movel, 'largo_reforco_aba')
+assert.deepEqual(estadosDasPerguntas(regras, 'sem', v).montante_lateral_movel.permitidas, ['largo_reforco_aba', 'largo_reforco_aba_dupla'])
+assert.equal(ajustarRespostas(regras, opcoes, 'sem', { ...v, montante_lateral_movel: 'largo_reforco_aba_dupla' }).montante_lateral_movel, 'largo_reforco_aba_dupla')
+const { calcularFormulasCorte } = require('../lib/formulasCorteEngine.ts')
+const { receita } = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures/pc4-suprema-receita-v4-largo.json'), 'utf8'))
+const troca = JSON.parse(sql28.match(/\|\| '(\{"grupo"[^']*)'::jsonb/)[1])
+const novas = receita.pecas.map(p => { if (p.codigo !== 'SU280') return p; const { codigo, ...r } = p; return { ...r, ...troca } })
+const cortar = (pecas, op) => calcularFormulasCorte({ tipologia_id: 'pc4', variaveis: [], pecas, folgas: { largura_mm: 4, altura_mm: 4 } }, 3500, 2200, op).map(p => [p.codigo, p.tamanho, p.quantidade])
+for (const lateral of [undefined, 'comum_sem_reforco', 'largo_sem_reforco', 'largo_reforco_aba', 'largo_reforco_tubular']) { const op = lateral ? { montante_lateral_movel: lateral } : {}; assert.deepEqual(cortar(novas, op), cortar(receita.pecas, op), 'sem aba dupla nada muda') }
+const dupla = cortar(novas, { montante_lateral_movel: 'largo_reforco_aba_dupla' })
+assert.deepEqual(dupla, cortar(receita.pecas, {}).map(([c, ...r]) => [c === 'SU280' ? 'SU280D' : c, ...r]))
+assert.deepEqual(dupla.find(p => p[0] === 'SU280D'), ['SU280D', 2166, 2], 'altura 2200: 2 peças de 2166, como no W.Vetro')
+// Acessórios medidos pelo montante lateral: mesma quantidade com aba interna e com aba dupla.
+const { calcularAcessoriosTecnicos } = require('../lib/formulasAcessoriosEngine.ts')
+const folgas = { largura_mm: 4, altura_mm: 4 }, acNovos = receita.acessorios.map(x => ({ ...x, formula_quantidade: x.formula_quantidade?.replace(/\bSU280\b/g, 'montante_lateral') }))
+assert.ok(acNovos.some(x => /montante_lateral/.test(x.formula_quantidade || '')))
+const acess = (pecas, itens, op) => { const perfis = calcularFormulasCorte({ tipologia_id: 'pc4', variaveis: [], pecas, folgas }, 3500, 2200, op); return calcularAcessoriosTecnicos(itens, 3500, 2200, 4, perfis, op, folgas).map((x, i) => [itens[i].codigo, x.ativo, x.valor, x.erro]) }
+for (const cm of ['sem_contramarco', 'cm200']) for (const lateral of ['largo_reforco_aba', 'largo_reforco_aba_dupla']) { const op = { perfil_contramarco: cm, montagem_contramarco: 'conector_plastico' }; assert.deepEqual(acess(novas, acNovos, { ...op, montante_lateral_movel: lateral }), acess(receita.pecas, receita.acessorios, op), 'acessórios iguais: ' + lateral) }
 console.log('PASS: variáveis iniciais e croqui de correr')
