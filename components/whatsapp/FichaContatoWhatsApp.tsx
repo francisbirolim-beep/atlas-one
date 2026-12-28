@@ -1,7 +1,8 @@
 'use client'
 
+import { Rosto } from '@/components/atendimento/base'
 import { useEffect, useState } from 'react'
-import { Building2, Check, Clipboard, Clock3, Mail, MapPin, Phone, Save, UserRound, UserRoundPlus, X } from 'lucide-react'
+import { Check, Clipboard, Clock3, Mail, MapPin, Phone, Save, UserRoundPlus, X } from 'lucide-react'
 import { tokenAtual } from '@/lib/auth'
 
 export type ConversaContatoFicha = {
@@ -60,7 +61,7 @@ function campo(rotulo: string, valor: string, aoAlterar: (v: string) => void, pr
       <input
         type={props.tipo || 'text'} value={valor} onChange={e=>aoAlterar(e.target.value)}
         placeholder={props.placeholder} required={props.obrigatorio} maxLength={props.maximo || 160}
-        className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-sm font-normal text-slate-900 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+        className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-sm font-normal text-slate-900 outline-none focus:border-emerald-600 focus:ring-2 focus:ring-blue-100"
       />
     </label>
   )
@@ -165,86 +166,58 @@ export function FichaContatoWhatsApp({
 
   return (
     <section aria-label="Ficha do contato WhatsApp"
-      className="shrink-0 border-b border-slate-200 bg-white px-3 py-2 sm:px-4 sm:py-3">
-      <div className="rounded-xl border border-slate-200 bg-white p-3 shadow-sm sm:p-4">
-        <div className="flex min-w-0 flex-wrap items-start gap-3">
-          <div className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-blue-100 text-xl font-extrabold text-blue-700">
-            {nome.slice(0, 1).toLocaleUpperCase('pt-BR')}
-          </div>
+      className="shrink-0 bg-white px-2 pt-2 sm:px-3">
+      <div>
+        <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
+          <span className="hidden sm:block"><Rosto nome={nome} tamanho={36} /></span>
           <div className="min-w-0 flex-1">
             <div className="flex min-w-0 flex-wrap items-center gap-2">
-              <h2 className="max-w-full truncate text-base font-bold text-slate-900" title={nome}>{nome}</h2>
-              <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${salvo?'bg-blue-50 text-blue-700':conversa.contato_whatsapp_salvo?'bg-emerald-50 text-emerald-800':candidato?'bg-blue-50 text-blue-800':'bg-amber-50 text-amber-800'}`}>
+              <h2 className="max-w-full truncate text-sm font-semibold text-slate-900" title={nome}>{nome}</h2>
+              <span className={`text-xs ${salvo?'text-slate-600':conversa.contato_whatsapp_salvo?'text-slate-600':candidato?'font-semibold text-emerald-800':'text-amber-800'}`}>
                 {salvo ? 'Cliente cadastrado' : conversa.contato_whatsapp_salvo ? 'Salvo no WhatsApp' : candidato ? 'Cliente 360 encontrado' : 'Contato não salvo'}
               </span>
             </div>
-            <p className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-slate-600">
+            <p className="flex flex-wrap items-center gap-x-1.5 text-xs text-slate-500">
               {formatarTelefone(conversa.telefone)}
               <button type="button" onClick={()=>void navigator.clipboard?.writeText(conversa.telefone)}
                 className="rounded p-1 text-slate-500 hover:bg-slate-100" title="Copiar número do WhatsApp" aria-label="Copiar telefone"><Clipboard size={13}/></button>
+              <span>{[situacao, nomeCanal && `via ${nomeCanal}`, conversa.setor].filter(Boolean).join(' · ')}</span>
             </p>
-            <div className="mt-1.5 flex flex-wrap gap-1.5 text-[10px] font-bold">
-              <span className="rounded-full bg-emerald-50 px-2 py-1 text-emerald-700">{situacao}</span>
-              {nomeCanal && <span className="rounded-full bg-slate-100 px-2 py-1 text-slate-600">Via {nomeCanal}</span>}
-            </div>
           </div>
           {!salvo && candidato ? (
             <button type="button" onClick={()=>void vincularCandidato()} disabled={vinculando}
-              className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-xs font-bold text-blue-700 hover:bg-blue-100 disabled:opacity-50">
-              <UserRoundPlus size={15}/> {vinculando ? 'Vinculando...' : 'Vincular Cliente 360'}
+              className="inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50">
+              <UserRoundPlus size={15}/> {vinculando ? 'Vinculando...' : <><span className="xl:hidden">Vincular</span><span className="hidden xl:inline">Vincular Cliente 360</span></>}
             </button>
           ) : !salvo && (
             <button type="button" onClick={()=>setAberto(v=>!v)}
-              className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-xs font-bold text-blue-700 hover:bg-blue-100"
+              className="inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 text-sm font-semibold text-slate-700 hover:bg-slate-50"
               aria-expanded={aberto}>
               {aberto ? <X size={14}/> : <UserRoundPlus size={15}/>}
-              {aberto ? 'Fechar cadastro' : 'Cadastrar no Cliente 360'}
+              {aberto ? 'Fechar cadastro' : <><span className="xl:hidden">Cadastrar</span><span className="hidden xl:inline">Cadastrar no Cliente 360</span></>}
             </button>
           )}
         </div>
 
         {!aberto && candidato && (
-          <p className="mt-2 rounded-lg bg-blue-50 px-3 py-2 text-[11px] text-blue-800">
+          <p className="mt-2 rounded-lg bg-emerald-50 px-3 py-2 text-xs text-emerald-900">
             Este número já está no Cliente 360 como <b>{candidato.nome}</b>. Você pode vincular o cadastro existente, sem criar outro.
           </p>
         )}
         {erro && !aberto && <p role="alert" className="mt-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">{erro}</p>}
-        {!aberto && (
-          <div className="mt-3 grid gap-x-5 gap-y-2 rounded-xl border border-slate-100 bg-slate-50/80 p-3 text-xs sm:grid-cols-2">
-            <div className="flex min-w-0 items-center gap-2"><UserRound size={16} className="shrink-0 text-blue-600"/>
-              <span className="min-w-0"><small className="block text-[10px] text-slate-500">Responsável</small>
-                <b className="block truncate text-slate-800">{conversa.responsavel_nome || 'Não atribuído'}</b>
-              </span>
-            </div>
-            <div className="flex min-w-0 items-center gap-2"><Building2 size={16} className="shrink-0 text-blue-600"/>
-              <span className="min-w-0"><small className="block text-[10px] text-slate-500">Setor</small>
-                <b className="block truncate text-slate-800">{conversa.setor || 'Não definido'}</b>
-              </span>
-            </div>
-            {salvo && (
-              <>
-                <div className="flex min-w-0 items-center gap-2"><Mail size={16} className="shrink-0 text-blue-600"/>
-                  <span className="min-w-0"><small className="block text-[10px] text-slate-500">E-mail</small>
-                    <b className="block truncate text-slate-800">{cliente?.email || 'Não informado'}</b></span>
-                </div>
-                <div className="flex min-w-0 items-center gap-2"><Phone size={16} className="shrink-0 text-blue-600"/>
-                  <span className="min-w-0"><small className="block text-[10px] text-slate-500">Telefone secundário</small>
-                    <b className="block truncate text-slate-800">{cliente?.telefone || 'Não informado'}</b></span>
-                </div>
-                {(empresa || cliente?.cidade) && <div className="flex min-w-0 items-center gap-2 sm:col-span-2">
-                  <MapPin size={16} className="shrink-0 text-blue-600"/>
-                  <span className="truncate text-slate-700">{[empresa, cliente?.cidade].filter(Boolean).join(' · ')}</span>
-                </div>}
-              </>
-            )}
-          </div>
+        {!aberto && salvo && [cliente?.email, cliente?.telefone, empresa, cliente?.cidade].some(Boolean) && (
+          <p className="mt-1 flex flex-wrap gap-x-3 text-xs text-slate-600">
+            {cliente?.email && <span className="inline-flex items-center gap-1"><Mail size={13} />{cliente.email}</span>}
+            {cliente?.telefone && <span className="inline-flex items-center gap-1"><Phone size={13} />{cliente.telefone}</span>}
+            {(empresa || cliente?.cidade) && <span className="inline-flex items-center gap-1"><MapPin size={13} />{[empresa, cliente?.cidade].filter(Boolean).join(' · ')}</span>}
+          </p>
         )}
 
         {!salvo && aberto && (
-          <form className="mt-3 max-h-[42dvh] overflow-y-auto rounded-xl border border-blue-100 bg-blue-50/40 p-3"
+          <form className="mt-3 max-h-[42dvh] overflow-y-auto rounded-xl border border-slate-200 bg-slate-50 p-3"
             onSubmit={e=>{e.preventDefault();void salvar(false)}}>
             <div className="mb-3 flex items-center gap-2">
-              <UserRoundPlus className="text-blue-700" size={18}/>
+              <UserRoundPlus className="text-slate-600" size={18}/>
               <div><b className="text-sm text-slate-900">Cadastrar contato no Cliente 360</b>
                 <p className="text-[11px] text-slate-500">WhatsApp preenchido automaticamente. Os demais campos são opcionais.</p></div>
             </div>
@@ -268,7 +241,7 @@ export function FichaContatoWhatsApp({
                 Observações
                 <textarea value={campos.observacoes} onChange={e=>alterar('observacoes',e.target.value)}
                   maxLength={3000} rows={2} placeholder="Informações adicionais sobre o contato"
-                  className="mt-1 w-full resize-y rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-sm font-normal outline-none focus:border-blue-500"/>
+                  className="mt-1 w-full resize-y rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-sm font-normal outline-none focus:border-emerald-600"/>
               </label>
             </div>
             {erro && <p role="alert" className="mt-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">{erro}</p>}
@@ -278,7 +251,7 @@ export function FichaContatoWhatsApp({
             </button>}
             <div className="mt-3 flex flex-wrap gap-2">
               <button type="submit" disabled={salvando || !campos.nome.trim()}
-                className="inline-flex items-center gap-2 rounded-lg bg-emerald-600 px-4 py-2.5 text-xs font-bold text-white hover:bg-emerald-700 disabled:opacity-50">
+                className="inline-flex items-center gap-2 rounded-lg bg-emerald-700 px-4 py-2.5 text-xs font-bold text-white hover:bg-emerald-800 disabled:opacity-50">
                 <Save size={15}/>{salvando ? 'Salvando...' : 'Salvar contato'}
               </button>
               <button type="button" disabled={salvando} onClick={()=>{setAberto(false);setDuplicado(null);setErro('')}}
