@@ -593,12 +593,13 @@ export default function ConfiguradorTecnicoWVetro({ value, onChange, contramarco
                               <div>
                                 <p className="text-sm font-semibold text-slate-800">{estado?.rotulo || item.variavel.label}{item.obrigatorio ? ' *' : ''}</p>
                                 {estado?.mensagens.map(m => <p key={m} className="mt-0.5 text-xs text-amber-800">{m}</p>)}
-                                {chave === 'altura_travessa_mm' && Number(atual) >= Number(value.altura) && Number(value.altura) > 0 && <p className="mt-0.5 text-xs font-semibold text-amber-800">A travessa precisa ficar abaixo da altura da porta.</p>}
+                                {chave === 'altura_travessa_mm' && Number(atual) >= Number(value.altura) - (rascunho.usa_bandeira === 'sim' ? Number(rascunho.altura_bandeira_mm) || 0 : 0) && Number(value.altura) > 0 && <p className="mt-0.5 text-xs font-semibold text-amber-800">A travessa precisa ficar abaixo do topo da folha.</p>}
+                                {chave === 'altura_bandeira_mm' && Number(atual) >= Number(value.altura) && Number(value.altura) > 0 && <p className="mt-0.5 text-xs font-semibold text-amber-800">A bandeira precisa ser menor que a altura total.</p>}
                                 {opcaoNaoValidada(estado, atual) && <p className="mt-0.5 text-xs font-semibold text-amber-800">Esta opção {AVISO_NAO_VALIDADO}. Confira os materiais e o custo.</p>}
                                 <p className="mt-0.5 text-[10px] uppercase tracking-wide text-slate-400">{chave}</p>
                               </div>
-                              {/* Quando a regra só deixa uma resposta, ela aparece pronta, sem escolha. */}
-                              {estado?.permitidas && lista.length === 1 && lista[0].chave === atual ? (
+                              {/* Quando só existe uma resposta possível, ela aparece pronta, sem escolha. */}
+                              {lista.length === 1 && lista[0].chave === atual ? (
                                 <p className="rounded-lg bg-slate-100 px-3 py-2.5 text-sm font-semibold text-slate-800">{lista[0].label}</p>
                               ) : lista.length ? (
                                 <div className="relative">

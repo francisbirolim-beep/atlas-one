@@ -2,7 +2,7 @@
 -- com reforço de aba, a única escolha é aba interna (SU280) ou aba dupla, interna e externa (SU280D).
 -- O corte do SU280D é igual ao do SU280: 2 peças na mesma altura, como nos orçamentos do W.Vetro.
 -- O trilho é sempre o de embutir. Mão-de-amigo comum com reforço interno usa SU047 no lugar do SU040, como no W.Vetro.
--- Rollback: apagar a regra 'permitir' do trilho (ordem 56) as 'ocultar' do arremate_piso e da altura_travessa_mm, a variável altura_travessa_mm, as seis opções novas de montagem e restaurar opcoes/valor_padrao/mensagem das regras e pecas da receita a partir dos backups abaixo,
+-- Rollback: apagar a regra 'permitir' do trilho (ordem 56) as 'ocultar' do arremate_piso e da altura_travessa_mm, as regras e variáveis usa_bandeira e altura_bandeira_mm, a variável altura_travessa_mm, as seis opções novas de montagem e restaurar opcoes/valor_padrao/mensagem das regras e pecas da receita a partir dos backups abaixo,
 -- voltar o nome da opção largo_reforco_aba para 'Perfil largo com reforço de aba' e apagar a opção largo_reforco_aba_dupla.
 
 create table if not exists backup.engenharia_tipologia_regras_pc4_20261228 as
@@ -81,6 +81,25 @@ where v.chave = 'altura_travessa_mm' and not exists (select 1 from public.engenh
 insert into public.engenharia_tipologia_regras (tipologia_id, tipo, quando, variavel_chave, opcoes, valor_padrao, mensagem, ordem)
 select 'ee553629-edd9-46bb-a68f-35eb0b9f3ef4', 'ocultar', '{"usa_travessa":["nao"]}'::jsonb, 'altura_travessa_mm', array[]::text[], null, null, 36
 where not exists (select 1 from public.engenharia_tipologia_regras x where x.tipologia_id = 'ee553629-edd9-46bb-a68f-35eb0b9f3ef4' and x.variavel_chave = 'altura_travessa_mm' and x.tipo = 'ocultar');
+
+-- Bandeira fixa: vidro fixo em cima, separado das folhas por um tubo. A altura digitada no pedido é a total.
+insert into public.engenharia_variaveis (chave, label, ordem)
+select n.chave, n.label, (select coalesce(max(ordem), 0) from public.engenharia_variaveis) + n.ordem
+from (values ('usa_bandeira', 'Bandeira fixa em cima da porta', 1), ('altura_bandeira_mm', 'Altura da bandeira fixa (mm)', 2)) as n(chave, label, ordem)
+where not exists (select 1 from public.engenharia_variaveis x where x.chave = n.chave);
+insert into public.engenharia_variavel_opcoes (variavel_id, chave, label, ordem)
+select v.id, n.chave, n.label, n.ordem from public.engenharia_variaveis v cross join (values ('nao', 'Não', 1), ('sim', 'Sim', 2)) as n(chave, label, ordem)
+where v.chave = 'usa_bandeira' and not exists (select 1 from public.engenharia_variavel_opcoes x where x.variavel_id = v.id and x.chave = n.chave);
+update public.engenharia_tipologia_variaveis tv set ordem = tv.ordem + 2
+where tv.tipologia_id = 'ee553629-edd9-46bb-a68f-35eb0b9f3ef4' and tv.ordem >= 15
+  and not exists (select 1 from public.engenharia_tipologia_variaveis x join public.engenharia_variaveis v on v.id = x.variavel_id where x.tipologia_id = tv.tipologia_id and v.chave = 'usa_bandeira');
+insert into public.engenharia_tipologia_variaveis (tipologia_id, variavel_id, ordem, obrigatorio)
+select 'ee553629-edd9-46bb-a68f-35eb0b9f3ef4', v.id, case v.chave when 'usa_bandeira' then 15 else 16 end, true from public.engenharia_variaveis v
+where v.chave in ('usa_bandeira', 'altura_bandeira_mm') and not exists (select 1 from public.engenharia_tipologia_variaveis x where x.tipologia_id = 'ee553629-edd9-46bb-a68f-35eb0b9f3ef4' and x.variavel_id = v.id);
+insert into public.engenharia_tipologia_regras (tipologia_id, tipo, quando, variavel_chave, opcoes, valor_padrao, mensagem, ordem)
+select 'ee553629-edd9-46bb-a68f-35eb0b9f3ef4', n.tipo, n.quando::jsonb, n.chave, n.opcoes, n.padrao, null, n.ordem
+from (values ('padrao', '{}', 'usa_bandeira', array[]::text[], 'nao', 37), ('ocultar', '{"usa_bandeira":["nao"]}', 'altura_bandeira_mm', array[]::text[], null, 38), ('validadas', '{}', 'usa_bandeira', array['nao'], null, 65)) as n(tipo, quando, chave, opcoes, padrao, ordem)
+where not exists (select 1 from public.engenharia_tipologia_regras x where x.tipologia_id = 'ee553629-edd9-46bb-a68f-35eb0b9f3ef4' and x.variavel_chave = n.chave and x.tipo = n.tipo);
 
 -- 4) Receita ativa: aba dupla usa SU280D (as outras respostas do lateral continuam no SU280) e o mão-de-amigo comum ganha os perfis com reforço interno.
 update public.engenharia_tipologia_formulas_corte f

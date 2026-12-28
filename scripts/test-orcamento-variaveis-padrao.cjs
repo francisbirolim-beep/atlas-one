@@ -103,6 +103,12 @@ assert.equal(croquiCorrer(4, 3500, 3000, 'todas_moveis').travessa, null); assert
 regras.push({ tipo: 'ocultar', quando: { usa_travessa: ['nao'] }, variavel_chave: 'altura_travessa_mm', opcoes: [], ordem: 36 })
 assert.equal(ajustarRespostas(regras, opcoes, 'sem', { usa_travessa: 'sim', altura_travessa_mm: '1000' }).altura_travessa_mm, '1000')
 assert.ok(!('altura_travessa_mm' in ajustarRespostas(regras, opcoes, 'sem', { usa_travessa: 'nao', altura_travessa_mm: '1000' })), 'sem travessa a altura sai')
+// Bandeira fixa em cima: altura própria, e a travessa fica dentro da folha.
+c = croquiCorrer(4, 3500, 3000, 'todas_moveis', undefined, '500'); assert.ok(Math.abs(c.bandeira.parte - 1 / 6) < 0.001); assert.equal(c.bandeira.cota, '500')
+assert.equal(croquiCorrer(4, 3500, 3000, 'todas_moveis').bandeira, null); assert.equal(croquiCorrer(4, 3500, 3000, 'todas_moveis', '2600', '500').travessa.cota, null); assert.equal(croquiCorrer(4, 3500, 3000, 'todas_moveis', '2000', '500').travessa.cota, '2.000')
+opcoes.usa_bandeira = ['nao', 'sim']
+regras.push({ tipo: 'padrao', quando: {}, variavel_chave: 'usa_bandeira', opcoes: [], valor_padrao: 'nao', ordem: 37 }, { tipo: 'ocultar', quando: { usa_bandeira: ['nao'] }, variavel_chave: 'altura_bandeira_mm', opcoes: [], ordem: 38 })
+assert.equal(respostasIniciais({ ...base, contramarco: 'sem' }).usa_bandeira, 'nao'); assert.ok(!('altura_bandeira_mm' in ajustarRespostas(regras, opcoes, 'sem', { usa_bandeira: 'nao', altura_bandeira_mm: '500' })))
 c = croquiCorrer(2, '', 'abc'); assert.equal(c.cotas, null)
 for (const [l, a] of [[100, 9000], [9000, 100], [3500, 2200], [800, 2200]]) { const x = croquiCorrer(8, l, a); assert.ok(x.x >= 36 && x.x + x.largura <= 220.01 && x.y >= 10 && x.y + x.altura <= 144.01, 'cabe no desenho') }
 // Reforço de aba: só interna ou dupla, e a dupla troca o perfil sem mudar o corte.

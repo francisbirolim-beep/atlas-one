@@ -1,11 +1,11 @@
 // Geometria do croqui de portas e janelas de correr, na proporção da medida (testado em scripts/test-orcamento-variaveis-padrao.cjs).
 export type FolhaCroqui = { x: number; largura: number; movimento: 'dois' | 'esquerda' | 'direita' | 'fixa' | null }
-export type Croqui = { x: number; y: number; largura: number; altura: number; folhas: FolhaCroqui[]; canto: boolean; fechaduras: number[]; travessa: { y: number; cota: string | null } | null; cotas: { largura: string; altura: string } | null }
+export type Croqui = { x: number; y: number; largura: number; altura: number; folhas: FolhaCroqui[]; canto: boolean; fechaduras: number[]; travessa: { y: number; cota: string | null } | null; bandeira: { parte: number; cota: string | null } | null; cotas: { largura: string; altura: string } | null }
 
 const numero = (v: unknown) => { const n = Number(String(v ?? '').replace(',', '.')); return Number.isFinite(n) && n > 0 ? n : 0 }
 
 /** Área de desenho de 240 x 180. Sem medida, usa uma proporção neutra e não mostra cotas. */
-export function croquiCorrer(folhas: number, larguraMm: unknown, alturaMm: unknown, montagem?: string | null, travessaMm?: unknown): Croqui {
+export function croquiCorrer(folhas: number, larguraMm: unknown, alturaMm: unknown, montagem?: string | null, travessaMm?: unknown, bandeiraMm?: unknown): Croqui {
   const l = numero(larguraMm), a = numero(alturaMm), temMedida = l > 0 && a > 0
   // Medida muito fora do comum continua legível: a proporção é limitada.
   const proporcao = Math.min(4, Math.max(0.4, temMedida ? l / a : 1.5)), maxL = 184, maxA = 134
@@ -26,8 +26,11 @@ export function croquiCorrer(folhas: number, larguraMm: unknown, alturaMm: unkno
   // Abrindo no meio, a fechadura fica no encontro central; se as laterais também abrem, vai uma em cada ponta.
   const lateral = montagem === 'abertura_central_lateral' || montagem === 'canto_lateral', central = lateral || montagem === 'abertura_central_fixas' || montagem === 'canto_fixas'
   const fechaduras = n % 2 || !central ? [] : lateral ? [x, x + largura / 2, x + largura] : [x + largura / 2]
+  // Bandeira fixa: parte de cima da altura total, separada das folhas por um tubo.
+  const b = numero(bandeiraMm), bandeiraCerta = temMedida && b > 0 && b < a
+  const bandeira = bandeiraMm === undefined ? null : { parte: bandeiraCerta ? Math.min(0.6, Math.max(0.1, b / a)) : 0.2, cota: bandeiraCerta ? b.toLocaleString('pt-BR') : null }
   // Travessa medida do piso. Sem altura informada (ou maior que a porta), aparece sem cota.
-  const t = numero(travessaMm), certa = temMedida && t > 0 && t < a
+  const t = numero(travessaMm), certa = temMedida && t > 0 && t < a - (bandeiraCerta ? b : 0)
   const travessa = travessaMm === undefined ? null : { y: y + altura * (1 - (certa ? t / a : 0.4)), cota: certa ? t.toLocaleString('pt-BR') : null }
-  return { x, y, largura, altura, travessa, folhas: Array.from({ length: n }, (_, i) => ({ x: x + w * i, largura: w, movimento: movimento(i) })), canto: !!montagem?.startsWith('canto') && n % 2 === 0, fechaduras, cotas: temMedida ? { largura: l.toLocaleString('pt-BR'), altura: a.toLocaleString('pt-BR') } : null }
+  return { x, y, largura, altura, travessa, bandeira, folhas: Array.from({ length: n }, (_, i) => ({ x: x + w * i, largura: w, movimento: movimento(i) })), canto: !!montagem?.startsWith('canto') && n % 2 === 0, fechaduras, cotas: temMedida ? { largura: l.toLocaleString('pt-BR'), altura: a.toLocaleString('pt-BR') } : null }
 }
