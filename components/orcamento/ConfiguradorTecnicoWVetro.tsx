@@ -13,7 +13,7 @@ import { listarTodasFormulasCorte, type RegistroFormulaCorte } from '@/lib/engen
 import { supabase } from '@/lib/supabase'
 import type { Tipologia } from '@/lib/tipos'
 import { ajustarRespostas, estadosDasPerguntas, respostasIniciais, semRespostas } from '@/lib/orcamentoVariaveisPadrao'
-import { AVISO_NAO_VALIDADO, opcaoNaoValidada, opcaoPermitida, type RegraTipologia } from '@/lib/engenhariaRegrasTipologia'
+import { opcaoNaoValidada, opcaoPermitida, type RegraTipologia } from '@/lib/engenhariaRegrasTipologia'
 import TipologiaMiniatura from './TipologiaMiniatura'
 import type { SelecaoEsquadriaOrcamento } from './SeletorEsquadriaInteligenteV3'
 
@@ -598,7 +598,7 @@ export default function ConfiguradorTecnicoWVetro({ value, onChange, contramarco
                                 {estado?.mensagens.map(m => <p key={m} className="mt-0.5 text-xs text-amber-800">{m}</p>)}
                                 {chave === 'altura_travessa_mm' && Number(atual) >= Number(value.altura) - (rascunho.usa_bandeira === 'sim' ? Number(rascunho.altura_bandeira_mm) || 0 : 0) && Number(value.altura) > 0 && <p className="mt-0.5 text-xs font-semibold text-amber-800">A travessa precisa ficar abaixo do topo da folha.</p>}
                                 {chave === 'altura_bandeira_mm' && Number(atual) >= Number(value.altura) && Number(value.altura) > 0 && <p className="mt-0.5 text-xs font-semibold text-amber-800">A bandeira precisa ser menor que a altura total.</p>}
-                                {opcaoNaoValidada(estado, atual) && <p className="mt-0.5 text-xs font-semibold text-amber-800">Esta opção {AVISO_NAO_VALIDADO}. Confira os materiais e o custo.</p>}
+                                {opcaoNaoValidada(estado, atual) && <p className="mt-0.5 text-xs font-semibold text-amber-800">Ainda sem validação com o W.Vetro. Confira os materiais e o custo.</p>}
                                 <p className="mt-0.5 text-[10px] uppercase tracking-wide text-slate-400">{chave}</p>
                               </div>
                               {/* Quando só existe uma resposta possível, ela aparece pronta, sem escolha. */}
