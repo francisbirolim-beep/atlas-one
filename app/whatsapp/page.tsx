@@ -2429,9 +2429,9 @@ export default function WhatsAppAtendimentoPage() {
                     {c.status !== 'finalizado' && (
                       <div className="flex flex-wrap gap-1.5">
                         {podeSupervisionarConversa(c) && (
-                          <button type="button" onClick={async e=>{e.stopPropagation();await acaoConversaPorId(c.id,c.acompanhando?'parar_acompanhar':'acompanhar')}}
+                          <button type="button" onClick={async e=>{e.stopPropagation();selecionarConversa(c);if(!c.acompanhando)await acaoConversaPorId(c.id,'acompanhar')}}
                             className="mt-2 hidden min-h-8 items-center rounded-lg border border-slate-300 bg-white px-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 md:group-focus-within:inline-flex md:group-hover:inline-flex">
-                            {c.acompanhando?'Acompanhando':'Acompanhar'}
+                            {c.acompanhando?'Ver conversa':'Acompanhar'}
                           </button>
                         )}
                         {podeTransferirConversa(c) && (
