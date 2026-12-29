@@ -9,6 +9,7 @@ import DiaSemBatida from '@/components/ponto/DiaSemBatida'
 import ParticipantesPonto from '@/components/ponto/ParticipantesPonto'
 import CartaoAjuste, { type Ajuste } from '@/components/ponto/CartaoAjuste'
 import FechamentoMes from '@/components/ponto/FechamentoMes'
+import HorasEquipe from '@/components/ponto/HorasEquipe'
 import FormAjuste from '@/components/ponto/FormAjuste'
 import CartaoJustificativa from '@/components/ponto/CartaoJustificativa'
 import type { Justificativa } from '@/lib/rhJustificativa'
@@ -16,7 +17,7 @@ import type { FolhaMes, ItemPonto } from '@/lib/rhPonto'
 
 type Membro = { rh_pessoa_id: string; nome: string; ativo: boolean; proprio: boolean; folha: FolhaMes }
 type Dados = { mes: string; hoje: string; ehMaster: boolean; equipe: Membro[]; justificativas?: Justificativa[]; ajustes?: Ajuste[] }
-type Aba = 'pendentes' | 'hoje' | 'folha' | 'fechamento' | 'participantes'
+type Aba = 'pendentes' | 'hoje' | 'folha' | 'horas' | 'fechamento' | 'participantes'
 
 export default function EquipePonto() {
   const [dados, setDados] = useState<Dados | null>(null), [mes, setMes] = useState(''), [aba, setAba] = useState<Aba>('pendentes'), [pessoa, setPessoa] = useState(''), [erro, setErro] = useState(''), [salvando, setSalvando] = useState('')
@@ -41,7 +42,7 @@ export default function EquipePonto() {
   const ajustes = dados?.ajustes || []
   const aValidar = (dados?.justificativas || []).filter(j => j.situacao === 'pendente'), respondidas = (dados?.justificativas || []).filter(j => j.situacao !== 'pendente')
   const escolhida = dados?.equipe.find(p => p.rh_pessoa_id === pessoa) || dados?.equipe[0]
-  const abas: [Aba, string][] = [['pendentes', `Pendentes (${pendentes.length + semBatida.length + aValidar.length + ajustes.length})`], ['hoje', 'Hoje'], ['folha', 'Folha'], ['fechamento', 'Fechamento'], ...(dados?.ehMaster ? [['participantes', 'Pessoas'] as [Aba, string]] : [])]
+  const abas: [Aba, string][] = [['pendentes', `Pendentes (${pendentes.length + semBatida.length + aValidar.length + ajustes.length})`], ['hoje', 'Hoje'], ['folha', 'Folha'], ['horas', 'Horas'], ['fechamento', 'Fechamento'], ...(dados?.ehMaster ? [['participantes', 'Pessoas'] as [Aba, string]] : [])]
   return <main className="min-h-screen bg-slate-50 p-4 pb-28 sm:p-6"><div className="mx-auto max-w-3xl space-y-4">
     <header className="flex items-start justify-between gap-3"><div><p className="text-xs font-bold uppercase tracking-widest text-slate-600">Atlas Ponto</p><h1 className="text-2xl font-bold text-slate-900">Ponto da equipe</h1></div><Link href="/ponto" className="rounded-xl border bg-white px-4 py-2.5 text-sm font-bold">Meu ponto</Link></header>
     <AvisoTeste />
@@ -49,7 +50,7 @@ export default function EquipePonto() {
     {!dados && !erro && <p className="flex items-center gap-2 text-sm text-slate-600"><Loader2 className="animate-spin" size={17} />Carregando a equipe...</p>}
     {dados && <>
       <nav aria-label="Partes do ponto" className="flex flex-wrap gap-1 rounded-xl border bg-white p-1">{abas.map(([id, t]) => <button key={id} aria-pressed={aba === id} onClick={() => { setAba(id); if (id === 'hoje') setMes('') }} className={`min-h-11 flex-1 whitespace-nowrap rounded-lg px-3 text-sm font-bold ${aba === id ? 'bg-blue-900 text-white' : 'text-slate-700'}`}>{t}</button>)}</nav>
-      {aba !== 'participantes' && aba !== 'hoje' && <EscolherMes mes={mes || dados.mes} hoje={dados.hoje} mudar={setMes} />}
+      {aba !== 'participantes' && aba !== 'hoje' && aba !== 'horas' && <EscolherMes mes={mes || dados.mes} hoje={dados.hoje} mudar={setMes} />}
       {aba === 'pendentes' && <section className="space-y-3">
         <p className="text-xs text-slate-600">Hora trabalhada precisa contar, mesmo sem combinar antes. Recuse só quando a pessoa não estava trabalhando.</p>
         {aValidar.length > 0 && <h2 className="font-bold text-slate-900">Justificativas a validar ({aValidar.length})</h2>}
@@ -67,6 +68,7 @@ export default function EquipePonto() {
         {!pendentes.length && !semBatida.length && !aValidar.length && !ajustes.length && <p className="rounded-xl border bg-white p-6 text-center text-sm text-slate-600">Nada pendente neste mês. {dados.equipe.length ? <>Aqui só aparece batida esperando conferência; as de hoje estão em Hoje. No ponto hoje: <strong>{dados.equipe.filter(p => p.ativo).map(p => p.nome).join(', ') || 'ninguém'}</strong>. A folha de cada um está em Folha.</> : 'Ninguém está no ponto ainda.'}</p>}
       </section>}
       {aba === 'hoje' && <section className="space-y-3"><h2 className="font-bold text-slate-900">{diaBR(dados.hoje)}</h2>{dados.mes === dados.hoje.slice(0, 7) && dados.equipe.filter(p => p.ativo).map(p => { const d = p.folha.dias.find(x => x.data === dados.hoje); return d ? <CartaoDia key={p.rh_pessoa_id} dia={d} titulo={p.nome} comFoto /> : <article key={p.rh_pessoa_id} className="rounded-xl border bg-white p-3 text-sm"><h3 className="font-bold">{p.nome}</h3><p className="text-slate-600">Começa em outra data.</p></article> })}<p className="text-xs text-slate-600">Atualiza sozinho a cada minuto. O endereço vem do mapa e pode variar alguns números.</p></section>}
+      {aba === 'horas' && <HorasEquipe ehMaster={dados.ehMaster} />}
       {aba === 'fechamento' && <FechamentoMes mes={mes || dados.mes} />}
       {aba === 'folha' && (escolhida ? <section className="space-y-3"><label className="block text-xs font-semibold text-slate-600">Colaborador<select value={escolhida.rh_pessoa_id} onChange={e => setPessoa(e.target.value)} className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-base">{dados.equipe.map(p => <option key={p.rh_pessoa_id} value={p.rh_pessoa_id}>{p.nome}{p.ativo ? '' : ' (saiu do teste)'}</option>)}</select></label><Link href={`/ponto/espelho?mes=${dados.mes}&pessoa=${escolhida.rh_pessoa_id}`} className="inline-flex min-h-11 items-center rounded-lg border bg-white px-4 text-sm font-bold">Abrir para imprimir</Link>{!(escolhida.proprio && !dados.ehMaster) && <button onClick={() => setIncluir({ id: escolhida.rh_pessoa_id, nome: escolhida.nome, data: dados.hoje })} className="ml-2 inline-flex min-h-11 items-center rounded-lg border bg-white px-4 text-sm font-bold">Incluir batida esquecida</button>}<FolhaPonto folha={escolhida.folha} /></section> : <p className="rounded-xl border bg-white p-6 text-center text-sm text-slate-600">Ninguém participa do teste ainda.</p>)}
       {aba === 'participantes' && dados.ehMaster && <div className="space-y-3"><ParticipantesPonto aoMudar={() => carregar(mes)} /><ConfigLembretes /></div>}

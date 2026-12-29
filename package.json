@@ -5,7 +5,7 @@
   "scripts": {
     "testador:gerar": "node scripts/testador/gerarPacote.cjs",
     "test:ponto-isolamento": "node scripts/test-ponto-isolamento.cjs",
-    "test:rh-ponto": "node scripts/test-rh-ponto.cjs && node scripts/test-ponto-offline-banco.cjs",
+    "test:rh-ponto": "node scripts/test-rh-ponto.cjs && node scripts/test-ponto-offline-banco.cjs && node scripts/test-ponto-banco-horas.cjs",
     "test:inatividade": "node scripts/test-inatividade.cjs",
     "test:chat-anexos": "node scripts/test-chat-anexos.cjs",
     "test:plantao-midia": "node scripts/test-plantao-midia.cjs",
