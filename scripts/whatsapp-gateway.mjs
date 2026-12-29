@@ -199,6 +199,18 @@ async function atlasDirect(query = '', options = {}) {
   return json
 }
 
+// Arroba no grupo: o WhatsApp destaca quando o texto traz @numero e o jid vai junto. "@todos" avisa todo mundo.
+function comMencoes(texto, payload) {
+  const jids = Array.isArray(payload.mencionar) ? payload.mencionar.map(String).filter((j) => /@(s\.whatsapp\.net|lid)$/.test(j)) : []
+  if (!jids.length || !String(payload.chatJid || '').endsWith('@g.us')) return { text: texto }
+  let final = texto
+  for (const m of Array.isArray(payload.mencoes) ? payload.mencoes : []) {
+    const alvo = '@' + String(m?.nome || ''), i = final.toLowerCase().indexOf(alvo.toLowerCase()), numero = String(m?.jid || '').split('@')[0].split(':')[0]
+    if (m?.nome && numero && i >= 0) final = final.slice(0, i) + '@' + numero + final.slice(i + alvo.length)
+  }
+  return { text: final, mentions: jids }
+}
+
 const DURABLE_DELIVERY_TYPES = new Set(['inbound', 'history_messages_sync', 'chats_sync', 'groups_sync'])
 const durableDelivery = createDurableSender({
   folder: path.join(process.env.HOME || '.', '.atlas-one', 'whatsapp-delivery-queue'),
@@ -842,7 +854,7 @@ async function processQueue(channelId) {
       let sendOptions = undefined
 
       if (item.tipo === 'text') {
-        conteudo = { text: String(item.texto || '') }
+        conteudo = comMencoes(String(item.texto || ''), payload)
         if (payload.quotedWhatsappMessageId) {
           const quotedKey = {
             remoteJid: jid,

@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from 'react'
 import Link from 'next/link'
 import { apiPonto } from '@/components/ponto/apiPonto'
 import { impedeLoginAtlas, temVinculo, type AcessosPessoa as Acessos } from '@/lib/rhAcessos'
+import WhatsAppUsuarioPermissoes from '@/components/WhatsAppUsuarioPermissoes'
 import { apiRH, mensagemErro } from './apiRH'
 import { campoRH } from './EditorSemana'
 
@@ -54,6 +55,7 @@ export default function AcessosPessoa({ pessoa, aoMudar }: { pessoa: { id: strin
         <p className="text-sm text-slate-700">Bloqueado, a pessoa não começa conversas novas. As conversas de que já participa continuam abertas.</p>
         <button disabled={ocupado} onClick={() => void fazer(() => apiRH('acessos', 'POST', { acao: 'chat', rh_pessoa_id: pessoa.id, liberado: !d.chat }), d.chat ? 'Chat bloqueado.' : 'Chat liberado.')} className={d.chat ? secundario : principal}>{d.chat ? 'Bloquear o chat' : 'Liberar o chat'}</button>
       </div>}
+      {d.login && d.login.id && <WhatsAppUsuarioPermissoes usuarioId={d.login.id} usuarioNome={d.login.nome} usuarioRole={d.login.perfil} />}
     </>}
   </section>
 }

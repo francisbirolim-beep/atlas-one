@@ -1,5 +1,6 @@
 'use client'
 
+import { flushSync } from 'react-dom'
 import { haQuanto, Rosto } from '@/components/atendimento/base'
 import { nomeDePessoa, nomeDoContato, telefoneLegivel } from '@/lib/whatsappIdentidadeContato'
 import Link from 'next/link'
@@ -26,6 +27,7 @@ import {
 } from '@/lib/chatInterno'
 import { ativarPushNesteDispositivo, statusPushNesteDispositivo } from '@/lib/notificacoes'
 import { calcularIndicadoresWhatsApp } from '@/lib/whatsappIndicadores'
+import { arrobaDigitada, sugestoesArroba, TODOS, type MembroGrupo } from '@/lib/whatsappMencoes'
 import { FichaContatoWhatsApp } from '@/components/whatsapp/FichaContatoWhatsApp'
 import { GRUPOS_EMOJIS_REACAO } from '@/lib/chatEmojis'
 
@@ -248,6 +250,10 @@ export default function WhatsAppAtendimentoPage() {
   const [canaisTotal, setCanaisTotal] = useState(0)
   const [destinoId, setDestinoId] = useState('')
   const [setorTransferencia, setSetorTransferencia] = useState('')
+  const [membrosGrupo, setMembrosGrupo] = useState<MembroGrupo[]>([])
+  const [cursorTexto, setCursorTexto] = useState(-1)
+  const [indiceArroba, setIndiceArroba] = useState(0)
+  const composerRef = useRef<HTMLTextAreaElement | null>(null)
   const [situacaoGeral, setSituacaoGeral] = useState<'abertas' | 'aguardando' | 'finalizadas'>('abertas')
   const [buscaGeral, setBuscaGeral] = useState('')
   const [setoresAtendimento, setSetoresAtendimento] = useState<{id:string;nome:string;responsavel_id:string|null}[]>([])
@@ -324,7 +330,6 @@ export default function WhatsAppAtendimentoPage() {
   const recarregarConversasPendenteRef = useRef(false)
   const refreshConversasTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const conversaNovaWhatsAppRef = useRef<string | null>(null)
-  const buscaInternaDireitaRef = useRef<HTMLInputElement | null>(null)
   const conversaInternaRecemCriadaRef = useRef<string | null>(null)
   const arquivoInternoInputRef = useRef<HTMLInputElement | null>(null)
   const cameraInternaInputRef = useRef<HTMLInputElement | null>(null)
@@ -387,6 +392,15 @@ export default function WhatsAppAtendimentoPage() {
       .then(j => { if (vale && Array.isArray(j?.setores)) setSetoresAtendimento(j.setores) }).catch(() => {})
     return () => { vale = false }
   }, [transferenciaAberta])
+
+  useEffect(() => {
+    setMembrosGrupo([]); setCursorTexto(-1); setIndiceArroba(0)
+    if (!ativa?.id || ativa.whatsapp_chat_tipo !== 'grupo') return
+    let vale = true
+    headersJson().then(headers => fetch('/api/integracoes/whatsapp/grupos/membros?conversaId=' + ativa.id, { headers, cache: 'no-store' })).then(r => r.ok ? r.json() : null)
+      .then(j => { if (vale && Array.isArray(j?.membros)) setMembrosGrupo(j.membros) }).catch(() => {})
+    return () => { vale = false }
+  }, [ativa?.id, ativa?.whatsapp_chat_tipo])
 
   // Procura também dentro das mensagens, nas conversas a que a pessoa já tem acesso.
   useEffect(() => {
@@ -525,13 +539,6 @@ export default function WhatsAppAtendimentoPage() {
     area: 'individuais' | 'grupos' | 'monitoramento' | 'internas',
     filtroInicial: 'todas' | 'aguardando' | 'finalizadas' = 'todas',
   ) {
-    // Em telas amplas, a equipe interna mora na coluna direita.
-    // A navegação é um atalho para essa coluna, não uma segunda lista à esquerda.
-    if (area === 'internas' && typeof window !== 'undefined' && window.innerWidth >= 1280) {
-      if (areaAtendimento === 'monitoramento' || areaAtendimento === 'internas') setAreaAtendimento('individuais')
-      requestAnimationFrame(() => buscaInternaDireitaRef.current?.focus())
-      return
-    }
     setAreaAtendimento(area)
     setFiltro(filtroInicial)
     setBusca('')
@@ -546,10 +553,8 @@ export default function WhatsAppAtendimentoPage() {
     if (c.whatsapp_chat_tipo === 'grupo') {
       // A API já verifica acesso por grupo para cada usuário. Não esconder
       // um grupo autorizado só porque outro atendente é o responsável.
-      if (eu?.role !== 'master') return true
-      if (c.responsavel_id) return c.responsavel_id === eu?.id
-      if (c.grupo_responsavel_efetivo_id) return c.grupo_responsavel_efetivo_id === eu?.id
-      return c.grupo_pode_atender === true
+      // Para o Master, a API manda todos os grupos do número principal e os atribuídos a ele nos outros.
+      return true
     }
     // A API envia somente atribuídas, filas liberadas e históricos particulares.
     // A supervisão geral usa uma consulta separada, acessível apenas ao Master.
@@ -1351,6 +1356,7 @@ export default function WhatsAppAtendimentoPage() {
     setApoioAberto(null)
     void carregarMensagens(conversaId)
     void carregarApoio(conversaId)
+    if (ativa?.whatsapp_chat_tipo === 'grupo') setConversas(lista => lista.map(c => c.id === conversaId ? { ...c, nao_lidas: 0 } : c))
     void (async () => {
       try {
         const headers = await headersJson()
@@ -1424,7 +1430,11 @@ export default function WhatsAppAtendimentoPage() {
       })
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'atendimento_mensagens' }, p => {
         const mensagem = p.new as Mensagem
-        if (mensagem.conversa_id === ativa?.id) void carregarMensagens(ativa.id)
+        if (mensagem.conversa_id === ativa?.id) {
+          void carregarMensagens(ativa.id)
+          // Grupo aberto na tela: o que chega já conta como lido para esta pessoa.
+          if (ativa.whatsapp_chat_tipo === 'grupo' && document.visibilityState === 'visible') void headersJson().then(headers => fetch('/api/integracoes/whatsapp/conversas', { method: 'POST', headers, body: JSON.stringify({ acao: 'marcar_lida', conversaId: ativa.id }) })).catch(() => {})
+        }
         agendarRefreshConversas()
       })
       .on('postgres_changes', { event: '*', schema: 'public', table: 'atendimento_whatsapp_permissoes' }, () => {
@@ -2118,15 +2128,30 @@ export default function WhatsAppAtendimentoPage() {
   const acessoCanalAtivo = ativa?.whatsapp_canal_id
     ? acessos.find(a => a.canal_id === ativa.whatsapp_canal_id) || null
     : null
-  const podeResponder = Boolean(
-    ativa &&
-    ativa.responsavel_id === eu?.id &&
-    ativa.status === 'em_atendimento'
-  )
+  // Grupo não tem "aceitar atendimento": quem tem permissão nele já conversa.
+  const grupoAtivo = ativa?.whatsapp_chat_tipo === 'grupo'
+  const podeResponder = Boolean(ativa && (grupoAtivo
+    ? eu?.role === 'master' || ativa.grupo_pode_atender === true
+    : ativa.responsavel_id === eu?.id && ativa.status === 'em_atendimento'))
+  // @ no grupo: mostra quem está nele, e "todos".
+  const arroba = grupoAtivo && podeResponder && cursorTexto >= 0 ? arrobaDigitada(texto, cursorTexto) : null
+  const opcoesArroba = arroba && membrosGrupo.length
+    ? [...(TODOS.startsWith(arroba.busca.toLowerCase()) ? [{ jid: TODOS, nome: TODOS, telefone: null } as MembroGrupo] : []), ...sugestoesArroba(membrosGrupo, arroba.busca)]
+      // Nome já escrito por inteiro: a lista fecha.
+      .filter(m => arroba.busca.toLowerCase() !== m.nome.toLowerCase())
+    : []
+  function marcarNoTexto(nome: string) {
+    if (!arroba) return
+    const antes = texto.slice(0, arroba.inicio) + '@' + nome + ' ', novo = antes + texto.slice(cursorTexto).replace(/^ /, '')
+    // Na hora, para a próxima letra digitada já cair no lugar certo.
+    flushSync(() => { setTexto(novo); setCursorTexto(antes.length); setIndiceArroba(0) })
+    composerRef.current?.focus(); composerRef.current?.setSelectionRange(antes.length, antes.length)
+  }
+
   const podeAssumirAtiva = Boolean(
     ativa &&
     ativa.status !== 'finalizado' &&
-    (ativa.whatsapp_chat_tipo !== 'grupo' || ativa.grupo_pode_atender === true || eu?.role === 'master') &&
+    !grupoAtivo &&
     (
       !ativa.responsavel_id ||
       (ativa.responsavel_id === eu?.id && ativa.status === 'aguardando') ||
@@ -2247,7 +2272,8 @@ export default function WhatsAppAtendimentoPage() {
             <Eye size={16}/> Monitoramento
           </button>}
           {!appAtlasChat && <button type="button" onClick={()=>mudarArea('internas')} className={`flex min-h-10 w-full items-center gap-2 rounded-lg px-3 text-left text-sm ${areaAtendimento==='internas'?'bg-white/15 font-semibold text-white':'text-slate-300 hover:bg-white/10'}`}>
-            <Users size={16}/> Equipe interna
+            <MessageCircle size={16}/> Chat interno
+            {totalInternasNaoLidas>0 && <span className="ml-auto rounded-full bg-blue-500 px-1.5 text-xs font-bold tabular-nums text-white" title="Mensagens internas não lidas">{totalInternasNaoLidas>99?'99+':totalInternasNaoLidas}</span>}
           </button>}
           {!appAtlasChat && <Link href="/atendimento" className="mt-auto flex min-h-10 items-center gap-2 rounded-lg px-3 text-sm text-slate-300 hover:bg-white/10">
             <MessageCircle size={16}/> Atendimento novo
@@ -2326,10 +2352,10 @@ export default function WhatsAppAtendimentoPage() {
           <button type="button" onClick={()=>mudarArea('individuais','aguardando')} className={`shrink-0 border-b-2 px-3 text-sm ${areaAtendimento==='individuais'&&filtro==='aguardando'?'border-emerald-700 font-semibold text-emerald-800':'border-transparent text-slate-600'}`}>Aguardando {indicadores.aguardando}</button>
           <button type="button" onClick={()=>mudarArea('grupos')} className={`shrink-0 border-b-2 px-3 text-sm ${areaAtendimento==='grupos'?'border-emerald-700 font-semibold text-emerald-800':'border-transparent text-slate-600'}`}>Grupos {indicadores.grupos}{indicadores.gruposNaoLidos>0?' •':''}</button>
           {podeMonitorar && <button type="button" onClick={()=>mudarArea('monitoramento')} className={`shrink-0 border-b-2 px-3 text-sm ${areaAtendimento==='monitoramento'?'border-emerald-700 font-semibold text-emerald-800':'border-transparent text-slate-600'}`}>Monitoramento</button>}
-          {!appAtlasChat && <button type="button" onClick={()=>mudarArea('internas')} className={`shrink-0 border-b-2 px-3 text-sm ${areaAtendimento==='internas'?'border-emerald-700 font-semibold text-emerald-800':'border-transparent text-slate-600'}`}>Equipe interna</button>}
+          {!appAtlasChat && <button type="button" onClick={()=>mudarArea('internas')} className={`shrink-0 border-b-2 px-3 text-sm ${areaAtendimento==='internas'?'border-emerald-700 font-semibold text-emerald-800':'border-transparent text-slate-600'}`}>Chat interno{totalInternasNaoLidas>0?` ${totalInternasNaoLidas>99?'99+':totalInternasNaoLidas}`:''}</button>}
         </div>
 
-        <div className={`${areaAtendimento==='monitoramento'?'hidden':'grid'} ${ativa || conversaInternaAtiva ? 'h-[calc(var(--atlas-vh,100dvh)-56px)] md:h-[calc(var(--atlas-vh,100dvh)-106px)]' : 'h-[calc(var(--atlas-vh,100dvh)-106px)]'} min-h-0 w-full max-w-full grid-cols-[minmax(0,1fr)] overflow-hidden md:grid-cols-[320px_minmax(0,1fr)] xl:grid-cols-[352px_minmax(0,1fr)] ${appAtlasChat?'':'2xl:grid-cols-[352px_minmax(0,1fr)_320px]'} lg:h-[calc(var(--atlas-vh,100dvh)-56px)]`}>
+        <div className={`${areaAtendimento==='monitoramento'?'hidden':'grid'} ${ativa || conversaInternaAtiva ? 'h-[calc(var(--atlas-vh,100dvh)-56px)] md:h-[calc(var(--atlas-vh,100dvh)-106px)]' : 'h-[calc(var(--atlas-vh,100dvh)-106px)]'} min-h-0 w-full max-w-full grid-cols-[minmax(0,1fr)] overflow-hidden md:grid-cols-[320px_minmax(0,1fr)] xl:grid-cols-[352px_minmax(0,1fr)] lg:h-[calc(var(--atlas-vh,100dvh)-56px)]`}>
           <aside className={`${ativa || conversaInternaAtiva ? 'hidden md:flex' : 'flex'} min-h-0 min-w-0 w-full max-w-full flex-col overflow-hidden border-r border-slate-200`}>
             <div className="border-b border-slate-200 p-2">
               {canais.length > 1 && (
@@ -2356,8 +2382,8 @@ export default function WhatsAppAtendimentoPage() {
               )}
               <div className="mb-2 flex items-center justify-between gap-2">
                 <div>
-                  <p className="px-1 text-sm font-semibold text-slate-900">{areaAtendimento==='grupos'?'Grupos':areaAtendimento==='internas'?'Equipe interna':'Conversas'}</p>
-                  <p className="px-1 text-xs text-slate-500">{areaAtendimento==='grupos'?'Grupos atribuídos a você':areaAtendimento==='internas'?'Mensagens privadas da equipe':'Atendimentos individuais'}</p>
+                  <p className="px-1 text-sm font-semibold text-slate-900">{areaAtendimento==='grupos'?'Grupos':areaAtendimento==='internas'?'Chat interno':filtro==='finalizadas'?'Conversas finalizadas':'Atendimentos'}</p>
+                  <p className="px-1 text-xs text-slate-500">{areaAtendimento==='grupos'?eu?.role==='master'?'Todos os grupos do número principal':'Grupos liberados para você':areaAtendimento==='internas'?'Mensagens privadas da equipe':'Atendimentos individuais'}</p>
                 </div>
                 <div className="flex items-center gap-1">
                   {canais.length > 1 && (
@@ -2374,20 +2400,18 @@ export default function WhatsAppAtendimentoPage() {
                   </button>
                 </div>
               </div>
-              <div className="-mx-2 mb-2 grid grid-cols-3 border-b border-slate-200 px-2">
+              {areaAtendimento==='individuais' && filtro!=='aguardando' && <div className="-mx-2 mb-2 grid grid-cols-2 border-b border-slate-200 px-2">
                 <button type="button" onClick={()=>mudarArea('individuais')}
                   className={`min-h-10 border-b-2 px-1 text-sm ${areaAtendimento==='individuais'&&filtro!=='finalizadas'?'border-emerald-700 font-semibold text-emerald-800':'border-transparent text-slate-600 hover:text-slate-900'}`}>Em aberto</button>
                 <button type="button" onClick={()=>mudarArea('individuais','finalizadas')}
                   className={`min-h-10 border-b-2 px-1 text-sm ${areaAtendimento==='individuais'&&filtro==='finalizadas'?'border-emerald-700 font-semibold text-emerald-800':'border-transparent text-slate-600 hover:text-slate-900'}`}>Finalizadas</button>
-                <button type="button" onClick={()=>mudarArea('grupos')}
-                  className={`min-h-10 border-b-2 px-2 text-sm ${areaAtendimento==='grupos'?'border-emerald-700 font-semibold text-emerald-800':'border-transparent text-slate-600 hover:text-slate-900'}`}>Grupos</button>
-              </div>
+              </div>}
               <div className="flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-3 focus-within:border-emerald-600">
                 <Search size={16} className="text-slate-400"/>
                 <input value={areaAtendimento==='internas'?buscaInterna:busca} onChange={e=>areaAtendimento==='internas'?setBuscaInterna(e.target.value):setBusca(e.target.value)}
-                  placeholder={areaAtendimento==='grupos'?'Buscar grupos...':areaAtendimento==='internas'?'Buscar equipe interna...':'Buscar nome, telefone ou mensagem...'} className="w-full bg-transparent py-2.5 text-sm outline-none"/>
+                  placeholder={areaAtendimento==='grupos'?'Buscar grupos...':areaAtendimento==='internas'?'Buscar no chat interno...':'Buscar nome, telefone ou mensagem...'} className="w-full bg-transparent py-2.5 text-sm outline-none"/>
               </div>
-              {areaAtendimento!=='internas' && !(areaAtendimento==='individuais' && filtro==='finalizadas') && <select aria-label="Mostrar" value={filtro} onChange={e=>setFiltro(e.target.value as typeof filtro)}
+              {areaAtendimento==='individuais' && filtro!=='finalizadas' && <select aria-label="Mostrar" value={filtro} onChange={e=>setFiltro(e.target.value as typeof filtro)}
                 className="mt-2 min-h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm outline-none focus:border-emerald-600">
                 <option value="todas">{areaAtendimento==='individuais' ? `Em aberto (${totais.abertas})` : `Todas (${totais.todas})`}</option>
                 <option value="aguardando">Aguardando ({totais.aguardando})</option>
@@ -2441,7 +2465,7 @@ export default function WhatsAppAtendimentoPage() {
                       {c.whatsapp_chat_tipo === 'grupo' && (
                         <span className="font-medium text-violet-700">Grupo</span>
                       )}
-                      {c.status === 'finalizado' ? (
+                      {c.whatsapp_chat_tipo === 'grupo' ? null : c.status === 'finalizado' ? (
                         <span className="font-medium text-slate-600">Finalizado</span>
                       ) : c.status === 'em_atendimento' && c.responsavel_id ? (
                         <span className="font-medium text-emerald-700">
@@ -2468,7 +2492,7 @@ export default function WhatsAppAtendimentoPage() {
                       )}
                       {!!c.nao_lidas && <span className="ml-auto rounded-full bg-emerald-700 px-1.5 text-xs font-bold text-white">{c.nao_lidas}</span>}
                     </div>
-                    {c.status !== 'finalizado' && (
+                    {c.status !== 'finalizado' && c.whatsapp_chat_tipo !== 'grupo' && (
                       <div className="flex flex-wrap gap-1.5">
                         {podeSupervisionarConversa(c) && (
                           <button type="button" onClick={async e=>{e.stopPropagation();selecionarConversa(c);if(!c.acompanhando)await acaoConversaPorId(c.id,'acompanhar')}}
@@ -2811,11 +2835,7 @@ export default function WhatsAppAtendimentoPage() {
                   </b>
                   <p className="text-xs text-slate-500">
                     {ativa.whatsapp_chat_tipo === 'grupo'
-                      ? `Grupo WhatsApp · ${ativa.status === 'em_atendimento' && ativa.responsavel_nome
-                          ? `Atendimento por ${ativa.responsavel_nome}`
-                          : ativa.responsavel_nome
-                            ? `Aguardando ${ativa.responsavel_nome}`
-                            : 'Aguardando atendimento'}`
+                      ? `${membrosGrupo.length ? `${membrosGrupo.length} no grupo, além deste número` : 'Grupo do WhatsApp'}${ativa.responsavel_nome ? ` · responsável: ${ativa.responsavel_nome}` : ''}`
                       : `${telefoneFormatado(ativa.telefone)} · ${ativa.status === 'em_atendimento' && ativa.responsavel_nome
                           ? `Atendimento por ${ativa.responsavel_nome}`
                           : ativa.responsavel_nome || 'Em espera'}`}
@@ -2865,7 +2885,7 @@ export default function WhatsAppAtendimentoPage() {
                     <CheckCircle2 size={15}/> Dar baixa
                   </button>
                 )}
-                {ativa.responsavel_id && ativa.status !== 'finalizado' &&
+                {!grupoAtivo && ativa.responsavel_id && ativa.status !== 'finalizado' &&
                   (eu?.role === 'master' || ativa.responsavel_id === eu?.id) && (
                   <button onClick={()=>void acaoConversa('finalizar')}
                     className="inline-flex items-center gap-2 min-h-10 rounded-lg border border-slate-300 bg-white px-3 text-sm font-semibold text-slate-700 hover:bg-slate-50">
@@ -3222,7 +3242,7 @@ export default function WhatsAppAtendimentoPage() {
                     )}
                   </div>
                 )}
-                {ativa.status === 'finalizado' ? (
+                {!grupoAtivo && ativa.status === 'finalizado' ? (
                   <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 p-3">
                     <div>
                       <p className="text-xs font-bold text-slate-700">Atendimento encerrado</p>
@@ -3237,7 +3257,7 @@ export default function WhatsAppAtendimentoPage() {
                       <span className="text-[11px] text-slate-500">Você possui acesso ao histórico, mas não permissão para atender neste número.</span>
                     )}
                   </div>
-                ) : (!ativa.responsavel_id || (ativa.responsavel_id === eu?.id && ativa.status === 'aguardando')) ? (
+                ) : !grupoAtivo && (!ativa.responsavel_id || (ativa.responsavel_id === eu?.id && ativa.status === 'aguardando')) ? (
                   <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 p-3">
                     <div className="flex items-center gap-2 text-xs font-semibold text-amber-900">
                       <Clock3 size={16}/> {ativa.responsavel_id === eu?.id ? 'Atendimento transferido para você. Aceite para começar.' : 'Esta conversa está aguardando atendimento.'}
@@ -3247,7 +3267,7 @@ export default function WhatsAppAtendimentoPage() {
                       <UserRoundCheck size={15}/> {ativa.responsavel_id === eu?.id ? 'Aceitar atendimento' : 'Atender agora'}
                     </button>
                   </div>
-                ) : ativa.responsavel_id && ativa.responsavel_id !== eu?.id && ativa.status !== 'finalizado' ? (
+                ) : !grupoAtivo && ativa.responsavel_id && ativa.responsavel_id !== eu?.id && ativa.status !== 'finalizado' ? (
                   <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-slate-50 p-3">
                     <div className="text-xs text-slate-600">
                       Atendimento de <b>{ativa.responsavel_nome || 'outro atendente'}</b>.
@@ -3263,7 +3283,7 @@ export default function WhatsAppAtendimentoPage() {
                   </div>
                 ) : !podeResponder ? (
                   <div className="rounded-xl bg-slate-100 p-3 text-center text-xs text-slate-600">
-                    Você não possui permissão para responder por este canal.
+                    {grupoAtivo ? 'Você pode ler este grupo, mas não escrever nele.' : 'Você não possui permissão para responder por este canal.'}
                   </div>
                 ) : (
                   <div>
@@ -3401,13 +3421,30 @@ export default function WhatsAppAtendimentoPage() {
                         <span>Clique no microfone para enviar</span>
                       </div>
                     )}
+                    {opcoesArroba.length > 0 && (
+                      <div role="listbox" aria-label="Marcar no grupo" className="mb-2 max-h-60 overflow-y-auto rounded-xl border border-slate-200 bg-white shadow-sm">
+                        {opcoesArroba.map((m,i)=>(
+                          <button key={m.jid} type="button" role="option" aria-selected={i===indiceArroba} onMouseDown={e=>e.preventDefault()} onClick={()=>marcarNoTexto(m.nome)}
+                            className={`flex min-h-11 w-full items-center gap-2 px-3 text-left text-sm ${i===indiceArroba?'bg-emerald-50':'hover:bg-slate-50'}`}>
+                            <b className="truncate text-slate-900">@{m.nome}</b>
+                            <span className="ml-auto shrink-0 text-xs text-slate-500">{m.jid===TODOS?'avisa o grupo inteiro':m.usuarioId?'usa o Atlas':telefoneFormatado(m.telefone||'')}</span>
+                          </button>
+                        ))}
+                      </div>
+                    )}
                     <div className="flex items-end gap-2">
-                      <textarea value={texto} onChange={e=>setTexto(e.target.value)}
+                      <textarea ref={composerRef} value={texto} onChange={e=>{setTexto(e.target.value);setCursorTexto(e.target.selectionStart)}}
+                        onSelect={e=>setCursorTexto(e.currentTarget.selectionStart)}
                         onPaste={e=>tratarColagemNaConversa(e,'whatsapp')}
                         onKeyDown={e=>{
+                          if(opcoesArroba.length>0){
+                            if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();setIndiceArroba(i=>(i+(e.key==='ArrowDown'?1:opcoesArroba.length-1))%opcoesArroba.length);return}
+                            if(e.key==='Enter'||e.key==='Tab'){e.preventDefault();marcarNoTexto(opcoesArroba[Math.min(indiceArroba,opcoesArroba.length-1)].nome);return}
+                            if(e.key==='Escape'){e.preventDefault();setCursorTexto(-1);return}
+                          }
                           if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();void enviar()}
                         }}
-                        rows={2} placeholder={canalPronto?'Digite uma mensagem':'Conecte o WhatsApp pelo QR Code'}
+                        rows={2} placeholder={canalPronto?(grupoAtivo?'Digite uma mensagem. Use @ para marcar alguém':'Digite uma mensagem'):'Conecte o WhatsApp pelo QR Code'}
                         className="min-h-[3.5rem] max-h-48 min-w-0 flex-1 resize-y rounded-lg border border-slate-300 bg-white px-3 py-2 text-base outline-none focus:border-emerald-600 sm:text-sm"/>
                       <button disabled={enviandoMidia||!canalPronto}
                         onClick={()=>void alternarAudio()}
@@ -3429,93 +3466,6 @@ export default function WhatsAppAtendimentoPage() {
               </div>
             </>}
           </section>
-
-          <aside aria-label="Equipe interna — minhas conversas" className={`hidden min-h-0 min-w-0 flex-col border-l border-slate-200 bg-white ${appAtlasChat?'':'2xl:flex'}`}>
-            <div className="border-b border-slate-200 p-4">
-              <div className="flex items-center justify-between gap-3">
-                <div className="min-w-0">
-                  <div className="flex items-center gap-2">
-                    <Users size={17} className="shrink-0 text-blue-600"/>
-                    <b className="truncate text-sm text-slate-900">Equipe interna</b>
-                    {totalInternasNaoLidas > 0 && (
-                      <span className="inline-flex min-w-5 items-center justify-center rounded-full bg-blue-600 px-1.5 py-0.5 text-[10px] font-bold text-white">
-                        {totalInternasNaoLidas > 99 ? '99+' : totalInternasNaoLidas}
-                      </span>
-                    )}
-                  </div>
-                  <p className="mt-0.5 text-[11px] text-slate-500">Suas conversas · individuais e grupos</p>
-                </div>
-                <button type="button" onClick={abrirConversaInterna}
-                  className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-blue-600 text-white shadow-sm hover:bg-blue-700"
-                  title="Nova conversa interna">
-                  <Plus size={16}/>
-                </button>
-              </div>
-
-              <div className="mt-3 flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3">
-                <Search size={15} className="text-slate-400"/>
-                <input ref={buscaInternaDireitaRef} value={buscaInterna} onChange={e=>setBuscaInterna(e.target.value)}
-                  placeholder="Buscar conversa interna..."
-                  className="w-full bg-transparent py-2.5 text-xs outline-none"/>
-              </div>
-            </div>
-
-            <div className="min-h-0 flex-1 overflow-y-auto">
-              {internasFiltradas.length === 0 ? (
-                <div className="grid min-h-[260px] place-items-center px-5 text-center">
-                  <div>
-                    <span className="mx-auto grid h-12 w-12 place-items-center rounded-full bg-blue-50 text-blue-500">
-                      <Users size={20}/>
-                    </span>
-                    <p className="mt-3 text-sm font-semibold text-slate-700">
-                      {buscaInterna.trim() ? 'Nenhuma conversa encontrada' : 'Nenhuma conversa interna ainda'}
-                    </p>
-                    <p className="mt-1 text-xs leading-relaxed text-slate-400">
-                      Use o botão + para conversar com alguém da equipe.
-                    </p>
-                  </div>
-                </div>
-              ) : internasFiltradas.map(c=>{
-                const naoLidas=Number(c.nao_lidas||0)
-                const selecionada=conversaInternaAtiva?.id===c.id
-                return (
-                  <button key={c.id} type="button" onClick={()=>selecionarConversaInterna(c)}
-                    className={`flex w-full items-start gap-3 border-b border-slate-100 px-4 py-3 text-left transition hover:bg-blue-50/60 ${selecionada?'bg-blue-50':''}`}>
-                    <span className={`grid h-10 w-10 shrink-0 place-items-center rounded-full font-bold ${selecionada?'bg-blue-600 text-white':'bg-blue-100 text-blue-700'}`}>
-                      {c.tipo==='grupo'?<Users size={17}/>:String(c.nome||'?').slice(0,1).toUpperCase()}
-                    </span>
-                    <span className="min-w-0 flex-1">
-                      <span className="flex items-center gap-2">
-                        <b className={`truncate text-sm ${naoLidas>0?'font-extrabold text-slate-950':'font-semibold text-slate-800'}`}>
-                          {c.nome || 'Conversa interna'}
-                        </b>
-                        <span className={`ml-auto shrink-0 text-[10px] ${naoLidas>0?'font-bold text-blue-600':'text-slate-400'}`}>
-                          {hora(c.ultima_mensagem_em)}
-                        </span>
-                      </span>
-                      <span className={`mt-0.5 flex items-center gap-2 text-xs ${naoLidas>0?'font-semibold text-slate-700':'text-slate-500'}`}>
-                        <span className="min-w-0 flex-1 truncate">
-                          {c.ultima_mensagem || (c.tipo==='grupo'?'Grupo interno':'Conversa privada')}
-                        </span>
-                        {naoLidas>0 && (
-                          <span className="inline-flex min-w-5 shrink-0 items-center justify-center rounded-full bg-blue-600 px-1.5 py-0.5 text-[10px] font-bold text-white">
-                            {naoLidas>99?'99+':naoLidas}
-                          </span>
-                        )}
-                      </span>
-                    </span>
-                  </button>
-                )
-              })}
-            </div>
-
-            <div className="border-t border-slate-200 bg-slate-50 px-4 py-3">
-              <div className="flex items-center gap-2 text-[10px] font-medium text-slate-500">
-                <span className="h-2 w-2 rounded-full bg-emerald-500"/>
-                Mensagens internas ficam somente no Atlas
-              </div>
-            </div>
-          </aside>
         </div>
 
         {areaAtendimento==='monitoramento' && podeMonitorar && (
