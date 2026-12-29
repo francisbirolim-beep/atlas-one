@@ -3,6 +3,7 @@ import { supabaseAdmin } from '@/lib/supabaseAdmin'
 import { ehMaster } from '@/lib/perfilAcesso'
 import { hojeBrasil } from '@/lib/rhJornada'
 import { mesValido } from '@/lib/rhPonto'
+import { bancoNaFolha } from '@/lib/rhBancoHorasServer'
 import { autenticarPonto, COLUNAS_PARTICIPANTE, cpfVisivel, montarEspelho, podeAprovarPonto, type Participante } from '@/lib/rhPontoServer'
 import { erroRH, okRH, uuidRH } from '@/lib/rhRotaServer'
 
@@ -22,6 +23,6 @@ export async function GET(req: NextRequest) {
     const propria = atual?.usuario_id === a.u.id
     if (!atual || (!propria && !(await podeAprovarPonto(a.u)))) return erroRH('Folha não encontrada.', 404)
     const e = await montarEspelho(a.u.empresa_id, { ...atual, desde: lista.reduce((m, x) => x.desde < m ? x.desde : m, atual.desde) }, mes)
-    return okRH({ ...e, trabalhador: { ...e.trabalhador, cpf: cpfVisivel(e.trabalhador.cpf, propria || ehMaster(a.u.role)) } })
+    return okRH({ ...e, banco: await bancoNaFolha(a.u.empresa_id, atual.rh_pessoa_id, mes), trabalhador: { ...e.trabalhador, cpf: cpfVisivel(e.trabalhador.cpf, propria || ehMaster(a.u.role)) } })
   } catch (e) { console.error('Ponto espelho', e); return erroRH('Não foi possível montar a folha.', 500) }
 }
