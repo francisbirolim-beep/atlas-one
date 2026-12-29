@@ -43,6 +43,18 @@ export function minutosDesdeAbertura(horario: HorarioSemanal | null | undefined,
   return atual ? minuto - atual.ini : null
 }
 
+// Fechada só pelo intervalo do dia (almoço): já abriu hoje e ainda abre de novo hoje.
+export function noIntervalo(horario: HorarioSemanal | null | undefined, data: Date, timeZone?: string) {
+  if (!horario || dentroDoHorario(horario, data, timeZone)) return false
+  const { dia, minuto } = relogioLocal(data, timeZone), faixas = intervalosDoDia(horario, dia)
+  return faixas.some(i => i.fim <= minuto) && faixas.some(i => i.ini > minuto)
+}
+
+// Quanto tempo o cliente está esperando. Aberta, a espera conta do começo do expediente; no intervalo, da mensagem.
+export function minutosEsperando(entrada: number, agora: number, minutosAberto: number | null) {
+  return Math.max(0, Math.min((agora - entrada) / 60000, minutosAberto ?? Infinity))
+}
+
 // Texto do próximo atendimento, para a mensagem automática ("segunda-feira às 08:00").
 export function proximaAbertura(horario: HorarioSemanal | null | undefined, data: Date, timeZone?: string) {
   if (!horario) return ''

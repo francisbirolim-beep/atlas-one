@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { useEffect, useState } from 'react'
 import { ArrowLeft, MessageCircleMore, Plus, Save, ShieldCheck, Trash2, Users } from 'lucide-react'
 import RecessoWhatsApp from '@/components/whatsapp/RecessoWhatsApp'
+import SetoresWhatsApp from '@/components/whatsapp/SetoresWhatsApp'
 import { tokenAtual } from '@/lib/auth'
 
 type Usuario = { id: string; nome: string; role?: string | null }
@@ -549,6 +550,8 @@ export default function ConfiguracaoWhatsAppPage() {
             {mensagemDistrib&&<p role="status" className="text-xs font-semibold text-slate-700">{mensagemDistrib}</p>}
           </div>
         </section>
+
+        <SetoresWhatsApp />
 
         <RecessoWhatsApp />
 
