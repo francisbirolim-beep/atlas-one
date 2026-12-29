@@ -4,7 +4,7 @@ let pedidos = [], falhar = false
 const linhas = { clientes: 2300, orcamentos: 740, medicoes_finais: 3 }
 const from = t => { const q = { select: c => { q.c = c; return q }, order: () => q, eq: () => q, range: (a, b) => { q.a = a; q.b = b; return q }, then: (ok, no) => { pedidos.push({ t, c: q.c }); return Promise.resolve(falhar && t === 'orcamentos' ? { data: null, error: Error('x') } : { data: Array.from({ length: Math.max(0, Math.min(linhas[t], q.b + 1) - q.a) }, (_, i) => ({ id: q.a + i })), error: null }).then(ok, no) } }; return q }
 const m = { exports: {} }
-vm.runInThisContext('(function(require,module,exports){' + ts.transpileModule(fs.readFileSync('lib/buscaAtlas.ts', 'utf8'), { compilerOptions: { module: 1, target: 9 } }).outputText + '\n})')(() => ({ supabase: { from } }), m, m.exports)
+vm.runInThisContext('(function(require,module,exports){' + ts.transpileModule(fs.readFileSync('lib/listaBusca.ts', 'utf8'), { compilerOptions: { module: 1, target: 9 } }).outputText + '\n})')(() => ({ supabase: { from } }), m, m.exports)
 const { listaDaBusca, esquecerListaDaBusca } = m.exports
 ;(async () => {
   const [a, b] = await Promise.all([listaDaBusca(), listaDaBusca()])
