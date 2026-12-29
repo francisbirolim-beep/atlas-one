@@ -5,8 +5,8 @@ import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import { ChevronDown, Command, FileText, LogOut, MapPin, Plus, Search, Settings, Sparkles, UserRound, X } from 'lucide-react'
 import { logout, usuarioAtual, usuarioCacheLocal } from '@/lib/auth'
-import { supabase } from '@/lib/supabase'
 import { bateBusca } from '@/lib/texto'
+import { esquecerListaDaBusca, listaDaBusca } from '@/lib/listaBusca'
 import { nomeClienteComApelido } from '@/lib/nomeClienteComApelido'
 import type { Usuario } from '@/lib/tipos'
 import HomeNotificationBell from '@/components/system/HomeNotificationBell'
@@ -126,29 +126,22 @@ export default function AppTopbar() {
       setBuscando(true)
       setErroBusca('')
       try {
-        const [clientesResp, clientesPorApelidoResp, orcamentosResp, medicoesResp] = await Promise.all([
-          supabase.from('clientes').select('*').eq('ativo', true).order('created_at', { ascending: false }).limit(300),
-          // Localiza apelidos também de clientes antigos, fora dos 300 cadastros recentes.
-          supabase.from('clientes').select('id,nome,apelido,cidade,bairro,cep,endereco,cpf_cnpj,whatsapp,telefone,email').eq('ativo', true).ilike('apelido', `%${q}%`).limit(50),
-          supabase.from('orcamentos').select('*').order('created_at', { ascending: false }).limit(300),
-          supabase.from('medicoes_finais').select('*').order('created_at', { ascending: false }).limit(200),
-        ])
+        const lista = await listaDaBusca()
         if (cancelado) return
-        const erros = [clientesResp.error, clientesPorApelidoResp.error, orcamentosResp.error, medicoesResp.error].filter(Boolean)
-        if (erros.length === 4) {
+        if (lista.falhas === 3) {
           setErroBusca('Não foi possível consultar os dados agora. Tente novamente em instantes.')
           setResultados([])
           return
         }
         const encontrados: ResultadoBusca[] = []
         const clientesEncontrados = new Set<string>()
-        for (const c of [...(clientesPorApelidoResp.data || []), ...(clientesResp.data || [])] as any[]) {
+        for (const c of lista.clientes) {
           if (clientesEncontrados.has(c.id) || !bateBusca(q, c.nome, c.apelido, c.cidade, c.bairro, c.cep, c.endereco, c.cpf_cnpj, c.whatsapp, c.telefone, c.email)) continue
           clientesEncontrados.add(c.id)
           encontrados.push({ id: `cliente-${c.id}`, tipo: 'cliente', titulo: nomeClienteComApelido(c.nome, c.apelido), subtitulo: [c.cidade, c.whatsapp || c.telefone].filter(Boolean).join(' · ') || 'Cliente', href: `/clientes/${c.id}` })
         }
-        for (const o of (orcamentosResp.data || []) as any[]) if (bateBusca(q, o.numero, o.cliente_nome, o.cidade, o.cliente_whatsapp, o.criado_por_nome)) encontrados.push({ id: `orcamento-${o.id}`, tipo: 'orcamento', titulo: `ORÇAMENTO ${o.numero ? `#${o.numero}` : ''} — ${o.cliente_nome || 'SEM CLIENTE'}`.trim(), subtitulo: [o.cidade, o.valor_estimado != null ? `R$ ${Number(o.valor_estimado).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}` : null].filter(Boolean).join(' · '), href: `/kanban/comercial?orcamento=${o.id}`, alterado: o.updated_at ? `Última alteração: ${new Date(o.updated_at).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })}` : undefined })
-        for (const m of (medicoesResp.data || []) as any[]) if (bateBusca(q, m.cliente_nome, m.cidade, m.bairro, m.endereco, m.cep)) encontrados.push({ id: `medicao-${m.id}`, tipo: 'medicao', titulo: `MEDIÇÃO — ${m.cliente_nome || 'SEM CLIENTE'}`, subtitulo: [m.endereco, m.cidade].filter(Boolean).join(' · '), href: `/producao/medicao-final/${m.id}` })
+        for (const o of lista.orcamentos) if (bateBusca(q, o.numero, o.cliente_nome, o.cidade, o.cliente_whatsapp, o.criado_por_nome)) encontrados.push({ id: `orcamento-${o.id}`, tipo: 'orcamento', titulo: `ORÇAMENTO ${o.numero ? `#${o.numero}` : ''} — ${o.cliente_nome || 'SEM CLIENTE'}`.trim(), subtitulo: [o.cidade, o.valor_estimado != null ? `R$ ${Number(o.valor_estimado).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}` : null].filter(Boolean).join(' · '), href: `/kanban/comercial?orcamento=${o.id}`, alterado: o.updated_at ? `Última alteração: ${new Date(o.updated_at).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })}` : undefined })
+        for (const m of lista.medicoes) if (bateBusca(q, m.cliente_nome, m.cidade, m.bairro, m.endereco, m.cep)) encontrados.push({ id: `medicao-${m.id}`, tipo: 'medicao', titulo: `MEDIÇÃO — ${m.cliente_nome || 'SEM CLIENTE'}`, subtitulo: [m.endereco, m.cidade].filter(Boolean).join(' · '), href: `/producao/medicao-final/${m.id}` })
         const paginasEncontradas: ResultadoBusca[] = PAGINAS.filter(p => bateBusca(q, p.titulo, p.href, ...p.termos)).map(p => ({ id: p.id, tipo: 'pagina' as const, titulo: p.titulo, subtitulo: p.subtitulo, href: p.href }))
         encontrados.unshift(...paginasEncontradas)
         setResultados(encontrados.slice(0, 20))
@@ -167,6 +160,7 @@ export default function AppTopbar() {
 
   function abrirBusca() {
     setBuscaAberta(true)
+    void listaDaBusca()
     window.setTimeout(() => document.getElementById('atlas-global-search')?.focus(), 0)
   }
 
@@ -178,6 +172,7 @@ export default function AppTopbar() {
   }
 
   async function sair() {
+    esquecerListaDaBusca()
     await logout()
     setPerfilAberto(false)
     router.replace('/login')

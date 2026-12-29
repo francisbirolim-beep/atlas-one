@@ -12,6 +12,8 @@ const statusLabel:Record<string,string>={rascunho:'Rascunho',enviado:'Enviado',a
 const statusCor:Record<string,string>={rascunho:'bg-slate-100 text-slate-600',enviado:'bg-brand-navyLight text-brand-navyDark',aprovado:'bg-brand-tealLight text-brand-tealDark',recusado:'bg-red-50 text-red-600',convertido:'bg-green-50 text-green-700'}
 const modoEntradaLabel:Record<string,string>={formulario:'Detalhado',texto_livre:'Rápido (texto livre)',balcao:'Balcão'}
 
+// Só o que esta tela mostra: anexos, conteúdo do W.Vetro e dados da IA pesam muito e não são usados aqui.
+const COLUNAS='id,numero,created_at,updated_at,cliente_id,cliente_nome,cliente_whatsapp,cidade,status,modo_entrada,tipo_esquadria,largura_mm,altura_mm,quantidade,valor_estimado,descricao_livre,observacoes,condicoes,arquiteto_nome,arquiteto_contato,criado_por_nome,itens,itens_balcao'
 export default function PesquisarOrcamento(){
  const[orcamentos,setOrcamentos]=useState<OrcamentoRapido[]>([]),[carregando,setCarregando]=useState(true),[busca,setBusca]=useState(''),[numero,setNumero]=useState(''),[dataDe,setDataDe]=useState(''),[dataAte,setDataAte]=useState(''),[selecionado,setSelecionado]=useState<OrcamentoRapido|null>(null)
  const [falhaAoCarregar, setFalhaAoCarregar] = useState(false)
@@ -20,9 +22,9 @@ export default function PesquisarOrcamento(){
    setCarregando(true)
    setFalhaAoCarregar(false)
    try {
-     const { data, error } = await supabase.from('orcamentos').select('*').order('created_at', { ascending: false }).limit(500)
+     const { data, error } = await supabase.from('orcamentos').select(COLUNAS).order('created_at', { ascending: false }).limit(500)
      if (error) throw error
-     setOrcamentos((data ?? []) as OrcamentoRapido[])
+     setOrcamentos((data ?? []) as unknown as OrcamentoRapido[])
    } catch {
      setFalhaAoCarregar(true)
    } finally {

@@ -15,7 +15,7 @@ assert.equal(nomeClienteComApelido('João da Silva', ' João da Silva '), 'João
 assert.equal(nomeClienteComApelido(null, 'Zé da Fazenda'), 'CLIENTE (Zé da Fazenda)')
 const topbar = fs.readFileSync(path.join(root, 'components/system/AppTopbar.tsx'), 'utf8')
 const cadastro = fs.readFileSync(path.join(root, 'app/clientes/page.tsx'), 'utf8')
-assert.match(topbar, /\.ilike\('apelido', `%\$\{q\}%`\)/, 'Busca por apelido no servidor, inclusive cadastros antigos')
+assert.match(topbar, /bateBusca\(q, c\.nome, c\.apelido/, 'Busca por apelido'); assert.doesNotMatch(topbar, /supabase\.from/, 'Digitar não consulta o banco')
 assert.match(topbar, /new Set<string>\(\)/, 'Não repete clientes das duas consultas')
 assert.match(topbar, /nomeClienteComApelido\(c\.nome, c\.apelido\)/, 'Busca global exibe Nome (Apelido)')
 assert.match(cadastro, /correspondeBuscaAtlas\(busca, c\.nome, c\.apelido/, 'Busca cadastral aceita apelidos')
