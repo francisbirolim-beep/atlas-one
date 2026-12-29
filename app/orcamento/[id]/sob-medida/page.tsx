@@ -11,7 +11,7 @@ import { registrarConfiguracaoTecnicaAtlas } from '@/lib/ai/aprendizadoAtlas'
 import SeletorEsquadria, { type SelecaoEsquadriaOrcamento } from '@/components/orcamento/SeletorEsquadriaInteligente'
 import type { SugestaoTipologia } from '@/lib/orcamentoSugestoes'
 
-type Pedido = { id: string; cliente_nome: string | null; cidade: string | null; status: string; updated_at: string | null; contramarco: string | null; wvetro_fluxo: any; itens: any[] }
+type Pedido = { id: string; numero?: number | null; cliente_nome: string | null; cidade: string | null; status: string; updated_at: string | null; contramarco: string | null; wvetro_fluxo: any; itens: any[] }
 const SEQUENCIAL = 'porta_correr_sequencial_suprema'
 const texto = (v: unknown) => v === null || v === undefined ? '' : String(v)
 const nomeItem = (i: any, n: number) => i?.ambiente || i?.tipo_outro_texto || i?.configuracao_nome || `Esquadria ${n + 1}`
@@ -29,12 +29,12 @@ export default function OrcamentoSobMedida() {
   const id = String(useParams()?.id || '')
   const [p, setP] = useState<Pedido | null>(null), [erro, setErro] = useState(''), [aviso, setAviso] = useState(''), [ativo, setAtivo] = useState(''), [salvando, setSalvando] = useState(false)
   const [v, setV] = useState<SelecaoEsquadriaOrcamento | null>(null), [versao, setVersao] = useState(0), [mudou, setMudou] = useState(false), [quantidade, setQuantidade] = useState('1')
-  const [linhas, setLinhas] = useState<LinhaTecnica[]>([]), [sug, setSug] = useState<SugestaoTipologia[] | null>(null)
+  const [linhas, setLinhas] = useState<LinhaTecnica[]>([]), [sug, setSug] = useState<SugestaoTipologia[] | null>(null), [trocando, setTrocando] = useState(false)
 
-  const abrir = useCallback((item: any) => { setAtivo(item.id); setV(valorDe(item)); setQuantidade(texto(item.quantidade || 1)); setMudou(false); setVersao(n => n + 1) }, [])
+  const abrir = useCallback((item: any) => { setAtivo(item.id); setTrocando(false); setV(valorDe(item)); setQuantidade(texto(item.quantidade || 1)); setMudou(false); setVersao(n => n + 1) }, [])
   useEffect(() => {
     let vivo = true
-    supabase.from('orcamentos').select('id,cliente_nome,cidade,status,updated_at,contramarco,wvetro_fluxo,itens').eq('id', id).maybeSingle().then(({ data, error }) => {
+    supabase.from('orcamentos').select('id,numero,cliente_nome,cidade,status,updated_at,contramarco,wvetro_fluxo,itens').eq('id', id).maybeSingle().then(({ data, error }) => {
       if (!vivo) return
       if (error || !data) { setErro('Não foi possível abrir este pedido.'); return }
       const x = { ...data, itens: Array.isArray(data.itens) ? data.itens : [] } as Pedido
@@ -60,8 +60,12 @@ export default function OrcamentoSobMedida() {
   }, [pedidoTexto, largura, altura])
 
   const vendido = p?.status === 'vendido', importado = p?.wvetro_fluxo?.origem === 'wvetro_api' || itens.some(i => i.wvetro_item)
-  const mudar = (patch: Partial<SelecaoEsquadriaOrcamento>) => { setV(a => a ? { ...a, ...patch } : a); setMudou(true); setAviso('') }
+  const mudar = (patch: Partial<SelecaoEsquadriaOrcamento>) => { setV(a => a ? { ...a, ...patch } : a); setMudou(true); setAviso(''); if (patch.tipologiaId) setTrocando(false) }
+  // Escolheu, escolheu: as outras sugestões e a busca só voltam em Trocar.
+  const escolhida = !!v?.tipologiaId && !trocando
   function usar(s: SugestaoTipologia) {
+    // Tocar na mesma tipologia não apaga as variáveis já preenchidas.
+    if (s.id === v?.tipologiaId) { setTrocando(false); return }
     const linha = linhas.find(l => (l.tipologia_ids || []).includes(s.id)) || linhas.find(l => s.linha && [l.nome, l.chave, ...(l.apelidos || [])].some(x => simples(texto(x)) === simples(s.linha)))
     const seq = s.chave === SEQUENCIAL, folhas = seq ? (['2', '3', '4', '5', '6'].includes(s.folhas) ? s.folhas : '2') : s.folhas
     mudar({ tipologiaId: s.id, tipo: s.chave || 'outro', linhaId: linha?.id || null, linhaNome: linha?.nome || s.linha || null, folhas, configuracaoNome: s.label, configuracaoPresetId: null, configuracaoValidada: false, configuracaoStatus: 'pendente', modoConfiguracao: 'rapido', variaveis: seq ? { numero_folhas: folhas } : {} })
@@ -95,7 +99,7 @@ export default function OrcamentoSobMedida() {
   const campo = 'mt-1 min-h-11 w-full min-w-0 rounded-xl border border-slate-300 bg-white px-3 text-base'
   if (!p) return <main className="grid min-h-[60vh] place-items-center p-6 text-sm text-slate-600">{erro ? <p role="alert">{erro}</p> : <Loader2 className="animate-spin" aria-label="Carregando" />}</main>
   return <main className="mx-auto max-w-3xl px-4 pb-32 pt-4 text-slate-900">
-    <div className="mb-4 flex items-center gap-2"><Link href="/kanban" aria-label="Voltar ao Kanban" className="grid h-11 w-11 shrink-0 place-items-center rounded-xl hover:bg-slate-100"><ArrowLeft size={19} /></Link><div className="min-w-0"><h1 className="text-lg font-bold">Orçamento sob medida</h1><p className="truncate text-sm text-slate-600">{[p.cliente_nome, p.cidade].filter(Boolean).join(' · ')}</p></div></div>
+    <div className="mb-4 flex items-center gap-2"><Link href="/kanban" aria-label="Voltar ao Kanban" className="grid h-11 w-11 shrink-0 place-items-center rounded-xl hover:bg-slate-100"><ArrowLeft size={19} /></Link><div className="min-w-0"><h1 className="text-lg font-bold">Orçamento sob medida</h1><p className="truncate text-sm text-slate-600">{[p.numero && `Nº ${p.numero}`, p.cliente_nome, p.cidade].filter(Boolean).join(' · ')}</p></div></div>
     {erro && <p role="alert" className="mb-3 rounded-xl bg-red-50 p-3 text-sm text-red-800">{erro}</p>}{aviso && <p role="status" className="mb-3 rounded-xl bg-emerald-50 p-3 text-sm text-emerald-900">{aviso}</p>}
     {vendido || importado ? <p className="rounded-xl bg-amber-50 p-4 text-sm text-amber-900">{vendido ? 'Este orçamento já foi vendido. Ele não pode ser refeito por aqui.' : 'Este orçamento veio do W.Vetro. Confira as esquadrias dele dentro do card do Kanban.'}</p>
       : !itens.length ? <p className="rounded-xl bg-amber-50 p-4 text-sm text-amber-900">Este pedido ainda não tem esquadria sob medida. No card do Kanban, adicione uma tipologia.</p>
@@ -104,10 +108,11 @@ export default function OrcamentoSobMedida() {
         {item && v && <>
           <section className="rounded-2xl border bg-white p-4"><h2 className="text-sm font-bold">O que o cliente pediu</h2><p className="mt-1 text-sm text-slate-700">{[item.ambiente, item.tipo_outro_texto || item.descricao].filter(Boolean).join(': ') || 'Sem descrição.'}</p>
             <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3"><label className="text-sm font-semibold">Largura (mm)<input className={campo} inputMode="numeric" value={v.largura} disabled={item.tipo_medida === 'final'} onChange={e => mudar({ largura: e.target.value })} /></label><label className="text-sm font-semibold">Altura (mm)<input className={campo} inputMode="numeric" value={v.altura} disabled={item.tipo_medida === 'final'} onChange={e => mudar({ altura: e.target.value })} /></label><label className="text-sm font-semibold">Quantidade<input className={campo} inputMode="numeric" value={quantidade} onChange={e => { setQuantidade(e.target.value); setMudou(true) }} /></label></div></section>
-          <section className="rounded-2xl border border-blue-200 bg-blue-50 p-4"><h2 className="flex items-center gap-2 text-sm font-bold text-blue-950"><Lightbulb size={17} /> Sugestões do Atlas</h2>
+          {escolhida ? <section className="flex flex-wrap items-center gap-3 rounded-2xl border border-blue-700 bg-white p-4 ring-1 ring-blue-700">{sug?.find(s => s.id === v.tipologiaId)?.foto && <img src={sug.find(s => s.id === v.tipologiaId)!.foto!} alt="" className="h-12 w-14 shrink-0 object-contain" />}<p className="min-w-0 flex-1 basis-40 text-sm"><span className="block text-slate-600">Tipologia escolhida</span><span className="block font-semibold">{v.configuracaoNome || sug?.find(s => s.id === v.tipologiaId)?.label || v.linhaNome}</span></p><button type="button" onClick={() => setTrocando(true)} className="min-h-11 rounded-xl border px-4 text-sm font-semibold">Trocar</button></section>
+          : <section className="rounded-2xl border border-blue-200 bg-blue-50 p-4"><h2 className="flex items-center gap-2 text-sm font-bold text-blue-950"><Lightbulb size={17} /> Sugestões do Atlas</h2>
             {sug === null ? <p className="mt-2 text-sm text-slate-600">Procurando nos orçamentos da empresa…</p> : !sug.length ? <p className="mt-2 text-sm text-slate-700">Nada parecido ainda. Escolha a tipologia abaixo: o Atlas aprende com ela.</p>
-              : <div className="mt-2 grid gap-2">{sug.map(s => <button key={s.id} type="button" aria-pressed={v.tipologiaId === s.id} onClick={() => usar(s)} className={`flex min-h-11 items-center gap-3 rounded-xl border bg-white p-3 text-left ${v.tipologiaId === s.id ? 'border-blue-700 ring-1 ring-blue-700' : ''}`}>{s.foto && <img src={s.foto} alt="" className="h-12 w-14 shrink-0 object-contain" />}<span className="min-w-0"><span className="block text-sm font-semibold">{s.label}</span><span className="block text-sm text-slate-600">{s.motivo}</span></span></button>)}</div>}</section>
-          <section className="rounded-2xl border bg-white p-4"><h2 className="mb-3 text-sm font-bold">Tipologia e detalhes</h2><div><SeletorEsquadria key={ativo + versao} value={v} onChange={mudar} contramarco={item.contramarco || p.contramarco} /></div></section>
+              : <div className="mt-2 grid gap-2">{sug.map(s => <button key={s.id} type="button" aria-pressed={v.tipologiaId === s.id} onClick={() => usar(s)} className={`flex min-h-11 items-center gap-3 rounded-xl border bg-white p-3 text-left ${v.tipologiaId === s.id ? 'border-blue-700 ring-1 ring-blue-700' : ''}`}>{s.foto && <img src={s.foto} alt="" className="h-12 w-14 shrink-0 object-contain" />}<span className="min-w-0"><span className="block text-sm font-semibold">{s.label}</span><span className="block text-sm text-slate-600">{s.motivo}</span></span></button>)}</div>}{v.tipologiaId && <button type="button" onClick={() => setTrocando(false)} className="mt-3 min-h-11 rounded-xl border bg-white px-4 text-sm font-semibold">Manter a que já está</button>}</section>}
+          <section className="rounded-2xl border bg-white p-4"><h2 className="mb-3 text-sm font-bold">{escolhida ? 'Detalhes' : 'Tipologia e detalhes'}</h2><div><SeletorEsquadria key={ativo + versao} value={v} onChange={mudar} escolhida={escolhida} contramarco={item.contramarco || p.contramarco} /></div></section>
           <button type="button" onClick={() => void salvar()} disabled={salvando || !mudou} className="min-h-12 w-full rounded-xl bg-blue-700 px-4 font-semibold text-white disabled:opacity-50">{salvando ? 'Salvando…' : 'Salvar esquadria'}</button>
           {!mudou && itens.every(pronto) && <Link href={`/orcamento/${p.id}/composicao`} className="flex min-h-12 w-full items-center justify-center rounded-xl border border-blue-700 bg-white px-4 font-semibold text-blue-800">Continuar para materiais e preço</Link>}
         </>}
