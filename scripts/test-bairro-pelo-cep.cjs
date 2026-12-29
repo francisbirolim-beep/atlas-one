@@ -1,0 +1,10 @@
+// Bairro a partir do CEP escolhido. Endereço fictício.
+const assert=require('node:assert/strict'),fs=require('node:fs'),ts=require('typescript')
+require.extensions['.ts']=(m,a)=>m._compile(ts.transpileModule(fs.readFileSync(a,'utf8'),{compilerOptions:{module:1,target:9}}).outputText,a)
+const {decomporEnderecoObra}=require('../lib/enderecoObra.ts')
+assert.match(decomporEnderecoObra('Rua Exemplo Teste - CEP 15200-670',null,null).cep,/^15200-?670$/,'CEP dentro do endereço é achado')
+const tela=fs.readFileSync('app/orcamento-rapido/page.tsx','utf8'),kanban=fs.readFileSync('components/system/KanbanPageFixed.tsx','utf8')
+assert(tela.includes('if(o.bairro&&!obraBairro.trim())setObraBairro(o.bairro)'),'tocar no CEP preenche o bairro')
+assert(tela.includes("find(o=>o.cep===c)?.bairro"),'número que define o CEP também preenche')
+assert(kanban.indexOf('await consultarCep(cep)')<kanban.indexOf('/api/geocodificacao/reversa'),'CEP antes do GPS')
+console.log('PASS: bairro pelo CEP')

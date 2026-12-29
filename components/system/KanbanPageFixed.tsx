@@ -31,7 +31,8 @@ import LeituraTrenaIA from '@/components/system/LeituraTrenaIA'
 import WhatsAppOrcamentoNotas from '@/components/system/WhatsAppOrcamentoNotas'
 import VendedorOrcamento from '@/components/orcamento/VendedorOrcamento'
 import ParceirosNegociacao from '@/components/orcamento/ParceirosNegociacao'
-import { linkRotaObra, localizacaoRegistradaNaObra, enderecoCompletoObra, mensagemCompartilharLocalizacao } from '@/lib/enderecoObra'
+import { consultarCep } from '@/lib/consultaCep'
+import { decomporEnderecoObra, linkRotaObra, localizacaoRegistradaNaObra, enderecoCompletoObra, mensagemCompartilharLocalizacao } from '@/lib/enderecoObra'
 
 type ClienteTrocaOpcao = {
   id: string
@@ -1011,20 +1012,26 @@ async function compartilharLocalizacaoObra(obra: ObraKanbanLocal, cliente: strin
   setAvisoCompartilhar(copiado ? 'Localização copiada. Abrimos o WhatsApp para você escolher o contato.' : 'Abrimos o WhatsApp para você escolher o contato.')
 }
 
+const cepDaObra = (o: ObraKanbanLocal) => decomporEnderecoObra(o.endereco, o.numero_endereco, o.cep).cep
+// Primeiro o CEP que a pessoa escolheu; o GPS só entra quando o CEP não traz bairro.
 // Somente consulta sob demanda; a decisão de salvar o bairro é do usuário.
-async function sugerirBairroPeloGps(obra: ObraKanbanLocal) {
+async function sugerirBairro(obra: ObraKanbanLocal) {
 const coordenadas = localizacaoRegistradaNaObra(obra.observacoes)
-if (!coordenadas || buscandoBairro || salvandoBairro || obra.bairro?.trim()) return
+const cep = cepDaObra(obra)
+if ((!coordenadas && !cep) || buscandoBairro || salvandoBairro || obra.bairro?.trim()) return
 setBuscandoBairro(true)
 setBairroSugerido(null)
 setAvisoBairro('')
 try {
+  const doCep = cep ? (await consultarCep(cep)).bairro.trim() : ''
+  if (doCep) { setBairroSugerido({obraId:obra.id,bairro:doCep});return }
+  if (!coordenadas) { setAvisoBairro('O CEP desta obra não informa o bairro. Preencha no cadastro da obra.');return }
   const [lat, lon] = coordenadas.split(',')
   const resp = await fetchAutenticado(`/api/geocodificacao/reversa?lat=${encodeURIComponent(lat)}&lon=${encodeURIComponent(lon)}`, {cache:'no-store'})
   const dados = await resp.json() as {bairro?:string;error?:string}
   if (!resp.ok) throw new Error(dados.error || 'Falha na busca do bairro.')
   const bairro = dados.bairro?.trim() || ''
-  if (!bairro) { setAvisoBairro('O mapa não possui um bairro confiável para este ponto. Preencha manualmente no cadastro da obra.');return }
+  if (!bairro) { setAvisoBairro('Nem o CEP nem o mapa informam o bairro deste ponto. Preencha manualmente no cadastro da obra.');return }
   setBairroSugerido({obraId:obra.id,bairro})
 } catch (e) { setAvisoBairro(e instanceof Error ? e.message : 'Não foi possível consultar o mapa.') }
 finally { setBuscandoBairro(false) }
@@ -2110,6 +2117,7 @@ return (
 </header>
 
 <main className="max-w-7xl mx-auto px-3 py-4 sm:px-4 sm:py-6">
+<Link href="/kanban/comercial/wvetro" className="mb-2 flex min-h-11 w-full items-center justify-center rounded-xl border border-slate-300 bg-white px-3 text-center text-sm font-bold text-slate-700 sm:ml-auto sm:w-fit">W.Vetro para vincular</Link>
 <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2 mb-4">
 <div className="relative w-full flex-1 min-w-0 sm:min-w-[220px]">
 <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
@@ -2546,11 +2554,11 @@ className="flex-shrink-0 w-[86vw] max-w-72 snap-start h-12 flex items-center jus
         <p className="flex items-start gap-2 text-xs text-slate-700"><MapPin size={14} className="mt-0.5 shrink-0"/>{enderecoCompletoObra(obrasPorId[cardSelecionado.obra_id])}</p>
       ) : <p className="text-xs text-amber-700">Endereço da obra ainda não cadastrado.</p>}
       {localizacaoRegistradaNaObra(obrasPorId[cardSelecionado.obra_id].observacoes) && <p className="text-[11px] text-emerald-700">GPS da obra registrado{obrasPorId[cardSelecionado.obra_id].observacoes?.includes('Localização conferida: Sim') ? ' · Confirmado' : ' · Confira o ponto no mapa'}</p>}
-      {!obrasPorId[cardSelecionado.obra_id].bairro?.trim() && localizacaoRegistradaNaObra(obrasPorId[cardSelecionado.obra_id].observacoes) && <div className="rounded-lg border border-amber-200 bg-amber-50 p-2 text-xs text-amber-900">
+      {!obrasPorId[cardSelecionado.obra_id].bairro?.trim() && (localizacaoRegistradaNaObra(obrasPorId[cardSelecionado.obra_id].observacoes) || cepDaObra(obrasPorId[cardSelecionado.obra_id])) && <div className="rounded-lg border border-amber-200 bg-amber-50 p-2 text-xs text-amber-900">
         <p>Bairro ainda não informado.</p>
-        {!bairroSugerido && <button type="button" disabled={buscandoBairro||salvandoBairro} onClick={()=>void sugerirBairroPeloGps(obrasPorId[cardSelecionado.obra_id!])} className="mt-1 rounded-md border border-amber-300 bg-white px-2 py-1.5 font-semibold disabled:opacity-50">{buscandoBairro?'Consultando mapa...':'Buscar bairro pelo GPS'}</button>}
+        {!bairroSugerido && <button type="button" disabled={buscandoBairro||salvandoBairro} onClick={()=>void sugerirBairro(obrasPorId[cardSelecionado.obra_id!])} className="mt-1 rounded-md border border-amber-300 bg-white px-2 py-1.5 font-semibold disabled:opacity-50">{buscandoBairro?'Consultando...':'Buscar bairro'}</button>}
         {bairroSugerido?.obraId===cardSelecionado.obra_id && <div className="mt-2 space-y-1">
-          <p>Sugestão do mapa: <strong>{bairroSugerido.bairro}</strong>. Confira antes de salvar.</p>
+          <p>Bairro encontrado: <strong>{bairroSugerido.bairro}</strong>. Confira antes de salvar.</p>
           <div className="flex flex-wrap gap-2">
             <button type="button" disabled={salvandoBairro} onClick={()=>void confirmarBairroDaObra(obrasPorId[cardSelecionado.obra_id!])} className="rounded-md bg-amber-700 px-2 py-1.5 font-semibold text-white disabled:opacity-50">{salvandoBairro?'Salvando...':'Confirmar e salvar bairro'}</button>
             <button type="button" onClick={()=>setBairroSugerido(null)} className="rounded-md border bg-white px-2 py-1.5 font-semibold">Descartar</button>
