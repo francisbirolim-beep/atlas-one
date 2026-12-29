@@ -30,7 +30,7 @@ import { prepararRascunhoWVetro } from '@/lib/wvetroRascunhoOrcamento'
 import LeituraTrenaIA from '@/components/system/LeituraTrenaIA'
 import WhatsAppOrcamentoNotas from '@/components/system/WhatsAppOrcamentoNotas'
 import VendedorOrcamento from '@/components/orcamento/VendedorOrcamento'
-import NumeroDaObra from '@/components/orcamento/NumeroDaObra'
+import EnderecosDoCard from '@/components/orcamento/EnderecosDoCard'
 import ParceirosNegociacao from '@/components/orcamento/ParceirosNegociacao'
 import { consultarCep } from '@/lib/consultaCep'
 import { decomporEnderecoObra, linkRotaObra, localizacaoRegistradaNaObra, enderecoCompletoObra, mensagemCompartilharLocalizacao } from '@/lib/enderecoObra'
@@ -376,6 +376,7 @@ const [salvandoBairro, setSalvandoBairro] = useState(false)
 const [bairroSugerido, setBairroSugerido] = useState<{obraId: string; bairro: string} | null>(null)
 const [avisoBairro, setAvisoBairro] = useState('')
 const [avisoCompartilhar, setAvisoCompartilhar] = useState('')
+const [avisoSalvo, setAvisoSalvo] = useState(false)
 const [carregando, setCarregando] = useState(true)
 const [cardSelecionado, setCardSelecionado] = useState<OrcamentoRapido | null>(null)
 const [editando, setEditando] = useState<OrcamentoRapido | null>(null)
@@ -998,10 +999,14 @@ async function compartilharLocalizacaoObra(obra: ObraKanbanLocal, cliente: strin
   const link = linkRotaObra({ coordenadas: localizacaoRegistradaNaObra(obra.observacoes), endereco })
   if (!link) return
   const texto = mensagemCompartilharLocalizacao({ obra: obra.nome, cliente, endereco, link })
+  await enviarLocalizacao(texto, `Localização da obra ${obra.nome || ''}`.trim())
+}
+
+async function enviarLocalizacao(texto: string, titulo: string) {
   setAvisoCompartilhar('')
   if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
     try {
-      await navigator.share({ title: `Localização da obra ${obra.nome || ''}`.trim(), text: texto })
+      await navigator.share({ title: titulo, text: texto })
       return
     } catch (e) {
       if ((e as Error)?.name === 'AbortError') return
@@ -1058,6 +1063,7 @@ finally {setSalvandoBairro(false)}
 }
 
 async function abrirCard(card: OrcamentoRapido) {
+setAvisoSalvo(false)
 const agoraIso = new Date().toISOString()
 let cardAberto = card
 if(ehOrcamentoWVetro(card)){
@@ -2010,6 +2016,7 @@ return
 }
 // Campos e variáveis incompletos são rascunho, não exigência para salvar.
 // Esquadrias sem conferência continuam pendentes, nunca validam por acidente.
+setAvisoSalvo(false)
 const rascunhoWVetro = ehOrcamentoWVetro(cardSelecionado)
 ? prepararRascunhoWVetro(cardSelecionado.itens || [], editando.itens || [], fluxoWVetro(cardSelecionado))
 : null
@@ -2063,7 +2070,7 @@ if (ehOrcamentoWVetro(cardSelecionado)) {
     ? gravacao.eq('updated_at',(cardSelecionado as any).updated_at)
     : gravacao.is('updated_at',null)
 }
-const { data: salvo, error } = await gravacao.select('id').maybeSingle()
+const { data: salvo, error } = await gravacao.select('id,updated_at').maybeSingle()
 
 setSalvando(false)
 if (error || !salvo) {
@@ -2080,6 +2087,7 @@ criado_por_id: editando.criado_por_id,
 }
 const atualizado = {
 ...editando,
+updated_at: salvo.updated_at,
 ...(mudouColuna && ehEmAndamento(destinoEditado?.nome)
   ? { kanban_motivo_andamento: motivoAndamento } : {}),
 ...(rascunhoWVetro ? { itens: rascunhoWVetro.itens, wvetro_fluxo: rascunhoWVetro.fluxo } : {}),
@@ -2088,8 +2096,11 @@ coluna_atualizada_em: mudouColuna ? new Date().toISOString() : cardSelecionado.c
 setCards(prev => prev.map(c => (c.id === cardSelecionado.id ? atualizado : c)))
 const resumo = resumoMudancas(cardSelecionado, editando)
 await registrarHistorico(cardSelecionado.id, usuario, 'Editou o orçamento', resumo + (mudouColuna && ehEmAndamento(destinoEditado?.nome) ? ' · Motivo: ' + motivoAndamento : ''))
-setCardSelecionado(null)
-setEditando(null)
+// O card fica aberto: quem salvou normalmente segue para Continuar orçamento.
+setCardSelecionado(atualizado)
+setEditando(atualizado)
+setAvisoSalvo(true)
+listarHistorico(atualizado.id).then(setHistorico).catch(() => {})
 }
 
 if (carregando) {
@@ -2356,6 +2367,7 @@ style={est ? { backgroundColor: 'rgba(255,255,255,0.3)' } : undefined}
 </span>
 )}
 </div>
+{!card.eh_assistencia && card.numero && <p className="mb-1 text-xs font-bold" style={{color:est ? est.texto : '#334155'}}>Orçamento nº {card.numero}</p>}
 {!card.eh_assistencia && card.obra_id && obrasPorId[card.obra_id] && (
 <div className="mb-1 space-y-0.5 text-[11px] leading-4" style={{color:est ? est.texto : '#475569'}}>
   <p className="flex items-start gap-1"><Building2 size={12} className="mt-0.5 shrink-0"/><span className="line-clamp-1">{obrasPorId[card.obra_id].nome}</span></p>
@@ -2547,7 +2559,9 @@ className="flex-shrink-0 w-[86vw] max-w-72 snap-start h-12 flex items-center jus
 <section data-orcamento-localizacao="true" className="rounded-xl border border-blue-100 bg-blue-50/60 p-3 text-sm">
   <p className="mb-2 text-[11px] font-bold uppercase tracking-wide text-blue-700">Cliente e local da obra</p>
   <p className="flex items-start gap-2 font-bold text-slate-800"><User size={16} className="mt-0.5 shrink-0"/>{cardSelecionado.cliente_nome}</p>
+  {cardSelecionado.numero && <p className="mt-1 text-xs font-bold text-slate-800">Orçamento nº {cardSelecionado.numero}{numeroWVetroCard(cardSelecionado) ? ` · W.Vetro nº ${numeroWVetroCard(cardSelecionado)}` : ''}</p>}
   {cardSelecionado.cliente_whatsapp && <p className="mt-2 flex items-start gap-2 text-xs text-slate-700"><Phone size={14} className="shrink-0"/>{cardSelecionado.cliente_whatsapp}</p>}
+  {cardSelecionado.cliente_id && <EnderecosDoCard key={'e'+cardSelecionado.id} clienteId={cardSelecionado.cliente_id} clienteNome={cardSelecionado.cliente_nome} obraId={cardSelecionado.obra_id || null} aoSalvarObra={o=>setObrasPorId(prev=>({...prev,[o.id]:o}))} aoCompartilhar={t=>void enviarLocalizacao(t,'Localização do cliente')}/>}
   {cardSelecionado.obra_id && obrasPorId[cardSelecionado.obra_id] ? (
     <div className="mt-2 space-y-1 border-t border-blue-100 pt-2">
       <p className="flex items-start gap-2 font-semibold text-slate-800"><Building2 size={15} className="mt-0.5 shrink-0"/>{obrasPorId[cardSelecionado.obra_id].nome}</p>
@@ -2555,7 +2569,6 @@ className="flex-shrink-0 w-[86vw] max-w-72 snap-start h-12 flex items-center jus
         <p className="flex items-start gap-2 text-xs text-slate-700"><MapPin size={14} className="mt-0.5 shrink-0"/>{enderecoCompletoObra(obrasPorId[cardSelecionado.obra_id])}</p>
       ) : <p className="text-xs text-amber-700">Endereço da obra ainda não cadastrado.</p>}
       {localizacaoRegistradaNaObra(obrasPorId[cardSelecionado.obra_id].observacoes) && <p className="text-[11px] text-emerald-700">GPS da obra registrado{obrasPorId[cardSelecionado.obra_id].observacoes?.includes('Localização conferida: Sim') ? ' · Confirmado' : ' · Confira o ponto no mapa'}</p>}
-      {cardSelecionado.cliente_id && obrasPorId[cardSelecionado.obra_id].endereco?.trim() && !decomporEnderecoObra(obrasPorId[cardSelecionado.obra_id].endereco, obrasPorId[cardSelecionado.obra_id].numero_endereco).numero && <NumeroDaObra key={'n'+cardSelecionado.obra_id} obraId={cardSelecionado.obra_id} clienteId={cardSelecionado.cliente_id} aoSalvar={n=>{const id=cardSelecionado.obra_id!;setObrasPorId(prev=>({...prev,[id]:{...prev[id],numero_endereco:n}}))}}/>}
       {!obrasPorId[cardSelecionado.obra_id].bairro?.trim() && (localizacaoRegistradaNaObra(obrasPorId[cardSelecionado.obra_id].observacoes) || cepDaObra(obrasPorId[cardSelecionado.obra_id])) && <div className="rounded-lg border border-amber-200 bg-amber-50 p-2 text-xs text-amber-900">
         <p>Bairro ainda não informado.</p>
         {!bairroSugerido && <button type="button" disabled={buscandoBairro||salvandoBairro} onClick={()=>void sugerirBairro(obrasPorId[cardSelecionado.obra_id!])} className="mt-1 rounded-md border border-amber-300 bg-white px-2 py-1.5 font-semibold disabled:opacity-50">{buscandoBairro?'Consultando...':'Buscar bairro'}</button>}
@@ -3661,6 +3674,7 @@ className="w-full py-3 bg-brand-navy text-white rounded-xl font-medium hover:bg-
 >
 {salvando ? 'Salvando...' : ehOrcamentoWVetro(cardSelecionado) ? 'Salvar rascunho / alterações' : 'Salvar alterações'}
 </button>
+{avisoSalvo && !salvando && <p role="status" className="rounded-lg bg-emerald-50 p-3 text-center text-sm font-semibold text-emerald-900">Alterações salvas.</p>}
 
 {!ehOrcamentoWVetro(cardSelecionado) && String(cardSelecionado.status) !== 'vendido' && (cardSelecionado.itens || []).some((i: any) => !i?.item_tipo || i.item_tipo === 'sob_medida') && (
 <button
