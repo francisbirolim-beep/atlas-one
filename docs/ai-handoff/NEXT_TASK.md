@@ -3,10 +3,15 @@
 1. Com o ok do Francis, nesta ordem: aplicar 20261229160000, publicar a função whatsapp-gateway (com supabase/functions/_shared/lerPedidoOrcamento.ts) e publicar o site.
 2. Rollback: publicar de novo a versão anterior da função e voltar o deployment; as colunas podem ficar. Antes de aplicar, copiar atendimento_whatsapp_grupo_automacoes: a migration desliga os grupos que estavam marcados e nunca criaram card.
 3. A IA gratuita em uso não lê foto. Para ler foto é preciso um modelo que aceite imagem.
+## 2026-12-29 — W.Vetro para vincular
+
+1. Com o ok do Francis: aplicar 20261229130000, publicar e escolher os responsáveis pelo aviso (tela W.Vetro para vincular › Quem recebe o aviso).
+2. Rollback: voltar o deployment anterior; a tabela wvetro_orcamentos_fila pode ficar. A varredura antiga volta a criar os cards dos que estavam na lista, dentro da janela de dias dela.
+3. Depois: card do grupo de orçamento do WhatsApp lendo cliente e itens, com Assumir.
 
 ## 2026-12-28 — Atlas Ponto
 
-1. Com o ok do Francis: aplicar 20261229060000 e publicar.
+1. Feito: 20261229060000 aplicada e publicada no PR 1341.
 2. Testar em iPhone e Android de verdade: instalar na tela de início, bater sem internet, enviar atestado com o login só do ponto.
 3. Falta: pedido de férias pelo celular, meus dados e documentos, banco de horas entre meses, adicional noturno e turno que vira o dia.
 4. Referências de código aberto só para ideias: wesleysbl/ponto-livre (MIT), lista "antes de fechar" e trilha de correção. Não copiar visual nem marca de outros aplicativos.

@@ -2112,6 +2112,7 @@ return (
 
 <main className="max-w-7xl mx-auto px-3 py-4 sm:px-4 sm:py-6">
 <ConversasSemCard />
+<Link href="/kanban/comercial/wvetro" className="mb-2 flex min-h-11 w-full items-center justify-center rounded-xl border border-slate-300 bg-white px-3 text-center text-sm font-bold text-slate-700 sm:ml-auto sm:w-fit">W.Vetro para vincular</Link>
 <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2 mb-4">
 <div className="relative w-full flex-1 min-w-0 sm:min-w-[220px]">
 <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />

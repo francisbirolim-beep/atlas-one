@@ -26,7 +26,7 @@ const fonte={
  itens:[{id:'fonte-um',largura_mm:1000,altura_mm:1000,quantidade:1,descricao:'Origem'}]
 }
 let card={...target}
-let noCliente=false,conflito=false,consultaAPI=0,confirmacoesAPI=0,writes=[],consultaDoc=null
+let baixas=[],noCliente=false,conflito=false,consultaAPI=0,confirmacoesAPI=0,writes=[],consultaDoc=null
 function query(tabela){
   const filtro={}
   let acao='select',payload
@@ -72,6 +72,8 @@ const deps={
  '../sincronizar/route':{sincronizar:async()=>NextResponse.json({ok:true})},
  '@/lib/wvetroPdfAnexo':{anexosComPdfWVetro:(prev)=>prev},
  '@/lib/wvetroAcessoServer':{},
+ '@/lib/wvetroFila':{cardSemCliente:()=>false},
+ '@/lib/wvetroFilaServer':{resolverNaFila:async(e,numero,q,r)=>{baixas.push({numero,...r})}},
  '@/lib/wvetroClienteIdentidade':{nomesClientesCompativeis:(a,b)=>String(a).toUpperCase().trim()===String(b).toUpperCase().trim()},
  '@/lib/wvetroPacoteTecnicoServer':{materializarPacoteTecnicoWVetro:async()=>({ok:true})},
  '@/lib/wvetroPreservacaoSincronizacao':{houveConferenciaHumanaWVetro:()=>false},
@@ -145,6 +147,7 @@ async function run(){
  assert(card.anexos.some(a=>a.url==='https://atlas.test/medidas.pdf'),'Anexo anterior preservado')
  assert.equal(card.wvetro_fluxo.numero,'1255','Número exato vinculado')
  assert(writes.some(w=>w.tabela==='historico'),'Ação auditada')
+ assert.deepEqual(baixas.map(b=>[b.numero,b.estado,b.orcamento_id]),[['1255','vinculado',target.id]],'Sai da lista de vínculo')
  console.log('PASS: busca exata sem gravação, token, confirmação, mudança concorrente, bloqueio sem cliente, 1:1 card, fotos/medidas/anexos e auditoria')
 }
 run().catch(e=>{console.error(e);process.exitCode=1})
