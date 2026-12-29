@@ -2,6 +2,9 @@ import { NextRequest, NextResponse } from 'next/server'
 import { autenticarTenant } from '@/lib/tenantServer'
 import { supabaseAdmin } from '@/lib/supabaseAdmin'
 import { rodarVigia } from '@/lib/vigia/servidor'
+import { limpar } from '@/lib/vigia/fontes'
+import { analisar } from '@/lib/vigia/perfil'
+import { perfilEmpresa } from '@/lib/vigia/avisosServidor'
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
 export const maxDuration = 120
@@ -14,12 +17,13 @@ async function master(req: NextRequest) {
 }
 export async function GET(req: NextRequest) {
   const m = await master(req); if (!m.u) return m.r
-  const [a, r] = await Promise.all([
+  const [perfil, a, r] = await Promise.all([
+    perfilEmpresa(m.u.empresa_id).catch(() => null),
     supabaseAdmin.from('vigia_alertas').select('id,fonte,titulo,url,resumo,publicado_em,areas,regimes,nivel,situacao,anotacao,atualizado_por_nome,atualizado_em,created_at').eq('empresa_id', m.u.empresa_id).order('publicado_em', { ascending: false, nullsFirst: false }).order('created_at', { ascending: false }).limit(200),
     supabaseAdmin.from('vigia_rodadas').select('data,fontes,updated_at').order('data', { ascending: false }).limit(1).maybeSingle(),
   ])
-  if (a.error || r.error) return json({ error: 'Não foi possível carregar os alertas.' }, 500)
-  return json({ ok: true, alertas: a.data || [], rodada: r.data || null })
+  if (!perfil || a.error || r.error) return json({ error: 'Não foi possível carregar os alertas.' }, 500)
+  return json({ ok: true, perfil, alertas: (a.data || []).map(x => { const y = { ...x, titulo: limpar(x.titulo), resumo: x.resumo ? limpar(x.resumo) : null }; return { ...y, analise: analisar(y, perfil) } }), rodada: r.data || null })
 }
 // POST: consulta as fontes agora. PATCH: andamento do alerta com o contador ou advogado.
 export async function POST(req: NextRequest) {

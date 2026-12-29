@@ -1,27 +1,77 @@
 // Quando e como avisar as mudanças de lei no WhatsApp. Sem banco: serve para o servidor e os testes.
-import type { Area } from './fontes'
-export type ConfigAvisos = { ativo: boolean; usuarioId: string | null; desde: string | null; hora: number }
-export type AlertaAviso = { id: string; titulo: string; url: string; fonte: string; nivel: 'info' | 'atencao' | 'urgente'; areas: Area[]; publicado_em?: string | null; created_at: string }
-export const AVISOS_PADRAO: ConfigAvisos = { ativo: false, usuarioId: null, desde: null, hora: 18 }
+import type { Area, Regime } from './fontes'
+import { saudacao } from '../voz/roteiros'
+import { NOME_REGIME, analisar, type Analise, type Perfil } from './perfil'
+export type ConfigAvisos = { ativo: boolean; usuarioId: string | null; desde: string | null; hora: number; dia: number }
+export type AlertaAviso = { id: string; titulo: string; url: string; fonte: string; nivel: 'info' | 'atencao' | 'urgente'; areas: Area[]; regimes?: Regime[] | null; resumo?: string | null; publicado_em?: string | null; created_at: string }
+/** O alerta já com o efeito na empresa e os pontos da publicação. */
+export type AvisoPronto = AlertaAviso & { analise: Analise; topicos: string[] }
+export const AVISOS_PADRAO: ConfigAvisos = { ativo: false, usuarioId: null, desde: null, hora: 18, dia: 5 }
 export const chaveAvisos = (empresa: string) => `vigia_avisos:${empresa}`
 export function lerConfigAvisos(valor: unknown): ConfigAvisos {
   let v: any = null; try { v = typeof valor === 'string' ? JSON.parse(valor) : valor } catch { /* configuração ilegível vale como desligada */ }
-  const hora = Number(v?.hora)
-  return { ativo: v?.ativo === true && typeof v?.usuarioId === 'string' && !Number.isNaN(Date.parse(v?.desde || '')), usuarioId: typeof v?.usuarioId === 'string' ? v.usuarioId : null, desde: typeof v?.desde === 'string' ? v.desde : null, hora: Number.isInteger(hora) && hora >= 7 && hora <= 20 ? hora : 18 }
+  const hora = Number(v?.hora), dia = Number(v?.dia ?? 5)
+  return { ativo: v?.ativo === true && typeof v?.usuarioId === 'string' && !Number.isNaN(Date.parse(v?.desde || '')), usuarioId: typeof v?.usuarioId === 'string' ? v.usuarioId : null, desde: typeof v?.desde === 'string' ? v.desde : null, hora: Number.isInteger(hora) && hora >= 7 && hora <= 20 ? hora : 18, dia: Number.isInteger(dia) && dia >= 0 && dia <= 6 ? dia : 5 }
 }
 const horaLocal = (d: Date, tz = 'America/Sao_Paulo') => Number(new Intl.DateTimeFormat('en-US', { timeZone: tz, hour: '2-digit', hourCycle: 'h23' }).format(d))
-/** Urgente sai na hora. Importante espera o resumo do dia. Simples nunca sai: fica só na tela. */
-export function escolherAvisos(c: ConfigAvisos, alertas: AlertaAviso[], agora = new Date()) {
-  if (!c.ativo || !c.desde) return { urgentes: [], resumo: [] }
+/** Urgente sai na hora. Importante espera o resumo do dia. O que não afeta a empresa vai junto uma vez por dia, só para ficar por dentro, num recado separado e curto. */
+export function escolherAvisos(c: ConfigAvisos, alertas: AlertaAviso[], perfil: Perfil, agora = new Date()) {
+  if (!c.ativo || !c.desde) return { urgentes: [], resumo: [], noticias: [] }
   // Só o que apareceu depois de ligar: ligar não despeja o que já estava na tela.
   const novos = alertas.filter(a => Date.parse(a.created_at) >= Date.parse(c.desde!))
-  return { urgentes: novos.filter(a => a.nivel === 'urgente'), resumo: horaLocal(agora) >= c.hora ? novos.filter(a => a.nivel === 'atencao') : [] }
+  const pega = novos.filter(a => a.nivel !== 'info' && analisar(a, perfil).efeito !== 'nao_afeta'), hora = horaLocal(agora) >= c.hora
+  // Notícia para ficar por dentro: só a dos últimos dois dias, para não chegar coisa velha.
+  return { urgentes: pega.filter(a => a.nivel === 'urgente'), resumo: hora ? pega.filter(a => a.nivel === 'atencao') : [], noticias: hora ? novos.filter(a => !pega.includes(a) && agora.getTime() - Date.parse(a.created_at) <= 2 * 86400000) : [] }
 }
-const MAX = 8
-const linhas = (l: AlertaAviso[]) => [...l.slice(0, MAX).map(a => `• ${a.titulo}\n${a.areas.map(x => x === 'rh' ? 'RH' : 'Impostos').join(' e ')} · ${a.fonte}\n${a.url}`), ...(l.length > MAX ? [`E mais ${l.length - MAX} no Atlas.`] : [])].join('\n\n')
-const RODAPE = 'Veja em Jurídico e Fiscal, no Atlas. Confirme com o contador ou o advogado antes de mudar alguma coisa.'
-export const textoUrgente = (l: AlertaAviso[]) => `🔴 *Atlas · Mudança urgente*\nTem prazo ou começa a valer.\n\n${linhas(l)}\n\n${RODAPE}`
-export const textoResumo = (l: AlertaAviso[]) => `*Atlas · Resumo do dia, leis e impostos*\n\n${linhas(l)}\n\n${RODAPE}`
+const diaLocal = (d: Date) => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(d)
+const menosDias = (d: string, n: number) => new Date(Date.parse(d + 'T12:00:00Z') - n * 86400000).toISOString().slice(0, 10)
+/** Data do resumo da semana que já pode sair. Se a rotina falhou no dia, ainda vale nos dois dias seguintes. */
+export function semanaDoResumo(c: ConfigAvisos, agora = new Date()): string | null {
+  if (!c.ativo || !c.desde) return null
+  const hoje = diaLocal(agora)
+  for (let n = 0; n <= 2; n++) {
+    const d = menosDias(hoje, n)
+    if (new Date(d + 'T12:00:00Z').getUTCDay() === c.dia) return (n > 0 || horaLocal(agora) >= c.hora) && d >= diaLocal(new Date(c.desde)) ? d : null
+  }
+  return null
+}
+
+// Os textos são de recado comum, para ler e encaminhar. Não levam assinatura e não dizem ser de ninguém.
+const primeiro = (n: string) => { const p = (n || '').trim().split(/\s+/)[0] || ''; return p ? p[0].toUpperCase() + p.slice(1).toLowerCase() : '' }
+const limpo = (t: string) => t.replace(/^\d{2}\/\d{2}\/\d{4}\s+/, '').replace(/\*/g, '').trim()
+const br = (d?: string | null) => d ? d.slice(0, 10).split('-').reverse().join('/') : ''
+const oi = (nome: string, agora: Date) => `Oi${primeiro(nome) ? `, ${primeiro(nome)}` : ''}, ${saudacao(agora)}, tudo bem?`
+const assunto = (l: AlertaAviso[]) => { const r = l.some(a => a.areas.includes('rh')), t = l.some(a => a.areas.includes('tributario')); return r && t ? 'impostos e funcionários' : r ? 'funcionários' : 'impostos' }
+const efeito = (a: AvisoPronto) => `${a.analise.efeito === 'afeta' ? 'Pode afetar vocês' : 'Vale conferir'}: ${a.analise.porque}`
+const MAX = 6
+export function textoAviso(nome: string, l: AvisoPronto[], urgente: boolean, agora = new Date()): string {
+  const um = l.length === 1
+  const abre = `${oi(nome, agora)} Passando para te avisar que ${um ? 'mudou uma coisa' : `saíram ${l.length} mudanças`} na lei, na parte de ${assunto(l)}, que ${um ? 'pode' : 'podem'} afetar a sua empresa.${urgente ? (um ? ' Essa tem prazo ou já começa a valer.' : ' Elas têm prazo ou já começam a valer.') : ''}`
+  const itens = l.slice(0, MAX).map((a, i) => `*${um ? '' : `${i + 1}. `}${limpo(a.titulo)}*\n${efeito(a)}\n${a.url}`)
+  if (l.length > MAX) itens.push(`Tem mais ${l.length - MAX} no PDF.`)
+  return [abre, ...itens, 'Te mando em seguida o que mudou. Dá uma confirmada com o contador ou o advogado antes de mudar qualquer coisa.'].join('\n\n')
+}
+export function textoOQueMudou(l: AvisoPronto[]): string {
+  const um = l.length === 1
+  return ['*O que mudou*', ...l.slice(0, MAX).map((a, i) => [um ? '' : `*${i + 1}. ${limpo(a.titulo)}*`, ...(a.topicos.length ? a.topicos : [a.resumo || limpo(a.titulo)]).map(t => `• ${t}`), `Fonte: ${a.fonte}${a.publicado_em ? `, ${br(a.publicado_em)}` : ''}`].filter(Boolean).join('\n'))].join('\n\n').slice(0, 3800)
+}
+/** O que não afeta a empresa, ou é só para saber: curto, sem pressa e sem PDF. */
+export function textoNoticias(nome: string, l: AvisoPronto[], agora = new Date()): string {
+  return [`${oi(nome, agora)} Só para você ficar por dentro do que saiu de ${assunto(l)}. Não tem nada urgente aqui.`, ...l.slice(0, MAX).map(a => `• ${limpo(a.titulo)}\n  ${a.analise.efeito === 'nao_afeta' ? `Não afeta vocês: ${a.analise.porque}` : a.analise.porque[0].toUpperCase() + a.analise.porque.slice(1)}\n  ${a.url}`), ...(l.length > MAX ? [`E mais ${l.length - MAX}, que entram no resumo da semana.`] : [])].join('\n\n').slice(0, 3800)
+}
+/** Escrito em primeira pessoa porque é o dono quem encaminha ao escritório. */
+export function textoEscritorio(l: AvisoPronto[], perfil: Perfil): string {
+  const um = l.length === 1
+  return `Oi, tudo bem? Vi que ${um ? 'mudou uma coisa' : 'mudaram umas coisas'} na lei e queria que você desse uma olhada para mim. A empresa está no ${NOME_REGIME[perfil.regime]}.\n\n${l.slice(0, MAX).map(a => `${limpo(a.titulo)}\n${a.url}`).join('\n\n')}\n\nIsso afeta a gente? Tem alguma coisa para fazer, e até quando?`
+}
+export function textoSemana(nome: string, l: AvisoPronto[], perfil: Perfil, falhas: string[] = [], agora = new Date()): string {
+  const regime = NOME_REGIME[perfil.regime]
+  const de = (e: Analise['efeito']) => l.filter(a => a.analise.efeito === e), sim = de('afeta'), ver = de('conferir'), nao = de('nao_afeta')
+  const bloco = (t: string, x: AvisoPronto[], link: boolean) => x.length ? [`*${t}*\n${x.slice(0, MAX).map(a => `• ${limpo(a.titulo)}\n  ${a.analise.porque[0].toUpperCase() + a.analise.porque.slice(1)}${link ? `\n  ${a.url}` : ''}`).join('\n')}${x.length > MAX ? `\nE mais ${x.length - MAX}.` : ''}`] : []
+  const abre = !l.length ? `${oi(nome, agora)} Esta semana não saiu novidade de impostos nem de funcionários nas fontes oficiais que a gente acompanha.`
+    : `${oi(nome, agora)} Segue o resumo da semana. ${l.length === 1 ? 'Saiu uma novidade' : `Saíram ${l.length} novidades`} de ${assunto(l)}. ${sim.length ? `Para quem está no ${regime}, ${sim.length === 1 ? 'tem uma que pode afetar' : `tem ${sim.length} que podem afetar`} vocês.` : ver.length ? `Nenhuma é direto do ${regime}, mas ${ver.length === 1 ? 'tem uma que vale' : `tem ${ver.length} que vale`} conferir.` : `Para o ${regime}, não apareceu nada para correr atrás.`}`
+  return [abre, ...bloco('Pode afetar vocês', sim, true), ...bloco('Vale conferir com o contador', ver, true), ...bloco('Não é para vocês', nao, false), ...(falhas.length ? [`Não deu para abrir ${falhas.join(', ')} nos últimos dias, então pode ter saído algo lá.`] : [])].join('\n\n').slice(0, 3800)
+}
 
 /** "O que mudou este mês?": responde pelo que o vigia já guardou, sem IA e sem custo. */
 export function periodoPergunta(pergunta: string, agora = new Date()): { nome: string; desde: string; area: Area | null } | null {

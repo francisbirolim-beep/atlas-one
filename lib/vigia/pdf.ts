@@ -1,4 +1,5 @@
 // PDF para levar ao contador ou advogado, gerado no próprio aparelho.
+import type { AvisoPronto } from './avisos'
 import type { Clausula, ItemBase, Oportunidade } from './base'
 const data = (d?: string | null) => d ? d.slice(0, 10).split('-').reverse().join('/') : 'sem data'
 export type AlertaPdf = { titulo: string; url: string; fonte: string; publicado_em: string | null; resumo: string | null }
@@ -18,13 +19,12 @@ async function documento() {
   const item = (titulo: string, linhas: string[], fonte?: string, url?: string) => { bloco(22); texto(titulo, 11, true, 0.5); linhas.filter(Boolean).forEach(l => texto(l, 11, false, 0.5)); if (fonte) texto('Fonte: ' + fonte, 10, false, 0, url); texto('Parecer do profissional: ____________________________________________', 11, false, 5) }
   return { doc, texto, secao, item }
 }
-/** Só as publicações do aviso, para acompanhar a mensagem no WhatsApp. */
-export async function gerarPdfAvisos(alertas: AlertaPdf[]): Promise<Blob> {
+/** O que acompanha o recado no WhatsApp: serve para encaminhar ao escritório. */
+export async function gerarPdfAvisos(avisos: AvisoPronto[]): Promise<Blob> {
   const { doc, texto, item } = await documento()
-  texto('Mudanças de lei', 17, true, 2)
-  texto(`${new Date().toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' })}, pelo Atlas One.`)
-  texto('Material de apoio. Confirme com o contador ou advogado antes de qualquer decisão.', 11, false, 5)
-  for (const a of alertas) item(a.titulo, [a.resumo || ''], `${a.fonte}, ${data(a.publicado_em)}`, a.url)
+  texto('Mudanças na lei: pontos para conferir', 17, true, 2)
+  texto(new Date().toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' }), 11, false, 5)
+  for (const a of avisos) item(a.titulo, [...(a.topicos.length ? ['O que mudou:', ...a.topicos.map(t => '- ' + t)] : []), `Para a empresa: ${a.analise.porque}`], `${a.fonte}, ${data(a.publicado_em)}`, a.url)
   return doc.output('blob')
 }
 export async function gerarPdfVigia(d: DadosPdf): Promise<Blob> {
