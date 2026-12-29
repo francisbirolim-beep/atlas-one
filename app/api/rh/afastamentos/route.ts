@@ -46,7 +46,7 @@ export async function POST(req: NextRequest) {
   try {
     const b = await req.json().catch(() => ({})), inicio = textoRH(b?.inicio, 10), fim = textoRH(b?.fim, 10)
     const ids: string[] = Array.isArray(b?.pessoas) ? [...new Set(b.pessoas as string[])] : []
-    if (!ehTipoAfastamento(b?.tipo)) return erroRH('Escolha férias, folga, feriado, atestado ou falta.')
+    if (!ehTipoAfastamento(b?.tipo)) return erroRH('Escolha férias, folga, feriado, atestado, falta justificada ou falta.')
     if (!ids.length || ids.length > 500 || !ids.every(uuidRH)) return erroRH('Escolha de 1 a 500 funcionários.')
     const erro = erroPeriodo(inicio, fim); if (erro) return erroRH(erro)
     if (b.tipo === 'falta' && fim > hojeBrasil()) return erroRH('Falta só pode ser lançada depois que o dia chegou.')

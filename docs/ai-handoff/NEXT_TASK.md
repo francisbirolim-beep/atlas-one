@@ -1,6 +1,14 @@
+## 2026-12-28 — Atlas Ponto
+
+1. Com o ok do Francis: aplicar 20261229040000 e 20261229050000 e publicar. Testar em iPhone e Android de verdade: instalar na tela de início, bater sem internet, enviar atestado com o login só do ponto.
+2. Fechamento do mês: no dia 1º a folha fica pronta com o que falta resolver antes de fechar; fechada, guarda uma cópia que não muda; imprimir para empresa e colaborador assinarem; colaborador confere ou contesta pelo celular; foto ou PDF da folha assinada guardado no RH e no backup, por 5 anos.
+3. Pedido de ajuste (esqueci de bater) com aprovação, sem apagar a original; pedido de férias; meus dados e documentos no celular.
+4. Referências de código aberto só para ideias: wesleysbl/ponto-livre (MIT), lista "antes de fechar" e trilha de correção. Não copiar visual nem marca de outros aplicativos.
+5. Para virar ponto oficial: REP-P com registro no INPI, comprovante assinado, AFD e AEJ (Portaria MTP 671/2021). Decidir com advogado e contador.
+
 ## 2026-12-28 — Multiatendimento
 
-1. Com o ok do Francis: aplicar a migration 20261229030000, publicar e atualizar o gateway no Mac (destaque do @).
+1. Publicado em 28/12/2026 (PR 1339), gateway do Mac atualizado.
 2. Card do grupo de orçamento: ler o texto sem depender da IA (24 de 41 pedidos falharam: metade por demora, metade HTTP 400), tentar de novo, botão Assumir com histórico e itens com o que falta.
 3. W.Vetro: a rotina de 10 minutos (atlas-wvetro-orcamentos-10min) deixa de criar card. Orçamento novo vai para uma lista de vincular, com aviso a um responsável configurável a cada 30 minutos; vinculado ou dispensado sai da lista.
 4. Assistente virtual com nome próprio, primeiro em teste (só mostra o que responderia): espera 1 minuto sem ninguém assumir, entende o que já foi dito e o áudio, pergunta o setor, avisa almoço e fora do horário. Conferir antes se o transcritor gratuito está ligado.

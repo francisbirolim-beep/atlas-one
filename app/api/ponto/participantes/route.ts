@@ -1,6 +1,8 @@
 import { NextRequest } from 'next/server'
 import { supabaseAdmin } from '@/lib/supabaseAdmin'
 import { autorizarMaster, COLUNAS_PARTICIPANTE } from '@/lib/rhPontoServer'
+import { hojeBrasil } from '@/lib/rhJornada'
+import { textoLocal } from '@/lib/rhPonto'
 import { erroRH, okRH, pessoaDaEmpresa, uuidRH } from '@/lib/rhRotaServer'
 
 export const runtime = 'nodejs'
@@ -9,15 +11,18 @@ export const dynamic = 'force-dynamic'
 export async function GET(req: NextRequest) {
   const a = await autorizarMaster(req); if (a.negado) return a.negado
   const e = a.u.empresa_id
-  const [p, r, u, l] = await Promise.all([
+  const [p, r, u, l, t, j] = await Promise.all([
     supabaseAdmin.from('rh_ponto_participantes').select(COLUNAS_PARTICIPANTE).eq('empresa_id', e).eq('ativo', true),
-    supabaseAdmin.from('rh_pessoas').select('id,nome').eq('empresa_id', e).eq('tipo', 'funcionario').eq('ativo', true).order('nome'),
+    supabaseAdmin.from('rh_pessoas').select('id,nome,telefone').eq('empresa_id', e).eq('tipo', 'funcionario').eq('ativo', true).order('nome'),
     supabaseAdmin.from('usuarios').select('id,nome').eq('empresa_id', e).order('nome'),
     supabaseAdmin.from('atlas_ponto_logins').select('usuario_id,login').eq('empresa_id', e).eq('ativo', true),
+    supabaseAdmin.from('rh_ponto_testes').select('rh_pessoa_id,marcado_em,recebido_em,origem,local_situacao,local_nome,distancia_m,foto_path,endereco').eq('empresa_id', e),
+    supabaseAdmin.from('rh_jornadas').select('rh_pessoa_id,vigente_desde').eq('empresa_id', e).is('cancelada_em', null).lte('vigente_desde', hojeBrasil()).limit(1000),
   ])
-  const erro = p.error || r.error || u.error || l.error
+  const erro = p.error || r.error || u.error || l.error || t.error || j.error
   if (erro) { console.error('Ponto participantes GET', erro); return erroRH('Não foi possível carregar os participantes.', 500) }
-  return okRH({ participantes: p.data, pessoas: r.data, usuarios: u.data, logins: l.data })
+  return okRH({ participantes: p.data, pessoas: r.data, usuarios: u.data, logins: l.data, comHorario: Array.from(new Set((j.data || []).map(x => x.rh_pessoa_id))),
+    testes: (t.data || []).map(x => ({ rh_pessoa_id: x.rh_pessoa_id, marcado_em: x.marcado_em, offline: x.origem === 'offline', local: textoLocal(x) + (x.endereco ? `, perto de ${x.endereco}` : ''), foto: Boolean(x.foto_path) })) })
 }
 
 export async function POST(req: NextRequest) {

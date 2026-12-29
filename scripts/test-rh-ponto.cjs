@@ -48,7 +48,31 @@ const mes = P.apurarMes('2027-01', '2027-01-04', null, [m('07:30'), m('12:00'), 
 assert.deepEqual(mes.dias.map(d => d.data), ['2027-01-04', '2027-01-05', '2027-01-06']); assert.deepEqual([mes.resumo.trabalhado, mes.resumo.fechados, mes.resumo.conferir], [504, 1, 1])
 assert.equal(P.limitesMes('2028-02').fim, '2028-02-29')
 
+// Fora do horário: avisa e nunca impede.
+const A = require('../lib/pontoAviso.ts'), D = { ...jornada.dias[1], intervalo_inicio: '12:00' }, t = h => Number(h.slice(0, 2)) * 60 + Number(h.slice(3)), fh = (h, b = [], o = {}) => A.foraDoHorario(o.d === undefined ? D : o.d, !!o.parado, b.map(t), t(h), 5)
+assert.equal(fh('07:35'), null); assert.equal(fh('07:36'), 'Entrada era às 07:30.'); assert.equal(fh('07:10'), 'Entrada é às 07:30.'); assert.equal(fh('12:03', ['07:30']), null); assert.equal(fh('13:50', ['07:30', '12:10']), null, 'volta conta da saída real'); assert.match(fh('18:00', ['07:30', '12:00', '13:36']), /Saída era às 17:30/)
+assert.match(fh('19:00', ['07:30', '12:00', '13:36', '17:30']), /já bateu todos/); assert.match(fh('08:00', [], { d: jornada.dias[0] }), /não é seu dia/); assert.match(fh('08:00', [], { parado: true }), /dia parado/); assert.equal(fh('08:00', [], { d: null }), null); assert.equal(fh('23:00', [], { d: { ...D, entrada: '22:00', saida: '05:00' } }), null)
+assert.equal(A.juntarJustificativa('Hora extra', ' obra do cliente '), 'Hora extra: obra do cliente'); assert.equal(A.juntarJustificativa('', ''), '')
+// Batida sem internet: chega depois, entra na ordem da hora em que foi feita e pede conferência.
+{ const a = m('07:30'), c = m('13:36'), d = m('17:30'), b = m('12:00', { origem: 'offline', recebido_em: `${DIA}T21:00:00Z`, justificativa: 'Sem sinal' }); const y = dia([a, c, d, b]); assert.deepEqual(y.itens.map(i => i.id), [a.id, b.id, c.id, d.id]); assert.equal(st(y), 'normal,pendente,normal,normal'); assert.deepEqual(y.itens[1].alertas, ['Batida sem internet']); assert.equal(y.itens[1].justificativa, 'Sem sinal'); assert.equal(y.itens[1].enviada_em, `${DIA}T21:00:00Z`)
+  assert.ok(dia([m('07:30', { origem: 'offline', relogio_dif_seg: 900 })], [], DIA).itens[0].alertas.includes('Relógio do celular estava diferente')) }
+
+// Saída no meio do dia: a saída e a volta não se confundem com o almoço, e o tempo fora sai da conta.
+for (const [hs, fora, k] of [[['07:30', '09:00', '10:00', '12:00', '13:36', '17:30'], 60, 1], [['07:30', '12:00', '13:36', '15:00', '15:30', '17:30'], 30, 3]]) { const l = hs.map(h => m(h)), y = P.apurarDia(DIA, l, [], { ...jornada, dias: jornada.dias.map(d => ({ ...d, intervalo_inicio: d.trabalha ? '12:00' : '' })) }, DEPOIS)
+  assert.equal(y.itens[k].tipo, P.SAIDA_MEIO); assert.equal(y.itens[k + 1].tipo, P.VOLTA_MEIO); assert.equal(y.itens.filter(i => i.status === 'pendente').length, 2); assert.equal(y.trabalhado, 504 - fora)
+  const ok = P.apurarDia(DIA, l, [dec(l[k], 'aprovada', t(hs[k])), dec(l[k + 1], 'aprovada', t(hs[k + 1]), 2)], jornada, DEPOIS, null, 0); assert.equal(ok.situacao, 'ok'); assert.equal(ok.saldo, -fora); assert.equal(P.apurarDia(DIA, l, [dec(l[k], 'aprovada', t(hs[k])), dec(l[k + 1], 'aprovada', t(hs[k + 1]), 2)], jornada, DEPOIS, null, fora).saldo, 0, 'emergência justificada e aceita') }
+// Justificativa: esperando validação marca o dia; aceita em parte do dia cobre só o que faltou.
+{ const mes = js => P.apurarMes('2027-01', '2027-01-11', null, [m('09:30'), m('12:00'), m('13:36'), m('17:30')], [], [{ ...jornada, vigente_desde: '2026-12-26' }], DIA, [], js), base = { inicio: DIA, fim: DIA, hora_de: '07:30:00', hora_ate: '09:30:00' }
+  const j = mes([{ ...base, situacao: 'pendente' }]).dias; assert.equal(j.find(d => d.data === DIA).a_validar, true)
+  const J = { ...jornada }, b4 = ['09:30', '12:00', '13:36', '17:30'].map(h => m(h)), dec = b4.map((x, i) => ({ id: i + 1, marcacao_id: x.id, decisao: 'aprovada', motivo: null, considerado_min: t(['09:30', '12:00', '13:36', '17:30'][i]), decidido_por_nome: 'RH', created_at: '' })), d0 = P.apurarDia(DIA, b4, dec, J, DIA), d1 = P.apurarDia(DIA, b4, dec, J, DIA, null, 120), d2 = P.apurarDia(DIA, b4, dec, J, DIA, null, 600)
+  assert.equal(d0.situacao, 'ok'); assert.ok(d0.saldo < 0); assert.equal(d1.saldo, Math.min(0, d0.saldo + 120)); assert.equal(d2.saldo, 0, 'justificar nunca gera hora a mais'); assert.equal(d2.abonado, -d0.saldo) }
+{ const X = require('../lib/rhJustificativa.ts'), ok = { motivo: 'atestado', inicio: '2027-01-11', fim: '2027-01-12', hora_de: '', hora_ate: '', detalhe: '', temArquivo: true }, e = o => X.erroJustificativa({ ...ok, ...o }, '2027-01-12')
+  assert.equal(e({}), ''); assert.match(e({ temArquivo: false }), /documento/); assert.equal(e({ temArquivo: false, detalhe: 'Carro quebrou' }), ''); assert.match(e({ motivo: 'x' }), /motivo/); assert.match(e({ fim: '2027-01-10' }), /dia/); assert.match(e({ hora_de: '08:00', hora_ate: '09:00' }), /um dia só/); assert.match(e({ fim: '2027-01-11', hora_de: '09:00', hora_ate: '08:00' }), /horas/); assert.match(e({ inicio: '2026-08-01' }), /90 dias/) }
+
+{ const G = require('../lib/enderecoGps.ts'); assert.equal(G.textoEndereco({ road: 'Rua das Flores', house_number: '10', suburb: 'Centro', city: 'Cidade' }), 'Rua das Flores, 10 · Centro · Cidade'); assert.equal(G.textoEndereco({}), null) }
+
 // Rotas
+global.fetch = async () => ({ ok: true, json: async () => ({ address: { road: 'Rua das Flores', city: 'Cidade' } }) }) // nunca consulta o mapa de verdade
 const E = 'empresa-a', U = '11111111-1111-4111-a111-111111111111', M = '22222222-2222-4222-a222-222222222222', O = '33333333-3333-4333-a333-333333333333'
 let usuario, aprova, chamadas, dados, rpc, enviados, assinados
 const db = {
@@ -57,7 +81,7 @@ const db = {
   storage: { from: b => ({ upload: async (p, _b, o) => { enviados.push([b, p, o]); return { error: null } }, createSignedUrl: async (p, s) => { assinados.push(s); return { data: { signedUrl: 'url' }, error: null } } }) },
   from(tabela) {
     const c = { tabela, f: {} }; chamadas.push(c); const q = {}
-    for (const k of ['select', 'order', 'limit', 'gte', 'lte', 'in', 'ilike']) q[k] = () => q
+    for (const k of ['select', 'order', 'limit', 'gte', 'lte', 'in', 'ilike', 'or']) q[k] = () => q
     q.eq = (k, v) => { c.f[k] = v; return q }; q.is = q.eq
     q.insert = d => { c.insert = d; return q }; q.update = d => { c.update = d; return q }; q.upsert = d => { c.insert = d; return q }
     const um = async () => tabela === 'usuarios' ? { data: c.f.empresa_id && Array.isArray(dados.usuarios) ? null : usuario, error: null } : { data: Array.isArray(dados[tabela]) ? dados[tabela][0] : dados[tabela] ?? null, error: null }
@@ -87,9 +111,25 @@ const jpg = new Blob([Buffer.concat([Buffer.from([0xff, 0xd8, 0xff]), Buffer.all
 ;(async () => {
   zerar(); let x = await rota('ponto').POST(req({ chave: M, lat: '-21.05', lng: '-49.68', precisao: '12.4', foto: jpg, marcado_em: '2020-01-01T00:00:00Z' }))
   assert.equal(x.status, 201, 'Fora do local também grava'); assert.equal(x.body.marcacao.foto, true)
-  assert.deepEqual(Object.keys(chamadas.find(c => c.rpc).a).sort(), ['p_chave', 'p_empresa_id', 'p_lat', 'p_lng', 'p_precisao', 'p_usuario_id'], 'Horário do celular nunca é repassado')
+  assert.deepEqual(Object.keys(chamadas.find(c => c.rpc).a).sort(), ['p_chave', 'p_empresa_id', 'p_justificativa', 'p_lat', 'p_lng', 'p_precisao', 'p_usuario_id'], 'Horário do celular nunca é repassado')
   assert.deepEqual(enviados[0].slice(0, 2), ['rh-ponto-fotos', `${E}/${O}/${M}.jpg`]); assert.equal(enviados[0][2].upsert, false)
-  zerar(); x = await rota('ponto').POST(req({ chave: M })); assert.equal(x.status, 201, 'Sem foto e sem GPS também grava'); assert.equal(x.body.marcacao.foto, false); assert.equal(chamadas.find(c => c.rpc).a.p_lat, null)
+  assert.equal(x.body.marcacao.endereco, 'Rua das Flores · Cidade'); assert.ok(chamadas.some(c => c.tabela === 'rh_ponto_evidencias' && c.update?.endereco))
+  // Sem internet: vai só o tempo guardado e a diferença do relógio; quem calcula a hora é o banco.
+  zerar(); x = await rota('ponto').POST(req({ chave: M, offline: '1', feita_em: '1000000', enviada_em: '4600000', justificativa: '  Esqueci de bater ' })); assert.equal(x.status, 201); let g = chamadas.find(c => c.rpc); assert.equal(g.rpc, 'rh_ponto_registrar'); assert.equal(g.a.p_guardada_seg, 3600); assert.equal(g.a.p_justificativa, 'Esqueci de bater'); assert.ok(g.a.p_relogio_dif_seg < -1e6)
+  zerar(); assert.equal((await rota('ponto').POST(req({ chave: M, offline: '1', feita_em: '4600000', enviada_em: '1000000' }))).status, 422, 'relógio voltou'); assert.ok(!chamadas.some(c => c.rpc)); zerar(); assert.equal((await rota('ponto').POST(req({ chave: M, offline: '1' }))).status, 422)
+  zerar(); rpc = { data: null, error: { message: 'PONTO_PRAZO' } }; assert.equal((await rota('ponto').POST(req({ chave: M, offline: '1', feita_em: '1', enviada_em: '2' }))).status, 422)
+  // Teste: outra função, foto própria e nada na folha.
+  zerar(); x = await rota('ponto').POST(req({ chave: M, teste: '1', foto: jpg, justificativa: 'x' })); assert.equal(x.status, 201); assert.equal(x.body.marcacao, undefined); assert.equal(x.body.teste.foto, true); assert.deepEqual(chamadas.filter(c => c.rpc).map(c => c.rpc), ['rh_ponto_testar']); assert.equal(chamadas.find(c => c.rpc).a.p_justificativa, undefined); assert.equal(enviados[0][1], `${E}/${O}/teste.jpg`)
+  { const R = rota('ponto/justificativas'), corpo = { id: M, acao: 'enviar', motivo: 'atestado', inicio: J.hojeBrasil(), fim: J.hojeBrasil(), detalhe: 'Consulta médica' }
+    zerar(); dados.rh_ponto_participantes = null; assert.equal((await R.POST(req(corpo))).status, 403)
+    zerar(); dados.rh_ponto_participantes = { rh_pessoa_id: O }; assert.equal((await R.POST(req(corpo))).status, 201); let g = chamadas.find(c => c.insert).insert; assert.equal(g.usuario_id, U); assert.equal(g.rh_pessoa_id, O); assert.equal(g.situacao, undefined)
+    zerar(); dados.rh_ponto_participantes = { rh_pessoa_id: O }; assert.equal((await R.POST(req({ ...corpo, path: `${E}/${M}/${M}.pdf` }))).status, 400, 'arquivo da pasta de outra pessoa')
+    zerar(); dados.rh_justificativas = { id: M, usuario_id: O, arquivo_path: 'x' }; aprova = false; assert.equal((await R.GET(req(null, 'arquivo=' + M))).status, 404, 'atestado de outra pessoa'); assert.equal((await R.PATCH(req({ id: M, decisao: 'aceita' }))).status, 403)
+    aprova = true; rpc = { data: {}, error: null }; assert.equal((await R.GET(req(null, 'arquivo=' + M))).status, 200); assert.equal((await R.PATCH(req({ id: M, decisao: 'recusada' }))).status, 400); assert.equal((await R.PATCH(req({ id: M, decisao: 'aceita' }))).status, 200)
+    rpc = { data: null, error: { message: 'JUSTIFICATIVA_CONFLITO' } }; assert.equal((await R.PATCH(req({ id: M, decisao: 'aceita' }))).status, 409)
+    dados.rh_justificativas = { id: M, usuario_id: U }; usuario = { ...usuario, role: 'funcionario' }; assert.equal((await R.PATCH(req({ id: M, decisao: 'aceita' }))).status, 403, 'a própria') }
+  zerar(); dados.rh_ponto_testes = { usuario_id: O, foto_path: 'x' }; assert.equal((await rota('ponto/foto').GET(req(null, 'teste=' + O))).status, 404, 'foto do teste de outra pessoa')
+zerar(); x = await rota('ponto').POST(req({ chave: M })); assert.equal(x.status, 201, 'Sem foto e sem GPS também grava'); assert.equal(x.body.marcacao.foto, false); assert.equal(chamadas.find(c => c.rpc).a.p_lat, null)
   zerar(); x = await rota('ponto').POST(req({ chave: M, foto: new Blob([Buffer.alloc(3000)]) })); assert.equal(x.body.marcacao.foto, false); assert.equal(enviados.length, 0)
   zerar(); dados.rh_ponto_evidencias = { foto_recebida_em: 'x' }; await rota('ponto').POST(req({ chave: M, foto: jpg })); assert.equal(enviados.length, 0, 'Foto não é trocada')
   zerar(); rpc = { data: null, error: { message: 'PONTO_SEM_PARTICIPANTE' } }; assert.equal((await rota('ponto').POST(req({ chave: M }))).status, 403)

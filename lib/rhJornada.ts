@@ -88,7 +88,7 @@ export function dataValida(v: string) {
   const d = new Date(v + 'T12:00:00Z')
   return /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === v
 }
-export const hojeBrasil = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(new Date())
+export const hojeBrasil = (agora = new Date()) => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(agora)
 
 // Limites conforme a base do Vigia de leis (lib/vigia/base.ts, itens 6x1 e 40h).
 export function limiteSemanalHoras(data: string) { return data >= '2027-12-16' ? 40 : data >= '2026-12-16' ? 42 : 44 }

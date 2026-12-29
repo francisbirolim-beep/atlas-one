@@ -1,9 +1,9 @@
 // Dias em que o funcionário não trabalha: férias, folga, feriado, atestado e falta. Sempre dias inteiros, com início e fim incluídos.
 import { dataValida } from './rhJornada'
 
-export type TipoAfastamento = 'ferias' | 'folga' | 'feriado' | 'atestado' | 'falta'
+export type TipoAfastamento = 'ferias' | 'folga' | 'feriado' | 'atestado' | 'justificada' | 'falta'
 export type Afastamento = { id: string; rh_pessoa_id: string; tipo: TipoAfastamento; inicio: string; fim: string; observacao?: string | null; lote_id?: string; criado_por_nome?: string | null }
-export const TIPOS_AFASTAMENTO: Record<TipoAfastamento, string> = { ferias: 'Férias', folga: 'Folga', feriado: 'Feriado', atestado: 'Atestado', falta: 'Falta' }
+export const TIPOS_AFASTAMENTO: Record<TipoAfastamento, string> = { ferias: 'Férias', folga: 'Folga', feriado: 'Feriado', atestado: 'Atestado', justificada: 'Falta justificada', falta: 'Falta' }
 export const ehTipoAfastamento = (v: unknown): v is TipoAfastamento => typeof v === 'string' && Object.prototype.hasOwnProperty.call(TIPOS_AFASTAMENTO, v)
 
 const DIA = 86400000, ms = (d: string) => Date.parse(d + 'T12:00:00Z')

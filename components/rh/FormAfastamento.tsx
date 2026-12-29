@@ -8,7 +8,7 @@ import { apiRH, mensagemErro } from './apiRH'
 
 const EXPLICA: Record<TipoAfastamento, string> = {
   ferias: 'O ponto não espera batida nem cobra hora.', folga: 'O dia não conta como falta nem tira hora do saldo.', feriado: 'O ponto não espera batida nem cobra hora.',
-  atestado: 'Não cobra hora. Não escreva a doença; guarde o documento em Contrato e documentos.', falta: 'As horas do dia ficam a menos no saldo.',
+  atestado: 'Não cobra hora. Não escreva a doença; guarde o documento em Contrato e documentos.', justificada: 'A empresa aceitou o motivo. Não cobra hora.', falta: 'As horas do dia ficam a menos no saldo.',
 }
 
 /** Lança férias, folga e outros dias parados: para a pessoa aberta ou para várias, quando recebe a lista. */

@@ -4,6 +4,7 @@ import { ehMaster } from '@/lib/perfilAcesso'
 import { erroRH } from '@/lib/rhRotaServer'
 import { hojeBrasil, type Jornada } from '@/lib/rhJornada'
 import type { Afastamento } from '@/lib/rhAfastamento'
+import type { Justificativa } from '@/lib/rhJustificativa'
 import { apurarMes, limitesMes, type Decisao, type Marcacao } from '@/lib/rhPonto'
 import { supabaseAdmin, usuarioDoTokenPara } from '@/lib/supabaseAdmin'
 import { MARCA_TESTE, type AppTeste } from '@/lib/testeLogin'
@@ -49,15 +50,17 @@ export const COLUNAS_PARTICIPANTE = 'id,rh_pessoa_id,usuario_id,desde,ativo,ence
 
 export async function folhaDaPessoa(empresaId: string, p: Participante, mes: string) {
   const { inicio, fim } = limitesMes(mes)
-  const [m, j, f] = await Promise.all([
-    supabaseAdmin.from('rh_ponto_marcacoes').select('id,nsr,rh_pessoa_id,marcado_em,data_local,local_situacao,local_nome,distancia_m,rh_ponto_evidencias(foto_recebida_em)').eq('empresa_id', empresaId).eq('rh_pessoa_id', p.rh_pessoa_id).gte('data_local', inicio).lte('data_local', fim).order('nsr').limit(1000),
+  const [m, j, f, q] = await Promise.all([
+    supabaseAdmin.from('rh_ponto_marcacoes').select('id,nsr,rh_pessoa_id,marcado_em,data_local,local_situacao,local_nome,distancia_m,justificativa,origem,recebido_em,relogio_dif_seg,rh_ponto_evidencias(foto_recebida_em,endereco)').eq('empresa_id', empresaId).eq('rh_pessoa_id', p.rh_pessoa_id).gte('data_local', inicio).lte('data_local', fim).order('nsr').limit(1000),
     supabaseAdmin.from('rh_jornadas').select('id,rh_pessoa_id,vigente_desde,turno_id,turno_nome,dias,tolerancia_min,motivo').eq('empresa_id', empresaId).eq('rh_pessoa_id', p.rh_pessoa_id).is('cancelada_em', null).limit(500),
     supabaseAdmin.from('rh_afastamentos').select('tipo,inicio,fim').eq('empresa_id', empresaId).eq('rh_pessoa_id', p.rh_pessoa_id).is('cancelado_em', null).lte('inicio', fim).gte('fim', inicio).limit(200),
+    supabaseAdmin.from('rh_justificativas').select('situacao,inicio,fim,hora_de,hora_ate').eq('empresa_id', empresaId).eq('rh_pessoa_id', p.rh_pessoa_id).in('situacao', ['pendente', 'aceita']).lte('inicio', fim).gte('fim', inicio).limit(200),
   ])
   if (m.error) throw m.error
   if (j.error) throw j.error
   if (f.error) throw f.error
-  const marcacoes: Marcacao[] = (m.data || []).map((x: any) => { const { rh_ponto_evidencias: e, ...r } = x, prova = Array.isArray(e) ? e[0] : e; return { ...r, tem_foto: Boolean(prova?.foto_recebida_em) } })
+  if (q.error) throw q.error
+  const marcacoes: Marcacao[] = (m.data || []).map((x: any) => { const { rh_ponto_evidencias: e, ...r } = x, prova = Array.isArray(e) ? e[0] : e; return { ...r, tem_foto: Boolean(prova?.foto_recebida_em), endereco: prova?.endereco || null } })
   let decisoes: Decisao[] = []
   // Em blocos: uma lista grande de ids passaria do tamanho máximo da consulta.
   for (let i = 0; i < marcacoes.length; i += 100) {
@@ -66,5 +69,8 @@ export async function folhaDaPessoa(empresaId: string, p: Participante, mes: str
     decisoes = decisoes.concat((d.data || []) as Decisao[])
   }
   const encerrou = p.encerrado_em ? new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(new Date(p.encerrado_em)) : null
-  return apurarMes(mes, p.desde, encerrou, marcacoes, decisoes, (j.data || []) as Jornada[], hojeBrasil(), (f.data || []) as Afastamento[])
+  return apurarMes(mes, p.desde, encerrou, marcacoes, decisoes, (j.data || []) as Jornada[], hojeBrasil(), (f.data || []) as Afastamento[], q.data || [])
 }
+export const COLUNAS_JUSTIFICATIVA = 'id,rh_pessoa_id,usuario_id,motivo,inicio,fim,hora_de,hora_ate,detalhe,arquivo_path,situacao,resposta,decidido_por_nome,original_em,created_at'
+// O caminho do arquivo não sai do servidor: a tela só sabe que ele existe.
+export const justificativaDaTela = ({ arquivo_path, usuario_id, rh_pessoas, ...j }: any, eu: string): Justificativa => ({ ...j, tem_arquivo: Boolean(arquivo_path), proprio: usuario_id === eu, ...(rh_pessoas ? { nome: rh_pessoas.nome } : {}) })
