@@ -18,6 +18,7 @@ export class SemEnvio extends Error {}
 export const abrirFoto = (id: string, tipo: 'marcacao' | 'teste' = 'marcacao') => abrirLink(`/foto?${tipo}=${id}`)
 export const abrirArquivo = (id: string) => abrirLink('/justificativas?arquivo=' + id)
 export const abrirFolhaAssinada = (id: string) => abrirLink('/fechamento?arquivo=' + id)
+export const abrirRecibo = (id: string) => abrirLink('/banco?arquivo=' + id)
 async function abrirLink(rota: string) {
   // A janela abre já no toque; depois da espera o Safari bloquearia.
   const j = window.open('', '_blank')

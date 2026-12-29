@@ -13,9 +13,9 @@
 
 ## 2026-12-28 — Atlas Ponto
 
-1. Feito: 20261229060000 aplicada e publicada no PR 1341.
+1. Com o ok do Francis: aplicar 20261229140000 (hora extra e banco de horas) e publicar, a migration antes do deploy.
 2. Testar em iPhone e Android de verdade: instalar na tela de início, bater sem internet, enviar atestado com o login só do ponto.
-3. Falta: pedido de férias pelo celular, meus dados e documentos, banco de horas entre meses, adicional noturno e turno que vira o dia.
+3. Falta: pedido de férias pelo celular, meus dados e documentos, prazo de vencimento do banco de horas (depende do acordo), hora extra entrando sozinha no holerite, adicional noturno e turno que vira o dia.
 4. Referências de código aberto só para ideias: wesleysbl/ponto-livre (MIT), lista "antes de fechar" e trilha de correção. Não copiar visual nem marca de outros aplicativos.
 5. Para virar ponto oficial: REP-P com registro no INPI, comprovante assinado, AFD e AEJ (Portaria MTP 671/2021). Decidir com advogado e contador.
 
