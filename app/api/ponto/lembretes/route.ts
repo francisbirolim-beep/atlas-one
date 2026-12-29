@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { chaveLembretes, lembretesAgora, lerConfigLembretes, textoLembrete, type ConfigLembretes, type Lembrete } from '@/lib/pontoLembretes'
 import { chaveAviso, enviarAviso, type Aparelho } from '@/lib/pontoAvisosServer'
+import { fecharMesDeTodos } from '@/lib/rhFechamentoServer'
+import { mesAnterior } from '@/lib/rhFechamento'
 import { somarDias } from '@/lib/rhAfastamento'
 import { hojeBrasil, jornadaNaData, type Jornada } from '@/lib/rhJornada'
 import { minutoLocal } from '@/lib/rhPonto'
@@ -16,6 +18,8 @@ export async function GET(req: NextRequest) {
   const segredo = process.env.CRON_SECRET || ''
   if (!segredo || req.headers.get('authorization') !== `Bearer ${segredo}`) return NextResponse.json({ error: 'Não autorizado' }, { status: 401 })
   const hoje = hojeBrasil(), agora = minutoLocal(new Date().toISOString()), semana = new Date(hoje + 'T12:00:00Z').getUTCDay()
+  // Dia 1º, de madrugada: fecha o mês anterior de quem não tem nada a resolver. Repetir não duplica.
+  if (hoje.endsWith('-01') && agora >= 60 && agora < 63) { try { await fecharMesDeTodos(mesAnterior(hoje)) } catch (e) { console.error('Ponto fechamento automático', e) } }
   try {
     if (agora === 180) await supabaseAdmin.from('rh_ponto_lembretes').delete().lt('data', somarDias(hoje, -60))
     const aparelhos: Aparelho[] = []

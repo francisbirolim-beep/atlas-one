@@ -10,5 +10,5 @@ export async function enderecoDoGps(lat: number | null, lng: number | null, praz
 export function textoEndereco(a: Record<string, string> | undefined): string | null {
   if (!a) return null
   const rua = a.road || a.pedestrian || a.residential, bairro = a.neighbourhood || a.quarter || a.suburb || a.city_district, cidade = a.city || a.town || a.village || a.municipality
-  return [rua && (a.house_number ? `${rua}, ${a.house_number}` : rua), bairro !== rua ? bairro : '', cidade].filter(Boolean).join(' · ').slice(0, 200) || null
+  return [rua && (a.house_number ? `${rua}, ${a.house_number}` : rua), bairro !== rua ? bairro : '', cidade, /^\d{5}-?\d{3}$/.test(a.postcode || '') ? 'CEP aproximado ' + a.postcode.replace(/^(\d{5})-?(\d{3})$/, '$1-$2') : ''].filter(Boolean).join(' · ').slice(0, 200) || null
 }

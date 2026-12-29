@@ -5,7 +5,8 @@ const u = n => '00000000-0000-4000-8000-' + String(n).padStart(12, '0'), E = u(1
 ;(async () => {
   const nova = fs.readFileSync('supabase/migrations/20261229040000_ponto_justificativa_offline_teste_v1.sql', 'utf8')
   const falta = fs.readFileSync('supabase/migrations/20261229050000_ponto_justificar_falta_v1.sql', 'utf8')
-  const b = await require('../lib/testador/bancoPostgres.ts').criarBancoPostgres([nova, nova, falta, falta]), sql = b.sql, um = async s => (await sql(s))[0]
+  const fecha = fs.readFileSync('supabase/migrations/20261229060000_ponto_fechamento_v1.sql', 'utf8')
+  const b = await require('../lib/testador/bancoPostgres.ts').criarBancoPostgres([nova, nova, falta, falta, fecha, fecha]), sql = b.sql, um = async s => (await sql(s))[0]
   await sql('set session_replication_role=replica')
   for (const s of [`insert into empresas(id,nome,slug) values('${E}','E','e')`, `insert into auth.users(id) values('${U}')`, `insert into rh_pessoas(id,empresa_id,nome,tipo) values('${P}','${E}','Pessoa','funcionario')`,
     `insert into rh_ponto_participantes(empresa_id,rh_pessoa_id,usuario_id) values('${E}','${P}','${U}')`, `insert into rh_ponto_locais(id,empresa_id,nome,latitude,longitude,raio_m) values('${u(31)}','${E}','Sede',-21,-49,150)`, `insert into rh_ponto_regras_local(empresa_id,rh_pessoa_id,modo,local_id) values('${E}','${P}','empresa','${u(31)}')`]) await sql(s)
@@ -35,5 +36,14 @@ const u = n => '00000000-0000-4000-8000-' + String(n).padStart(12, '0'), E = u(1
   await just(302, { motivo: 'comparecimento', inicio: '2026-12-23', fim: '2026-12-23', de: '08:00', ate: '10:00' }); r = await decidir(302, 'aceita'); assert.equal(r.afastamento_id, null); assert.equal(await valem(), 'falta,ferias', 'parte do dia não vira dia parado')
   await assert.rejects(just(303, { de: '08:00', ate: '10:00' })); await assert.rejects(just(303, { inicio: '2026-12-23', fim: '2026-12-23', de: '10:00', ate: '08:00' })); await just(304, { inicio: '2026-12-24', fim: '2026-12-24' }); await sql(`update rh_justificativas set situacao='cancelada' where id='${u(304)}'`); await assert.rejects(decidir(304, 'aceita'), /CANCELADA/); await assert.rejects(um(`select * from rh_justificativa_decidir('${u(2)}','${u(302)}','recusada','x','${U}','RH')`), /NAO_ENCONTRADA/)
   for (const x of ['anon', 'authenticated']) assert.equal((await um(`select has_table_privilege('${x}','public.rh_justificativas','select') or has_function_privilege('${x}','public.rh_justificativa_decidir(uuid,uuid,text,text,uuid,text)','execute') p`)).p, false)
+  // Correção e folha fechada
+  const aj = (k, x = {}) => sql(`insert into rh_ponto_ajustes(id,empresa_id,rh_pessoa_id,data,hora,motivo,pedido_por_id,pedido_por_nome,situacao) values('${u(k)}','${E}','${P}','2026-12-10','${x.h || '07:30'}','Esqueci','${U}','P','${x.s || 'pendente'}')`)
+  await aj(401); await assert.rejects(aj(402), /rh_ponto_ajustes_vale_uq/); await sql(`update rh_ponto_ajustes set situacao='recusada' where id='${u(401)}'`); await aj(402)
+  const folha = (k, v, s = 'fechada') => sql(`insert into rh_ponto_folhas(id,empresa_id,rh_pessoa_id,usuario_id,mes,versao,conteudo,codigo,fechada_por_nome,situacao) values('${u(k)}','${E}','${P}','${U}','2026-12',${v},'{}','abc','RH','${s}')`)
+  await folha(501, 1); await assert.rejects(folha(502, 2), /rh_ponto_folhas_vale_uq/); await assert.rejects(sql(`update rh_ponto_folhas set conteudo='{"a":1}'`), /não pode ser alterada/); await assert.rejects(sql('delete from rh_ponto_folhas'), /não pode ser apagada/)
+  await sql(`update rh_ponto_folhas set conferida_em=now()`); await sql(`update rh_ponto_folhas set situacao='reaberta',reaberta_motivo='corrigir'`); await assert.rejects(sql(`update rh_ponto_folhas set situacao='fechada'`), /não pode ser alterada/); await folha(502, 2)
+  await sql(`insert into rh_documentos(empresa_id,rh_pessoa_id,tipo,titulo,arquivo_path) values('${E}','${P}','folha_ponto','Folha','f.pdf')`)
+  for (const x of ['anon', 'authenticated']) for (const t of ['rh_ponto_ajustes', 'rh_ponto_folhas']) assert.equal((await um(`select has_table_privilege('${x}','public.${t}','select') p`)).p, false)
+  assert.equal((await um(`select has_table_privilege('service_role','public.rh_ponto_folhas','delete') p`)).p, false)
   await b.fechar(); console.log('Ponto sem internet, teste e justificativa de falta no banco: ok')
 })().catch(e => { console.error(e); process.exitCode = 1 })

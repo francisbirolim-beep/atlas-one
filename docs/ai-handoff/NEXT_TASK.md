@@ -1,8 +1,8 @@
 ## 2026-12-28 — Atlas Ponto
 
-1. Com o ok do Francis: aplicar 20261229040000 e 20261229050000 e publicar. Testar em iPhone e Android de verdade: instalar na tela de início, bater sem internet, enviar atestado com o login só do ponto.
-2. Fechamento do mês: no dia 1º a folha fica pronta com o que falta resolver antes de fechar; fechada, guarda uma cópia que não muda; imprimir para empresa e colaborador assinarem; colaborador confere ou contesta pelo celular; foto ou PDF da folha assinada guardado no RH e no backup, por 5 anos.
-3. Pedido de ajuste (esqueci de bater) com aprovação, sem apagar a original; pedido de férias; meus dados e documentos no celular.
+1. Com o ok do Francis: aplicar 20261229060000 e publicar.
+2. Testar em iPhone e Android de verdade: instalar na tela de início, bater sem internet, enviar atestado com o login só do ponto.
+3. Falta: pedido de férias pelo celular, meus dados e documentos, banco de horas entre meses, adicional noturno e turno que vira o dia.
 4. Referências de código aberto só para ideias: wesleysbl/ponto-livre (MIT), lista "antes de fechar" e trilha de correção. Não copiar visual nem marca de outros aplicativos.
 5. Para virar ponto oficial: REP-P com registro no INPI, comprovante assinado, AFD e AEJ (Portaria MTP 671/2021). Decidir com advogado e contador.
 
