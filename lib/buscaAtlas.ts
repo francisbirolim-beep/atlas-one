@@ -1,55 +1,37 @@
-export function normalizarBuscaAtlas(valor: unknown): string {
-  return String(valor ?? '')
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLocaleLowerCase('pt-BR')
-    .replace(/\s+/g, ' ')
-    .trim()
-}
+// Lista leve para a busca do topo. Uma carga por minuto, no máximo, por aba: digitar filtra na memória e não consulta o banco.
+// Nunca trazer aqui itens, anexos ou o conteúdo do W.Vetro: baixar o orçamento inteiro a cada letra já travou o banco (29/12/2026).
+import { supabase } from '@/lib/supabase'
 
-export function somenteNumerosAtlas(valor: unknown): string {
-  return String(valor ?? '').replace(/\D/g, '')
-}
+const CLIENTE = 'id,nome,apelido,cidade,bairro,cep,endereco,cpf_cnpj,whatsapp,telefone,email'
+const ORCAMENTO = 'id,numero,cliente_nome,cidade,cliente_whatsapp,criado_por_nome,valor_estimado,updated_at'
+const MEDICAO = 'id,cliente_nome,cidade,bairro,endereco,cep'
+const PAGINA = 1000, LIMITE = 10_000, VALE_MS = 60_000
+export type ListaBusca = { clientes: any[]; orcamentos: any[]; medicoes: any[]; falhas: number }
 
-export function termosBuscaAtlas(consulta: string): string[] {
-  const normalizada = normalizarBuscaAtlas(consulta)
-  if (!normalizada) return []
-  return [...new Set(normalizada.split(' ').map(t => t.trim()).filter(Boolean))]
-}
-
-/**
- * Padrão oficial de busca do Atlas.
- * - ignora maiúsculas/minúsculas e acentos;
- * - aceita várias palavras em qualquer ordem;
- * - cada termo pode estar em um campo diferente;
- * - números podem ser encontrados mesmo que CPF/CNPJ/telefone estejam formatados.
- */
-export function correspondeBuscaAtlas(consulta: string, ...campos: unknown[]): boolean {
-  const termos = termosBuscaAtlas(consulta)
-  if (!termos.length) return true
-
-  const texto = normalizarBuscaAtlas(campos.filter(v => v != null).join(' '))
-  const numeros = somenteNumerosAtlas(campos.filter(v => v != null).join(' '))
-
-  return termos.every(termo => {
-    if (texto.includes(termo)) return true
-    const digitos = somenteNumerosAtlas(termo)
-    return digitos.length >= 2 && numeros.includes(digitos)
-  })
-}
-
-export function valoresUnicosAtlas(valores: Array<string | null | undefined>): string[] {
-  const mapa = new Map<string, string>()
-  for (const valor of valores) {
-    const original = String(valor ?? '').trim()
-    if (!original) continue
-    const chave = normalizarBuscaAtlas(original)
-    if (!mapa.has(chave)) mapa.set(chave, original)
+async function tudo(tabela: string, colunas: string) {
+  const linhas: any[] = []
+  for (let i = 0; i < LIMITE; i += PAGINA) {
+    let q = supabase.from(tabela).select(colunas).order('created_at', { ascending: false }).order('id').range(i, i + PAGINA - 1)
+    if (tabela === 'clientes') q = q.eq('ativo', true)
+    const { data, error } = await q
+    if (error) throw error
+    linhas.push(...(data || []))
+    if ((data || []).length < PAGINA) break
   }
-  return Array.from(mapa.values()).sort((a, b) => a.localeCompare(b, 'pt-BR'))
+  return linhas
 }
+let guardada: { em: number; lista: ListaBusca } | null = null, andando: Promise<ListaBusca> | null = null
 
-export function correspondeFiltroAtlas(valor: unknown, filtro: string): boolean {
-  if (!filtro.trim()) return true
-  return normalizarBuscaAtlas(valor) === normalizarBuscaAtlas(filtro)
+/** Várias letras digitadas juntas esperam a mesma consulta. Lista incompleta não fica guardada. */
+export function listaDaBusca(): Promise<ListaBusca> {
+  if (guardada && Date.now() - guardada.em < VALE_MS) return Promise.resolve(guardada.lista)
+  if (!andando) andando = Promise.allSettled([tudo('clientes', CLIENTE), tudo('orcamentos', ORCAMENTO), tudo('medicoes_finais', MEDICAO)]).then(r => {
+    const [clientes, orcamentos, medicoes] = r.map(x => x.status === 'fulfilled' ? x.value : [])
+    const lista = { clientes, orcamentos, medicoes, falhas: r.filter(x => x.status === 'rejected').length }
+    if (!lista.falhas) guardada = { em: Date.now(), lista }
+    return lista
+  }).finally(() => { andando = null })
+  return andando
 }
+/** Ao sair ou trocar de usuário a lista não pode ficar na memória. */
+export function esquecerListaDaBusca() { guardada = null }
