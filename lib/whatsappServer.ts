@@ -24,6 +24,9 @@ export type AtendimentoConversa = {
   responsavel_id?: string | null
   responsavel_nome?: string | null
   setor?: string | null
+  contato_tipo?: 'fornecedor' | 'avulso' | null
+  fornecedor_id?: string | null
+  atende_sempre_id?: string | null
   ultimo_preview?: string | null
   nao_lidas?: number | null
   ultima_mensagem_em?: string | null
@@ -2937,6 +2940,8 @@ export async function transferirConversa(conversaId: string, destinoId: string, 
     responsavel_id: destino.id,
     responsavel_nome: destino.nome,
     setor: setor || conversa.setor || null,
+    // Fornecedor sem pessoa fixa: quem recebe agora passa a ser quem atende da próxima vez.
+    ...(conversa.contato_tipo === 'fornecedor' && !conversa.atende_sempre_id ? { atende_sempre_id: destino.id } : {}),
     status: 'aguardando',
     updated_at: agora,
   }).eq('id', conversaId)

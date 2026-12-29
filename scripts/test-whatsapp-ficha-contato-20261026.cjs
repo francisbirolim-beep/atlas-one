@@ -7,7 +7,7 @@ const tela = fs.readFileSync(path.join(raiz,'app/whatsapp/page.tsx'),'utf8')
 const api = fs.readFileSync(path.join(raiz,'app/api/integracoes/whatsapp/cadastrar-contato/route.ts'),'utf8')
 
 assert.ok(ui.includes('Contato não salvo'))
-assert.ok(ui.includes('Cadastrar contato no Cliente 360'))
+assert.ok(ui.includes('Quem é este contato?') && ui.includes("rotulo: 'Fornecedor'") && ui.includes("rotulo: 'Só contato'"))
 for (const campo of ['Nome completo','Empresa / organização','E-mail','WhatsApp principal','Telefone secundário','CPF / CNPJ','Cidade','Bairro','Endereço','Observações']) {
   assert.ok(ui.includes(campo), 'Ausente: '+campo)
 }

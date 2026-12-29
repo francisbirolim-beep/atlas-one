@@ -64,6 +64,9 @@ type Conversa = {
   responsavel_id?: string | null
   responsavel_nome?: string | null
   setor?: string | null
+  contato_tipo?: 'fornecedor' | 'avulso' | null
+  fornecedor_id?: string | null
+  atende_sempre_id?: string | null
   ultimo_preview?: string | null
   nao_lidas?: number | null
   ultima_mensagem_em?: string | null
@@ -245,6 +248,9 @@ export default function WhatsAppAtendimentoPage() {
   const [canaisTotal, setCanaisTotal] = useState(0)
   const [destinoId, setDestinoId] = useState('')
   const [setorTransferencia, setSetorTransferencia] = useState('')
+  const [situacaoGeral, setSituacaoGeral] = useState<'abertas' | 'aguardando' | 'finalizadas'>('abertas')
+  const [buscaGeral, setBuscaGeral] = useState('')
+  const [setoresAtendimento, setSetoresAtendimento] = useState<{id:string;nome:string;responsavel_id:string|null}[]>([])
   const [transferenciaAberta, setTransferenciaAberta] = useState(false)
   const [delegacaoAberta, setDelegacaoAberta] = useState(false)
   const [destinoDelegacaoId, setDestinoDelegacaoId] = useState('')
@@ -296,6 +302,7 @@ export default function WhatsAppAtendimentoPage() {
   const [iniciandoNumero, setIniciandoNumero] = useState(false)
   const [contatosBusca, setContatosBusca] = useState<DiretorioWhatsApp[]>([])
   const [buscandoContatos, setBuscandoContatos] = useState(false)
+  const [trechosBusca, setTrechosBusca] = useState<Record<string, string>>({})
   const [novaRapidaTitulo, setNovaRapidaTitulo] = useState('')
   const [novaRapidaTexto, setNovaRapidaTexto] = useState('')
   const [enviandoMidia, setEnviandoMidia] = useState(false)
@@ -372,6 +379,27 @@ export default function WhatsAppAtendimentoPage() {
       return proximo
     })
   }
+
+  useEffect(() => {
+    if (!transferenciaAberta) return
+    let vale = true
+    headersJson().then(headers => fetch('/api/integracoes/whatsapp/setores', { headers, cache: 'no-store' })).then(r => r.ok ? r.json() : null)
+      .then(j => { if (vale && Array.isArray(j?.setores)) setSetoresAtendimento(j.setores) }).catch(() => {})
+    return () => { vale = false }
+  }, [transferenciaAberta])
+
+  // Procura também dentro das mensagens, nas conversas a que a pessoa já tem acesso.
+  useEffect(() => {
+    setTrechosBusca({})
+    const q = busca.trim()
+    if (q.length < 3) return
+    let vale = true
+    const espera = setTimeout(() => {
+      headersJson().then(headers => fetch('/api/integracoes/whatsapp/buscar-mensagens?q=' + encodeURIComponent(q), { headers, cache: 'no-store' })).then(r => r.ok ? r.json() : null)
+        .then(j => { if (vale && j?.trechos) setTrechosBusca(j.trechos) }).catch(() => {})
+    }, 400)
+    return () => { vale = false; clearTimeout(espera) }
+  }, [busca])
 
   async function carregarConversas(selecionar = true) {
     if (carregandoConversasRef.current) {
@@ -495,7 +523,7 @@ export default function WhatsAppAtendimentoPage() {
 
   function mudarArea(
     area: 'individuais' | 'grupos' | 'monitoramento' | 'internas',
-    filtroInicial: 'todas' | 'aguardando' = 'todas',
+    filtroInicial: 'todas' | 'aguardando' | 'finalizadas' = 'todas',
   ) {
     // Em telas amplas, a equipe interna mora na coluna direita.
     // A navegação é um atalho para essa coluna, não uma segunda lista à esquerda.
@@ -1484,12 +1512,14 @@ export default function WhatsAppAtendimentoPage() {
       if (filtro === 'acompanhando' && !c.acompanhando) return false
       if (filtro === 'transferidas' && !c.transferida_em) return false
       if (filtro === 'finalizadas' && c.status !== 'finalizado') return false
+      // A lista principal mostra só o que está em aberto. Na busca, a finalizada também aparece.
+      if (filtro === 'todas' && areaAtendimento === 'individuais' && c.status === 'finalizado' && !q && c.id !== conversaDiretaId) return false
       if (filtro === 'grupos' && c.whatsapp_chat_tipo !== 'grupo') return false
       if (!q) return true
       return `${c.contato_nome || ''} ${c.grupo_nome || ''} ${c.telefone} ${c.responsavel_nome || ''} ${c.setor || ''}`
-        .toLocaleLowerCase('pt-BR').includes(q)
+        .toLocaleLowerCase('pt-BR').includes(q) || Boolean(trechosBusca[c.id])
     })
-  }, [conversas, busca, filtro, canalFiltro, areaAtendimento, eu?.id, eu?.role, conversaDiretaId])
+  }, [conversas, busca, trechosBusca, filtro, canalFiltro, areaAtendimento, eu?.id, eu?.role, conversaDiretaId])
 
   const usuariosInternosBusca = useMemo(() => {
     // Pesquisa de clientes/grupos do WhatsApp não deve misturar pessoas internas.
@@ -1579,6 +1609,15 @@ export default function WhatsAppAtendimentoPage() {
       setErro(e instanceof Error ? e.message : 'Nao foi possivel alterar o atendimento.')
       return false
     }
+  }
+
+  // Do multiatendimento geral para os meus atendimentos, já com a conversa aberta.
+  async function assumirDoGeral(c: Conversa) {
+    if (c.status !== 'finalizado' && c.responsavel_id && c.responsavel_id !== eu?.id && !window.confirm(`Esta conversa está com ${c.responsavel_nome || 'outro atendente'}. Assumir para você?`)) return
+    if (!await acaoConversaPorId(c.id, 'assumir')) return
+    mudarArea('individuais')
+    selecionarConversa({ ...c, responsavel_id: eu?.id || null, responsavel_nome: eu?.nome || null, status: 'em_atendimento', nao_lidas: 0 })
+    void carregarConversas(false)
   }
 
   async function acaoConversa(acao: string, extra: Record<string, unknown> = {}) {
@@ -2057,7 +2096,14 @@ export default function WhatsAppAtendimentoPage() {
     const acesso = acessos.find(a => a.canal_id === c.whatsapp_canal_id)
     if (eu?.role !== 'master' && !acesso?.supervisionar && !acesso?.dono) return false
     if (canalFiltro !== 'todos' && c.whatsapp_canal_id !== canalFiltro) return false
-    return atendenteMonitorado === 'todos' || c.responsavel_id === atendenteMonitorado
+    return atendenteMonitorado === 'todos' || (atendenteMonitorado === 'sem' ? !c.responsavel_id : c.responsavel_id === atendenteMonitorado)
+  })
+  // Multiatendimento geral: o que a equipe toda tem em aberto; as finalizadas ficam a um toque.
+  const geral = conversasMonitoramento.filter(c => {
+    if (!c.ultima_mensagem_em) return false
+    const q = buscaGeral.toLocaleLowerCase('pt-BR').trim()
+    if (q && !`${c.contato_nome || ''} ${c.grupo_nome || ''} ${c.telefone} ${c.responsavel_nome || ''} ${c.setor || ''}`.toLocaleLowerCase('pt-BR').includes(q)) return false
+    return situacaoGeral === 'finalizadas' ? c.status === 'finalizado' : c.status !== 'finalizado' && (situacaoGeral === 'abertas' || c.status === 'aguardando')
   })
   const totalMonitoramentoAguardando = conversasMonitoramento.filter(c =>
     c.status === 'aguardando' || (c.status !== 'finalizado' && Number(c.nao_lidas || 0) > 0)
@@ -2328,20 +2374,22 @@ export default function WhatsAppAtendimentoPage() {
                   </button>
                 </div>
               </div>
-              <div className="-mx-2 mb-2 grid grid-cols-2 border-b border-slate-200 px-2">
+              <div className="-mx-2 mb-2 grid grid-cols-3 border-b border-slate-200 px-2">
                 <button type="button" onClick={()=>mudarArea('individuais')}
-                  className={`min-h-10 border-b-2 px-2 text-sm ${areaAtendimento==='individuais'?'border-emerald-700 font-semibold text-emerald-800':'border-transparent text-slate-600 hover:text-slate-900'}`}>Individuais</button>
+                  className={`min-h-10 border-b-2 px-1 text-sm ${areaAtendimento==='individuais'&&filtro!=='finalizadas'?'border-emerald-700 font-semibold text-emerald-800':'border-transparent text-slate-600 hover:text-slate-900'}`}>Em aberto</button>
+                <button type="button" onClick={()=>mudarArea('individuais','finalizadas')}
+                  className={`min-h-10 border-b-2 px-1 text-sm ${areaAtendimento==='individuais'&&filtro==='finalizadas'?'border-emerald-700 font-semibold text-emerald-800':'border-transparent text-slate-600 hover:text-slate-900'}`}>Finalizadas</button>
                 <button type="button" onClick={()=>mudarArea('grupos')}
                   className={`min-h-10 border-b-2 px-2 text-sm ${areaAtendimento==='grupos'?'border-emerald-700 font-semibold text-emerald-800':'border-transparent text-slate-600 hover:text-slate-900'}`}>Grupos</button>
               </div>
               <div className="flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-3 focus-within:border-emerald-600">
                 <Search size={16} className="text-slate-400"/>
                 <input value={areaAtendimento==='internas'?buscaInterna:busca} onChange={e=>areaAtendimento==='internas'?setBuscaInterna(e.target.value):setBusca(e.target.value)}
-                  placeholder={areaAtendimento==='grupos'?'Buscar grupos...':areaAtendimento==='internas'?'Buscar equipe interna...':'Buscar por nome ou telefone...'} className="w-full bg-transparent py-2.5 text-sm outline-none"/>
+                  placeholder={areaAtendimento==='grupos'?'Buscar grupos...':areaAtendimento==='internas'?'Buscar equipe interna...':'Buscar nome, telefone ou mensagem...'} className="w-full bg-transparent py-2.5 text-sm outline-none"/>
               </div>
-              {areaAtendimento!=='internas' && <select aria-label="Mostrar" value={filtro} onChange={e=>setFiltro(e.target.value as typeof filtro)}
+              {areaAtendimento!=='internas' && !(areaAtendimento==='individuais' && filtro==='finalizadas') && <select aria-label="Mostrar" value={filtro} onChange={e=>setFiltro(e.target.value as typeof filtro)}
                 className="mt-2 min-h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm outline-none focus:border-emerald-600">
-                <option value="todas">Todas ({totais.todas})</option>
+                <option value="todas">{areaAtendimento==='individuais' ? `Em aberto (${totais.abertas})` : `Todas (${totais.todas})`}</option>
                 <option value="aguardando">Aguardando ({totais.aguardando})</option>
                 <option value="com_atendente">Com atendente ({totais.comAtendente})</option>
                 <option value="nao_lidas">Não lidas ({totais.naoLidas})</option>
@@ -2387,7 +2435,7 @@ export default function WhatsAppAtendimentoPage() {
                     </div>
                     {c.whatsapp_chat_tipo !== 'grupo' && nomeDePessoa(c.contato_nome) && <p className="truncate text-xs text-slate-500">{telefoneFormatado(c.telefone)}</p>}
                     <p className={`mt-0.5 truncate text-sm ${c.nao_lidas?'text-slate-900':'text-slate-500'}`}>
-                      {c.ultimo_preview || (c.whatsapp_chat_tipo === 'grupo' ? 'Grupo sincronizado do WhatsApp' : 'Conversa WhatsApp')}
+                      {trechosBusca[c.id] || c.ultimo_preview || (c.whatsapp_chat_tipo === 'grupo' ? 'Grupo sincronizado do WhatsApp' : 'Conversa WhatsApp')}
                     </p>
                     <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-500">
                       {c.whatsapp_chat_tipo === 'grupo' && (
@@ -2740,6 +2788,13 @@ export default function WhatsAppAtendimentoPage() {
                       ? {...c, cliente_id:novo.id, contato_nome:novo.nome} : c))
                     void carregarConversas(false)
                   }}
+                  aoSalvarContato={novo=>{
+                    const juntar=(c:Conversa)=>c.id===ativa.id?{...c,...novo}:c
+                    setAtiva(atual=>atual?juntar(atual):atual)
+                    setConversas(lista=>lista.map(juntar))
+                    setConversasMonitoradas(lista=>lista.map(juntar))
+                    void carregarConversas(false)
+                  }}
                 />
               )}
               <div className="flex min-w-0 flex-wrap items-center gap-2 border-b border-slate-200 bg-white px-2 py-1.5 sm:px-3">
@@ -2907,13 +2962,23 @@ export default function WhatsAppAtendimentoPage() {
 
               {transferenciaAberta && podeTransferirAtiva && ativa.status !== 'finalizado' && (
                 <div className="flex flex-wrap items-center justify-end gap-2 border-b bg-slate-50 px-4 py-2">
-                  <select value={destinoId} onChange={e=>setDestinoId(e.target.value)}
-                    className="rounded-lg border bg-white px-2 py-1.5 text-xs">
+                  {setoresAtendimento.length > 0 && (
+                    <select value={setorTransferencia} aria-label="Setor" onChange={e=>{
+                      setSetorTransferencia(e.target.value)
+                      const dono=setoresAtendimento.find(s=>s.nome===e.target.value)?.responsavel_id
+                      if(dono)setDestinoId(dono)
+                    }} className="min-h-10 min-w-0 rounded-lg border bg-white px-2 py-1.5 text-xs">
+                      <option value="">Setor (opcional)</option>
+                      {setoresAtendimento.map(s=><option key={s.id} value={s.nome}>{s.nome}{s.responsavel_id?` · ${usuarios.find(u=>u.id===s.responsavel_id)?.nome||''}`:''}</option>)}
+                    </select>
+                  )}
+                  <select value={destinoId} aria-label="Transferir para" onChange={e=>setDestinoId(e.target.value)}
+                    className="min-h-10 min-w-0 rounded-lg border bg-white px-2 py-1.5 text-xs">
                     <option value="">Transferir para...</option>
                     {usuarios.map(u=><option key={u.id} value={u.id}>{u.nome}</option>)}
                   </select>
-                  <input value={setorTransferencia} onChange={e=>setSetorTransferencia(e.target.value)}
-                    placeholder="Setor (opcional)" className="rounded-lg border px-2 py-1.5 text-xs"/>
+                  {setoresAtendimento.length === 0 && <input value={setorTransferencia} onChange={e=>setSetorTransferencia(e.target.value)}
+                    placeholder="Setor (opcional)" className="rounded-lg border px-2 py-1.5 text-xs"/>}
                   <button disabled={!destinoId}
                     onClick={()=>void acaoConversa('transferir',{destinoId,setor:setorTransferencia||null})}
                     className="rounded-lg bg-slate-800 px-3 py-1.5 text-xs font-bold text-white disabled:opacity-40">
@@ -3545,12 +3610,13 @@ export default function WhatsAppAtendimentoPage() {
                   <select value={atendenteMonitorado} onChange={e=>{setAtendenteMonitorado(e.target.value);setAtiva(null)}}
                     className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm font-semibold text-slate-700">
                     <option value="todos">Todos os atendentes</option>
+                    <option value="sem">Sem atendente</option>
                     {monitoradosVisiveis.map(u=><option key={u.id} value={u.id}>{u.nome}</option>)}
                   </select>
                   {canais.length>1 && <select value={canalFiltro} onChange={e=>selecionarCanal(e.target.value)}
                     className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-700">
                     <option value="todos">Todos os números</option>
-                    {canais.map(c=><option key={c.id} value={c.id}>{c.nome}</option>)}
+                    {canais.map(c=><option key={c.id} value={c.id}>{c.nome}{c.principal?' (principal)':''}</option>)}
                   </select>}
                 </div>
               </div>
@@ -3565,27 +3631,22 @@ export default function WhatsAppAtendimentoPage() {
                   <p className="mt-1 text-xs font-semibold text-slate-500">{item.titulo}</p>
                 </div>)}
               </div>
-              <div className="grid min-h-0 gap-4 xl:grid-cols-[minmax(0,1.3fr)_minmax(320px,1fr)]">
-                <div className="space-y-4">
-                  <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-                    <div className="border-b border-slate-100 px-5 py-4"><h3 className="font-bold text-slate-900">Equipe</h3></div>
-                    <div className="overflow-x-auto"><table className="w-full min-w-[520px] text-left text-xs">
-                      <thead className="bg-slate-50 text-slate-500"><tr><th className="px-4 py-3">Atendente</th><th className="px-4 py-3">Conversas</th><th className="px-4 py-3">Aguardando</th><th className="px-4 py-3">Ação</th></tr></thead>
-                      <tbody>{monitoradosVisiveis.map(u=>{
-                        const atribuídas = conversasMonitoradas.filter(c=>c.responsavel_id===u.id &&
-                          (canalFiltro==='todos'||c.whatsapp_canal_id===canalFiltro) &&
-                          (eu?.role==='master'||acessos.some(a=>a.canal_id===c.whatsapp_canal_id&&(a.supervisionar||a.dono))))
-                        const pendentes=atribuídas.filter(c=>c.status==='aguardando'||(c.status!=='finalizado'&&Number(c.nao_lidas||0)>0)).length
-                        return <tr key={u.id} className="border-t border-slate-100"><td className="px-4 py-3 font-bold text-slate-800">{u.nome}</td><td className="px-4 py-3">{atribuídas.length}</td><td className="px-4 py-3">{pendentes}</td><td className="px-4 py-3">
-                          <button type="button" onClick={()=>{setAtendenteMonitorado(u.id);setAtiva(null)}} className="rounded-lg border border-blue-200 bg-blue-50 px-3 py-1.5 font-semibold text-blue-700">Ver conversas</button>
-                        </td></tr>
-                      })}</tbody>
-                    </table></div>
-                  </div>
-                  <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-                    <div className="border-b border-slate-100 px-5 py-4"><h3 className="font-bold text-slate-900">Conversas para acompanhamento</h3></div>
+              <div className="grid min-h-0 grid-cols-[minmax(0,1fr)] gap-4 xl:grid-cols-[minmax(0,1.3fr)_minmax(320px,1fr)]">
+                <div className="min-w-0 space-y-4">
+                  <div id="multiatendimento-geral" className="scroll-mt-4 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+                    <div className="border-b border-slate-100 px-4 py-3">
+                      <h3 className="font-bold text-slate-900">Multiatendimento geral</h3>
+                      <div className="mt-2 grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto]">
+                        <input value={buscaGeral} onChange={e=>setBuscaGeral(e.target.value)} aria-label="Buscar no multiatendimento geral" placeholder="Buscar nome, telefone, atendente ou setor"
+                          className="min-h-11 min-w-0 rounded-lg border border-slate-300 px-3 text-sm outline-none focus:border-blue-600"/>
+                        <select value={situacaoGeral} onChange={e=>setSituacaoGeral(e.target.value as typeof situacaoGeral)} aria-label="Situação das conversas"
+                          className="min-h-11 rounded-lg border border-slate-300 bg-white px-3 text-sm">
+                          <option value="abertas">Em aberto</option><option value="aguardando">Aguardando</option><option value="finalizadas">Finalizadas</option>
+                        </select>
+                      </div>
+                    </div>
                     <div className="max-h-[430px] overflow-y-auto">
-                      {conversasMonitoramento.filter(c=>Boolean(c.ultima_mensagem_em)).map(c=>(
+                      {geral.map(c=>(
                         <button key={c.id} type="button" onClick={()=>selecionarConversa(c)}
                           className={`flex w-full items-center gap-3 border-b border-slate-100 px-4 py-3 text-left hover:bg-blue-50 ${ativa?.id===c.id?'bg-blue-50':''}`}>
                           <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-slate-100 text-slate-700">{c.whatsapp_chat_tipo==='grupo'?<Users size={17}/>:String(c.contato_nome||c.telefone||'?').slice(0,1).toUpperCase()}</span>
@@ -3596,8 +3657,24 @@ export default function WhatsAppAtendimentoPage() {
                         </button>
                       ))}
                       {carregandoMonitoramento && <p className="p-6 text-center text-sm text-slate-500">Carregando supervisão de atendimentos...</p>}
-                      {!carregandoMonitoramento && conversasMonitoramento.length===0 && <p className="p-6 text-center text-sm text-slate-500">Nenhuma conversa para os filtros selecionados.</p>}
+                      {!carregandoMonitoramento && geral.length===0 && <p className="p-6 text-center text-sm text-slate-500">Nenhuma conversa para os filtros selecionados.</p>}
                     </div>
+                  </div>
+                  <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+                    <div className="border-b border-slate-100 px-5 py-4"><h3 className="font-bold text-slate-900">Conversas de cada pessoa</h3></div>
+                    <div className="overflow-x-auto"><table className="w-full min-w-[520px] text-left text-xs">
+                      <thead className="bg-slate-50 text-slate-500"><tr><th className="px-4 py-3">Atendente</th><th className="px-4 py-3">Conversas</th><th className="px-4 py-3">Aguardando</th><th className="px-4 py-3">Ação</th></tr></thead>
+                      <tbody>{(eu?.role==='master'?usuarios:monitoradosVisiveis).map(u=>{
+                        const atribuídas = conversasMonitoradas.filter(c=>c.responsavel_id===u.id &&
+                          (canalFiltro==='todos'||c.whatsapp_canal_id===canalFiltro) &&
+                          (eu?.role==='master'||acessos.some(a=>a.canal_id===c.whatsapp_canal_id&&(a.supervisionar||a.dono))))
+                        const pendentes=atribuídas.filter(c=>c.status==='aguardando'||(c.status!=='finalizado'&&Number(c.nao_lidas||0)>0)).length
+                        return <tr key={u.id} className="border-t border-slate-100"><td className="px-4 py-3 font-bold text-slate-800">{u.nome}</td><td className="px-4 py-3">{atribuídas.length}</td><td className="px-4 py-3">{pendentes}</td><td className="px-4 py-3">
+                          <div className="flex flex-wrap gap-2"><button type="button" onClick={()=>{setAtendenteMonitorado(u.id);setAtiva(null);document.getElementById('multiatendimento-geral')?.scrollIntoView({behavior:'smooth',block:'start'})}} aria-pressed={atendenteMonitorado===u.id} className="min-h-10 rounded-lg border border-blue-200 bg-blue-50 px-3 font-semibold text-blue-700">Com clientes</button>
+                          {eu?.role==='master' && u.id!==eu.id && <button type="button" onClick={()=>{setUsuarioSupervisionado(u.id);setConversaSupervisaoAtiva(null);setVisaoSupervisao('internas')}} className="min-h-10 rounded-lg border border-slate-300 bg-white px-3 font-semibold text-slate-700">Internas</button>}</div>
+                        </td></tr>
+                      })}</tbody>
+                    </table></div>
                   </div>
                 </div>
                 <div className="min-h-[420px] overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
@@ -3607,6 +3684,12 @@ export default function WhatsAppAtendimentoPage() {
                         <b className="block truncate text-sm text-slate-900">{ativa.grupo_nome||nomeDoContato(ativa)}</b>
                         <p className="mt-1 text-xs text-blue-700">Visualização de supervisão · sem assumir o atendimento</p>
                         <span className="text-xs text-slate-500">Responsável: {ativa.responsavel_nome||'Não atribuído'}</span>
+                        {eu?.role==='master' && ativa.whatsapp_chat_tipo!=='grupo' && (ativa.responsavel_id!==eu.id||ativa.status!=='em_atendimento') && (
+                          <button type="button" onClick={()=>void assumirDoGeral(ativa)}
+                            className="mt-2 flex min-h-11 items-center gap-2 rounded-lg bg-emerald-700 px-4 text-sm font-bold text-white hover:bg-emerald-800">
+                            <UserRoundCheck size={16}/> {ativa.status==='finalizado'?'Reativar e atender':'Assumir atendimento'}
+                          </button>
+                        )}
                       </div>
                       <div className="flex-1 space-y-3 overflow-y-auto bg-slate-50 p-4">
                         {mensagensVisiveis.map(m=><div key={m.id} className={`flex ${m.direcao==='saida'?'justify-end':'justify-start'}`}>

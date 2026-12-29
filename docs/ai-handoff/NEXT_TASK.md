@@ -1,3 +1,11 @@
+## 2026-12-28 — Multiatendimento
+
+1. Com o ok do Francis: aplicar a migration 20261229020000 antes do deploy (a rotina de minuto lê as colunas novas) e publicar.
+2. Depois: cadastrar os setores, cada pessoa conecta o celular e liga o recebimento; testar com uma conversa real.
+3. Grupos: sem aceitar atendimento, com não lidas e @ de uma pessoa ou de todos; permissões do chat (o que vê, com quem conversa, quais grupos) no cadastro de usuário e no RH.
+4. Assistente virtual com nome próprio, primeiro em teste (só mostra o que responderia): espera 1 minuto sem ninguém assumir, entende o que já foi dito e o áudio, pergunta o setor, avisa almoço e fora do horário. Conferir antes se o transcritor gratuito está ligado.
+5. Mensagem enviada pelo Atlas aparece em dobro quando o histórico do aparelho é importado.
+
 ## 2026-12-28 — Validar tipologias
 
 1. Francis abre Engenharia › Validar tipologias, compara cada porta de correr com o W.Vetro e valida. Suprema primeiro, depois Gold.
