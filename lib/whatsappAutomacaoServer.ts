@@ -1,7 +1,7 @@
 // Executor das regras automáticas do número principal (chamado pelo cron a cada minuto).
 // Por empresa, a partir da configuração de distribuição; sem nomes fixos.
 import { supabaseAdmin } from '@/lib/supabaseAdmin'
-import { decidir, dentroDoHorario, inicioRecesso, minutosDesdeAbertura, montarMensagemForaHorario, montarMensagemRecesso, recessoAtivo, recessoDoMomento, type ConfigAutomacao, type HorarioSemanal, type Recesso } from '@/lib/whatsappAutomacao'
+import { decidir, deveMandarForaHorario, soCortesia, dentroDoHorario, inicioRecesso, minutosDesdeAbertura, montarMensagemForaHorario, montarMensagemRecesso, recessoAtivo, recessoDoMomento, type ConfigAutomacao, type HorarioSemanal, type Recesso } from '@/lib/whatsappAutomacao'
 
 const EVENTO_FORA = 'automacao_fora_horario'
 const EVENTO_DEVOLVIDA = 'automacao_devolvida_principal'
@@ -137,10 +137,19 @@ export async function executarAutomacaoWhatsApp(agoraData = new Date()): Promise
           const modeloFora = emRecesso ? recesso!.mensagem : canal.mensagem_fora_horario
           const jaAvisado = emRecesso
             ? entrada < comecoRecesso! || minhas.some(t => t >= comecoRecesso!) || evs.some(e => e.tipo === EVENTO_MENSAGEM && e.dados?.recesso === recesso!.inicio)
-            : evs.some(e => e.tipo === EVENTO_MENSAGEM && agora - Date.parse(e.created_at) <= 12 * 3600000)
-          // Mensagem automática ao cliente fora do horário: uma vez a cada 12 h por conversa.
+            : !deveMandarForaHorario({ entrada, chegouFechada: chegouFechada(entrada), automaticas: evs.filter(e => e.tipo === EVENTO_MENSAGEM).map(e => Date.parse(e.created_at)), agora })
+          // Mensagem automática ao cliente fora do horário: só responde o que chegou com a empresa fechada, sem repetir se o cliente não escreveu de novo.
           if (!cfg.aberto && cfg.foraHorarioAtivo && modeloFora && canal.gateway_status === 'connected' && !respondida && !meioDeConversa) {
-            if (!jaAvisado) {
+            // A equipe respondeu há pouco e o cliente só agradeceu ou se despediu: conversa encerrada, sem mensagem automática.
+            let encerrada = false
+            if (!jaAvisado && respondidaRecente) {
+              const { data: ultimas, error: e5 } = await supabaseAdmin.from('atendimento_mensagens').select('texto')
+                .eq('empresa_id', d.empresa_id).eq('conversa_id', c.id).eq('direcao', 'entrada')
+                .gte('created_at', new Date(Math.max(...minhas.filter(t => t < entrada))).toISOString()).limit(20)
+              if (e5) throw e5
+              encerrada = soCortesia((ultimas || []).map(m => m.texto))
+            }
+            if (!jaAvisado && !encerrada) {
               const texto = emRecesso ? montarMensagemRecesso(recesso!, horario) : montarMensagemForaHorario(modeloFora, canal.horario_semanal as HorarioSemanal, agoraData, tz)
               if (texto && c.telefone) {
                 const payload = { transporte: 'qr_gateway', status: 'pendente', chatTipo: 'contato', chatJid: null, automacao: 'fora_horario' }

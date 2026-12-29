@@ -1,6 +1,7 @@
 'use client'
 
 import { haQuanto, Rosto } from '@/components/atendimento/base'
+import { nomeDePessoa, nomeDoContato, telefoneLegivel } from '@/lib/whatsappIdentidadeContato'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ClipboardEvent as ReactClipboardEvent } from 'react'
@@ -181,15 +182,7 @@ function hora(valor?: string | null) {
   if (!valor) return ''
   return new Date(valor).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
 }
-function telefoneFormatado(valor: string) {
-  const n = valor.replace(/\D/g, '')
-  if (n.startsWith('55') && n.length >= 12) {
-    const ddd = n.slice(2, 4)
-    const local = n.slice(4)
-    return `+55 (${ddd}) ${local.slice(0, 5)}-${local.slice(5)}`
-  }
-  return valor
-}
+const telefoneFormatado = (valor: string) => telefoneLegivel(valor)
 async function headersJson() {
   const token = await tokenAtual()
   return {
@@ -2172,7 +2165,7 @@ export default function WhatsAppAtendimentoPage() {
     .filter(u => u.id !== eu?.id)
     .filter(u => !termoBuscaEncaminhamentoInterno || u.nome.toLocaleLowerCase('pt-BR').includes(termoBuscaEncaminhamentoInterno))
 
-  const cadastroNome = ativa?.contato_nome || ''
+  const cadastroNome = nomeDePessoa(ativa?.contato_nome)
   const cadastroWhatsApp = ativa?.telefone || ''
   const cadastroConversaId = ativa?.id || ''
   const urlCadastroCliente = ativa
@@ -2382,16 +2375,17 @@ export default function WhatsAppAtendimentoPage() {
                   className={`group flex w-full cursor-pointer gap-3 border-b border-slate-100 px-3 py-2.5 text-left outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-emerald-600 ${ativa?.id===c.id?'bg-emerald-50':'hover:bg-slate-50'}`}>
                   {c.whatsapp_chat_tipo === 'grupo'
                     ? <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-slate-200 text-slate-700"><Users size={16}/></span>
-                    : <Rosto nome={c.contato_nome || c.telefone} tamanho={36}/>}
+                    : <Rosto nome={nomeDoContato(c)} tamanho={36}/>}
                   <div className="min-w-0 flex-1">
                     <div className="flex items-baseline gap-2">
                       <b className={`truncate text-sm ${c.nao_lidas?'font-bold':'font-semibold'}`}>
                         {c.whatsapp_chat_tipo === 'grupo'
                           ? (c.grupo_nome || c.contato_nome || 'Grupo WhatsApp')
-                          : (c.contato_nome || telefoneFormatado(c.telefone))}
+                          : nomeDoContato(c)}
                       </b>
                       <span className="ml-auto shrink-0 text-xs text-slate-500">{haQuanto(c.ultima_mensagem_em)}</span>
                     </div>
+                    {c.whatsapp_chat_tipo !== 'grupo' && nomeDePessoa(c.contato_nome) && <p className="truncate text-xs text-slate-500">{telefoneFormatado(c.telefone)}</p>}
                     <p className={`mt-0.5 truncate text-sm ${c.nao_lidas?'text-slate-900':'text-slate-500'}`}>
                       {c.ultimo_preview || (c.whatsapp_chat_tipo === 'grupo' ? 'Grupo sincronizado do WhatsApp' : 'Conversa WhatsApp')}
                     </p>
@@ -2758,7 +2752,7 @@ export default function WhatsAppAtendimentoPage() {
                   <b className="block truncate">
                     {ativa.whatsapp_chat_tipo === 'grupo'
                       ? (ativa.grupo_nome || ativa.contato_nome || 'Grupo WhatsApp')
-                      : (ativa.contato_nome || telefoneFormatado(ativa.telefone))}
+                      : nomeDoContato(ativa)}
                   </b>
                   <p className="text-xs text-slate-500">
                     {ativa.whatsapp_chat_tipo === 'grupo'
@@ -3595,7 +3589,7 @@ export default function WhatsAppAtendimentoPage() {
                         <button key={c.id} type="button" onClick={()=>selecionarConversa(c)}
                           className={`flex w-full items-center gap-3 border-b border-slate-100 px-4 py-3 text-left hover:bg-blue-50 ${ativa?.id===c.id?'bg-blue-50':''}`}>
                           <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-slate-100 text-slate-700">{c.whatsapp_chat_tipo==='grupo'?<Users size={17}/>:String(c.contato_nome||c.telefone||'?').slice(0,1).toUpperCase()}</span>
-                          <span className="min-w-0 flex-1"><b className="block truncate text-sm text-slate-900">{c.grupo_nome||c.contato_nome||telefoneFormatado(c.telefone)}</b>
+                          <span className="min-w-0 flex-1"><b className="block truncate text-sm text-slate-900">{c.grupo_nome||nomeDoContato(c)}</b>
                             <span className="block truncate text-xs text-slate-500">{c.responsavel_nome||'Sem responsável'} · {c.ultimo_preview||'Sem mensagens'}</span></span>
                           {!!c.nao_lidas && <span className="rounded-full bg-red-500 px-2 py-1 text-xs font-bold text-white">{c.nao_lidas}</span>}
                           <Eye size={16} className="text-blue-600"/>
@@ -3610,7 +3604,7 @@ export default function WhatsAppAtendimentoPage() {
                   {ativa ? (
                     <div className="flex h-full min-h-[420px] max-h-[780px] flex-col">
                       <div className="border-b border-slate-100 px-5 py-4">
-                        <b className="block truncate text-sm text-slate-900">{ativa.grupo_nome||ativa.contato_nome||telefoneFormatado(ativa.telefone)}</b>
+                        <b className="block truncate text-sm text-slate-900">{ativa.grupo_nome||nomeDoContato(ativa)}</b>
                         <p className="mt-1 text-xs text-blue-700">Visualização de supervisão · sem assumir o atendimento</p>
                         <span className="text-xs text-slate-500">Responsável: {ativa.responsavel_nome||'Não atribuído'}</span>
                       </div>
@@ -3799,7 +3793,7 @@ export default function WhatsAppAtendimentoPage() {
                         {c.whatsapp_chat_tipo==='grupo'?<Users size={18}/>:<MessageCircle size={18}/>}
                       </span>
                       <span className="min-w-0 flex-1">
-                        <span className="block truncate font-semibold text-slate-900">{c.grupo_nome || c.contato_nome || telefoneFormatado(c.telefone)}</span>
+                        <span className="block truncate font-semibold text-slate-900">{c.grupo_nome || nomeDoContato(c)}</span>
                         <span className="block truncate text-xs text-slate-500">{c.whatsapp_chat_tipo==='grupo'?'Grupo':'Contato'} · {telefoneFormatado(c.telefone)}</span>
                       </span>
                       <span aria-hidden="true" className={`h-4 w-4 shrink-0 rounded-full border-2 ${destinoEncaminhamentoId===c.id?'border-blue-600 bg-blue-600':'border-slate-300'}`}/>
