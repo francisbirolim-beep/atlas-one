@@ -30,6 +30,7 @@ import { prepararRascunhoWVetro } from '@/lib/wvetroRascunhoOrcamento'
 import LeituraTrenaIA from '@/components/system/LeituraTrenaIA'
 import WhatsAppOrcamentoNotas from '@/components/system/WhatsAppOrcamentoNotas'
 import VendedorOrcamento from '@/components/orcamento/VendedorOrcamento'
+import NumeroDaObra from '@/components/orcamento/NumeroDaObra'
 import ParceirosNegociacao from '@/components/orcamento/ParceirosNegociacao'
 import { consultarCep } from '@/lib/consultaCep'
 import { decomporEnderecoObra, linkRotaObra, localizacaoRegistradaNaObra, enderecoCompletoObra, mensagemCompartilharLocalizacao } from '@/lib/enderecoObra'
@@ -2554,6 +2555,7 @@ className="flex-shrink-0 w-[86vw] max-w-72 snap-start h-12 flex items-center jus
         <p className="flex items-start gap-2 text-xs text-slate-700"><MapPin size={14} className="mt-0.5 shrink-0"/>{enderecoCompletoObra(obrasPorId[cardSelecionado.obra_id])}</p>
       ) : <p className="text-xs text-amber-700">Endereço da obra ainda não cadastrado.</p>}
       {localizacaoRegistradaNaObra(obrasPorId[cardSelecionado.obra_id].observacoes) && <p className="text-[11px] text-emerald-700">GPS da obra registrado{obrasPorId[cardSelecionado.obra_id].observacoes?.includes('Localização conferida: Sim') ? ' · Confirmado' : ' · Confira o ponto no mapa'}</p>}
+      {cardSelecionado.cliente_id && obrasPorId[cardSelecionado.obra_id].endereco?.trim() && !decomporEnderecoObra(obrasPorId[cardSelecionado.obra_id].endereco, obrasPorId[cardSelecionado.obra_id].numero_endereco).numero && <NumeroDaObra key={'n'+cardSelecionado.obra_id} obraId={cardSelecionado.obra_id} clienteId={cardSelecionado.cliente_id} aoSalvar={n=>{const id=cardSelecionado.obra_id!;setObrasPorId(prev=>({...prev,[id]:{...prev[id],numero_endereco:n}}))}}/>}
       {!obrasPorId[cardSelecionado.obra_id].bairro?.trim() && (localizacaoRegistradaNaObra(obrasPorId[cardSelecionado.obra_id].observacoes) || cepDaObra(obrasPorId[cardSelecionado.obra_id])) && <div className="rounded-lg border border-amber-200 bg-amber-50 p-2 text-xs text-amber-900">
         <p>Bairro ainda não informado.</p>
         {!bairroSugerido && <button type="button" disabled={buscandoBairro||salvandoBairro} onClick={()=>void sugerirBairro(obrasPorId[cardSelecionado.obra_id!])} className="mt-1 rounded-md border border-amber-300 bg-white px-2 py-1.5 font-semibold disabled:opacity-50">{buscandoBairro?'Consultando...':'Buscar bairro'}</button>}
