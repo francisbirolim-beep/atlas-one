@@ -379,7 +379,7 @@ function simplicidade(r: RegraQuantidade) {
 const PASSOS_MM = [200, 250, 300, 350, 400, 450, 500, 550, 600, 700, 800, 900, 1000]
 const FOLGAS_MM = [0, 50, 100, 150, 200, 250, 300]
 const MIN_DEGRAUS = 6
-function candidatosDegraus(v: { L: number; H: number; q: number }[]): RegraQuantidade[] {
+function candidatosDegraus(v: { L: number; H: number; q: number }[], preferirSimples = false): RegraQuantidade[] {
   if (v.length < MIN_DEGRAUS) return []
   const inteiros = v.map(p => Math.round(p.q))
   const menor = Math.min(...inteiros)
@@ -399,8 +399,23 @@ function candidatosDegraus(v: { L: number; H: number; q: number }[]): RegraQuant
       out.push({ r, ok: pecasH === pecas ? ok : ok - 0.5 })
     }
   }
-  out.sort((a, b) => b.ok - a.ok)
+  // preferirSimples: no empate, fica a regra sem fixo e sem folga (menos ajustes livres).
+  const ajustes = (r: RegraQuantidade) => r.tipo === 'degraus' ? (r.fixo ? 1 : 0) + (r.folga ? 1 : 0) : 0
+  out.sort((a, b) => b.ok - a.ok || (preferirSimples ? ajustes(a.r) - ajustes(b.r) : 0))
   return out.slice(0, 3).map(x => x.r)
+}
+
+// Pontos de fixação vendidos em metro ou fração (ex.: fita de ligação da persiana = 0,2 m por fita, uma
+// fita a cada 600 mm de largura): a quantidade é sempre múltiplo de uma unidade < 1. Conta em unidades,
+// procura os degraus como nos inteiros e volta para a unidade original.
+const UNIDADES_FRACAO = [0.5, 0.25, 0.2, 0.1]
+function candidatosDegrausFracionados(v: { L: number; H: number; q: number }[]): RegraQuantidade[] {
+  if (v.length < MIN_DEGRAUS) return []
+  const u = UNIDADES_FRACAO.find(un => v.every(p => p.q > 0 && Math.abs(p.q / un - Math.round(p.q / un)) < 1e-6 && Math.round(p.q / un) <= 60))
+  if (!u) return []
+  return candidatosDegraus(v.map(p => ({ ...p, q: Math.round(p.q / u) })), true).map(r => r.tipo !== 'degraus' ? r : {
+    ...r, pecas: arred(r.pecas * u), ...(r.pecasH !== undefined ? { pecasH: arred(r.pecasH * u) } : {}), fixo: arred(r.fixo * u),
+  })
 }
 
 // Réguas empilhadas (veneziana passo 60, lambril passo 100): 1 a cada passo da altura, descontada a parte fixa
@@ -500,7 +515,7 @@ function aprenderQuantidadeSimples(pontos: { L: number; H: number; q: number }[]
       }
     }
   }
-  if (!inteiros) candidatos.push(...candidatosRedondos(v))
+  if (!inteiros) candidatos.push(...candidatosRedondos(v), ...candidatosDegrausFracionados(v))
   else candidatos.push(...candidatosDegraus(v), ...candidatosReguas(v))
   for (const c of candidatos) {
     const ok = conta(c)
@@ -1077,8 +1092,8 @@ export function descreverQuantidade(r: RegraQuantidade): string {
   if (r.porModulo) return `por módulo: ${descreverQuantidade({ ...r, porModulo: undefined })}`
   if (r.tipo === 'degraus') {
     const eixo = { L: 'da largura', H: 'da altura', S: 'da largura e da altura' }[r.base]
-    if (r.base === 'S' && r.pecasH !== undefined && r.pecasH !== r.pecas) return `${r.pecas} un a cada ${r.passo} mm da largura + ${r.pecasH} un a cada ${r.passo} mm da altura${r.folga ? ` (folga ${r.folga} mm)` : ''}${r.fixo ? ` ${r.fixo > 0 ? '+' : '−'} ${Math.abs(r.fixo)}` : ''}`
-    return `${r.pecas} un a cada ${r.passo} mm ${eixo}${r.folga ? ` (folga ${r.folga} mm)` : ''}${r.fixo ? ` ${r.fixo > 0 ? '+' : '−'} ${Math.abs(r.fixo)}` : ''}`
+    if (r.base === 'S' && r.pecasH !== undefined && r.pecasH !== r.pecas) return `${fmt(r.pecas)} un a cada ${r.passo} mm da largura + ${fmt(r.pecasH)} un a cada ${r.passo} mm da altura${r.folga ? ` (folga ${r.folga} mm)` : ''}${r.fixo ? ` ${r.fixo > 0 ? '+' : '−'} ${fmt(Math.abs(r.fixo))}` : ''}`
+    return `${fmt(r.pecas)} un a cada ${r.passo} mm ${eixo}${r.folga ? ` (folga ${r.folga} mm)` : ''}${r.fixo ? ` ${r.fixo > 0 ? '+' : '−'} ${fmt(Math.abs(r.fixo))}` : ''}`
   }
   if (r.tipo === 'grade') {
     const eixo = (passo: number, fixo: number, nome: string) => `(1 a cada ${passo} mm ${nome}${fixo ? ` + ${fixo}` : ''})`

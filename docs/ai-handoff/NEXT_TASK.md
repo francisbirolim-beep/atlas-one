@@ -152,6 +152,13 @@ Pendente:
 4. Conferir a decisão do Plenário do STF sobre o início da CBS em 01/03/2027 e a orientação para o Simples; atualizar lib/vigia/base.ts.
 5. Próximo: fontes do DOU e da SEFAZ-SP; revisão de NCM (466 inválidos).
 
+## 2026-12-29 — Clone W.Vetro: degraus com quantidade fracionada
+
+1. Publicar na ordem #1269, #1279, #1282, #1289, #1292, #1298, #1307, #1315, #1325, #1331 e o PR desta data; depois rodar "Revisar agora" em Engenharia › Clone W.Vetro. A revisão diária de produção continua em 94,70% porque nenhum desses PRs foi publicado.
+2. Francis conferir: mata-junta SU008 em *SUCB-JC3-03-EF sai H − 38 na maioria e H − 29 nos orçamentos 310, 311, 314, 324 e 347 (todos de 22 e 23/10). O orçamento 324 também tem a variação na *SUCB-PC3-01EF (H − 21). Foi a tipologia do W.Vetro alterada nesses dias, ou é uma opção escolhida no item?
+3. GOLCB-FX-08 (fixo com várias colunas e travessas): só 5 itens; o clone não sabe quantas colunas o item tem (ex.: 3410 × 7000 com 3 colunas de ~1100). Precisa de mais orçamentos ou da regra de divisão em colunas.
+4. Continuam abertas as perguntas de 28/12 e anteriores abaixo.
+
 ## 2026-12-28 — Clone W.Vetro: acréscimo (folga negativa)
 
 1. Publicar na ordem #1269, #1279, #1282, #1289, #1292, #1298, #1307, #1315, #1325 e o PR desta data; depois rodar "Revisar agora" em Engenharia › Clone W.Vetro. A revisão diária de produção continua em 94,70% porque nenhum desses PRs foi publicado.

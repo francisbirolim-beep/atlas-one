@@ -461,3 +461,27 @@ assert.equal(planoT.barras[0].sobra_mm, 6000 - 4 * 1370)
 const planoP = planoDeCorte([{ categoria: 'perfil', codigo: 'SU999', nome: 'X', quantidade: 1, medida: 1000, chave: 'k2' }], {}, 1, 0, 0)
 assert.deepEqual(planoP.barraPendente, ['SU999'])
 console.log('OK plano de corte do clone')
+
+// Fita fictícia vendida em metro: 0,2 m por fita, uma fita a cada 600 mm de largura (1200 → 0,4; 1500 → 0,6;
+// 2000 → 0,8). Quantidade fracionada não entrava nos degraus e ficava "0,6 fixo", errando as larguras de 2 e 4 fitas.
+const fitaMedidas = [1200, 1500, 1520, 1600, 1650, 1700, 1962, 2000, 1500, 1580]
+const fitaAm: Amostra[] = fitaMedidas.map((L, i) => ({
+  itemId: 'fi-' + i, orcamentoId: 'o-fi-' + i, largura: L, altura: 2200 + i * 10, quantidade: 1,
+  composicao: {
+    perfis: [{ Codigo: 'TRF', Nome: 'TRILHO', Posicao: 'L', Corte: '90/90', Medida: String((L - 28) / 1000), Qtde: '1', CustoVlr: '10' }],
+    acessorios: [{ Codigo: 'XFITA', Nome: 'FITA', Qtde: (0.2 * Math.ceil(L / 600)).toFixed(1), CustoVlr: '1' }],
+  },
+}))
+const fi = aprender(fitaAm).componentes.find(c => c.codigo === 'XFITA')!
+assert.equal(fi.regra.quantidade.tipo, 'degraus')
+assert.equal(fi.acertos, fitaMedidas.length)
+assert.equal(descreverQuantidade(fi.regra.quantidade), '0,2 un a cada 600 mm da largura')
+assert.ok(Math.abs(calcularItem([fi], 1800, 2200, new Set())[0].quantidade - 0.6) < 1e-9)
+assert.ok(Math.abs(calcularItem([fi], 2500, 2200, new Set())[0].quantidade - 1) < 1e-9)
+// Consumo contínuo (não múltiplo de uma fração) continua fora dos degraus.
+const siliconeAm: Amostra[] = fitaMedidas.map((L, i) => ({
+  itemId: 'si-' + i, orcamentoId: 'o-si-' + i, largura: L, altura: 2200, quantidade: 1,
+  composicao: { acessorios: [{ Codigo: 'XSIL', Nome: 'SILICONE', Qtde: (0.3 * L / 1000 + 0.1717).toFixed(4), CustoVlr: '1' }] },
+}))
+assert.notEqual(aprender(siliconeAm).componentes.find(c => c.codigo === 'XSIL')!.regra.quantidade.tipo, 'degraus')
+console.log('OK clone W.Vetro: fixação em degraus com quantidade fracionada (fita em metro)')
