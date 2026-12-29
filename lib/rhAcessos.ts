@@ -1,6 +1,6 @@
 // Acessos liberados pelo cadastro do RH: regras puras (testadas em scripts/test-rh-acessos.cjs).
 export type AcessosPessoa = {
-  login: { nome: string; email: string | null; perfil: string; setores: number } | null
+  login: { id: string; nome: string; email: string | null; perfil: string; setores: number } | null
   ponto: { id: string; usuario_id: string; login: string | null } | null
   chat: boolean
 }

@@ -28,7 +28,7 @@ export async function GET(req: NextRequest) {
     if (!p) return erroRH('Colaborador não encontrado.', 404)
     const vazio = { data: null, error: null, count: 0 }
     const [u, s, c, q] = await Promise.all([
-      p.usuario_id ? supabaseAdmin.from('usuarios').select('nome,email,role').eq('empresa_id', e).eq('id', p.usuario_id).maybeSingle() : vazio,
+      p.usuario_id ? supabaseAdmin.from('usuarios').select('id,nome,email,role').eq('empresa_id', e).eq('id', p.usuario_id).maybeSingle() : vazio,
       p.usuario_id ? supabaseAdmin.from('permissoes').select('setor_id', { count: 'exact', head: true }).eq('empresa_id', e).eq('usuario_id', p.usuario_id).neq('nivel', 'oculto') : vazio,
       p.usuario_id ? supabaseAdmin.from('usuario_comunicacao_permissoes').select('chat_interno').eq('empresa_id', e).eq('usuario_id', p.usuario_id).maybeSingle() : vazio,
       supabaseAdmin.from('rh_ponto_participantes').select('id,usuario_id').eq('empresa_id', e).eq('rh_pessoa_id', id).eq('ativo', true).maybeSingle(),
@@ -38,7 +38,7 @@ export async function GET(req: NextRequest) {
     const l = q.data ? await supabaseAdmin.from('atlas_ponto_logins').select('login').eq('empresa_id', e).eq('usuario_id', q.data.usuario_id).eq('ativo', true).maybeSingle() : vazio
     if (l.error) throw l.error
     return okRH({
-      login: u.data ? { nome: u.data.nome, email: u.data.email?.endsWith('@atlasone.local') ? null : u.data.email, perfil: u.data.role, setores: s.count || 0 } : null,
+      login: u.data ? { id: u.data.id, nome: u.data.nome, email: u.data.email?.endsWith('@atlasone.local') ? null : u.data.email, perfil: u.data.role, setores: s.count || 0 } : null,
       ponto: q.data ? { id: q.data.id, usuario_id: q.data.usuario_id, login: l.data?.login || null } : null,
       // Sem registro, o chat vale como liberado: é a regra que o banco já usa.
       chat: Boolean(u.data) && c.data?.chat_interno !== false,

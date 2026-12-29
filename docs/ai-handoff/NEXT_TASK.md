@@ -1,8 +1,8 @@
 ## 2026-12-28 — Multiatendimento
 
-1. Com o ok do Francis: aplicar a migration 20261229020000 antes do deploy (a rotina de minuto lê as colunas novas) e publicar.
-2. Depois: cadastrar os setores, cada pessoa conecta o celular e liga o recebimento; testar com uma conversa real.
-3. Grupos: sem aceitar atendimento, com não lidas e @ de uma pessoa ou de todos; permissões do chat (o que vê, com quem conversa, quais grupos) no cadastro de usuário e no RH.
+1. Com o ok do Francis: aplicar a migration 20261229030000, publicar e atualizar o gateway no Mac (destaque do @).
+2. Card do grupo de orçamento: ler o texto sem depender da IA (24 de 41 pedidos falharam: metade por demora, metade HTTP 400), tentar de novo, botão Assumir com histórico e itens com o que falta.
+3. W.Vetro: a rotina de 10 minutos (atlas-wvetro-orcamentos-10min) deixa de criar card. Orçamento novo vai para uma lista de vincular, com aviso a um responsável configurável a cada 30 minutos; vinculado ou dispensado sai da lista.
 4. Assistente virtual com nome próprio, primeiro em teste (só mostra o que responderia): espera 1 minuto sem ninguém assumir, entende o que já foi dito e o áudio, pergunta o setor, avisa almoço e fora do horário. Conferir antes se o transcritor gratuito está ligado.
 5. Mensagem enviada pelo Atlas aparece em dobro quando o histórico do aparelho é importado.
 

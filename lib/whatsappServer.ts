@@ -1,3 +1,5 @@
+import { membrosDoGrupo } from '@/lib/whatsappMembrosServer'
+import { mencoesDoTexto } from '@/lib/whatsappMencoes'
 import { manterMensagemDoAtlas } from '@/lib/atlasChatEco'
 import { atlasChatNotificacao } from '@/supabase/functions/_shared/atlasChatNotificacao'
 import crypto from 'crypto'
@@ -330,6 +332,12 @@ async function secundarioAtribuidoPodeResponder(
   const distribuicao = await obterDistribuicaoWhatsApp(usuario.empresa_id)
   return distribuicao?.ativo === true && distribuicao.secundarios_ids.includes(usuario.id)
 }
+
+/** Cliente: só responde quem assumiu. Grupo: conversa quem tem permissão no grupo, sem aceitar atendimento. */
+const precisaAssumir = (c: AtendimentoConversa, u: UsuarioTenant) =>
+  c.whatsapp_chat_tipo !== 'grupo' && (c.responsavel_id !== u.id || c.status !== 'em_atendimento')
+/** Escrever no grupo não troca o responsável nem marca atendimento; só reabre o que estava encerrado. */
+const statusDepoisDeEnviar = (c: AtendimentoConversa) => c.whatsapp_chat_tipo !== 'grupo' ? 'em_atendimento' : c.status === 'finalizado' ? 'aguardando' : c.status
 
 async function usuarioPodeAtenderCanal(
   empresaId: string,
@@ -1394,6 +1402,9 @@ export async function listarConversasAtendimento(
   const idsContatos = autorizadas
     .filter(item => item.conversa.whatsapp_chat_tipo !== 'grupo')
     .map(item => item.conversa.id)
+  const canalPrincipalId = usuario.role === 'master' && !opcoes.somentePendentes
+    ? (await supabaseAdmin.from('atendimento_whatsapp_canais').select('id').eq('empresa_id', usuario.empresa_id).eq('principal', true).eq('ativo', true).maybeSingle()).data?.id || null
+    : null
   const respondidas = opcoes.modo === 'monitoramento'
     ? new Set<string>()
     : await conversasComRespostaDoUsuario(usuario, idsContatos)
@@ -1402,8 +1413,9 @@ export async function listarConversasAtendimento(
     : autorizadas.filter(item => {
         const conversa = item.conversa
         if (conversa.whatsapp_chat_tipo === 'grupo') {
-          // A caixa pessoal do Master continua limitada aos grupos atribuídos.
-          if (usuario.role === 'master') return conversa.responsavel_id === usuario.id
+          // O Master vê todos os grupos do número principal. De outros números, só os atribuídos a ele.
+          // O contador de pendências continua só com os atribuídos.
+          if (usuario.role === 'master') return conversa.responsavel_id === usuario.id || !opcoes.somentePendentes && conversa.whatsapp_canal_id === canalPrincipalId
           // Para os demais usuários, uma permissão de grupo autoriza a VISUALIZAÇÃO
           // independentemente do responsável atual. Ações continuam verificadas
           // separadamente no servidor conforme o nível do grupo.
@@ -1460,6 +1472,14 @@ export async function listarConversasAtendimento(
       // Não presumir origem se houver dois cadastros conflitantes para o JID.
       for (const chave of divergentes) grupoNomes.delete(chave)
     }
+  }
+
+  // Não lidas de cada pessoa nos grupos. Se a contagem falhar, vale a da conversa.
+  const naoLidasGrupo = new Map<string, number>()
+  if (conversasDeGrupo.length && opcoes.modo !== 'monitoramento') {
+    const { data: contagem, error: erroContagem } = await supabaseAdmin.rpc('atlas_grupos_nao_lidas', { p_empresa: usuario.empresa_id, p_usuario: usuario.id, p_conversas: conversasDeGrupo.map(c => c.id) })
+    if (erroContagem) console.warn('[whatsapp] Não lidas dos grupos:', erroContagem.message)
+    for (const x of (contagem || []) as { conversa_id: string; nao_lidas: number }[]) naoLidasGrupo.set(x.conversa_id, x.nao_lidas)
   }
 
   // Identificação apenas das conversas previamente autorizadas nesta caixa.
@@ -1542,6 +1562,7 @@ export async function listarConversasAtendimento(
       ...conversa,
       ...(porId.get(conversa.id) || {}),
       ...(nomeRealGrupo ? { grupo_nome: nomeRealGrupo, contato_nome: nomeRealGrupo } : {}),
+      ...(naoLidasGrupo.has(conversa.id) ? { nao_lidas: naoLidasGrupo.get(conversa.id) } : {}),
       transferida_em: ultimaTransferencia.get(conversa.id) || null,
       acompanhando: acompanhadas.has(conversa.id),
       escalonado_para_mim: opcoes.modo !== 'monitoramento' && elegivelAoSecundario(
@@ -2073,7 +2094,7 @@ export async function encaminharImagemWhatsApp(
   const destino = await conversaAcessivel(conversaDestinoId, usuario, false)
   if (!destino) throw new Error('A conversa de destino não está disponível para você.')
   // Mesmas condições do envio normal, verificadas aqui antes de copiar a mídia.
-  if (destino.responsavel_id !== usuario.id || destino.status !== 'em_atendimento') {
+  if (precisaAssumir(destino, usuario)) {
     throw new Error('Assuma o atendimento da conversa de destino antes de encaminhar.')
   }
 
@@ -2156,7 +2177,7 @@ export async function prepararUploadMidiaAtendimento(
     ? (await acessoGrupoWhatsApp(conversa, usuario, acesso)).atender
     : acesso.atender || await secundarioAtribuidoPodeResponder(conversa, usuario)
   if (!podeAtender) throw new Error('Você pode acompanhar esta conversa, mas não possui permissão para responder.')
-  if (conversa.responsavel_id !== usuario.id || conversa.status !== 'em_atendimento') {
+  if (precisaAssumir(conversa, usuario)) {
     throw new Error('Assuma o atendimento antes de enviar arquivos.')
   }
 
@@ -2210,7 +2231,7 @@ export async function enviarMidiaWhatsApp(
     ? (await acessoGrupoWhatsApp(conversa, usuario, acesso)).atender
     : acesso.atender || await secundarioAtribuidoPodeResponder(conversa, usuario)
   if (!podeAtender) throw new Error('Você pode acompanhar esta conversa, mas não possui permissão para responder.')
-  if (conversa.responsavel_id !== usuario.id || conversa.status !== 'em_atendimento') {
+  if (precisaAssumir(conversa, usuario)) {
     throw new Error('Assuma o atendimento antes de responder.')
   }
 
@@ -2276,7 +2297,7 @@ export async function enviarMidiaWhatsApp(
     ultima_mensagem_em: agora,
     ultima_saida_em: agora,
     nao_lidas: 0,
-    status: 'em_atendimento',
+    status: statusDepoisDeEnviar(conversa),
     updated_at: agora,
   }).eq('id', conversa.id)
 
@@ -2333,6 +2354,22 @@ export async function enviarRelatorioWhatsApp(
   })
   if (erroFila) throw erroFila
   return { queued: true, mensagemId: mensagem.id }
+}
+
+/** Quem foi marcado e usa o Atlas recebe aviso, se puder ver aquele grupo. Falha aqui não impede o envio. */
+async function avisarMarcados(conversa: AtendimentoConversa, ids: (string | null | undefined)[], texto: string, quem: UsuarioTenant, mensagemId: string) {
+  const alvos = [...new Set(ids.filter((x): x is string => !!x && x !== quem.id))]
+  if (!alvos.length) return
+  try {
+    const { data } = await supabaseAdmin.from('usuarios').select('id,nome,role,empresa_id').eq('empresa_id', quem.empresa_id).in('id', alvos)
+    for (const u of (data || []) as UsuarioTenant[]) {
+      if (u.role !== 'master' && !(await acessoGrupoWhatsApp(conversa, u)).visualizar) continue
+      await supabaseAdmin.from('notificacoes').insert({
+        empresa_id: quem.empresa_id, usuario_id: u.id, categoria: 'chat', tipo: 'whatsapp_mencao', titulo: `${quem.nome} marcou você em ${conversa.grupo_nome || 'um grupo'}`,
+        mensagem: texto.slice(0, 200), href: `/whatsapp?conversaId=${conversa.id}`, origem_tipo: 'whatsapp_mencao', origem_id: `${mensagemId}:${u.id}`, push_status: 'pendente',
+      })
+    }
+  } catch (e) { console.error('aviso de marcação no grupo', e) }
 }
 
 export async function enviarTextoWhatsApp(
@@ -2395,18 +2432,23 @@ export async function enviarTextoWhatsApp(
     if (!podeAtender) {
       throw new Error('Você pode acompanhar esta conversa, mas não possui permissão para responder.')
     }
-    if (conversa.responsavel_id !== usuario.id || conversa.status !== 'em_atendimento') {
+    if (precisaAssumir(conversa, usuario)) {
       throw new Error('Assuma o atendimento antes de responder.')
     }
 
     const alvoPayload = mensagemRespondida?.payload && typeof mensagemRespondida.payload === 'object'
       ? mensagemRespondida.payload as Record<string, any>
       : {}
+    // Arroba no grupo: só quem está mesmo no grupo é marcado.
+    const membros = conversa.whatsapp_chat_tipo === 'grupo' && corpo.includes('@') ? await membrosDoGrupo(conversa) : []
+    const marcados = mencoesDoTexto(corpo, membros)
+    const mencionar = marcados.todos ? membros.map(m => m.jid) : marcados.mencoes.map(m => m.jid)
     const destinoPayload = {
       transporte: 'qr_gateway',
       status: 'pendente',
       chatTipo: conversa.whatsapp_chat_tipo || 'contato',
       chatJid: conversa.whatsapp_chat_tipo === 'grupo' ? conversa.whatsapp_chat_jid || null : null,
+      ...(mencionar.length ? { mencionar, mencoes: marcados.mencoes } : {}),
       quotedWhatsappMessageId: mensagemRespondida?.whatsapp_message_id || null,
       quotedMessageId: mensagemRespondida?.id || null,
       quotedText: mensagemRespondida?.texto || null,
@@ -2452,7 +2494,7 @@ export async function enviarTextoWhatsApp(
       ultima_mensagem_em: agora,
       ultima_saida_em: agora,
       nao_lidas: 0,
-      status: 'em_atendimento',
+      status: statusDepoisDeEnviar(conversa),
       updated_at: agora,
     }).eq('id', conversa.id)
 
@@ -2470,6 +2512,7 @@ export async function enviarTextoWhatsApp(
       },
     })
 
+    await avisarMarcados(conversa, membros.filter(m => mencionar.includes(m.jid)).map(m => m.usuarioId), corpo, usuario, mensagem.id)
     return { messageId: null, queued: true }
   }
 
@@ -2524,7 +2567,7 @@ export async function enviarTextoWhatsApp(
     ultima_mensagem_em: agora,
     ultima_saida_em: agora,
     nao_lidas: 0,
-    status: 'em_atendimento',
+    status: statusDepoisDeEnviar(conversa),
     updated_at: agora,
   }).eq('id', conversa.id)
 
@@ -2561,7 +2604,7 @@ export async function reagirMensagemWhatsApp(
     ? (await acessoGrupoWhatsApp(conversa, usuario, acessoCanal)).atender
     : acessoCanal.atender || await secundarioAtribuidoPodeResponder(conversa, usuario)
   if (!podeAtender) throw new Error('Você pode acompanhar esta conversa, mas não pode reagir às mensagens.')
-  if (conversa.responsavel_id !== usuario.id || conversa.status !== 'em_atendimento') {
+  if (precisaAssumir(conversa, usuario)) {
     throw new Error('Assuma o atendimento antes de reagir.')
   }
 
@@ -2646,9 +2689,18 @@ export async function reagirMensagemWhatsApp(
   return { queued: true, mensagemId: mensagem.id }
 }
 
+/** No grupo cada pessoa tem as próprias não lidas. */
+export async function marcarGrupoLido(conversa: AtendimentoConversa, usuario: UsuarioTenant) {
+  if (conversa.whatsapp_chat_tipo !== 'grupo') return
+  const { error } = await supabaseAdmin.from('atendimento_leituras')
+    .upsert({ conversa_id: conversa.id, usuario_id: usuario.id, empresa_id: usuario.empresa_id, lida_em: new Date().toISOString() }, { onConflict: 'conversa_id,usuario_id' })
+  if (error) throw error
+}
+
 export async function marcarConversaComoLida(conversaId: string, usuario: UsuarioTenant) {
   const conversa = await conversaAcessivel(conversaId, usuario, true)
   if (!conversa) throw new Error('Conversa não disponível.')
+  await marcarGrupoLido(conversa, usuario)
   if (!conversa.nao_lidas) return
   const { error } = await supabaseAdmin
     .from('atendimento_conversas')
@@ -2669,6 +2721,7 @@ export async function marcarConversaComoLida(conversaId: string, usuario: Usuari
 export async function registrarVisualizacaoConversa(conversaId: string, usuario: UsuarioTenant) {
   const conversa = await conversaAcessivel(conversaId, usuario, true)
   if (!conversa) throw new Error('Conversa não disponível.')
+  await marcarGrupoLido(conversa, usuario)
   await registrarEvento({
     empresaId: usuario.empresa_id,
     conversaId,
