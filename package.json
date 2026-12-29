@@ -6,6 +6,8 @@
     "testador:gerar": "node scripts/testador/gerarPacote.cjs",
     "test:ponto-isolamento": "node scripts/test-ponto-isolamento.cjs",
     "test:rh-ponto": "node scripts/test-rh-ponto.cjs && node scripts/test-ponto-offline-banco.cjs && node scripts/test-ponto-banco-horas.cjs",
+    "test:bairro-cep": "node scripts/test-bairro-pelo-cep.cjs && node scripts/test-enderecos-do-card.cjs && node scripts/test-parceiro-cadastro-pendente.cjs",
+    "test:busca-leve": "node scripts/test-busca-leve.cjs && node scripts/test-busca-cliente-apelido-20261026.cjs",
     "test:wvetro-fila": "node scripts/test-wvetro-fila.cjs && node scripts/test-kanban-wvetro-numero-seguro.cjs",
     "test:inatividade": "node scripts/test-inatividade.cjs",
     "test:chat-anexos": "node scripts/test-chat-anexos.cjs",

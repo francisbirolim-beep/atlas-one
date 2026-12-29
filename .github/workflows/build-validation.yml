@@ -121,7 +121,7 @@ jobs:
         run: npm run test:rh-endereco && npm run test:telefone && npm run test:rh-acessos && npm run test:orcamento-variaveis && npm run test:orcamento-precos && npm run test:portas-correr
 
       - name: Quotation seller to sale and commission
-        run: npm run test:orcamento-vendedor && npm run test:comissao-rh && npm run test:holerite-previa && npm run test:premios-parceiros && npm run test:atendimento-automatico && npm run test:testador-fluxo && npm run test:modo-teste && npm run test:plantao-midia && npm run test:multiatendimento-setores && npm run test:whatsapp-recesso && npm run test:rh-ponto && npm run test:wvetro-fila
+        run: npm run test:orcamento-vendedor && npm run test:comissao-rh && npm run test:holerite-previa && npm run test:premios-parceiros && npm run test:atendimento-automatico && npm run test:testador-fluxo && npm run test:modo-teste && npm run test:plantao-midia && npm run test:multiatendimento-setores && npm run test:whatsapp-recesso && npm run test:rh-ponto && npm run test:wvetro-fila && npm run test:bairro-cep && npm run test:busca-leve
 
       - name: Build
         # Memória ampliada somente no runner de CI; não muda o Atlas em produção.
