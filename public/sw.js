@@ -48,7 +48,7 @@ self.addEventListener('activate', (event) => {
     caches.keys().then((keys) =>
       Promise.all(
         keys
-          .filter((key) => key !== CACHE_NAME && key !== APP_SHELL_CACHE)
+          .filter((key) => key !== CACHE_NAME && key !== APP_SHELL_CACHE && !key.startsWith('atlas-ponto-'))
           .map((key) => caches.delete(key))
       )
     )
