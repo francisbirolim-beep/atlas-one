@@ -16,5 +16,7 @@ assert.match(src, /for \(const chave of divergentes\) grupoNomes\.delete\(chave\
 assert.match(page, /ativa\.grupo_nome \|\| ativa\.contato_nome/)
 assert.match(page, /c\.grupo_nome \|\| c\.contato_nome/)
 assert.match(direct, /listarConversasAtendimento\(usuario, \{ modo: 'monitoramento' \}\)/)
-assert.match(gateway, /nomeGrupoOrcamento !== "orcamento \/ assistencia"\) return null/)
+// Vale o grupo ligado nas configurações da empresa, sem nome fixo no código.
+assert.match(gateway, /\.eq\("tipo", "orcamento"\)\s*\.eq\("ativo", true\)/)
+assert.doesNotMatch(gateway, /nomeGrupoOrcamento/)
 console.log('PASS: nome real por canal+JID na caixa, cabeçalho e link direto; tenant, ACL e grupo exclusivo preservados')

@@ -9,6 +9,7 @@ import { useState, useEffect, useRef } from 'react'
 import { useRouter } from 'next/navigation'
 import { ArrowLeft, Plus, Pencil, Trash2, X, Phone, MapPin, Camera, FileText, User, Building2, Clock, Play, Paperclip, MessageCircle, CheckCircle2, Search, Wrench, RefreshCw, Loader2, ShieldCheck, Share2 } from 'lucide-react'
 import Link from 'next/link'
+import { ConversasSemCard, EtiquetasPedidoGrupo, PainelPedidoGrupo } from '@/components/system/PedidoGrupo'
 import { supabase } from '@/lib/supabase'
 import { listarTipologias } from '@/lib/tipologias'
 import { KanbanColuna, OrcamentoRapido, ItemEsquadria, TipoEsquadria, HistoricoItem, Usuario, Anexo, Tipologia } from '@/lib/tipos'
@@ -2110,6 +2111,7 @@ return (
 </header>
 
 <main className="max-w-7xl mx-auto px-3 py-4 sm:px-4 sm:py-6">
+<ConversasSemCard />
 <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2 mb-4">
 <div className="relative w-full flex-1 min-w-0 sm:min-w-[220px]">
 <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
@@ -2372,6 +2374,7 @@ style={est ? { backgroundColor: 'rgba(255,255,255,0.3)' } : undefined}
   </p>
 </div>
 )}
+{!card.eh_assistencia && card.modo_entrada === 'whatsapp' && !card.orcamento_finalizado_em && <EtiquetasPedidoGrupo card={card} />}
 {card.ia_criado && card.ia_validacao_status === 'aguardando' && !card.eh_assistencia && (
 <span
 className="inline-block text-[10px] px-1.5 py-0.5 rounded-full font-semibold mb-1 bg-violet-100 text-violet-700"
@@ -2531,6 +2534,13 @@ className="flex-shrink-0 w-[86vw] max-w-72 snap-start h-12 flex items-center jus
 </div>
 
 <div className="p-5 space-y-4">
+{cardSelecionado.modo_entrada === "whatsapp" && !cardSelecionado.eh_assistencia && <PainelPedidoGrupo key={'g'+cardSelecionado.id} card={cardSelecionado} eu={usuario?.id || null} ehMaster={usuario?.role === 'master'} aoMudar={patch => {
+const id = cardSelecionado.id
+setCardSelecionado(prev => prev?.id === id ? { ...prev, ...patch } : prev)
+setEditando(prev => prev?.id === id ? { ...prev, ...patch } : prev)
+setCards(prev => prev.map(c => c.id === id ? { ...c, ...patch } : c))
+void listarHistorico(id).then(setHistorico).catch(() => {})
+}}/>}
 {(cardSelecionado.modo_entrada === "whatsapp" || (Array.isArray(cardSelecionado.ia_fontes?.origem_cards) && cardSelecionado.ia_fontes.origem_cards.length > 0)) && <WhatsAppOrcamentoNotas key={cardSelecionado.id} card={cardSelecionado}/>}
 <div id="atlas-campos-orcamento" />
 <VendedorOrcamento key={'v'+cardSelecionado.id} orcamentoId={cardSelecionado.id}/>

@@ -29,7 +29,7 @@ export async function GET(req: NextRequest) {
     if (!orcamento || (orcamento.modo_entrada !== 'whatsapp' && origemCards.length === 0))
       return NextResponse.json({ error: 'Notas não encontradas.' }, { status: 404 })
     const { data: intakes, error: erroIntake } = await supabaseAdmin.from('atendimento_whatsapp_intakes')
-      .select('id,conversa_id,participante_nome,conteudo_bruto,mensagens_ids,anexos,primeira_mensagem_em,ultima_mensagem_em,gatilho_fechamento,ai_resultado,atendimento_whatsapp_grupos(nome)')
+      .select('id,conversa_id,participante_nome,conteudo_bruto,mensagens_ids,anexos,primeira_mensagem_em,ultima_mensagem_em,gatilho_fechamento,ai_resultado,ai_status,ai_tentativas,ai_proxima_tentativa_em,atendimento_whatsapp_grupos(nome)')
       .eq('orcamento_id', id).eq('empresa_id', usuario.empresa_id).order('created_at', { ascending: false }).limit(100)
     if (erroIntake) throw erroIntake
     const intake = intakes?.[0] || null
@@ -97,7 +97,14 @@ export async function GET(req: NextRequest) {
         conversaId = null
       }
     }
-    const grupoConferido = normalizar(grupo) === 'orcamento / assistencia'
+    // Confere pelo grupo que a empresa ligou nas configurações. O nome antigo continua valendo para cards de antes.
+    let grupoConferido = normalizar(grupo) === 'orcamento / assistencia'
+    if (!grupoConferido && grupo) {
+      const { data: ligados, error: erroLigados } = await supabaseAdmin.from('atendimento_whatsapp_grupo_automacoes')
+        .select('atendimento_whatsapp_grupos(nome)').eq('empresa_id', usuario.empresa_id).eq('tipo', 'orcamento').eq('ativo', true)
+      if (erroLigados) throw erroLigados
+      grupoConferido = (ligados || []).some(a => normalizar((a.atendimento_whatsapp_grupos as unknown as { nome?: string } | null)?.nome) === normalizar(grupo))
+    }
     const origemStatus = !grupo ? 'nao_identificada' : grupoConferido ? 'correta' : 'outro_grupo'
     const historico = !dadosIntake
     if (!grupo) grupo = 'Não foi possível identificar o grupo original'
@@ -127,6 +134,7 @@ export async function GET(req: NextRequest) {
         total + (Array.isArray(i.mensagens_ids) ? i.mensagens_ids.length : 0), 0) : null,
       gatilho: dadosIntake?.gatilho_fechamento || null,
       textoOriginal,
+      leituraIA: dadosIntake ? { situacao: dadosIntake.ai_status, tentativas: dadosIntake.ai_tentativas, proxima: dadosIntake.ai_proxima_tentativa_em } : null,
       resumoIA: dadosIntake?.ai_resultado?.resumo || (orcamento.ia_resultado_original as any)?.resumo || null,
       anexos: anexos.map((a: any) => ({
         id: String(a.mensagem_id || a.whatsapp_message_id || ''),
