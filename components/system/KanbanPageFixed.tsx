@@ -1062,6 +1062,25 @@ try {
 finally {setSalvandoBairro(false)}
 }
 
+// Mesmo ajuste de fotos e anexos feito ao abrir: sem isso, um card sem mudança nenhuma pareceria alterado.
+function prepararEdicao(card: OrcamentoRapido): OrcamentoRapido {
+const itensComFoto = card.itens ? card.itens.map(it => {
+const fotosExistentes = [
+...(it.foto_urls || []),
+it.foto_url,
+it.foto_larguras_url,
+it.foto_alturas_url,
+].filter(Boolean) as string[]
+const fotosUnicas = Array.from(new Set(fotosExistentes))
+return {
+...it,
+foto_url: it.foto_url || fotosUnicas[0] || null,
+foto_urls: fotosUnicas,
+}
+}) : []
+return { ...card, itens: itensComFoto, anexos: normalizarVersoesLegadas(card.anexos) }
+}
+
 async function abrirCard(card: OrcamentoRapido) {
 setAvisoSalvo(false)
 const agoraIso = new Date().toISOString()
@@ -1085,27 +1104,13 @@ setCards(prev => prev.map(c => (c.id === card.id ? cardAberto : c)))
 }
 }
 
-const itensComFoto = cardAberto.itens ? cardAberto.itens.map(it => {
-const fotosExistentes = [
-...(it.foto_urls || []),
-it.foto_url,
-it.foto_larguras_url,
-it.foto_alturas_url,
-].filter(Boolean) as string[]
-const fotosUnicas = Array.from(new Set(fotosExistentes))
-return {
-...it,
-foto_url: it.foto_url || fotosUnicas[0] || null,
-foto_urls: fotosUnicas,
-}
-}) : []
 const usuarioSessao = usuario || await usuarioAtual()
 if (!usuario && usuarioSessao) setUsuario(usuarioSessao)
 
 setCardSelecionado(cardAberto)
 setBairroSugerido(null)
 setAvisoBairro('')
-setEditando({ ...cardAberto, itens: itensComFoto, anexos: normalizarVersoesLegadas(cardAberto.anexos) })
+setEditando(prepararEdicao(cardAberto))
 setValorVendaWVetroDraft(cardAberto.valor_estimado == null ? '' : formatarMoedaBRL(cardAberto.valor_estimado))
 setMotivoValorVendaWVetro('')
 setNovoAnexoTitulo('')
@@ -1206,7 +1211,10 @@ await registrarHistorico(cardSelecionado.id, usuario, 'Iniciou o orçamento')
 // Do pedido para o orçamento técnico. Mudança não salva no card não pode se perder no caminho.
 async function abrirSobMedida() {
 if (!cardSelecionado || !editando) return
-if (resumoMudancas(cardSelecionado, editando) && !window.confirm('Este card tem mudanças que não foram salvas. Quer sair e perder essas mudanças?')) return
+// O resumo devolve texto mesmo sem mudança; por isso o aviso aparecia sempre.
+const aoAbrir = prepararEdicao(cardSelecionado)
+const mudou = resumoMudancas(aoAbrir, editando) !== 'Salvou sem mudanças' || JSON.stringify(aoAbrir.itens) !== JSON.stringify(editando.itens)
+if (mudou && !window.confirm('Este card tem mudanças que não foram salvas. Quer sair e perder essas mudanças?')) return
 await registrarHistorico(cardSelecionado.id, usuario, 'Abriu o orçamento sob medida').catch(() => {})
 window.location.assign(`/orcamento/${cardSelecionado.id}/sob-medida`)
 }
@@ -2094,7 +2102,7 @@ updated_at: salvo.updated_at,
 coluna_atualizada_em: mudouColuna ? new Date().toISOString() : cardSelecionado.coluna_atualizada_em,
 }
 setCards(prev => prev.map(c => (c.id === cardSelecionado.id ? atualizado : c)))
-const resumo = resumoMudancas(cardSelecionado, editando)
+const resumo = resumoMudancas(prepararEdicao(cardSelecionado), editando)
 await registrarHistorico(cardSelecionado.id, usuario, 'Editou o orçamento', resumo + (mudouColuna && ehEmAndamento(destinoEditado?.nome) ? ' · Motivo: ' + motivoAndamento : ''))
 // O card fica aberto: quem salvou normalmente segue para Continuar orçamento.
 setCardSelecionado(atualizado)
@@ -2539,7 +2547,7 @@ className="flex-shrink-0 w-[86vw] max-w-72 snap-start h-12 flex items-center jus
 
 {cardSelecionado && editando && (
 <div className="fixed inset-0 bg-black/40 flex items-end sm:items-center justify-center p-0 sm:p-4 z-50">
-<div className={"bg-white rounded-t-2xl sm:rounded-2xl w-full max-h-[92vh] sm:max-h-[85vh] overflow-y-auto " + ((cardSelecionado.modo_entrada === "whatsapp" || (Array.isArray(cardSelecionado.ia_fontes?.origem_cards) && cardSelecionado.ia_fontes.origem_cards.length > 0)) ? "max-w-4xl" : "max-w-md")}>
+<div className={"bg-white rounded-t-2xl sm:rounded-2xl w-full max-h-[92vh] sm:max-h-[85vh] overflow-y-auto pb-28 md:pb-0 " + ((cardSelecionado.modo_entrada === "whatsapp" || (Array.isArray(cardSelecionado.ia_fontes?.origem_cards) && cardSelecionado.ia_fontes.origem_cards.length > 0)) ? "max-w-4xl" : "max-w-md")}>
 <div className="flex items-center justify-between p-5 border-b border-slate-100 sticky top-0 bg-white">
 <div>
 <h3 className="font-bold text-slate-800">Orçamento · detalhes e histórico</h3>

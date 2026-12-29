@@ -16,6 +16,7 @@ type Props = {
   onChange: (patch: Partial<SelecaoEsquadriaOrcamento>) => void
   /** 'com' ou 'sem', do pedido: muda as perguntas da tipologia. */
   contramarco?: string | null
+  escolhida?: boolean
 }
 
 type LinhaBusca = LinhaTecnica & { virtualBox?: boolean }
@@ -61,7 +62,7 @@ function folhasDaTipologia(t: Tipologia | null) {
   return Number.isFinite(numero) && numero > 0 ? String(numero) : ''
 }
 
-export default function SeletorEsquadriaInteligenteV4({ value, onChange, contramarco }: Props) {
+export default function SeletorEsquadriaInteligenteV4({ value, onChange, contramarco, escolhida }: Props) {
   const [tipologias, setTipologias] = useState<Tipologia[]>([])
   const [linhas, setLinhas] = useState<LinhaTecnica[]>([])
   const [tipologiasValidadas, setTipologiasValidadas] = useState<Set<string>>(new Set())
@@ -345,7 +346,7 @@ export default function SeletorEsquadriaInteligenteV4({ value, onChange, contram
         .atlas-box-canto-selector + div + div.grid.grid-cols-3.gap-3 { display: none; }
       `}</style>
 
-      <div className="rounded-xl border border-blue-200 bg-blue-50/60 p-3">
+      <div hidden={escolhida} className="rounded-xl border border-blue-200 bg-blue-50/60 p-3">
         <label className="mb-1 block text-xs font-semibold text-slate-700">3. O que você precisa?</label>
         <input
           type="text"
@@ -358,7 +359,7 @@ export default function SeletorEsquadriaInteligenteV4({ value, onChange, contram
         <p className="mt-1.5 text-[11px] text-blue-800">Digite de forma simples. O Atlas usa este texto para localizar a tipologia; no Sob Medida você escolhe um projeto cadastrado antes de calcular.</p>
       </div>
 
-      <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3">
+      <div hidden={escolhida} className="rounded-xl border border-slate-200 bg-slate-50/70 p-3">
         <label className="mb-1 block text-xs font-semibold text-slate-700">4. Linha</label>
         <div className="relative">
           <Search size={16} className="absolute left-3 top-3 text-slate-400" />
@@ -391,7 +392,7 @@ export default function SeletorEsquadriaInteligenteV4({ value, onChange, contram
         {linhaSelecionada && <p className="mt-1.5 text-[11px] text-slate-500">A pesquisa abaixo mostrará somente tipologias vinculadas à linha <strong>{linhaSelecionada.nome}</strong>.</p>}
       </div>
 
-      <div className="rounded-xl border border-emerald-200 bg-emerald-50/60 p-3">
+      <div hidden={escolhida} className="rounded-xl border border-emerald-200 bg-emerald-50/60 p-3">
         <label className="mb-1 flex flex-wrap items-center gap-2 text-xs font-semibold text-slate-700">5. Escolher tipologia / projeto
           {value.tipologiaId && tipologiasValidadas.has(value.tipologiaId) && <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-semibold text-emerald-800">✓ Validado</span>}
         </label>
