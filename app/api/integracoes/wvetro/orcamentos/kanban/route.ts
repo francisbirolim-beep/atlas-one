@@ -1,6 +1,8 @@
 import { validarItemImportadoWVetro } from '@/lib/wvetroValidacaoItemServer'
 import { conferirValorVendaImportadoWVetro } from '@/lib/wvetroValorVendaValidacaoServer'
 import { NextRequest, NextResponse } from 'next/server'
+import { cardSemCliente } from '@/lib/wvetroFila'
+import { resolverNaFila } from '@/lib/wvetroFilaServer'
 import { autenticarTenant, type UsuarioTenant } from '@/lib/tenantServer'
 import { supabaseAdmin } from '@/lib/supabaseAdmin'
 import { consultarRecursoOperacionalWVetro } from '@/lib/wvetroOperacionalConsultaServer'
@@ -163,12 +165,19 @@ async function solicitarConferenciaNumeroKanban(
   return { ok: resposta.ok, status: resposta.status, dados }
 }
 
-async function listarRecentes(clienteNome: string) {
+// O vínculo já foi gravado: falha ao dar baixa não pode virar erro. A rotina seguinte fecha a fila sozinha.
+async function baixarDaFila(usuario: UsuarioTenant, numero: string, orcamentoId: string) {
+  try { await resolverNaFila(usuario.empresa_id, numero, usuario, { estado: 'vinculado', orcamento_id: orcamentoId, motivo: 'Vinculado ao card' }) } catch (e) { console.error('Baixa na fila W.Vetro:', e) }
+}
+
+async function listarRecentes(clienteNome: string, desde?: string | null) {
   const fim = new Date()
   const inicio = new Date()
   inicio.setDate(inicio.getDate() - 6)
-  const inicioYmd = dataYmd(inicio)
-  const fimYmd = dataYmd(fim)
+  // Orçamento mais antigo que a janela recente: consulta só o dia dele.
+  const antigo = desde && desde < dataYmd(inicio) ? desde : null
+  const inicioYmd = antigo || dataYmd(inicio)
+  const fimYmd = antigo || dataYmd(fim)
 
   const [payloadOrcamentos, payloadPedidos] = await Promise.all([
     consultarRecursoOperacionalWVetro('orcamentos', { inicio: inicioYmd, fim: fimYmd }),
@@ -589,6 +598,7 @@ export async function POST(req: NextRequest) {
         alvo.id, usuario, 'Sincronizou W.Vetro por número confirmado',
         `W.Vetro #${numeroWvetro} confirmado para ${alvo.cliente_nome}; card preservado e valores sujeitos à conferência normal.`,
       )
+      await baixarDaFila(usuario, numeroWvetro, alvo.id)
       return NextResponse.json({
         ok: true, orcamento: pdf.orcamento, ocultadoId: fonte.id !== alvo.id ? fonte.id : null,
         numeroWvetro, divergenciaItens: resultado.divergenciaItens,
@@ -696,9 +706,11 @@ export async function POST(req: NextRequest) {
         }, {headers:{'Cache-Control':'no-store'}})
       }
 
+      const naFila = await supabaseAdmin.from('wvetro_orcamentos_fila').select('data_referencia').eq('empresa_id', usuario.empresa_id).eq('numero', numeroWvetro).maybeSingle()
+      if (naFila.error) throw naFila.error
       let recentes: Awaited<ReturnType<typeof listarRecentes>> | null = null
       try {
-        recentes = await listarRecentes(alvo.cliente_nome)
+        recentes = await listarRecentes(alvo.cliente_nome, txt(naFila.data?.data_referencia, body.dataReferencia).match(/^\d{4}-\d{2}-\d{2}$/)?.[0])
       } catch (e) {
         console.warn('Consulta recente W.Vetro indisponível; tentando histórico salvo:', e)
       }
@@ -722,8 +734,12 @@ export async function POST(req: NextRequest) {
       // Candidatos recentes só entram por nome compatível automático.
       // No histórico, a lista também admite "mesmo primeiro nome" para a Keila
       // validar manualmente; o clique "Usar este" é justamente essa confirmação.
-      if (!candidatoHistorico && !nomesClientesCompativeis(nomeCandidato, alvo.cliente_nome)) {
+      // Card sem cliente definido recebe o cliente do W.Vetro. Nome diferente só passa com a confirmação da pessoa.
+      const semCliente = cardSemCliente(alvo.cliente_nome), nomeDiferente = !nomesClientesCompativeis(nomeCandidato, alvo.cliente_nome)
+      const nomeConfirmado = nomeDiferente && (semCliente || body.confirmouNomeDiferente === true)
+      if (!candidatoHistorico && nomeDiferente && !nomeConfirmado) {
         return NextResponse.json({
+          nomeDiferente: true,
           error: `O W.Vetro #${numeroWvetro} pertence a "${nomeCandidato}" e não pode ser vinculado ao cliente "${alvo.cliente_nome}".`,
         }, { status: 409 })
       }
@@ -793,6 +809,7 @@ export async function POST(req: NextRequest) {
           'Vinculou orçamento histórico do W.Vetro',
           `W.Vetro #${numeroWvetro} validado manualmente para ${alvo.cliente_nome}. Fotos e medidas de campo do Atlas foram preservadas.`,
         )
+        await baixarDaFila(usuario, numeroWvetro, alvo.id)
 
         return NextResponse.json({
           ok: true,
@@ -819,25 +836,8 @@ export async function POST(req: NextRequest) {
 
       const ativoExistente = (existentes || []).find((o: any) => o.id !== alvo.id && o.modo_entrada !== 'wvetro_api_vinculado') || null
 
-      if (!ativoExistente) {
-        const fluxoAtual = obj(alvo.wvetro_fluxo)
-        const { error: preErro } = await supabaseAdmin
-          .from('orcamentos')
-          .update({
-            wvetro_fluxo: {
-              ...fluxoAtual,
-              numero: numeroWvetro,
-              origem: 'wvetro_vinculo_pendente',
-              vinculo_solicitado_em: new Date().toISOString(),
-              vinculo_solicitado_por_id: usuario.id,
-              vinculo_solicitado_por_nome: usuario.nome,
-            },
-          })
-          .eq('empresa_id', usuario.empresa_id)
-          .eq('id', alvo.id)
-        if (preErro) throw preErro
-      }
-
+      // Sem card de apoio, a sincronização abaixo cria um só para este número e ele é juntado ao card escolhido logo em seguida.
+      // Assim fotos, medidas, nome e itens do card passam pela mesma mescla que preserva o que já foi preenchido.
       const reqSync = new NextRequest(new URL('/api/integracoes/wvetro/orcamentos/sincronizar', req.nextUrl.origin), {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
@@ -848,6 +848,7 @@ export async function POST(req: NextRequest) {
           numerosWvetro: [numeroWvetro],
           modo: 'vincular_kanban',
           clienteAlvoId: alvo.cliente_id || null,
+          ...(nomeConfirmado ? { vinculoManualValidado: true } : {}),
         }),
       })
       const syncResp = await sincronizar(reqSync, usuario as UsuarioWVetro, 7)
@@ -862,9 +863,12 @@ export async function POST(req: NextRequest) {
       if (buscaErro) throw buscaErro
 
       const alvoAtual = (aposSync || []).find((o: any) => o.id === alvo.id) || alvo
-      const fonteAtual = (aposSync || []).find((o: any) => o.id !== alvo.id && o.modo_entrada !== 'wvetro_api_vinculado') || null
+      const fonteAtual = (aposSync || []).find((o: any) => o.id !== alvo.id && o.revisao_atual !== false && o.modo_entrada !== 'wvetro_api_vinculado') || null
+      if (!fonteAtual && txt(obj(alvoAtual.wvetro_fluxo).numero) !== numeroWvetro) {
+        return NextResponse.json({ error: `O W.Vetro #${numeroWvetro} já está vinculado a outro card, ou o W.Vetro não devolveu os itens dele agora. Nada foi mudado neste card.` }, { status: 409 })
+      }
       const resultadoMescla = fonteAtual
-        ? await mesclarFonteNoCard(usuario.empresa_id, alvoAtual, fonteAtual, usuario)
+        ? await mesclarFonteNoCard(usuario.empresa_id, semCliente ? { ...alvoAtual, cliente_nome: null } : alvoAtual, fonteAtual, usuario)
         : { atualizado: alvoAtual, divergenciaItens: false }
 
       const pdfRecente = await completarPdfOriginalWVetro(usuario.empresa_id, resultadoMescla.atualizado, numeroWvetro)
@@ -875,6 +879,7 @@ export async function POST(req: NextRequest) {
         'Sincronizou orçamento do W.Vetro',
         `W.Vetro #${numeroWvetro} vinculado ao card. Fotos, medidas e anexos existentes foram preservados.`,
       )
+      await baixarDaFila(usuario, numeroWvetro, alvo.id)
 
       return NextResponse.json({
         ok: true,

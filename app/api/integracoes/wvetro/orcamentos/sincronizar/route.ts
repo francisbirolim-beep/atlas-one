@@ -1,6 +1,8 @@
 import { randomUUID } from 'crypto'
 import { colunaRecebimentoWVetro, MOTIVO_PADRAO_WVETRO } from '@/lib/wvetroEtapaComercial'
 import { anexosComPdfWVetro } from '@/lib/wvetroPdfAnexo'
+import { avisarResponsaveis, configFila, guardarNaFila } from '@/lib/wvetroFilaServer'
+import type { ItemFila } from '@/lib/wvetroFila'
 import { NextRequest, NextResponse } from 'next/server'
 import { autenticarMasterWVetro, autenticarUsuarioWVetro, type UsuarioWVetro } from '@/lib/wvetroAcessoServer'
 import { usuarioPodeAcaoServer } from '@/lib/acessoUsuarioServer'
@@ -469,6 +471,10 @@ export async function sincronizar(req: NextRequest, usuarioForcado?: UsuarioWVet
     const ctx = await carregarContexto(usuario.empresa_id, numerosDaJanela)
     const clienteAlvo = clienteAlvoId ? ctx.clientes.find((c: any) => String(c.id) === clienteAlvoId) || null : null
     if (clienteAlvoId && !clienteAlvo) return NextResponse.json({ error: 'Cliente alvo não encontrado nesta empresa.' }, { status: 404 })
+    // Varredura geral não cria card: o orçamento novo espera na fila até alguém vincular, criar o card ou dispensar.
+    // Pedido com número ou cliente escolhido por uma pessoa continua criando, como antes.
+    const varredura = numerosSolicitados.size === 0 && !clienteAlvo, filaConfig = varredura ? await configFila(usuario.empresa_id) : null
+    const segurarNovos = Boolean(filaConfig && !filaConfig.criar_sozinho), paraFila: ItemFila[] = []
     const margensCidade = new Map<string, Awaited<ReturnType<typeof resolverMargemOrcamentoPorCidade>>>()
     let criados = 0, atualizados = 0, semAlteracao = 0, clientesVinculados = 0, clientesCriados = 0, itensMapeados = 0, itensPendentes = 0, pendenciasCadastro = 0, ignoradosClienteDivergente = 0
     const resultados: any[] = []
@@ -486,6 +492,17 @@ export async function sincronizar(req: NextRequest, usuarioForcado?: UsuarioWVet
         continue
       }
       const nome = nomeCliente(p)
+      if (segurarNovos && !ctx.existentes.has(numeroW)) {
+        const valorFila = num(p.ValorTotal, p.Total, p.ValorBruto, p.Valor)
+        paraFila.push({
+          numero: numeroW, cliente_nome: nome || null, cliente_telefone: telefoneCliente(p) || null,
+          cidade: txt(p.Cidade, p.PessoaCidade, p.ClienteCidade, obj(p.Endereco)?.Cidade) || null, valor: valorFila > 0 ? valorFila : null,
+          itens: (arr(p.Itens).length ? arr(p.Itens) : arr(p.itens)).length, data_referencia: /^\d{4}-\d{2}-\d{2}/.test(String(registro.dataReferencia || '')) ? String(registro.dataReferencia).slice(0, 10) : null,
+          vendedor: txt(p.VendedorNome, p.NomeVendedor) || null, situacao_wvetro: txt(p.Situacao, p.Status) || null, fonte: fonteRegistro,
+        })
+        resultados.push({ numeroWvetro: numeroW, acao: 'aguardando_vinculo', cliente: nome })
+        continue
+      }
       if (clienteAlvo && !nomesClientesCompativeis(nome, clienteAlvo.nome) && !vinculoManualValidado) {
         ignoradosClienteDivergente += 1
         resultados.push({
@@ -705,8 +722,12 @@ export async function sincronizar(req: NextRequest, usuarioForcado?: UsuarioWVet
       }
     }
 
+    if (segurarNovos && filaConfig) {
+      await guardarNaFila(usuario.empresa_id, paraFila)
+      try { await avisarResponsaveis(usuario.empresa_id, filaConfig) } catch (e) { console.error('Aviso da fila W.Vetro:', e) }
+    }
     return NextResponse.json({
-      ok: true, inicio, fim,
+      ok: true, inicio, fim, aguardandoVinculo: paraFila.length,
       lidos: registros.length,
       semChave: stagingOrcamentos.semChave.length + stagingPedidos.semChave.length,
       criados, atualizados, semAlteracao,

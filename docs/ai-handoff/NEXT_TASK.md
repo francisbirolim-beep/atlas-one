@@ -1,3 +1,9 @@
+## 2026-12-29 — W.Vetro para vincular
+
+1. Com o ok do Francis: aplicar 20261229130000, publicar e escolher os responsáveis pelo aviso (tela W.Vetro para vincular › Quem recebe o aviso).
+2. Rollback: voltar o deployment anterior; a tabela wvetro_orcamentos_fila pode ficar. A varredura antiga volta a criar os cards dos que estavam na lista, dentro da janela de dias dela.
+3. Depois: card do grupo de orçamento do WhatsApp lendo cliente e itens, com Assumir.
+
 ## 2026-12-28 — Atlas Ponto
 
 1. Com o ok do Francis: aplicar 20261229140000 (hora extra e banco de horas) e publicar, a migration antes do deploy.
