@@ -7,7 +7,7 @@ const src = fs.readFileSync(path.join(raiz,'lib/whatsappIdentidadeContato.ts'),'
 const js = ts.transpileModule(src,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText
 const obj={exports:{}}
 new Function('module','exports',js)(obj,obj.exports)
-const {normalizarNumeroContato,identificarConversasWhatsApp,nomeDePessoa}=obj.exports
+const {normalizarNumeroContato,identificarConversasWhatsApp,nomeDePessoa,telefoneLegivel,nomeDoContato}=obj.exports
 
 const canal='f9a441a2-26c7-4e12-9333-44703a5c5158'
 const outroCanal='f47e980b-83b3-4f7a-82ae-685aefeb62f0'
@@ -40,6 +40,13 @@ assert.equal(resultado[3].contato_nome,'Nome do grupo')
 assert.equal(resultado[3].contato_whatsapp_salvo,false)
 assert.equal(resultado[4].contato_nome,'francis')
 assert.equal(resultado[4].contato_whatsapp_salvo,false)
+assert.equal(telefoneLegivel('5517999990000'),'+55 (17) 99999-0000')
+assert.equal(telefoneLegivel('551733334444'),'+55 (17) 3333-4444')
+assert.equal(telefoneLegivel('17999990000'),'+55 (17) 99999-0000')
+assert.equal(telefoneLegivel('123456789012345'),'Número não informado')
+assert.equal(telefoneLegivel('190'),'190')
+assert.equal(nomeDoContato({contato_nome:'5517999990000',telefone:'5517999990000'}),'+55 (17) 99999-0000')
+assert.equal(nomeDoContato({contato_nome:'♛ 𝐌𝐀𝐑𝐈𝐀 ♛',telefone:'5517999990000'}),'♛ MARIA ♛')
 const ui=fs.readFileSync(path.join(raiz,'components/whatsapp/FichaContatoWhatsApp.tsx'),'utf8')
 const server=fs.readFileSync(path.join(raiz,'lib/whatsappServer.ts'),'utf8')
 assert.ok(ui.includes('Salvo no WhatsApp'))

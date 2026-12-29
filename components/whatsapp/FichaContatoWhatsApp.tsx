@@ -4,6 +4,7 @@ import { Rosto } from '@/components/atendimento/base'
 import { useEffect, useState } from 'react'
 import { Check, Clipboard, Clock3, Mail, MapPin, Phone, Save, UserRoundPlus, X } from 'lucide-react'
 import { tokenAtual } from '@/lib/auth'
+import { nomeDePessoa, nomeDoContato, telefoneLegivel } from '@/lib/whatsappIdentidadeContato'
 
 export type ConversaContatoFicha = {
   id: string
@@ -43,14 +44,7 @@ const camposVazios: CamposContato = {
   cidade: '', endereco: '', bairro: '', observacoes: '',
 }
 
-function formatarTelefone(valor: string) {
-  const numero = String(valor || '').replace(/\D/g, '')
-  if (numero.startsWith('55') && numero.length === 13)
-    return `+55 (${numero.slice(2, 4)}) ${numero.slice(4, 9)}-${numero.slice(9)}`
-  if (numero.startsWith('55') && numero.length === 12)
-    return `+55 (${numero.slice(2, 4)}) ${numero.slice(4, 8)}-${numero.slice(8)}`
-  return valor
-}
+const formatarTelefone = (valor: string) => telefoneLegivel(valor)
 
 function campo(rotulo: string, valor: string, aoAlterar: (v: string) => void, props: {
   placeholder?: string; tipo?: string; obrigatorio?: boolean; maximo?: number
@@ -84,7 +78,7 @@ export function FichaContatoWhatsApp({
 
   useEffect(() => {
     setAberto(false)
-    setCampos({...camposVazios, nome: conversa.contato_nome || ''})
+    setCampos({...camposVazios, nome: nomeDePessoa(conversa.contato_nome)})
     setErro('')
     setDuplicado(null)
   }, [conversa.id])
@@ -158,7 +152,7 @@ export function FichaContatoWhatsApp({
     }
   }
 
-  const nome = (conversa.contato_whatsapp_salvo ? conversa.contato_nome : null) || cliente?.nome || conversa.contato_nome || 'Contato sem nome'
+  const nome = (conversa.contato_whatsapp_salvo ? conversa.contato_nome : null) || cliente?.nome || nomeDoContato(conversa)
   const empresa = cliente?.observacoes?.split('\n')
     .find(linha=>linha.startsWith('Empresa/organização: '))?.replace('Empresa/organização: ','')
   const situacao = conversa.status === 'finalizado' ? 'Encerrado'

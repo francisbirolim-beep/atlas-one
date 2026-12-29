@@ -2,6 +2,7 @@
 import { useState, type ReactNode } from 'react'
 import Link from 'next/link'
 import { ExternalLink, Play, X } from 'lucide-react'
+import { nomeDePessoa, telefoneLegivel } from '@/lib/whatsappIdentidadeContato'
 import { nomeConversa, PRIORIDADES, type ConversaCentral } from '@/lib/atendimentoCentral'
 import { api, botao, campo, CENTRAL, diaHora, erroDe, icone, Rosto, WPP, type Agir, type Dados, type Detalhe } from './base'
 
@@ -19,8 +20,8 @@ export default function Painel({ c, dados, detalhe, agir, recarregar, fechar, av
   async function acompanhar() { try { await api(`${WPP}/conversas`, { acao: c.acompanhando ? 'parar_acompanhar' : 'acompanhar', conversaId: c.id }); recarregar() } catch (e) { avisar(erroDe(e), true) } }
   return <aside className="flex h-full w-full flex-col overflow-y-auto border-l border-slate-200 bg-white" aria-label="Detalhes da conversa">
     <div className="flex justify-end px-2 pt-2 xl:hidden"><button type="button" className={icone} onClick={fechar} aria-label="Fechar detalhes"><X size={18} /></button></div>
-    <div className="border-b border-slate-200 p-4"><div className="flex items-center gap-3"><Rosto nome={nomeConversa(c)} tamanho={44} /><div className="min-w-0"><p className="font-semibold text-slate-900 [overflow-wrap:anywhere]">{nomeConversa(c)}</p>{!grupo && <p className="text-sm text-slate-600">{c.telefone}</p>}</div></div>
-      <div className="mt-3 flex flex-wrap gap-2">{c.cliente_id ? <Link href={`/clientes/${c.cliente_id}`} className={botao}>Abrir cliente</Link> : !grupo && <Link href={`/clientes/novo?origem=whatsapp&nome=${encodeURIComponent(nomeConversa(c))}&whatsapp=${encodeURIComponent(c.telefone)}&conversaId=${c.id}`} className={botao}>Cadastrar cliente</Link>}<Link href={`/whatsapp?conversaId=${c.id}`} className={botao}><ExternalLink size={14} />Abrir na tela antiga</Link></div></div>
+    <div className="border-b border-slate-200 p-4"><div className="flex items-center gap-3"><Rosto nome={nomeConversa(c)} tamanho={44} /><div className="min-w-0"><p className="font-semibold text-slate-900 [overflow-wrap:anywhere]">{nomeConversa(c)}</p>{!grupo && <p className="text-sm text-slate-600">{telefoneLegivel(c.telefone)}</p>}</div></div>
+      <div className="mt-3 flex flex-wrap gap-2">{c.cliente_id ? <Link href={`/clientes/${c.cliente_id}`} className={botao}>Abrir cliente</Link> : !grupo && <Link href={`/clientes/novo?origem=whatsapp&nome=${encodeURIComponent(nomeDePessoa(c.contato_nome))}&whatsapp=${encodeURIComponent(c.telefone)}&conversaId=${c.id}`} className={botao}>Cadastrar cliente</Link>}<Link href={`/whatsapp?conversaId=${c.id}`} className={botao}><ExternalLink size={14} />Abrir na tela antiga</Link></div></div>
     <Bloco t="Ações da conversa">
       <label className={rotulo}>Responsável<select className={sel} value={c.responsavel_id || ''} onChange={e => void agir('atribuir', e.target.value === dados.eu.id ? 'eu' : e.target.value)}><option value="" disabled>Ninguém</option>{pessoas.map(u => <option key={u.id} value={u.id}>{u.nome}{u.id === dados.eu.id ? ' (você)' : eq?.membros.includes(u.id) ? ` (${eq.nome})` : ''}</option>)}</select></label>
       <label className={rotulo}>Equipe<select className={sel} value={c.equipe_id || ''} onChange={e => void agir('equipe', e.target.value || null)}><option value="">Nenhuma</option>{dados.equipes.map(e => <option key={e.id} value={e.id}>{e.nome}</option>)}</select></label>
