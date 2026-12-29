@@ -43,6 +43,18 @@ export function minutosDesdeAbertura(horario: HorarioSemanal | null | undefined,
   return atual ? minuto - atual.ini : null
 }
 
+// Fechada só pelo intervalo do dia (almoço): já abriu hoje e ainda abre de novo hoje.
+export function noIntervalo(horario: HorarioSemanal | null | undefined, data: Date, timeZone?: string) {
+  if (!horario || dentroDoHorario(horario, data, timeZone)) return false
+  const { dia, minuto } = relogioLocal(data, timeZone), faixas = intervalosDoDia(horario, dia)
+  return faixas.some(i => i.fim <= minuto) && faixas.some(i => i.ini > minuto)
+}
+
+// Quanto tempo o cliente está esperando. Aberta, a espera conta do começo do expediente; no intervalo, da mensagem.
+export function minutosEsperando(entrada: number, agora: number, minutosAberto: number | null) {
+  return Math.max(0, Math.min((agora - entrada) / 60000, minutosAberto ?? Infinity))
+}
+
 // Texto do próximo atendimento, para a mensagem automática ("segunda-feira às 08:00").
 export function proximaAbertura(horario: HorarioSemanal | null | undefined, data: Date, timeZone?: string) {
   if (!horario) return ''
@@ -162,4 +174,23 @@ export function validarRecesso(b: any, hoje: string): { recesso?: Recesso; erro?
   if (fim > maisDias(inicio, 90)) return { erro: 'O recesso passa de 90 dias. Confira as datas.' }
   if (mensagem.length < 10 || mensagem.length > 1000) return { erro: 'Escreva a mensagem, com até 1.000 letras.' }
   return { recesso: { inicio, fim, mensagem } }
+}
+
+// Mensagem automática de fechado: uma resposta para o que o cliente mandou com a empresa fechada.
+// Se ele não escreveu de novo, não repete; se escreveu, só depois de 12 h da última automática.
+export function deveMandarForaHorario(c: { entrada: number; chegouFechada: boolean; automaticas: number[]; agora: number }) {
+  if (!c.chegouFechada) return false
+  return !c.automaticas.some(t => t >= c.entrada || c.agora - t <= 12 * 3600000)
+}
+
+const CORTESIA = new Set('obrigado obrigada obg brigado brigada muito por nada de imagina ok okay okey blz beleza certo ta tá bom bem tudo joia jóia perfeito otimo ótimo combinado fechado valeu vlw tmj tchau ate até mais logo amanha amanhã boa noite bom fim semana final descanso abraço abraco abraços abracos bjs beijos sim isso disponha disposição estamos a as e o pra para voce você vc vcs vocês tambem também igualmente amém amem gratidao gratidão eu que agradeço agradeco nos nós um uma ótima otima excelente feliz natal ano novo'.split(' '))
+// Só agradecimento ou despedida ("por nada", "obrigada", 👍): a conversa terminou, não é pedido novo.
+export function soCortesia(textos: (string | null | undefined)[]) {
+  return textos.length > 0 && textos.every(t => {
+    const bruto = String(t || '').trim()
+    if (!bruto || bruto.length > 80 || /[?\d]/.test(bruto) || ['📷', '🎤', '🎥', '📄', '📎'].some(x => bruto.startsWith(x))) return false
+    const palavras = bruto.toLowerCase().replace(new RegExp('[^\\p{L}\\s]', 'gu'), ' ').split(/\s+/).filter(Boolean)
+    const longas = palavras.filter(w => w.length > 2) // "aa", "rs", "kk" soltos não mudam o sentido
+    return longas.every(w => CORTESIA.has(w) || /^(k{2,}|(rs)+|(ha)+h?)$/.test(w))
+  })
 }

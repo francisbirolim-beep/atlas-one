@@ -5,7 +5,7 @@
   "scripts": {
     "testador:gerar": "node scripts/testador/gerarPacote.cjs",
     "test:ponto-isolamento": "node scripts/test-ponto-isolamento.cjs",
-    "test:rh-ponto": "node scripts/test-rh-ponto.cjs",
+    "test:rh-ponto": "node scripts/test-rh-ponto.cjs && node scripts/test-ponto-offline-banco.cjs",
     "test:inatividade": "node scripts/test-inatividade.cjs",
     "test:chat-anexos": "node scripts/test-chat-anexos.cjs",
     "test:plantao-midia": "node scripts/test-plantao-midia.cjs",
@@ -15,6 +15,9 @@
     "test:rh-jornada": "node scripts/test-rh-jornada.cjs",
     "test:rh-afastamentos": "node scripts/test-rh-afastamentos.cjs",
     "test:rh-lembretes": "node scripts/test-rh-lembretes.cjs",
+    "test:rh-acessos": "node scripts/test-rh-acessos.cjs",
+    "test:orcamento-precos": "node scripts/test-orcamento-precos.cjs",
+    "test:orcamento-variaveis": "node scripts/test-orcamento-variaveis-padrao.cjs",
     "test:rh-pendencias": "node scripts/test-rh-pendencias.cjs",
     "test:holerite-previa": "node scripts/test-holerite-previa.cjs",
     "test:comissao-rh": "node scripts/test-comissao-rh.cjs",
@@ -83,9 +86,11 @@
     "test:atendimento-central": "node scripts/test-atendimento-central.cjs",
     "test:whatsapp-somente-envio": "node scripts/test-whatsapp-somente-envio.cjs",
     "test:atendimento-automatico": "node scripts/test-atendimento-automatico.cjs",
+    "test:multiatendimento-setores": "node scripts/test-multiatendimento-setores.cjs",
     "test:whatsapp-recesso": "node scripts/test-whatsapp-recesso.cjs",
     "test:whatsapp-automacao": "npx -y tsx scripts/test-whatsapp-automacao.ts",
     "test:wvetro-versao-pendente": "npx -y tsx scripts/test-wvetro-versao-pendente.ts",
+    "test:portas-correr": "node scripts/test-portas-correr-2a8.cjs",
     "test:pc4-suprema": "node scripts/test-pc4-suprema-wvetro.cjs && node scripts/test-pc4-suprema-largo-wvetro.cjs && node scripts/test-pc4-regras-perguntas.cjs"
   },
   "dependencies": {

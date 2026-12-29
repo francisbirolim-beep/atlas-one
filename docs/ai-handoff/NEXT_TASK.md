@@ -1,3 +1,43 @@
+## 2026-12-28 — Atlas Ponto
+
+1. Com o ok do Francis: aplicar 20261229060000 e publicar.
+2. Testar em iPhone e Android de verdade: instalar na tela de início, bater sem internet, enviar atestado com o login só do ponto.
+3. Falta: pedido de férias pelo celular, meus dados e documentos, banco de horas entre meses, adicional noturno e turno que vira o dia.
+4. Referências de código aberto só para ideias: wesleysbl/ponto-livre (MIT), lista "antes de fechar" e trilha de correção. Não copiar visual nem marca de outros aplicativos.
+5. Para virar ponto oficial: REP-P com registro no INPI, comprovante assinado, AFD e AEJ (Portaria MTP 671/2021). Decidir com advogado e contador.
+
+## 2026-12-28 — Multiatendimento
+
+1. Publicado em 28/12/2026 (PR 1339), gateway do Mac atualizado.
+2. Card do grupo de orçamento: ler o texto sem depender da IA (24 de 41 pedidos falharam: metade por demora, metade HTTP 400), tentar de novo, botão Assumir com histórico e itens com o que falta.
+3. W.Vetro: a rotina de 10 minutos (atlas-wvetro-orcamentos-10min) deixa de criar card. Orçamento novo vai para uma lista de vincular, com aviso a um responsável configurável a cada 30 minutos; vinculado ou dispensado sai da lista.
+4. Assistente virtual com nome próprio, primeiro em teste (só mostra o que responderia): espera 1 minuto sem ninguém assumir, entende o que já foi dito e o áudio, pergunta o setor, avisa almoço e fora do horário. Conferir antes se o transcritor gratuito está ligado.
+5. Mensagem enviada pelo Atlas aparece em dobro quando o histórico do aparelho é importado.
+
+## 2026-12-28 — Validar tipologias
+
+1. Francis abre Engenharia › Validar tipologias, compara cada porta de correr com o W.Vetro e valida. Suprema primeiro, depois Gold.
+2. Diferença anotada na tela: corrigir em lib/padroesTipologia e aumentar `revisao`; a fila atualiza sozinha o que ainda não foi liberado.
+3. Pedir no W.Vetro: porta de canto com a largura das duas paredes, porta de 7 folhas, bandeira, travessa e puxador.
+4. Próximas famílias, no mesmo formato: porta de giro Suprema, Gold, linha 30 e linha 42; pivotante linha 30 e 42.
+
+## 2026-12-28 — Preços no orçamento
+
+1. Publicado em 28/12/2026.
+2. Romaneio que vai direto para a obra não passa pelo estoque, então ainda não atualiza o preço do acessório.
+3. Porta de canto: 5 folhas (3 e 2) e 7 folhas, com a largura de cada parede. A de 3 folhas fica para depois.
+4. Conferir a unidade do acessório quando a nota vem em caixa (fator de conversão).
+
+## 2026-12-28 — Portas de correr no orçamento
+
+1. Conferência geral da porta de 4 folhas Suprema com o Francis; ela é o modelo das outras.
+2. Preço que falta: modelo e quantidade do puxador, roldana de 80 kg, SU246 (não está no cadastro de perfis), CM060, travessa, bandeira e outras montagens, com amostras do W.Vetro.
+3. /api/orcamento/wvetro-referencias lê perfis e acessórios da referência sem paginar: a API devolve no máximo 1000 linhas. Os vidros já têm consulta própria.
+4. Repetir nas portas de correr Suprema e Gold de 2 a 8 folhas; tubo da bandeira e trilho adaptado ficam pendentes.
+5. Canto: largura de cada parede no pedido.
+6. RH: cada usuário vê só o que é dele (RLS, com autorização do Francis).
+7. Francis: trocar o segredo SUPABASE_ACCESS_TOKEN no GitHub.
+
 ## 2026-12-27 — Visual das conversas
 
 1. Francis olha as fotos do visual novo e autoriza a publicação do PR.

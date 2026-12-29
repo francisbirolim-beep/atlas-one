@@ -30,9 +30,24 @@ export function normalizarNumeroContato(valor?: string | null): string {
 }
 
 export function nomeDePessoa(valor?: string | null): string {
-  const nome = String(valor || '').trim()
+  // Nome de perfil com letra enfeitada (𝐌𝐀𝐑𝐈𝐀) vira letra comum: aparece certo e dá para buscar.
+  const nome = String(valor || '').normalize('NFKC').trim()
   if (!nome || !/[A-Za-zÀ-ÿ]/.test(nome)) return ''
   return nome
+}
+
+/** (17) 99999-0000 com o código do país na frente. O WhatsApp às vezes manda um código interno no lugar do número. */
+export function telefoneLegivel(valor?: string | null): string {
+  const texto = String(valor || '').trim(), n = texto.replace(/\D/g, '')
+  if (n.length >= 14) return 'Número não informado'
+  const br = n.startsWith('55') && (n.length === 12 || n.length === 13) ? n.slice(2) : n.length === 10 || n.length === 11 ? n : ''
+  if (!br) return texto
+  return `+55 (${br.slice(0, 2)}) ${br.slice(2, -4)}-${br.slice(-4)}`
+}
+
+/** O nome da pessoa; sem nome, o telefone formatado. */
+export function nomeDoContato(c: { contato_nome?: string | null; telefone?: string | null }): string {
+  return nomeDePessoa(c.contato_nome) || telefoneLegivel(c.telefone)
 }
 
 export function identificarConversasWhatsApp<T extends ConversaIdentificavel>(

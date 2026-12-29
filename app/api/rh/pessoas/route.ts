@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { autenticarCompras } from '@/lib/comprasServer'
 import { supabaseAdmin } from '@/lib/supabaseAdmin'
+import { ehMaster } from '@/lib/perfilAcesso'
 import { acessoRHServer } from '@/lib/rhAcessoServer'
 
 export const runtime = 'nodejs'
@@ -57,7 +58,7 @@ export async function GET(req:NextRequest) {
   return NextResponse.json({ok:true,pessoas:[],simulacao:true},{headers:{'Cache-Control':'private, no-store'}})
  }
  if(error){console.error('RH GET',error);return erro('Não foi possível carregar o cadastro de RH.',500)}
- return NextResponse.json({ok:true,podeEditar:auth.podeEditar,pessoas:data||[]},{headers:{'Cache-Control':'private, no-store'}})
+ return NextResponse.json({ok:true,podeEditar:auth.podeEditar,podeAcessos:ehMaster(u.role),pessoas:data||[]},{headers:{'Cache-Control':'private, no-store'}})
 }
 export async function POST(req:NextRequest) {
  const auth=await master(req,'edicao');if(auth.error)return auth.error

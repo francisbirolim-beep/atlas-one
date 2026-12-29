@@ -1,7 +1,8 @@
 // Executor das regras automáticas do número principal (chamado pelo cron a cada minuto).
 // Por empresa, a partir da configuração de distribuição; sem nomes fixos.
 import { supabaseAdmin } from '@/lib/supabaseAdmin'
-import { decidir, dentroDoHorario, inicioRecesso, minutosDesdeAbertura, montarMensagemForaHorario, montarMensagemRecesso, recessoAtivo, recessoDoMomento, type ConfigAutomacao, type HorarioSemanal, type Recesso } from '@/lib/whatsappAutomacao'
+import { mensagemParaConhecido, nomeDeTratamento } from '@/lib/nomeDeTratamento'
+import { decidir, deveMandarForaHorario, soCortesia, dentroDoHorario, inicioRecesso, minutosDesdeAbertura, minutosEsperando, montarMensagemForaHorario, montarMensagemRecesso, noIntervalo, recessoAtivo, recessoDoMomento, type ConfigAutomacao, type HorarioSemanal, type Recesso } from '@/lib/whatsappAutomacao'
 
 const EVENTO_FORA = 'automacao_fora_horario'
 const EVENTO_DEVOLVIDA = 'automacao_devolvida_principal'
@@ -11,7 +12,7 @@ const JANELA_MS = 3 * 86400000
 // Fechada, conversa que já está com alguém da equipe também vai para o plantão, se ninguém responder neste prazo.
 const ESPERA_EM_ATENDIMENTO_MS = 10 * 60000
 
-type Resultado = { empresa: string; repasses: number; foraHorario: number; devolvidas: number; mensagens: number; erros: number; plantao?: number }
+type Resultado = { empresa: string; repasses: number; foraHorario: number; devolvidas: number; mensagens: number; erros: number; plantao?: number; particular?: number }
 
 async function nomeUsuario(id: string) {
   const { data } = await supabaseAdmin.from('usuarios').select('nome').eq('id', id).maybeSingle()
@@ -25,16 +26,54 @@ async function notificar(empresa: string, usuarioId: string, tipo: string, titul
   })
 }
 
+type Setor = { nome: string; responsavel_id: string | null; prazo_minutos: number | null }
+const mesmoSetor = (a: string | null, b: string | null) => !!a && !!b && a.trim().toLowerCase() === b.trim().toLowerCase()
+// Conversa que estava com o responsável de um setor volta para ele depois do plantão, e não para o atendimento geral.
+const donoDoSetor = (acao: any, setor: string | null, setores: Setor[]): string | null =>
+  setores.find(s => mesmoSetor(s.nome, setor) && s.responsavel_id && s.responsavel_id === acao?.dados?.de)?.responsavel_id || null
+
+async function lerParticular(empresa: string, ligado: boolean): Promise<[Set<string>, Setor[]]> {
+  const [p, s] = await Promise.all([
+    supabaseAdmin.from('whatsapp_pessoas').select('usuario_id').eq('empresa_id', empresa).eq('receber_demora', true),
+    supabaseAdmin.from('atendimento_setores').select('nome,responsavel_id,prazo_minutos').eq('empresa_id', empresa),
+  ])
+  if (p.error || s.error) throw p.error || s.error
+  return [new Set(ligado ? (p.data || []).map(x => x.usuario_id as string) : []), (s.data || []) as Setor[]]
+}
+
+/** Aberta: depois do prazo sem resposta. No almoço: na hora. Cada mensagem é avisada uma vez só por pessoa. */
+async function avisarQuemDemorou(empresa: string, canal: string, recebem: Set<string>, prazoDe: (s: string | null) => number, minutosAberto: number | null, agora: number) {
+  const { data, error } = await supabaseAdmin.from('atendimento_conversas')
+    .select('id,responsavel_id,setor,ultima_entrada_em,ultima_saida_em')
+    .eq('empresa_id', empresa).eq('whatsapp_canal_id', canal).in('status', ['aguardando', 'em_atendimento']).in('responsavel_id', [...recebem])
+    .gte('ultima_entrada_em', new Date(agora - 86400000).toISOString()).or('whatsapp_chat_tipo.is.null,whatsapp_chat_tipo.neq.grupo').limit(300)
+  if (error) throw error
+  const por = new Map<string, string[]>()
+  for (const c of data || []) {
+    const entrada = Date.parse(c.ultima_entrada_em || '')
+    if (!entrada || Date.parse(c.ultima_saida_em || '') >= entrada) continue
+    if (minutosAberto !== null && minutosEsperando(entrada, agora, minutosAberto) < prazoDe(c.setor)) continue
+    por.set(c.responsavel_id!, [...(por.get(c.responsavel_id!) || []), c.id])
+  }
+  let n = 0
+  for (const [usuario, conversas] of por) {
+    const r = await supabaseAdmin.rpc('atlas_avisar_particular', { p_empresa: empresa, p_canal: canal, p_usuario: usuario, p_conversas: conversas })
+    if (r.error) throw r.error
+    n += r.data || 0
+  }
+  return n
+}
+
 export async function executarAutomacaoWhatsApp(agoraData = new Date()): Promise<Resultado[]> {
   const agora = agoraData.getTime()
   const agoraIso = agoraData.toISOString()
   const { data: configs, error } = await supabaseAdmin.from('atendimento_whatsapp_distribuicao')
-    .select('empresa_id,usuario_principal_id,secundarios_ids,prazo_minutos,ativo,repasse_automatico,fora_horario_ativo,responsavel_fora_horario_id,updated_at')
+    .select('empresa_id,usuario_principal_id,secundarios_ids,prazo_minutos,ativo,repasse_automatico,fora_horario_ativo,responsavel_fora_horario_id,particular_ativo,particular_prazo_minutos,updated_at')
     .eq('ativo', true)
   if (error) throw error
   const resultados: Resultado[] = []
   for (const d of configs || []) {
-    if (!d.repasse_automatico && !d.fora_horario_ativo) continue
+    if (!d.repasse_automatico && !d.fora_horario_ativo && !d.particular_ativo) continue
     const r: Resultado = { empresa: d.empresa_id, repasses: 0, foraHorario: 0, devolvidas: 0, mensagens: 0, erros: 0 }
     resultados.push(r)
     try {
@@ -55,11 +94,17 @@ export async function executarAutomacaoWhatsApp(agoraData = new Date()): Promise
         prazoMinutos: Number(d.prazo_minutos) || 5, repasseAutomatico: !!d.repasse_automatico,
         foraHorarioAtivo: !!d.fora_horario_ativo && (emRecesso || !!canal.horario_atendimento_ativo), foraHorarioId: d.responsavel_fora_horario_id,
       }
+      // Quem pediu para receber no particular quando demorar, e o prazo de cada setor.
+      const intervalo = !emRecesso && !canal.fechado_manual && noIntervalo(horario, agoraData, tz)
+      const [recebem, setores] = await lerParticular(d.empresa_id, !!d.particular_ativo)
+      const prazoDe = (setor: string | null) => setores.find(s => mesmoSetor(s.nome, setor))?.prazo_minutos || Number(d.particular_prazo_minutos) || 10
+      if (recebem.size && (aberto || intervalo)) try { r.particular = await avisarQuemDemorou(d.empresa_id, canal.id, recebem, prazoDe, cfg.minutosAberto, agora) } catch (e) { r.erros++; console.error('aviso no particular', d.empresa_id, e) }
+      if (!cfg.repasseAutomatico && !d.fora_horario_ativo) continue
       const inicioBusca = Math.min(agora - JANELA_MS, comecoRecesso ?? Infinity)
       // Só mensagens que chegaram depois de salvar as regras: ligar não mexe no que já estava na fila.
       const desde = new Date(Math.max(inicioBusca, Date.parse(d.updated_at || '') || 0)).toISOString()
       const { data: conversas, error: e1 } = await supabaseAdmin.from('atendimento_conversas')
-        .select('id,telefone,contato_nome,responsavel_id,status,ultima_entrada_em,ultima_saida_em,whatsapp_chat_tipo')
+        .select('id,telefone,contato_nome,responsavel_id,status,setor,atende_sempre_id,ultima_entrada_em,ultima_saida_em,whatsapp_chat_tipo')
         .eq('empresa_id', d.empresa_id).eq('whatsapp_canal_id', canal.id).in('status', aberto ? ['aguardando'] : ['aguardando', 'em_atendimento'])
         .gte('ultima_entrada_em', desde).or('whatsapp_chat_tipo.is.null,whatsapp_chat_tipo.neq.grupo').limit(300)
       if (e1) throw e1
@@ -96,13 +141,15 @@ export async function executarAutomacaoWhatsApp(agoraData = new Date()): Promise
           const ultimaAcao = evs.find(e => e.tipo !== EVENTO_MENSAGEM)
           // Na abertura, volta para quem estava com o cliente.
           const antes = ultimaAcao?.tipo === EVENTO_FORA && ultimaAcao.dados?.em_atendimento ? ultimaAcao.dados.de as string | null : null
+          // No almoço, primeiro o particular de quem cuida da conversa; sem resposta no prazo, segue para o plantão.
+          const comADona = intervalo && !!c.responsavel_id && recebem.has(c.responsavel_id) && minutosEsperando(entrada, agora, null) < prazoDe(c.setor)
           // No meio de uma conversa com a equipe, o cliente não recebe a mensagem automática de fechado.
           const emAtendimento = c.status === 'em_atendimento'
           const meioDeConversa = emAtendimento || ultimaAcao?.tipo === EVENTO_FORA && !!ultimaAcao.dados?.em_atendimento
           const dec = decidir({ responsavel_id: c.responsavel_id, ultima_entrada_em: c.ultima_entrada_em, respondida, respondidaRecente, movidaForaHorario: ultimaAcao?.tipo === EVENTO_FORA }, cfg, agora)
           const nomeContato = c.contato_nome || c.telefone || 'cliente'
-          if (dec.acao !== 'nada') {
-            const para = dec.acao === 'devolver_principal' && antes ? antes : dec.para
+          if (dec.acao !== 'nada' && !(dec.acao === 'fora_horario' && comADona)) {
+            const para = dec.acao === 'devolver_principal' ? antes || c.atende_sempre_id || donoDoSetor(ultimaAcao, c.setor, setores) || dec.para : dec.para
             const paraNome = await nomeUsuario(para)
             // Grava só se a conversa ainda está como foi lida (sem corrida com quem está atendendo).
             const { data: mudou, error: e2 } = await supabaseAdmin.from('atendimento_conversas')
@@ -137,11 +184,28 @@ export async function executarAutomacaoWhatsApp(agoraData = new Date()): Promise
           const modeloFora = emRecesso ? recesso!.mensagem : canal.mensagem_fora_horario
           const jaAvisado = emRecesso
             ? entrada < comecoRecesso! || minhas.some(t => t >= comecoRecesso!) || evs.some(e => e.tipo === EVENTO_MENSAGEM && e.dados?.recesso === recesso!.inicio)
-            : evs.some(e => e.tipo === EVENTO_MENSAGEM && agora - Date.parse(e.created_at) <= 12 * 3600000)
-          // Mensagem automática ao cliente fora do horário: uma vez a cada 12 h por conversa.
+            : !deveMandarForaHorario({ entrada, chegouFechada: chegouFechada(entrada), automaticas: evs.filter(e => e.tipo === EVENTO_MENSAGEM).map(e => Date.parse(e.created_at)), agora })
+          // Mensagem automática ao cliente fora do horário: só responde o que chegou com a empresa fechada, sem repetir se o cliente não escreveu de novo.
           if (!cfg.aberto && cfg.foraHorarioAtivo && modeloFora && canal.gateway_status === 'connected' && !respondida && !meioDeConversa) {
-            if (!jaAvisado) {
-              const texto = emRecesso ? montarMensagemRecesso(recesso!, horario) : montarMensagemForaHorario(modeloFora, canal.horario_semanal as HorarioSemanal, agoraData, tz)
+            // A equipe respondeu há pouco e o cliente só agradeceu ou se despediu: conversa encerrada, sem mensagem automática.
+            let encerrada = false
+            if (!jaAvisado && respondidaRecente) {
+              const { data: ultimas, error: e5 } = await supabaseAdmin.from('atendimento_mensagens').select('texto')
+                .eq('empresa_id', d.empresa_id).eq('conversa_id', c.id).eq('direcao', 'entrada')
+                .gte('created_at', new Date(Math.max(...minhas.filter(t => t < entrada))).toISOString()).limit(20)
+              if (e5) throw e5
+              encerrada = soCortesia((ultimas || []).map(m => m.texto))
+            }
+            if (!jaAvisado && !encerrada) {
+              const modelo = emRecesso ? montarMensagemRecesso(recesso!, horario) : montarMensagemForaHorario(modeloFora, canal.horario_semanal as HorarioSemanal, agoraData, tz)
+              // Já conversou antes: chama pelo nome, sem a apresentação de primeiro contato.
+              const [{ data: antigas }, { data: agenda }] = await Promise.all([
+                supabaseAdmin.from('atendimento_mensagens').select('id,payload').eq('empresa_id', d.empresa_id).eq('conversa_id', c.id)
+                  .lt('created_at', new Date(entrada - 3600000).toISOString()).limit(30),
+                supabaseAdmin.from('atendimento_whatsapp_contatos').select('nome').eq('empresa_id', d.empresa_id).eq('whatsapp_canal_id', canal.id).eq('telefone', c.telefone).limit(1),
+              ])
+              const conhecido = (antigas || []).some(m => !(m.payload as any)?.automacao)
+              const texto = modelo && conhecido ? mensagemParaConhecido(modelo, nomeDeTratamento(agenda?.[0]?.nome) || nomeDeTratamento(c.contato_nome)) : modelo
               if (texto && c.telefone) {
                 const payload = { transporte: 'qr_gateway', status: 'pendente', chatTipo: 'contato', chatJid: null, automacao: 'fora_horario' }
                 const { data: msg, error: e3 } = await supabaseAdmin.from('atendimento_mensagens').insert({

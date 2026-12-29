@@ -1,15 +1,19 @@
 'use client'
 
+import CroquiCorrer from './CroquiCorrer'
+
 type Props = {
   nome: string
   className?: string
+  /** Com os detalhes, o desenho de correr segue a medida e as variáveis. */
+  detalhes?: { folhas?: string; largura?: string; altura?: string; variaveis?: Record<string, string> }
 }
 
 function normalizar(valor: string) {
   return valor.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
 }
 
-export default function TipologiaMiniatura({ nome, className = '' }: Props) {
+export default function TipologiaMiniatura({ nome, className = '', detalhes }: Props) {
   const n = normalizar(nome)
   const ripado = n.includes('ripado') || n.includes('lambri')
   const fachada = n.includes('fachada') || n.includes('pele de vidro') || n.includes('glazing')
@@ -18,7 +22,12 @@ export default function TipologiaMiniatura({ nome, className = '' }: Props) {
   const maxim = n.includes('maxim') || n.includes('max-ar') || n.includes('max ar')
   const porta = n.includes('porta')
   const correr = n.includes('correr')
-  const folhas = Math.max(2, Math.min(4, Number((n.match(/(\d+)\s*folh/) || [])[1] || (correr ? 2 : 1))))
+  // Porta de correr vai até 8 folhas.
+  const folhas = Math.max(2, Math.min(correr ? 8 : 4, Number((n.match(/(\d+)\s*folh/) || [])[1] || (correr ? 2 : 1))))
+
+  if (detalhes && correr && !ripado && !fachada && !box) {
+    return <CroquiCorrer nome={nome} folhas={Number.parseInt(detalhes.folhas || '', 10) || folhas} largura={detalhes.largura} altura={detalhes.altura} variaveis={detalhes.variaveis} />
+  }
 
   if (ripado) {
     return (

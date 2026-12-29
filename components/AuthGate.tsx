@@ -6,6 +6,7 @@ import { useEffect, useState } from 'react'
 import { usePathname, useRouter } from 'next/navigation'
 import { supabase } from '@/lib/supabase'
 import { sessaoAtualValida, usuarioCacheLocal } from '@/lib/auth'
+import { temPontoGuardado } from '@/lib/pontoFila'
 import AppShell from '@/components/system/AppShell'
 import BalcaoShell from '@/components/system/BalcaoShell'
 import Cliente360RouteGuard from '@/components/system/Cliente360RouteGuard'
@@ -46,7 +47,8 @@ export default function AuthGate({ children }: { children: React.ReactNode }) {
       return () => { ativo = false }
     }
 
-    const usuarioEmCache = usuarioCacheLocal()
+    // No ponto, quem já abriu a tela neste celular não perde a batida por falta de sinal ou sessão vencida: ela fica guardada até entrar de novo.
+    const pontoNoCelular = appPonto && temPontoGuardado(), usuarioEmCache = usuarioCacheLocal() || pontoNoCelular
     const timeout = window.setTimeout(() => {
       if (!ativo) return
       // Se o Supabase estiver congestionado, mantém o shell aberto para quem já
@@ -66,6 +68,8 @@ export default function AuthGate({ children }: { children: React.ReactNode }) {
       setChecking(false)
       setSoPonto(session?.user?.role === 'atlas_ponto')
       if (session) {
+        setAutenticado(true)
+      } else if (pontoNoCelular) {
         setAutenticado(true)
       } else if (!usuarioEmCache) {
         setAutenticado(false)
@@ -103,7 +107,7 @@ export default function AuthGate({ children }: { children: React.ReactNode }) {
       window.clearTimeout(timeout)
       listener.subscription.unsubscribe()
     }
-  }, [rotaPublica, router, loginDestino])
+  }, [rotaPublica, router, loginDestino, appPonto])
 
   // Login exclusivo do ponto só abre as telas do ponto. O bloqueio de verdade está no servidor e no banco; aqui é só a navegação.
   const foraDoPonto = soPonto && autenticado && !rotaPublica && pathname !== '/ponto' && pathname !== '/ponto/espelho'

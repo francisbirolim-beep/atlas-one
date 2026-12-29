@@ -68,6 +68,7 @@ export const GUIAS: Guia[] = [
   { href: '/relatorios?setor=producao', label: 'Relatórios', icon: BarChart3, grupo: 'Produção' },
 
   { href: '/engenharia', label: 'Engenharia', icon: Landmark, grupo: 'Engenharia' },
+  { href: '/engenharia/validar-tipologias', label: 'Validar tipologias', icon: ClipboardList, grupo: 'Engenharia', gerenteOnly: true },
   // Clone W.Vetro (rascunho): fórmulas aprendidas dos orçamentos W.Vetro. Master e gerente.
   { href: '/engenharia/clone-wvetro', label: 'Clone W.Vetro', icon: Ruler, grupo: 'Engenharia', gerenteOnly: true },
   { href: '/relatorios?setor=engenharia', label: 'Relatórios', icon: BarChart3, grupo: 'Engenharia' },

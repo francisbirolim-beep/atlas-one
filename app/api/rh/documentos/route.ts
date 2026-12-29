@@ -5,7 +5,7 @@ import { autorizarRH, BUCKET_RH, erroRH, okRH, pessoaDaEmpresa, textoRH, uuidRH 
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
-const TIPOS = ['contrato', 'aditivo', 'outro']
+const TIPOS = ['contrato', 'aditivo', 'atestado', 'folha_ponto', 'outro']
 const EXTENSOES: Record<string, string> = { 'application/pdf': 'pdf', 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' }
 
 // ?pessoa= lista; ?contratos=1 diz quem já tem contrato guardado; ?abrir= devolve um link que vale 5 minutos.
@@ -53,7 +53,7 @@ export async function POST(req: NextRequest) {
     if (b.acao !== 'registrar') return erroRH('Ação inválida.')
     const path = String(b.path ?? ''), arquivo = path.slice(pasta.length + 1), titulo = textoRH(b.titulo, 160), data = textoRH(b.data_documento, 10)
     if (!path.startsWith(pasta + '/') || !/^[0-9a-f-]{36}\.(pdf|jpg|png|webp)$/.test(arquivo)) return erroRH('Arquivo inválido.')
-    if (!TIPOS.includes(b.tipo)) return erroRH('Escolha contrato, aditivo ou outro.')
+    if (!TIPOS.includes(b.tipo)) return erroRH('Escolha contrato, aditivo, atestado ou outro.')
     if (titulo.length < 2) return erroRH('Dê um nome ao documento.')
     if (data && !dataValida(data)) return erroRH('Data do documento inválida.')
     const l = await supabaseAdmin.storage.from(BUCKET_RH).list(pasta, { search: arquivo, limit: 1 })

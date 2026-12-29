@@ -17,11 +17,11 @@ export async function GET(req: NextRequest) {
   const E = u.empresa_id, M = ehMaster(u)
   try {
     const [p, c, n, pr, d, a] = await Promise.all([
-      db.from('whatsapp_pessoas').select('usuario_id,telefone,receber_chat,esperar_abertura,receber_plantao').eq('empresa_id', E),
+      db.from('whatsapp_pessoas').select('usuario_id,telefone,receber_chat,esperar_abertura,receber_plantao,receber_demora').eq('empresa_id', E),
       db.from('whatsapp_envio_config').select('chat_ativo,metas_canal_id,tributario_canal_id').eq('empresa_id', E).maybeSingle(),
       db.from('whatsapp_canais_envio').select('id,usuario_id,nome,numero_conectado,gateway_status,conexao_pausada,gateway_qr_data_url,gateway_last_seen_at').eq('empresa_id', E).eq('ativo', true).order('created_at'),
       db.from('atendimento_whatsapp_canais').select('numero_conectado,numero_declarado,gateway_status').eq('empresa_id', E).eq('principal', true).eq('ativo', true).maybeSingle(),
-      db.from('atendimento_whatsapp_distribuicao').select('responsavel_fora_horario_id,fora_horario_ativo,ativo').eq('empresa_id', E).maybeSingle(),
+      db.from('atendimento_whatsapp_distribuicao').select('responsavel_fora_horario_id,fora_horario_ativo,ativo,particular_ativo,particular_prazo_minutos').eq('empresa_id', E).maybeSingle(),
       db.rpc('atlas_apelidos', { p_empresa: E }),
     ])
     for (const r of [p, c, n, pr, d, a]) ok(r)
@@ -30,7 +30,8 @@ export async function GET(req: NextRequest) {
     return json({
       master: M, chatAtivo: !!c.data?.chat_ativo, plantao: !!(d.data?.ativo && d.data.fora_horario_ativo && d.data.responsavel_fora_horario_id === u.id),
       numeroEmpresa: String(pr.data?.numero_conectado || pr.data?.numero_declarado || '').replace(/\D/g, '') || null, empresaConectada: pr.data?.gateway_status === 'connected',
-      eu: { telefone: eu?.telefone || null, receber_chat: !!eu?.receber_chat, esperar_abertura: eu?.esperar_abertura !== false, receber_plantao: !!eu?.receber_plantao },
+      eu: { telefone: eu?.telefone || null, receber_chat: !!eu?.receber_chat, esperar_abertura: eu?.esperar_abertura !== false, receber_plantao: !!eu?.receber_plantao, receber_demora: !!eu?.receber_demora },
+      demora: { ativo: !!(d.data?.ativo && d.data.particular_ativo), prazo: d.data?.particular_prazo_minutos || 10 },
       // De cada colega, só o @ e se recebe por lá. O número particular não aparece para ninguém.
       pessoas: us.filter(x => x.id !== u.id).map(x => ({ id: x.id, nome: x.nome, apelido: (a.data as any[]).find(y => y.usuario_id === x.id)?.apelido || null, recebe: !!p.data!.find(y => y.usuario_id === x.id)?.receber_chat })),
       // O QR vincula o aparelho: só para o dono do número ou para o Master.
@@ -51,7 +52,7 @@ export async function POST(req: NextRequest) {
       return json({ ok: true, codigo })
     }
     if (acao === 'preferencia') {
-      if (!['receber_chat', 'esperar_abertura', 'receber_plantao'].includes(b.campo) || typeof b.valor !== 'boolean') throw new Erro('Opção inválida.')
+      if (!['receber_chat', 'esperar_abertura', 'receber_plantao', 'receber_demora'].includes(b.campo) || typeof b.valor !== 'boolean') throw new Erro('Opção inválida.')
       const r = ok(await db.from('whatsapp_pessoas').update({ [b.campo]: b.valor, updated_at: agora }).eq('empresa_id', E).eq('usuario_id', u.id).not('telefone', 'is', null).select('usuario_id'))
       if (!r.data!.length) throw new Erro('Confirme seu número primeiro.', 409); return json({ ok: true })
     }

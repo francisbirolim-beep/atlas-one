@@ -1,13 +1,17 @@
 'use client'
 import { useCallback, useEffect, useState } from 'react'
-import { apiPonto, mensagem } from './apiPonto'
+import { abrirFoto, apiPonto, mensagem } from './apiPonto'
 
-type Item = { id: string; nome: string }
-type Dados = { participantes: { id: string; rh_pessoa_id: string; usuario_id: string; desde: string }[]; pessoas: Item[]; usuarios: Item[]; logins: { usuario_id: string; login: string }[] }
+type Item = { id: string; nome: string; telefone?: string | null }
+type Dados = { participantes: { id: string; rh_pessoa_id: string; usuario_id: string; desde: string }[]; pessoas: Item[]; usuarios: Item[]; logins: { usuario_id: string; login: string }[]; comHorario?: string[]; testes?: { rh_pessoa_id: string; marcado_em: string; offline: boolean; local: string; foto: boolean }[] }
+const quando = (d: string) => new Date(d).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })
+const linkPonto = () => `${window.location.origin}/ponto`
+const textoLink = (nome: string, login?: string) => `Olá, ${nome.trim().split(/\s+/)[0]}. Este é o link do seu ponto: ${linkPonto()}\n\n${login ? `Seu login é ${login}. A senha é combinada com o RH.` : 'Entre com o seu login do Atlas.'}\n\nDepois de entrar, deixe o Ponto Atlas na tela de início do celular e toque em "Fazer um teste".`
+function whats(tel?: string | null) { const n = String(tel || '').replace(/\D/g, ''); return n.length === 10 || n.length === 11 ? '55' + n : /^55\d{10,11}$/.test(n) ? n : '' }
 const campo = 'mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-base'
 
 export default function ParticipantesPonto({ aoMudar }: { aoMudar: () => Promise<void> }) {
-  const [d, setD] = useState<Dados | null>(null), [pessoa, setPessoa] = useState(''), [usuario, setUsuario] = useState(''), [erro, setErro] = useState(''), [salvando, setSalvando] = useState(false), [tirar, setTirar] = useState(''), [tipo, setTipo] = useState<'so' | 'atlas'>('so'), [login, setLogin] = useState(''), [senha, setSenha] = useState(''), [trocar, setTrocar] = useState('')
+  const [d, setD] = useState<Dados | null>(null), [copiado, setCopiado] = useState(''), [pessoa, setPessoa] = useState(''), [usuario, setUsuario] = useState(''), [erro, setErro] = useState(''), [salvando, setSalvando] = useState(false), [tirar, setTirar] = useState(''), [tipo, setTipo] = useState<'so' | 'atlas'>('so'), [login, setLogin] = useState(''), [senha, setSenha] = useState(''), [trocar, setTrocar] = useState('')
   const carregar = useCallback(async () => { try { setD(await apiPonto<Dados>('/participantes')); setErro('') } catch (e) { setErro(mensagem(e)) } }, [])
   useEffect(() => { void carregar() }, [carregar])
   async function fazer(f: () => Promise<unknown>) {
@@ -27,7 +31,10 @@ export default function ParticipantesPonto({ aoMudar }: { aoMudar: () => Promise
       <p className="text-xs text-slate-600">Antes, cadastre no RH o horário da pessoa e onde ela bate o ponto. No celular, ela entra no Atlas e abre o endereço terminado em <strong>/ponto</strong>.</p>
     </form>
     {d?.participantes.map(p => { const so = d.logins.find(l => l.usuario_id === p.usuario_id); return <article key={p.id} className="space-y-2 rounded-xl border bg-white p-3">
-      <div className="min-w-0"><p className="break-words font-semibold">{nome(d.pessoas, p.rh_pessoa_id)}</p><p className="break-words text-xs text-slate-600">{so ? `Só o ponto · login ${so.login}` : `Usa o Atlas · ${nome(d.usuarios, p.usuario_id)}`}</p></div>
+      <div className="min-w-0"><p className="break-words font-semibold">{nome(d.pessoas, p.rh_pessoa_id)}</p><p className="break-words text-xs text-slate-600">{so ? `Só o ponto · login ${so.login}` : `Usa o Atlas · ${nome(d.usuarios, p.usuario_id)}`}</p>
+        {d.comHorario && !d.comHorario.includes(p.rh_pessoa_id) && <p className="mt-1 rounded-lg bg-amber-100 px-2 py-1 text-xs text-amber-900">Sem horário valendo hoje. Cadastre no RH para o ponto saber a hora certa.</p>}
+        <p className="mt-1 text-xs text-slate-700">{(() => { const t = d.testes?.find(x => x.rh_pessoa_id === p.rh_pessoa_id); return t ? <>Último teste: <strong>{quando(t.marcado_em)}</strong> · {t.local}{t.offline ? ' · feito sem internet' : ''}{t.foto ? <> · <button type="button" onClick={() => abrirFoto(p.rh_pessoa_id, 'teste').catch(e => setErro(mensagem(e)))} className="min-h-8 font-bold underline">Ver foto</button></> : ' · sem foto'}</> : 'Ainda não fez o teste do ponto.' })()}</p></div>
+      <div className="flex flex-wrap gap-2"><a target="_blank" rel="noopener noreferrer" href={`https://wa.me/${whats(d.pessoas.find(x => x.id === p.rh_pessoa_id)?.telefone)}?text=${encodeURIComponent(textoLink(nome(d.pessoas, p.rh_pessoa_id), so?.login))}`} className="inline-flex min-h-11 flex-1 items-center justify-center rounded-lg bg-blue-900 px-3 text-xs font-bold text-white">Enviar link pelo WhatsApp</a><button type="button" onClick={() => void navigator.clipboard.writeText(linkPonto()).then(() => { setCopiado(p.id); setTimeout(() => setCopiado(''), 2500) }, () => setErro('Copie o endereço: ' + linkPonto()))} className="min-h-11 flex-1 rounded-lg border px-3 text-xs font-bold">{copiado === p.id ? 'Link copiado' : 'Copiar link'}</button></div>
       {trocar === p.id ? <form onSubmit={e => { e.preventDefault(); void fazer(() => apiPonto('/logins', 'PATCH', { acao: 'senha', usuario_id: p.usuario_id, senha })) }} className="space-y-2"><label className="block text-xs font-semibold">Senha nova<input required type="password" minLength={8} maxLength={72} autoComplete="new-password" value={senha} onChange={e => setSenha(e.target.value)} className={campo} /></label><div className="flex gap-2"><button type="button" onClick={() => { setTrocar(''); setSenha('') }} className="min-h-11 flex-1 rounded-lg border text-xs font-bold">Voltar</button><button disabled={salvando} className="min-h-11 flex-1 rounded-lg bg-blue-900 text-xs font-bold text-white">Trocar senha</button></div></form>
         : <div className="flex flex-wrap gap-2">{so && <button onClick={() => { setSenha(''); setTrocar(p.id) }} className="min-h-11 flex-1 rounded-lg border px-3 text-xs font-bold">Trocar senha</button>}{tirar === p.id ? <button disabled={salvando} onClick={() => void fazer(() => so ? apiPonto('/logins', 'PATCH', { acao: 'desativar', usuario_id: p.usuario_id }) : apiPonto('/participantes?id=' + p.id, 'DELETE'))} className="min-h-11 flex-1 rounded-lg bg-red-700 px-3 text-xs font-bold text-white">{so ? 'Confirmar e desativar o login' : 'Confirmar'}</button> : <button onClick={() => setTirar(p.id)} className="min-h-11 flex-1 rounded-lg border px-3 text-xs font-bold">Tirar do teste</button>}</div>}
     </article> })}

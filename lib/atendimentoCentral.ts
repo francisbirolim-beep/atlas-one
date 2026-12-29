@@ -1,4 +1,5 @@
 // Regras da tela de Atendimento (filtros, adiar, prioridade, macros). Sem banco: serve para a tela, o servidor e os testes.
+import { nomeDoContato } from './whatsappIdentidadeContato'
 export type Prioridade = 'baixa' | 'media' | 'alta' | 'urgente'
 export const PRIORIDADES: Record<Prioridade, string> = { urgente: 'Urgente', alta: 'Alta', media: 'Média', baixa: 'Baixa' }
 export const ehPrioridade = (v: unknown): v is Prioridade => typeof v === 'string' && Object.prototype.hasOwnProperty.call(PRIORIDADES, v)
@@ -18,7 +19,7 @@ export const estaAdiada = (c: Pick<ConversaCentral, 'adiada_em' | 'adiada_ate' |
   !!c.adiada_em && (!c.adiada_ate || t(c.adiada_ate) > agora) && t(c.ultima_entrada_em) <= t(c.adiada_em)
 export const situacao = (c: ConversaCentral, agora = Date.now()): Situacao => c.status === 'finalizado' ? 'resolvida' : estaAdiada(c, agora) ? 'adiada' : 'aberta'
 export const esperandoDesde = (c: ConversaCentral) => c.status !== 'finalizado' && t(c.ultima_entrada_em) > t(c.ultima_saida_em) ? c.ultima_entrada_em! : null
-export const nomeConversa = (c: ConversaCentral) => (c.whatsapp_chat_tipo === 'grupo' ? c.grupo_nome || c.contato_nome : c.contato_nome) || c.telefone
+export const nomeConversa = (c: ConversaCentral) => c.whatsapp_chat_tipo === 'grupo' ? c.grupo_nome || c.contato_nome || 'Grupo WhatsApp' : nomeDoContato(c)
 
 export type Filtro = { situacao: Situacao | 'todas'; dono: 'minhas' | 'sem' | 'todas'; tipo: 'contato' | 'grupo' | 'todos'; responsavel: string; equipe: string; etiqueta: string; prioridade: Prioridade | ''; canal: string; ordem: Ordem; acompanhando: boolean; semResposta: boolean }
 export type Ordem = 'recentes' | 'antigas' | 'espera' | 'prioridade' | 'nao_lidas'

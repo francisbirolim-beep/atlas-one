@@ -4,6 +4,7 @@ import { Rosto } from '@/components/atendimento/base'
 import { useEffect, useState } from 'react'
 import { Check, Clipboard, Clock3, Mail, MapPin, Phone, Save, UserRoundPlus, X } from 'lucide-react'
 import { tokenAtual } from '@/lib/auth'
+import { nomeDePessoa, nomeDoContato, telefoneLegivel } from '@/lib/whatsappIdentidadeContato'
 
 export type ConversaContatoFicha = {
   id: string
@@ -16,7 +17,18 @@ export type ConversaContatoFicha = {
   status: string
   responsavel_nome?: string | null
   setor?: string | null
+  contato_tipo?: 'fornecedor' | 'avulso' | null
+  fornecedor_id?: string | null
+  atende_sempre_id?: string | null
 }
+
+export type ContatoSalvo = { contato_nome: string; contato_tipo: 'fornecedor' | 'avulso'; fornecedor_id: string | null; atende_sempre_id: string | null }
+type Tipo = 'cliente' | 'fornecedor' | 'avulso'
+const TIPOS: { id: Tipo; rotulo: string; ajuda: string }[] = [
+  { id: 'fornecedor', rotulo: 'Fornecedor', ajuda: 'Vai para o cadastro de fornecedores e não vira cliente.' },
+  { id: 'cliente', rotulo: 'Cliente 360', ajuda: 'Cria o cadastro completo de cliente.' },
+  { id: 'avulso', rotulo: 'Só contato', ajuda: 'Guarda só o nome aqui no atendimento, sem criar cadastro.' },
+]
 
 type DadosCliente = {
   nome?: string | null
@@ -36,21 +48,15 @@ type CamposContato = {
   endereco: string
   bairro: string
   observacoes: string
+  pessoaContato: string
 }
 
 const camposVazios: CamposContato = {
   nome: '', empresa: '', email: '', telefoneSecundario: '', cpfCnpj: '',
-  cidade: '', endereco: '', bairro: '', observacoes: '',
+  cidade: '', endereco: '', bairro: '', observacoes: '', pessoaContato: '',
 }
 
-function formatarTelefone(valor: string) {
-  const numero = String(valor || '').replace(/\D/g, '')
-  if (numero.startsWith('55') && numero.length === 13)
-    return `+55 (${numero.slice(2, 4)}) ${numero.slice(4, 9)}-${numero.slice(9)}`
-  if (numero.startsWith('55') && numero.length === 12)
-    return `+55 (${numero.slice(2, 4)}) ${numero.slice(4, 8)}-${numero.slice(8)}`
-  return valor
-}
+const formatarTelefone = (valor: string) => telefoneLegivel(valor)
 
 function campo(rotulo: string, valor: string, aoAlterar: (v: string) => void, props: {
   placeholder?: string; tipo?: string; obrigatorio?: boolean; maximo?: number
@@ -68,12 +74,13 @@ function campo(rotulo: string, valor: string, aoAlterar: (v: string) => void, pr
 }
 
 export function FichaContatoWhatsApp({
-  conversa, nomeCanal, cliente, aoCadastrar,
+  conversa, nomeCanal, cliente, aoCadastrar, aoSalvarContato,
 }: {
   conversa: ConversaContatoFicha
   nomeCanal?: string | null
   cliente?: DadosCliente | null
   aoCadastrar: (novo: {id: string; nome: string}) => void
+  aoSalvarContato?: (novo: ContatoSalvo) => void
 }) {
   const [aberto, setAberto] = useState(false)
   const [campos, setCampos] = useState<CamposContato>(camposVazios)
@@ -81,13 +88,34 @@ export function FichaContatoWhatsApp({
   const [vinculando, setVinculando] = useState(false)
   const [erro, setErro] = useState('')
   const [duplicado, setDuplicado] = useState<{id:string; nome:string}|null>(null)
+  const [tipo, setTipo] = useState<Tipo | null>(null)
+  const [sempre, setSempre] = useState('')
+  const [pessoas, setPessoas] = useState<{id:string; nome:string}[]>([])
 
   useEffect(() => {
     setAberto(false)
-    setCampos({...camposVazios, nome: conversa.contato_nome || ''})
+    setCampos({...camposVazios, nome: nomeDePessoa(conversa.contato_nome)})
     setErro('')
     setDuplicado(null)
+    setTipo(null)
   }, [conversa.id])
+
+  const comPessoaFixa = conversa.atende_sempre_id
+  useEffect(() => {
+    if (!aberto && !comPessoaFixa || pessoas.length) return
+    let vale = true
+    tokenAtual().then(t => fetch('/api/integracoes/whatsapp/setores', { cache: 'no-store', headers: { Authorization: `Bearer ${t || ''}` } }))
+      .then(r => r.ok ? r.json() : null).then(j => { if (vale && Array.isArray(j?.pessoas)) setPessoas(j.pessoas) }).catch(() => {})
+    return () => { vale = false }
+  }, [aberto, comPessoaFixa, pessoas.length])
+
+  function abrirCadastro() {
+    setAberto(v => !v)
+    setErro(''); setDuplicado(null)
+    setTipo(conversa.contato_tipo || null)
+    setSempre(conversa.atende_sempre_id || '')
+    if (conversa.contato_tipo) setCampos(c => ({ ...c, nome: conversa.contato_nome || '' }))
+  }
 
   function alterar(chave: keyof CamposContato, valor: string) {
     setCampos(atual=>({...atual, [chave]:valor}))
@@ -96,9 +124,9 @@ export function FichaContatoWhatsApp({
   }
 
   async function salvar(confirmarVinculo = false) {
-    if (salvando || conversa.cliente_id) return
+    if (salvando || conversa.cliente_id || !tipo) return
     if (campos.nome.trim().length < 2) {
-      setErro('Informe o nome completo com pelo menos 2 caracteres.')
+      setErro('Informe o nome com pelo menos 2 letras.')
       return
     }
     setSalvando(true)
@@ -111,12 +139,19 @@ export function FichaContatoWhatsApp({
         headers: { 'Content-Type':'application/json', Authorization:`Bearer ${token || ''}` },
         body: JSON.stringify({
           conversaId: conversa.id, ...campos, confirmarVinculo,
+          ...(tipo !== 'cliente' ? { tipo, atendeSempreId: sempre || null, ...(confirmarVinculo && duplicado ? { fornecedorId: duplicado.id } : {}) } : {}),
         }),
       })
       const json = await resp.json()
       if (!resp.ok) {
-        if (resp.status === 409 && json.clienteExistente) setDuplicado(json.clienteExistente)
+        if (resp.status === 409 && (json.clienteExistente || json.fornecedorExistente)) setDuplicado(json.clienteExistente || json.fornecedorExistente)
         throw new Error(json.error || 'Não foi possível cadastrar este contato.')
+      }
+      if (tipo !== 'cliente') {
+        if (!json.contato) throw new Error('Servidor não retornou o contato salvo.')
+        setAberto(false); setDuplicado(null)
+        aoSalvarContato?.(json.contato)
+        return
       }
       if (!json.cliente?.id) throw new Error('Servidor não retornou o cadastro salvo.')
       setAberto(false)
@@ -158,7 +193,7 @@ export function FichaContatoWhatsApp({
     }
   }
 
-  const nome = (conversa.contato_whatsapp_salvo ? conversa.contato_nome : null) || cliente?.nome || conversa.contato_nome || 'Contato sem nome'
+  const nome = (conversa.contato_whatsapp_salvo || conversa.contato_tipo ? conversa.contato_nome : null) || cliente?.nome || nomeDoContato(conversa)
   const empresa = cliente?.observacoes?.split('\n')
     .find(linha=>linha.startsWith('Empresa/organização: '))?.replace('Empresa/organização: ','')
   const situacao = conversa.status === 'finalizado' ? 'Encerrado'
@@ -173,15 +208,15 @@ export function FichaContatoWhatsApp({
           <div className="min-w-0 flex-1">
             <div className="flex min-w-0 flex-wrap items-center gap-2">
               <h2 className="max-w-full truncate text-sm font-semibold text-slate-900" title={nome}>{nome}</h2>
-              <span className={`text-xs ${salvo?'text-slate-600':conversa.contato_whatsapp_salvo?'text-slate-600':candidato?'font-semibold text-emerald-800':'text-amber-800'}`}>
-                {salvo ? 'Cliente cadastrado' : conversa.contato_whatsapp_salvo ? 'Salvo no WhatsApp' : candidato ? 'Cliente 360 encontrado' : 'Contato não salvo'}
+              <span className={`text-xs ${salvo||conversa.contato_tipo?'text-slate-600':conversa.contato_whatsapp_salvo?'text-slate-600':candidato?'font-semibold text-emerald-800':'text-amber-800'}`}>
+                {salvo ? 'Cliente cadastrado' : conversa.contato_tipo === 'fornecedor' ? 'Fornecedor' : conversa.contato_tipo === 'avulso' ? 'Só contato' : conversa.contato_whatsapp_salvo ? 'Salvo no WhatsApp' : candidato ? 'Cliente 360 encontrado' : 'Contato não salvo'}
               </span>
             </div>
             <p className="flex flex-wrap items-center gap-x-1.5 text-xs text-slate-500">
               {formatarTelefone(conversa.telefone)}
               <button type="button" onClick={()=>void navigator.clipboard?.writeText(conversa.telefone)}
                 className="rounded p-1 text-slate-500 hover:bg-slate-100" title="Copiar número do WhatsApp" aria-label="Copiar telefone"><Clipboard size={13}/></button>
-              <span>{[situacao, nomeCanal && `via ${nomeCanal}`, conversa.setor].filter(Boolean).join(' · ')}</span>
+              <span>{[situacao, nomeCanal && `via ${nomeCanal}`, conversa.setor, comPessoaFixa && pessoas.find(p=>p.id===comPessoaFixa) && `fala sempre com ${pessoas.find(p=>p.id===comPessoaFixa)!.nome}`].filter(Boolean).join(' · ')}</span>
             </p>
           </div>
           {!salvo && candidato ? (
@@ -190,11 +225,11 @@ export function FichaContatoWhatsApp({
               <UserRoundPlus size={15}/> {vinculando ? 'Vinculando...' : <><span className="xl:hidden">Vincular</span><span className="hidden xl:inline">Vincular Cliente 360</span></>}
             </button>
           ) : !salvo && (
-            <button type="button" onClick={()=>setAberto(v=>!v)}
+            <button type="button" onClick={abrirCadastro}
               className="inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 text-sm font-semibold text-slate-700 hover:bg-slate-50"
               aria-expanded={aberto}>
               {aberto ? <X size={14}/> : <UserRoundPlus size={15}/>}
-              {aberto ? 'Fechar cadastro' : <><span className="xl:hidden">Cadastrar</span><span className="hidden xl:inline">Cadastrar no Cliente 360</span></>}
+              {aberto ? 'Fechar' : conversa.contato_tipo ? 'Editar contato' : 'Cadastrar'}
             </button>
           )}
         </div>
@@ -218,10 +253,29 @@ export function FichaContatoWhatsApp({
             onSubmit={e=>{e.preventDefault();void salvar(false)}}>
             <div className="mb-3 flex items-center gap-2">
               <UserRoundPlus className="text-slate-600" size={18}/>
-              <div><b className="text-sm text-slate-900">Cadastrar contato no Cliente 360</b>
-                <p className="text-[11px] text-slate-500">WhatsApp preenchido automaticamente. Os demais campos são opcionais.</p></div>
+              <div><b className="text-sm text-slate-900">Quem é este contato?</b>
+                <p className="text-xs text-slate-600">{TIPOS.find(t=>t.id===tipo)?.ajuda || 'Escolha uma opção. O número já vai preenchido.'}</p></div>
             </div>
-            <div className="grid gap-3 sm:grid-cols-2">
+            <div role="group" aria-label="Tipo de contato" className="mb-3 grid grid-cols-1 gap-2 min-[360px]:grid-cols-3">
+              {TIPOS.map(t=><button key={t.id} type="button" aria-pressed={tipo===t.id} onClick={()=>{setTipo(t.id);setErro('');setDuplicado(null)}}
+                className={`min-h-11 rounded-lg border px-2 text-sm font-semibold ${tipo===t.id?'border-emerald-700 bg-emerald-50 text-emerald-900':'border-slate-300 bg-white text-slate-700'}`}>{t.rotulo}</button>)}
+            </div>
+            {tipo && tipo !== 'cliente' && <div className="grid gap-3 sm:grid-cols-2">
+              {campo(tipo==='fornecedor'?'Empresa fornecedora':'Nome', campos.nome, v=>alterar('nome',v), {placeholder:tipo==='fornecedor'?'Nome da empresa':'Nome da pessoa',obrigatorio:true})}
+              {tipo==='fornecedor' && !conversa.fornecedor_id && <>
+                {campo('Pessoa de contato', campos.pessoaContato, v=>alterar('pessoaContato',v), {placeholder:'Vendedor (opcional)',maximo:120})}
+                {campo('CNPJ / CPF', campos.cpfCnpj, v=>alterar('cpfCnpj',v), {placeholder:'Opcional',maximo:20})}
+                {campo('E-mail', campos.email, v=>alterar('email',v), {tipo:'email',placeholder:'Opcional',maximo:254})}
+              </>}
+              <label className="text-xs font-semibold text-slate-700">Quem atende sempre
+                <select value={sempre} onChange={e=>setSempre(e.target.value)} className="mt-1 min-h-11 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm font-normal text-slate-900">
+                  <option value="">Atendimento geral</option>
+                  {pessoas.map(p=><option key={p.id} value={p.id}>{p.nome}</option>)}
+                </select>
+                <span className="mt-1 block font-normal text-slate-600">{tipo==='fornecedor' ? 'Na próxima conversa, cai direto com essa pessoa. Em branco, vale quem receber a primeira transferência.' : 'Na próxima conversa, cai direto com essa pessoa.'}</span>
+              </label>
+            </div>}
+            {tipo === 'cliente' && <div className="grid gap-3 sm:grid-cols-2">
               {campo('Nome completo', campos.nome, v=>alterar('nome',v), {placeholder:'Digite o nome completo',obrigatorio:true})}
               {campo('Empresa / organização', campos.empresa, v=>alterar('empresa',v), {placeholder:'Empresa (opcional)'})}
               {campo('E-mail', campos.email, v=>alterar('email',v), {tipo:'email',placeholder:'contato@exemplo.com',maximo:254})}
@@ -243,14 +297,14 @@ export function FichaContatoWhatsApp({
                   maxLength={3000} rows={2} placeholder="Informações adicionais sobre o contato"
                   className="mt-1 w-full resize-y rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-sm font-normal outline-none focus:border-emerald-600"/>
               </label>
-            </div>
+            </div>}
             {erro && <p role="alert" className="mt-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">{erro}</p>}
             {duplicado && <button type="button" disabled={salvando} onClick={()=>void salvar(true)}
               className="mt-2 inline-flex items-center gap-2 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-bold text-amber-800">
               <Check size={14}/> Vincular cadastro existente: {duplicado.nome}
             </button>}
             <div className="mt-3 flex flex-wrap gap-2">
-              <button type="submit" disabled={salvando || !campos.nome.trim()}
+              <button type="submit" disabled={salvando || !tipo || !campos.nome.trim()}
                 className="inline-flex items-center gap-2 rounded-lg bg-emerald-700 px-4 py-2.5 text-xs font-bold text-white hover:bg-emerald-800 disabled:opacity-50">
                 <Save size={15}/>{salvando ? 'Salvando...' : 'Salvar contato'}
               </button>

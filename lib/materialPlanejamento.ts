@@ -2,6 +2,7 @@ import { supabase } from './supabase'
 import { vincularMateriaisGerados } from './producaoSeparacaoRegras'
 import { selecionarUnidadesAprovadas } from './producaoPacoteParcial'
 import type { Usuario } from './tipos'
+import { corDoAcessorio, corDoPerfil } from './orcamentoCor'
 import { calcularFormulaCorteIsolada, calcularFormulasCorte, resolverFormulaCondicional, type TipologiaFormulasCorte } from './formulasCorteEngine'
 import { calcularAcessoriosTecnicos } from './formulasAcessoriosEngine'
 import { agruparCompraDeBarras, otimizarPerfis, type CortePerfil, type SobraPerfilDisponivel } from './aproveitamentoPerfis'
@@ -642,7 +643,7 @@ export async function gerarPacoteTecnico(
     const qtdItem = Math.max(1, Math.floor(n(item?.quantidade, 1)))
     const tipologiaId = item?.tipologia_id as string | undefined
     const formula = tipologiaId ? formulaMapa.get(tipologiaId) : undefined
-    const corRef = item?.cor || estado.config?.acabamento || orcamento.acabamento || null
+    const corRef = corDoPerfil(item) || estado.config?.acabamento || orcamento.acabamento || null
     const contramarcoAtual = item?.contramarco || estado.config?.contramarco || orcamento.contramarco
 
     // Na Medição Final, a composição W.Vetro histórica não pode carregar
@@ -769,7 +770,7 @@ export async function gerarPacoteTecnico(
           codigo: acessorio?.codigo || null,
           descricao: acessorio?.descricao || produto?.nome || acessorio?.codigo || 'Acessório pendente',
           unidade: acessorio?.unidade || produto?.unidade_origem || produto?.unidade || 'UN',
-          cor_ref: acessorio?.cor || corRef,
+          cor_ref: acessorio?.cor || corDoAcessorio(item) || corRef,
           quantidade_tecnica: Math.max(0, quantidade),
           quantidade_ajustada: Math.max(0, quantidade),
           comprimento_corte_mm: null,

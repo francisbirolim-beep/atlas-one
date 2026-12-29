@@ -23,6 +23,7 @@ const db = { auth: { admin: { updateUserById: async (u, o) => { banidos.push([u,
   const um = async () => ({ data: lista()[0] || null, error: base.erro?.[t] || null })
   q.maybeSingle = um; q.single = um; q.then = (a, b) => Promise.resolve({ data: lista(), error: base.erro?.[t] || null }).then(a, b); return q
 } }
+const fechados = []
 const carregar = a => { const m = { exports: {} }; new Function('require', 'module', 'exports', compilar(a))(x => {
   if (x === 'next/server') return { NextResponse: { json: (body, o) => ({ body, status: o?.status || 200 }) } }
   if (x.endsWith('supabaseAdmin')) return { supabaseAdmin: db }
@@ -30,6 +31,7 @@ const carregar = a => { const m = { exports: {} }; new Function('require', 'modu
   if (x.endsWith('perfilAcesso')) return { ehMaster: r => r === 'master' }
   if (x.endsWith('rhPontoServer')) return { autenticarPonto: async () => ({ u: eu }) }
   if (x.endsWith('rhRotaServer')) { const j = (o, s = 200) => ({ status: s, body: o }), uuid = v => typeof v === 'string' && /^[0-9a-f-]{36}$/.test(v); return { autorizarRH: async () => rh ? { u: eu } : { negado: { status: 403 } }, erroRH: (e, s = 400) => j({ error: e }, s), okRH: (o, s) => j({ ok: true, ...o }, s), uuidRH: uuid, textoRH: (v, n) => String(v ?? '').trim().slice(0, n), pessoaDaEmpresa: async (p, e) => (base.rh_pessoas || []).find(z => z.id === p && z.empresa_id === e) } }
+  if (x.endsWith('rhFechamentoServer')) return { fecharMesDeTodos: async m => { fechados.push(m) } }
   if (x.startsWith('@/lib/')) return require('../' + x.slice(2) + '.ts')
   return require(x)
 }, m, m.exports); return m.exports }
@@ -48,6 +50,8 @@ const agora = iso => { global.Date = class extends real { constructor(...a) { su
   agora('2027-01-05T10:28:00Z'); zerar(cena()); assert.equal((await cron()).body.enviados, 0, 'antes do horário começar a valer')
 
   // Avisos: cada um só no próprio aparelho; só o Master configura.
+  // Dia 1º, 1h da manhã: fecha o mês anterior. Fora dessa hora ou em outro dia, nada.
+  for (const d of ['2027-01-07T04:00:00Z', '2027-02-01T03:30:00Z', '2027-02-01T04:01:00Z']) { agora(d); zerar(cena()); await cron() } assert.deepEqual(fechados, ['2027-01'])
   agora('2027-01-07T15:00:00Z'); const as = { endpoint: 'https://fcm.googleapis.com/a', keys: { p256dh: 'p', auth: 'a' } }
   zerar(); assert.equal((await V.POST(req({ acao: 'assinar', assinatura: as, usuario_id: id(1) }))).status, 201); assert.equal(chamadas.at(-1).upsert.usuario_id, id(9))
   zerar(); assert.equal((await V.POST(req({ acao: 'assinar', assinatura: { ...as, endpoint: 'https://interno/x' } }))).status, 400); assert.equal(chamadas.length, 0)
