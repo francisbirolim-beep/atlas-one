@@ -1,6 +1,7 @@
 // Executor das regras automáticas do número principal (chamado pelo cron a cada minuto).
 // Por empresa, a partir da configuração de distribuição; sem nomes fixos.
 import { supabaseAdmin } from '@/lib/supabaseAdmin'
+import { mensagemParaConhecido, nomeDeTratamento } from '@/lib/nomeDeTratamento'
 import { decidir, deveMandarForaHorario, soCortesia, dentroDoHorario, inicioRecesso, minutosDesdeAbertura, montarMensagemForaHorario, montarMensagemRecesso, recessoAtivo, recessoDoMomento, type ConfigAutomacao, type HorarioSemanal, type Recesso } from '@/lib/whatsappAutomacao'
 
 const EVENTO_FORA = 'automacao_fora_horario'
@@ -150,7 +151,15 @@ export async function executarAutomacaoWhatsApp(agoraData = new Date()): Promise
               encerrada = soCortesia((ultimas || []).map(m => m.texto))
             }
             if (!jaAvisado && !encerrada) {
-              const texto = emRecesso ? montarMensagemRecesso(recesso!, horario) : montarMensagemForaHorario(modeloFora, canal.horario_semanal as HorarioSemanal, agoraData, tz)
+              const modelo = emRecesso ? montarMensagemRecesso(recesso!, horario) : montarMensagemForaHorario(modeloFora, canal.horario_semanal as HorarioSemanal, agoraData, tz)
+              // Já conversou antes: chama pelo nome, sem a apresentação de primeiro contato.
+              const [{ data: antigas }, { data: agenda }] = await Promise.all([
+                supabaseAdmin.from('atendimento_mensagens').select('id,payload').eq('empresa_id', d.empresa_id).eq('conversa_id', c.id)
+                  .lt('created_at', new Date(entrada - 3600000).toISOString()).limit(30),
+                supabaseAdmin.from('atendimento_whatsapp_contatos').select('nome').eq('empresa_id', d.empresa_id).eq('whatsapp_canal_id', canal.id).eq('telefone', c.telefone).limit(1),
+              ])
+              const conhecido = (antigas || []).some(m => !(m.payload as any)?.automacao)
+              const texto = modelo && conhecido ? mensagemParaConhecido(modelo, nomeDeTratamento(agenda?.[0]?.nome) || nomeDeTratamento(c.contato_nome)) : modelo
               if (texto && c.telefone) {
                 const payload = { transporte: 'qr_gateway', status: 'pendente', chatTipo: 'contato', chatJid: null, automacao: 'fora_horario' }
                 const { data: msg, error: e3 } = await supabaseAdmin.from('atendimento_mensagens').insert({

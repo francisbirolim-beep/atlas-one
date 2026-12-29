@@ -1,4 +1,5 @@
 import assert from 'assert'
+import { mensagemParaConhecido, nomeDeTratamento } from '../lib/nomeDeTratamento'
 import fs from 'fs'
 import { decidir, deveMandarForaHorario, soCortesia, dentroDoHorario, minutosDesdeAbertura, montarMensagemForaHorario, normalizarHorario, proximaAbertura, type ConfigAutomacao, type HorarioSemanal } from '../lib/whatsappAutomacao'
 
@@ -53,6 +54,14 @@ assert.equal(fora(0.1, [24]), true, 'escreveu na noite seguinte: recebe uma')
 for (const t of ['Por nada', 'Por nada aa', 'Obrigada!', '👍', 'Ok, muito obrigado 🙏', 'boa noite, até amanhã', 'kkkk valeu']) assert.equal(soCortesia([t]), true, t)
 for (const t of ['Bom dia', 'Bom dia, consegue me mandar o orçamento', 'ok?', 'são 2', '📷 Imagem', '🎤 Áudio', 'Obrigada, e o prazo', '']) assert.equal(soCortesia([t]), false, t)
 assert.equal(soCortesia(['Obrigada', 'preciso de outra porta']), false); assert.equal(soCortesia([]), false)
+
+// Cliente conhecido é chamado pelo nome da pessoa; na dúvida, sem nome.
+for (const [n, e] of [['Vidraçaria Modelo MARCELA', 'Marcela'], ['João da Silva', 'João'], ['♛ 𝐌𝐀𝐑𝐈𝐀 ♛', 'Maria'], ['Vidraçaria Santa Rita', ''], ['Construtora Silva', ''], ['Santa Rita', ''], ['Marmoraria Paulo e Pedro', ''], ['5517999990000', ''], ['Obra Centro', ''], [null, '']] as const) assert.equal(nomeDeTratamento(n), e, String(n))
+const padrao = 'Olá! 👋 Você entrou em contato com a Empresa.\n\nNo momento estamos fora do nosso horário.'
+assert.equal(mensagemParaConhecido(padrao, 'Marcela'), 'Olá, Marcela, tudo bem?\n\nNo momento estamos fora do nosso horário.')
+assert.equal(mensagemParaConhecido(padrao, ''), 'Olá, tudo bem?\n\nNo momento estamos fora do nosso horário.')
+assert.equal(mensagemParaConhecido('Olá! Estamos em recesso e voltamos dia 7.', 'Ana'), 'Olá, Ana, tudo bem?\n\nEstamos em recesso e voltamos dia 7.')
+assert.equal(mensagemParaConhecido('Estamos fechados.', 'Ana'), 'Olá, Ana, tudo bem?\n\nEstamos fechados.')
 
 // Horário vindo da tela.
 assert.ok(normalizarHorario({ seg: [{ inicio: '08:00', fim: '12:00' }] }))
