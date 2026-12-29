@@ -2,6 +2,7 @@
 import { useState } from 'react'
 import { formatarMinutos } from '@/lib/rhJornada'
 import { abrirFoto, mensagem } from './apiPonto'
+import FotoBatida from './FotoBatida'
 import { horaMin, textoSituacao, type DiaPonto, type FolhaMes, type ItemPonto } from '@/lib/rhPonto'
 
 const COR: Record<string, string> = { ok: 'bg-emerald-50 text-emerald-800', pendente: 'bg-amber-100 text-amber-900', incompleto: 'bg-red-50 text-red-800', sem_marcacao: 'bg-red-50 text-red-800', andamento: 'bg-blue-50 text-blue-800', afastado: 'bg-violet-50 text-violet-900', falta: 'bg-red-50 text-red-800' }
@@ -17,11 +18,11 @@ export function AvisoTeste() {
 export function EscolherMes({ mes, hoje, mudar }: { mes: string; hoje: string; mudar: (m: string) => void }) {
   return <label className="block text-xs font-semibold text-slate-600">Mês<input type="month" value={mes} max={hoje.slice(0, 7)} onChange={e => e.target.value && mudar(e.target.value)} className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-base sm:w-56" /></label>
 }
-export function LinhaBatida({ item }: { item: ItemPonto }) {
+export function LinhaBatida({ item, comFoto = false }: { item: ItemPonto; comFoto?: boolean }) {
   const mudou = item.considerado !== item.real, [erro, setErro] = useState('')
-  return <li className="py-2 text-sm">
+  return <li className={'py-2 text-sm' + (comFoto ? ' flex gap-3' : '')}>{comFoto && (item.tem_foto ? <FotoBatida id={item.id} nome={`${item.tipo} às ${horaMin(item.real)}`} /> : <span className="grid h-16 w-16 shrink-0 place-items-center rounded-lg bg-slate-100 text-center text-[11px] text-slate-600">Sem foto</span>)}<div className="min-w-0 flex-1">
     <div className="flex items-center justify-between gap-2"><span className="min-w-0 text-slate-700">{item.tipo}</span><span className="flex shrink-0 items-center gap-2">{STATUS[item.status] && <span className={`rounded-full px-2 py-0.5 text-xs font-bold ${item.status === 'pendente' ? 'bg-amber-100 text-amber-900' : item.status === 'recusada' ? 'bg-red-50 text-red-800' : 'bg-emerald-50 text-emerald-800'}`}>{STATUS[item.status]}</span>}<strong className="tabular-nums">{horaMin(item.real)}</strong></span></div>
-    <p className="flex flex-wrap items-center gap-x-2 text-xs text-slate-600">{!(item.status === 'pendente' && item.alertas.includes(item.local)) && <span className="break-words">{item.local}</span>}{item.tem_foto && <button type="button" onClick={() => { setErro(''); abrirFoto(item.id).catch(e => setErro(mensagem(e))) }} className="min-h-8 font-bold underline">Ver foto</button>}</p>
+    <p className="flex flex-wrap items-center gap-x-2 text-xs text-slate-600">{!(item.status === 'pendente' && item.alertas.includes(item.local)) && <span className="break-words">{item.local}</span>}{item.tem_foto && !comFoto && <button type="button" onClick={() => { setErro(''); abrirFoto(item.id).catch(e => setErro(mensagem(e))) }} className="min-h-8 font-bold underline">Ver foto</button>}</p>
     {item.status === 'pendente' && !!item.alertas.length && <p className="mt-1 inline-block rounded-lg bg-amber-100 px-2 py-1 text-xs font-semibold text-amber-900">{item.alertas.join(' · ')}</p>}
     {erro && <p role="alert" className="text-xs text-red-800">{erro}</p>}
     {(item.status === 'recusada' || item.status === 'pendente' || mudou) && <p className="text-xs text-slate-600">{item.status === 'recusada' ? `Na folha: ${item.considerado === null ? 'não conta' : horaMin(item.considerado)}. A batida original continua guardada.` : item.status === 'pendente' ? item.previsto === null ? 'Sem horário previsto para esta batida.' : `Previsto: ${horaMin(item.previsto)}` : `Dentro da tolerância, conta ${horaMin(item.considerado)}.`}</p>}
@@ -29,12 +30,13 @@ export function LinhaBatida({ item }: { item: ItemPonto }) {
     {item.justificativa && <p className="break-words text-xs text-slate-700">Justificativa: <strong>{item.justificativa}</strong></p>}
     {item.enviada_em && <p className="text-xs text-slate-600">Feita sem internet, chegou em {new Date(item.enviada_em).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}.</p>}
     {item.decidido_por && <p className="break-words text-xs text-slate-600">{item.motivo ? `Motivo: ${item.motivo}. ` : ''}Por {item.decidido_por}.</p>}
-  </li>
+  </div></li>
 }
-export function CartaoDia({ dia }: { dia: DiaPonto }) {
+export function CartaoDia({ dia, titulo, comFoto }: { dia: DiaPonto; titulo?: string; comFoto?: boolean }) {
   return <article className="rounded-xl border bg-white p-3">
-    <div className="flex items-center justify-between gap-2"><h3 className="font-bold capitalize text-slate-900">{diaBR(dia.data)}</h3><span className={`rounded-full px-2 py-0.5 text-right text-xs font-bold ${dia.a_validar ? COR.pendente : COR[dia.situacao] || 'bg-slate-100 text-slate-700'}`}>{dia.a_validar && ['sem_marcacao', 'andamento', 'falta', 'incompleto'].includes(dia.situacao) ? 'Justificativa a validar' : textoSituacao(dia)}</span></div>
-    {!!dia.itens.length && <ul className="mt-1 divide-y">{dia.itens.map(i => <LinhaBatida key={i.id} item={i} />)}</ul>}
+    <div className="flex items-center justify-between gap-2"><h3 className="font-bold capitalize text-slate-900">{titulo || diaBR(dia.data)}</h3><span className={`rounded-full px-2 py-0.5 text-right text-xs font-bold ${dia.a_validar ? COR.pendente : COR[dia.situacao] || 'bg-slate-100 text-slate-700'}`}>{dia.a_validar && ['sem_marcacao', 'andamento', 'falta', 'incompleto'].includes(dia.situacao) ? 'A validar' : textoSituacao(dia)}</span></div>
+    {!!dia.itens.length && <ul className="mt-1 divide-y">{dia.itens.map(i => <LinhaBatida key={i.id} item={i} comFoto={comFoto} />)}</ul>}
+    {dia.saldo === null && dia.trabalhado > 0 && <p className="mt-1 border-t pt-2 text-xs text-slate-700">Somado até agora {formatarMinutos(dia.trabalhado)}{dia.previsto ? ` de ${formatarMinutos(dia.previsto)}` : ''}</p>}
     {dia.saldo !== null && <p className="mt-1 border-t pt-2 text-xs text-slate-700">Trabalhado {formatarMinutos(dia.trabalhado)} · previsto {formatarMinutos(dia.previsto)} · {dia.abonado ? `justificado ${formatarMinutos(dia.abonado)} · ` : ''}saldo <strong>{saldoTexto(dia.saldo)}</strong></p>}
   </article>
 }

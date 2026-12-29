@@ -5,10 +5,10 @@ import { minutosJustificados } from './rhJustificativa'
 import { jornadaNaData, minutosDia, type DiaJornada, type Jornada } from './rhJornada'
 
 export type SituacaoLocal = 'na_empresa' | 'externo' | 'fora' | 'impreciso' | 'sem_gps' | 'sem_regra'
-export type Marcacao = { id: string; nsr: number; rh_pessoa_id: string; marcado_em: string; data_local: string; local_situacao: SituacaoLocal; local_nome: string | null; distancia_m: number | null; tem_foto: boolean; endereco?: string | null; justificativa?: string | null; origem?: 'online' | 'offline'; recebido_em?: string | null; relogio_dif_seg?: number | null }
+export type Marcacao = { id: string; nsr: number; rh_pessoa_id: string; marcado_em: string; data_local: string; local_situacao: SituacaoLocal; local_nome: string | null; distancia_m: number | null; tem_foto: boolean; endereco?: string | null; justificativa?: string | null; origem?: 'online' | 'offline' | 'ajuste'; ajuste?: { motivo: string; por: string | null; em: string | null }; recebido_em?: string | null; relogio_dif_seg?: number | null }
 export type Decisao = { id: number; marcacao_id: string; decisao: 'aprovada' | 'recusada'; motivo: string | null; considerado_min: number | null; decidido_por_nome: string; created_at: string }
 export type StatusItem = 'normal' | 'pendente' | 'aprovada' | 'recusada' | 'registrada'
-export type ItemPonto = { id: string; nsr: number; tipo: string; real: number; previsto: number | null; considerado: number | null; status: StatusItem; alertas: string[]; local: string; tem_foto: boolean; motivo: string | null; decidido_por: string | null; decidido_em: string | null; justificativa?: string | null; endereco?: string | null; enviada_em?: string | null }
+export type ItemPonto = { id: string; nsr: number; tipo: string; real: number; previsto: number | null; considerado: number | null; status: StatusItem; alertas: string[]; local: string; tem_foto: boolean; motivo: string | null; decidido_por: string | null; decidido_em: string | null; justificativa?: string | null; endereco?: string | null; enviada_em?: string | null; incluida?: boolean }
 export type SituacaoDia = 'ok' | 'pendente' | 'incompleto' | 'andamento' | 'sem_marcacao' | 'folga' | 'sem_horario' | 'nao_calculado' | 'afastado' | 'falta'
 export type DiaPonto = { data: string; situacao: SituacaoDia; previsto: number; trabalhado: number; saldo: number | null; esperadas: string[]; itens: ItemPonto[]; afastamento?: TipoAfastamento; abonado?: number; a_validar?: boolean }
 
@@ -23,7 +23,7 @@ export function textoLocal(m: Pick<Marcacao, 'local_situacao' | 'local_nome' | '
   return m.local_situacao === 'fora' && m.distancia_m !== null ? `${base}, a ${m.distancia_m < 1000 ? m.distancia_m + ' m' : (m.distancia_m / 1000).toFixed(1).replace('.', ',') + ' km'} de ${m.local_nome}` : base
 }
 // Nada aqui impede a batida. São motivos para uma pessoa olhar antes de fechar a folha.
-export const alertasMarcacao = (m: Marcacao) => [...(['na_empresa', 'externo'].includes(m.local_situacao) ? [] : [textoLocal(m)]), ...(m.tem_foto ? [] : ['Sem foto']), ...(m.origem === 'offline' ? ['Batida sem internet'] : []), ...(Math.abs(m.relogio_dif_seg || 0) > 120 ? ['Relógio do celular estava diferente'] : [])]
+export const alertasMarcacao = (m: Marcacao) => m.origem === 'ajuste' ? [] : [...(['na_empresa', 'externo'].includes(m.local_situacao) ? [] : [textoLocal(m)]), ...(m.tem_foto ? [] : ['Sem foto']), ...(m.origem === 'offline' ? ['Batida sem internet'] : []), ...(Math.abs(m.relogio_dif_seg || 0) > 120 ? ['Relógio do celular estava diferente'] : [])]
 
 const paraMin = (h: string) => Number(h.slice(0, 2)) * 60 + Number(h.slice(3, 5))
 const relogio = new Intl.DateTimeFormat('en-GB', { timeZone: 'America/Sao_Paulo', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
@@ -63,7 +63,7 @@ export function apurarDia(data: string, marcacoes: Marcacao[], decisoes: Decisao
     const situacao: SituacaoDia = !dia ? 'sem_horario' : !trabalha ? 'folga' : data >= hoje ? 'andamento' : 'sem_marcacao'
     return { ...base, situacao, trabalhado: 0, saldo: null, itens: [] }
   }
-  const cru = (b: Marcacao): ItemPonto => ({ id: b.id, nsr: b.nsr, tipo: 'Batida', real: minutoLocal(b.marcado_em), previsto: null, considerado: minutoLocal(b.marcado_em), status: 'registrada', alertas: alertasMarcacao(b), local: textoLocal(b), tem_foto: b.tem_foto, motivo: null, decidido_por: null, decidido_em: null, justificativa: b.justificativa || null, endereco: b.endereco || null, enviada_em: b.origem === 'offline' ? b.recebido_em || null : null })
+  const cru = (b: Marcacao): ItemPonto => ({ id: b.id, nsr: b.nsr, tipo: 'Batida', real: minutoLocal(b.marcado_em), previsto: null, considerado: minutoLocal(b.marcado_em), status: 'registrada', alertas: alertasMarcacao(b), local: b.origem === 'ajuste' ? 'Incluída a pedido, sem batida original' : textoLocal(b), tem_foto: b.tem_foto, motivo: null, decidido_por: null, decidido_em: null, justificativa: b.justificativa || null, endereco: b.endereco || null, enviada_em: b.origem === 'offline' ? b.recebido_em || null : null, ...(b.origem === 'ajuste' ? { incluida: true } : {}) })
   const viraDia = trabalha && dia!.saida < dia!.entrada
   if ((!dia && !livre) || viraDia) return { ...base, situacao: viraDia ? 'nao_calculado' : 'sem_horario', trabalhado: 0, saldo: null, itens: batidas.map(cru) }
 
@@ -79,7 +79,11 @@ export function apurarDia(data: string, marcacoes: Marcacao[], decisoes: Decisao
     else if (tipo === 'Saída para o almoço') item.previsto = dia!.intervalo_inicio ? paraMin(dia!.intervalo_inicio) : item.real
     else if (tipo === 'Volta do almoço') { const s = itens[i - 1], saida = s.considerado ?? s.real; item.previsto = Math.min(1439, saida + dia!.intervalo_min) }
     const d = decisoes.filter(x => x.marcacao_id === b.id).sort((x, y) => y.id - x.id)[0]
-    if (d) {
+    if (b.ajuste) {
+      // Batida esquecida, pedida e aceita pelo RH. Dentro da tolerância conta o previsto, como qualquer outra.
+      item.status = 'aprovada'; item.motivo = b.ajuste.motivo; item.decidido_por = b.ajuste.por; item.decidido_em = b.ajuste.em
+      item.considerado = item.previsto !== null && Math.abs(item.real - item.previsto) <= tolerancia ? item.previsto : item.real
+    } else if (d) {
       item.status = d.decisao; item.motivo = d.motivo; item.decidido_por = d.decidido_por_nome; item.decidido_em = d.created_at
       // O valor foi calculado e guardado na decisão. Recusa usa o horário previsto; batida sem previsão deixa de contar.
       item.considerado = d.considerado_min

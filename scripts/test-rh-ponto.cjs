@@ -71,6 +71,15 @@ for (const [hs, fora, k] of [[['07:30', '09:00', '10:00', '12:00', '13:36', '17:
 
 { const G = require('../lib/enderecoGps.ts'); assert.equal(G.textoEndereco({ road: 'Rua das Flores', house_number: '10', suburb: 'Centro', city: 'Cidade' }), 'Rua das Flores, 10 · Centro · Cidade'); assert.equal(G.textoEndereco({}), null) }
 
+// Batida esquecida, pedida e aceita: completa o dia, aparece como incluída e respeita a tolerância.
+{ const aj = (h) => m(h, { nsr: 0, origem: 'ajuste', tem_foto: false, local_situacao: 'sem_regra', ajuste: { motivo: 'Esqueci', por: 'RH', em: null } }), y = dia([m('07:30'), m('12:00'), m('13:36'), aj('17:32')]); assert.equal(y.situacao, 'ok'); assert.equal(y.saldo, 0); assert.equal(y.itens[3].incluida, true); assert.equal(y.itens[3].motivo, 'Esqueci'); assert.deepEqual(y.itens[3].alertas, [])
+  const z = dia([aj('09:00'), m('12:00'), m('13:36'), m('17:30')]); assert.equal(z.situacao, 'ok'); assert.equal(z.saldo, -90)
+  // Fechamento: diz o que falta e o código só muda se o resultado mudar.
+  const F = require('../lib/rhFechamento.ts'), fm = (l, a = []) => P.apurarMes('2027-01', DIA, DIA, l, [], [{ ...jornada, vigente_desde: '2026-12-26' }], DEPOIS, a)
+  assert.equal(F.mesAnterior('2027-01-01'), '2026-12'); assert.equal(F.mesAnterior('2027-03-01'), '2027-02')
+  const cheio = [m('07:30'), m('12:00'), m('13:36'), m('17:30')], ok = fm(cheio); assert.deepEqual(F.faltaParaFechar(ok), []); assert.equal(F.codigoDaFolha(ok), F.codigoDaFolha(fm(cheio.map(x => ({ ...x, endereco: 'Rua' }))))); assert.notEqual(F.codigoDaFolha(ok), F.codigoDaFolha(fm(cheio.slice(0, 2))))
+  assert.match(F.faltaParaFechar(fm([])).join(), /Dia sem batida: 04\/01/); assert.match(F.faltaParaFechar(fm(cheio.slice(0, 3))).join(), /Faltam batidas/); assert.match(F.faltaParaFechar(fm([m('09:00'), ...cheio.slice(1)])).join(), /Batida a conferir/) }
+
 // Rotas
 global.fetch = async () => ({ ok: true, json: async () => ({ address: { road: 'Rua das Flores', city: 'Cidade' } }) }) // nunca consulta o mapa de verdade
 const E = 'empresa-a', U = '11111111-1111-4111-a111-111111111111', M = '22222222-2222-4222-a222-222222222222', O = '33333333-3333-4333-a333-333333333333'
@@ -81,7 +90,7 @@ const db = {
   storage: { from: b => ({ upload: async (p, _b, o) => { enviados.push([b, p, o]); return { error: null } }, createSignedUrl: async (p, s) => { assinados.push(s); return { data: { signedUrl: 'url' }, error: null } } }) },
   from(tabela) {
     const c = { tabela, f: {} }; chamadas.push(c); const q = {}
-    for (const k of ['select', 'order', 'limit', 'gte', 'lte', 'in', 'ilike', 'or']) q[k] = () => q
+    for (const k of ['select', 'order', 'limit', 'gte', 'lte', 'in', 'ilike', 'or', 'neq']) q[k] = () => q
     q.eq = (k, v) => { c.f[k] = v; return q }; q.is = q.eq
     q.insert = d => { c.insert = d; return q }; q.update = d => { c.update = d; return q }; q.upsert = d => { c.insert = d; return q }
     const um = async () => tabela === 'usuarios' ? { data: c.f.empresa_id && Array.isArray(dados.usuarios) ? null : usuario, error: null } : { data: Array.isArray(dados[tabela]) ? dados[tabela][0] : dados[tabela] ?? null, error: null }
@@ -128,6 +137,18 @@ const jpg = new Blob([Buffer.concat([Buffer.from([0xff, 0xd8, 0xff]), Buffer.all
     aprova = true; rpc = { data: {}, error: null }; assert.equal((await R.GET(req(null, 'arquivo=' + M))).status, 200); assert.equal((await R.PATCH(req({ id: M, decisao: 'recusada' }))).status, 400); assert.equal((await R.PATCH(req({ id: M, decisao: 'aceita' }))).status, 200)
     rpc = { data: null, error: { message: 'JUSTIFICATIVA_CONFLITO' } }; assert.equal((await R.PATCH(req({ id: M, decisao: 'aceita' }))).status, 409)
     dados.rh_justificativas = { id: M, usuario_id: U }; usuario = { ...usuario, role: 'funcionario' }; assert.equal((await R.PATCH(req({ id: M, decisao: 'aceita' }))).status, 403, 'a própria') }
+  { const R = rota('ponto/ajustes'), c = { id: M, acao: 'pedir', data: '2026-12-28', hora: '07:30', motivo: 'Esqueci' }, ontem = new Date(Date.now() - 864e5).toISOString().slice(0, 10); c.data = ontem
+    zerar(); dados.rh_ponto_participantes = { rh_pessoa_id: O }; assert.equal((await R.POST(req(c))).status, 201); let g = chamadas.find(x => x.insert).insert; assert.equal(g.situacao, undefined, 'pedido nunca nasce aceito'); assert.equal(g.rh_pessoa_id, O)
+    zerar(); dados.rh_ponto_participantes = { rh_pessoa_id: O }; assert.equal((await R.POST(req({ ...c, data: '2099-01-01' }))).status, 400); assert.equal((await R.POST(req({ ...c, motivo: '' }))).status, 400)
+    zerar(); dados.rh_ponto_participantes = { rh_pessoa_id: O }; dados.rh_ponto_folhas = { id: 'f' }; assert.equal((await R.POST(req(c))).status, 409, 'mês fechado')
+    zerar(); aprova = false; dados.rh_ponto_participantes = { usuario_id: O }; assert.equal((await R.POST(req({ ...c, acao: 'incluir', pessoa: O }))).status, 403)
+    aprova = true; g = await R.POST(req({ ...c, acao: 'incluir', pessoa: O })); assert.equal(g.status, 201); assert.equal(chamadas.find(x => x.insert).insert.situacao, 'aceita')
+    const antes = usuario; usuario = { ...usuario, role: 'funcionario' }; dados.rh_ponto_participantes = { usuario_id: U }; assert.equal((await R.POST(req({ ...c, acao: 'incluir', pessoa: O }))).status, 403, 'o próprio ponto'); dados.rh_ponto_ajustes = { id: M, rh_pessoa_id: O, data: ontem }; assert.equal((await R.PATCH(req({ id: M, decisao: 'aceita' }))).status, 403); usuario = antes }
+  { const R = rota('ponto/fechamento'), f = { id: M, usuario_id: O, rh_pessoa_id: O, mes: '2026-11', situacao: 'fechada', conteudo: { trabalhador: { cpf: '12345678900' } } }
+    zerar(); aprova = false; dados.rh_ponto_folhas = f; assert.equal((await R.GET(req(null, 'folha=' + M))).status, 404, 'folha de outra pessoa'); assert.equal((await R.POST(req({ acao: 'conferir', id: M }))).status, 404); assert.equal((await R.POST(req({ acao: 'reabrir', id: M, motivo: 'corrigir' }))).status, 403)
+    dados.rh_ponto_folhas = { ...f, usuario_id: U }; let r = await R.GET(req(null, 'folha=' + M)); assert.equal(r.status, 200); assert.equal(r.body.fechada.conteudo, undefined); assert.equal((await R.POST(req({ acao: 'conferir', id: M }))).status, 200); assert.equal((await R.POST(req({ acao: 'contestar', id: M, texto: 'x' }))).status, 400); assert.equal((await R.POST(req({ acao: 'contestar', id: M, texto: 'Dia 12 saiu errado' }))).status, 200)
+    dados.rh_ponto_folhas = { ...f, usuario_id: U, assinada_em: 'x' }; assert.equal((await R.POST(req({ acao: 'conferir', id: M }))).status, 409)
+    aprova = true; dados.rh_ponto_folhas = f; assert.equal((await R.POST(req({ acao: 'reabrir', id: M, motivo: '' }))).status, 400); assert.equal((await R.POST(req({ acao: 'assinada', id: M, path: `${E}/${M}/${M}.pdf` }))).status, 400, 'arquivo da pasta de outra pessoa'); assert.equal((await R.POST(req({ acao: 'fechar', mes: J.hojeBrasil().slice(0, 7) }))).status, 400, 'mês em andamento') }
   zerar(); dados.rh_ponto_testes = { usuario_id: O, foto_path: 'x' }; assert.equal((await rota('ponto/foto').GET(req(null, 'teste=' + O))).status, 404, 'foto do teste de outra pessoa')
 zerar(); x = await rota('ponto').POST(req({ chave: M })); assert.equal(x.status, 201, 'Sem foto e sem GPS também grava'); assert.equal(x.body.marcacao.foto, false); assert.equal(chamadas.find(c => c.rpc).a.p_lat, null)
   zerar(); x = await rota('ponto').POST(req({ chave: M, foto: new Blob([Buffer.alloc(3000)]) })); assert.equal(x.body.marcacao.foto, false); assert.equal(enviados.length, 0)

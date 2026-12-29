@@ -3,7 +3,7 @@ import { enderecoDoGps } from '@/lib/enderecoGps'
 import { supabaseAdmin } from '@/lib/supabaseAdmin'
 import { hojeBrasil } from '@/lib/rhJornada'
 import { mesValido, textoLocal } from '@/lib/rhPonto'
-import { autenticarPonto, BUCKET_FOTOS, COLUNAS_JUSTIFICATIVA, COLUNAS_PARTICIPANTE, folhaDaPessoa, justificativaDaTela, podeAprovarPonto, type Participante } from '@/lib/rhPontoServer'
+import { autenticarPonto, BUCKET_FOTOS, COLUNAS_AJUSTE, COLUNAS_FOLHA, COLUNAS_JUSTIFICATIVA, COLUNAS_PARTICIPANTE, folhaDaPessoa, folhaDaTela, justificativaDaTela, podeAprovarPonto, type Participante } from '@/lib/rhPontoServer'
 import { erroRH, okRH, textoRH, uuidRH } from '@/lib/rhRotaServer'
 
 export const runtime = 'nodejs'
@@ -28,7 +28,12 @@ export async function GET(req: NextRequest) {
     if (jornadas.error) throw jornadas.error
     const js = await supabaseAdmin.from('rh_justificativas').select(COLUNAS_JUSTIFICATIVA).eq('empresa_id', a.u.empresa_id).eq('usuario_id', a.u.id).in('situacao', ['pendente', 'aceita', 'recusada']).order('created_at', { ascending: false }).limit(20)
     if (js.error) throw js.error
-    return okRH({ ...comum, participa: true, justificativas: (js.data || []).map(j => justificativaDaTela(j, a.u.id)), parados: parados.data || [], jornadas: jornadas.data || [], avisoLido: Boolean((data as Participante).aviso_foto_local_em), folha: await folhaDaPessoa(a.u.empresa_id, data as Participante, mes) })
+    const [aj, fs] = await Promise.all([
+      supabaseAdmin.from('rh_ponto_ajustes').select(COLUNAS_AJUSTE).eq('empresa_id', a.u.empresa_id).eq('rh_pessoa_id', pessoa).neq('situacao', 'cancelada').order('created_at', { ascending: false }).limit(20),
+      supabaseAdmin.from('rh_ponto_folhas').select(COLUNAS_FOLHA).eq('empresa_id', a.u.empresa_id).eq('usuario_id', a.u.id).eq('situacao', 'fechada').order('mes', { ascending: false }).limit(24),
+    ])
+    if (aj.error || fs.error) throw aj.error || fs.error
+    return okRH({ ...comum, participa: true, ajustes: aj.data || [], folhas: (fs.data || []).map(folhaDaTela), justificativas: (js.data || []).map(j => justificativaDaTela(j, a.u.id)), parados: parados.data || [], jornadas: jornadas.data || [], avisoLido: Boolean((data as Participante).aviso_foto_local_em), folha: await folhaDaPessoa(a.u.empresa_id, data as Participante, mes) })
   } catch (e) { console.error('Ponto GET', e); return erroRH('Não foi possível carregar o seu ponto.', 500) }
 }
 

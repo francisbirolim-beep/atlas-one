@@ -5,7 +5,7 @@ import { autorizarRH, BUCKET_RH, erroRH, okRH, pessoaDaEmpresa, textoRH, uuidRH 
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
-const TIPOS = ['contrato', 'aditivo', 'atestado', 'outro']
+const TIPOS = ['contrato', 'aditivo', 'atestado', 'folha_ponto', 'outro']
 const EXTENSOES: Record<string, string> = { 'application/pdf': 'pdf', 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' }
 
 // ?pessoa= lista; ?contratos=1 diz quem já tem contrato guardado; ?abrir= devolve um link que vale 5 minutos.

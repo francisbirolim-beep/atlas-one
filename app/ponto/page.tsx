@@ -4,6 +4,9 @@ import Link from 'next/link'
 import { Clock3, FileText, LayoutGrid, Loader2, LogOut } from 'lucide-react'
 import { logout } from '@/lib/auth'
 import { apiPonto, mensagem, SemEnvio } from '@/components/ponto/apiPonto'
+import CartaoAjuste, { type Ajuste } from '@/components/ponto/CartaoAjuste'
+import FormAjuste from '@/components/ponto/FormAjuste'
+import MinhasFolhas, { type FolhaFechada } from '@/components/ponto/MinhasFolhas'
 import CartaoJustificativa from '@/components/ponto/CartaoJustificativa'
 import FormJustificativa from '@/components/ponto/FormJustificativa'
 import InstalarPonto from '@/components/ponto/InstalarPonto'
@@ -20,13 +23,13 @@ import { formatarMinutos, hojeBrasil, jornadaNaData, type Jornada } from '@/lib/
 import type { Justificativa } from '@/lib/rhJustificativa'
 import { horaMin, minutoLocal, SAIDA_MEIO, type FolhaMes } from '@/lib/rhPonto'
 
-type Dados = { agora: string; hoje: string; mes: string; usuario_id: string; jornadas?: Pick<Jornada, 'vigente_desde' | 'dias' | 'tolerancia_min'>[]; nome: string; podeAprovar: boolean; soPonto: boolean; participa: boolean; avisoLido?: boolean; justificativas?: Justificativa[]; parados?: Pick<Afastamento, 'tipo' | 'inicio' | 'fim'>[]; folha: FolhaMes | null }
+type Dados = { agora: string; hoje: string; mes: string; usuario_id: string; jornadas?: Pick<Jornada, 'vigente_desde' | 'dias' | 'tolerancia_min'>[]; nome: string; podeAprovar: boolean; soPonto: boolean; participa: boolean; avisoLido?: boolean; justificativas?: Justificativa[]; ajustes?: Ajuste[]; folhas?: FolhaFechada[]; parados?: Pick<Afastamento, 'tipo' | 'inicio' | 'fim'>[]; folha: FolhaMes | null }
 const hora = new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo', hour: '2-digit', minute: '2-digit', second: '2-digit' })
 
 export default function MeuPonto() {
   const [dados, setDados] = useState<Dados | null>(null), [mes, setMes] = useState(''), [relogio, setRelogio] = useState(''), [erro, setErro] = useState(''), [aviso, setAviso] = useState(''), [salvando, setSalvando] = useState(false), [aberta, setAberta] = useState(false), [erroBatida, setErroBatida] = useState('')
   const diferenca = useRef(0), chave = useRef(''), pedido = useRef(0)
-  const [justificar, setJustificar] = useState(false)
+  const [justificar, setJustificar] = useState(false), [ajustar, setAjustar] = useState(false)
   const [fila, setFila] = useState<BatidaGuardada[]>([]), [semRede, setSemRede] = useState(false), [teste, setTeste] = useState(false), [fora, setFora] = useState(''), [motivo, setMotivo] = useState(''), [detalhe, setDetalhe] = useState(''), [prontoSemRede, setProntoSemRede] = useState(false), enviando = useRef(false)
   const carregar = useCallback(async (m: string) => {
     const n = ++pedido.current, saiu = Date.now()
@@ -154,6 +157,7 @@ export default function MeuPonto() {
         <button onClick={() => void entendi()} className="mt-3 min-h-12 w-full rounded-xl bg-blue-900 font-bold text-white">Li e entendi</button><div className="mt-3 grid">{botaoJustificar}</div></div>}
       <p className="mt-2 text-xs text-slate-600">{semRede ? 'Sem internet agora. Pode bater: a hora, a foto e a localização ficam guardadas.' : 'Vale a hora do servidor, não a do celular.'}</p>
       {dados.avisoLido && <button onClick={() => abrir(true)} className="mt-3 min-h-11 w-full rounded-xl border px-4 text-sm font-bold text-slate-800">Fazer um teste, sem valer ponto</button>}
+      {!semRede && <button onClick={() => { setAviso(''); setAjustar(true) }} className="mt-2 min-h-11 w-full rounded-xl border px-4 text-sm font-bold text-slate-800">Esqueci de bater</button>}
       {prontoSemRede && !semRede && <p className="mt-2 text-xs text-slate-600">Este celular já abre o ponto sem internet.</p>}
     </section>}
     {aviso && <p role="status" className="rounded-xl bg-emerald-50 p-3 text-sm font-semibold text-emerald-900">{aviso}</p>}
@@ -162,6 +166,8 @@ export default function MeuPonto() {
       <ul className="mt-1 divide-y">{minhas.map(b => <li key={b.chave} className="py-2"><strong className="tabular-nums">{new Date(b.feita_em + diferenca.current).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}</strong>{b.teste ? ' · teste' : ''}{b.foto ? ' · com foto' : ' · sem foto'}{b.lat !== null ? ' · com localização' : ' · sem localização'}{b.erro && <span className="mt-1 block rounded-lg bg-red-50 px-2 py-1 text-red-800">{b.erro} <button onClick={() => void tirarBatida(b.chave).then(lerFila)} className="min-h-8 font-bold underline">Já resolvi, tirar da lista</button></span>}</li>)}</ul>
       {temFila && <button onClick={() => quem && void enviarFila(quem)} className="min-h-11 w-full rounded-lg border font-bold">Enviar agora</button>}</section>}
     {!!dados?.justificativas?.length && <section className="space-y-2"><h2 className="font-bold text-slate-900">Minhas justificativas</h2>{dados.justificativas.filter((j, i) => i < 3 || j.situacao === 'pendente').map(j => <CartaoJustificativa key={j.id} j={j} aoMudar={() => carregar(mes)} />)}</section>}
+    {!!dados?.folhas?.length && !semRede && <MinhasFolhas folhas={dados.folhas} aoMudar={() => carregar(mes)} />}
+    {!!dados?.ajustes?.length && <section className="space-y-2"><h2 className="font-bold text-slate-900">Meus pedidos de correção</h2>{dados.ajustes.filter((a, i) => i < 3 || a.situacao === 'pendente').map(a => <CartaoAjuste key={a.id} a={a} aoMudar={() => carregar(mes)} />)}</section>}
     {proximos.length > 0 && <section className="rounded-xl border bg-white p-4 text-sm"><h2 className="font-bold text-slate-900">Próximos dias parados</h2><ul>{proximos.map(x => <li key={x.inicio}>{TIPOS_AFASTAMENTO[x.tipo]}: {textoPeriodo(x)}</li>)}</ul></section>}
     {dados?.participa && <InstalarPonto />}
     {dados?.participa && dados.avisoLido && !semRede && <LembretePonto />}
@@ -175,6 +181,7 @@ export default function MeuPonto() {
       {!motivo && !detalhe.trim() && <p className="text-xs text-slate-600">Sem justificativa, a batida vale do mesmo jeito e o RH confere com você.</p>}
       <div className="flex gap-2"><button type="button" onClick={() => setFora('')} className="min-h-12 flex-1 rounded-lg border text-sm font-bold">Voltar</button><button type="button" onClick={() => { setFora(''); setAberta(true) }} className="min-h-12 flex-1 rounded-lg bg-blue-900 text-sm font-bold text-white">Bater mesmo assim</button></div>
     </div></div>}
+    {ajustar && dados && <FormAjuste hoje={dados.hoje} fechar={() => setAjustar(false)} aoEnviar={async () => { setAjustar(false); setAviso('Pedido enviado. O horário entra na folha quando o RH aceitar.'); await carregar(mes) }} />}
     {justificar && dados && <FormJustificativa hoje={dados.hoje} fechar={() => setJustificar(false)} aoEnviar={async () => { setJustificar(false); setAviso('Justificativa enviada. Fica a validar até o RH responder.'); await carregar(mes) }} />}
     {aberta && <CapturaPonto titulo={teste ? 'Teste do ponto' : rotulo} enviando={salvando} erro={erroBatida} confirmar={c => void bater(c)} fechar={() => setAberta(false)} />}
   </div></main>
