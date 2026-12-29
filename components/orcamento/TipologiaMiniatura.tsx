@@ -22,7 +22,8 @@ export default function TipologiaMiniatura({ nome, className = '', detalhes }: P
   const maxim = n.includes('maxim') || n.includes('max-ar') || n.includes('max ar')
   const porta = n.includes('porta')
   const correr = n.includes('correr')
-  const folhas = Math.max(2, Math.min(4, Number((n.match(/(\d+)\s*folh/) || [])[1] || (correr ? 2 : 1))))
+  // Porta de correr vai até 8 folhas.
+  const folhas = Math.max(2, Math.min(correr ? 8 : 4, Number((n.match(/(\d+)\s*folh/) || [])[1] || (correr ? 2 : 1))))
 
   if (detalhes && correr && !ripado && !fachada && !box) {
     return <CroquiCorrer nome={nome} folhas={Number.parseInt(detalhes.folhas || '', 10) || folhas} largura={detalhes.largura} altura={detalhes.altura} variaveis={detalhes.variaveis} />
