@@ -110,3 +110,16 @@ console.log('OK: vigia de leis e empresa completa')
   assert.equal(F.semRepetidas([r[0], dup, r[1]]).length, 2)
   console.log('OK: notícias da imprensa no vigia')
 }
+
+// Notícias uma vez por dia e lembrete à tarde.
+{
+  const A = require('../lib/vigia/avisos.ts'), PF = require('../lib/vigia/perfil.ts')
+  const c = A.lerConfigAvisos({ ativo: true, usuarioId: 'u', desde: '2027-01-05T00:00:00Z', hora: 7 }), l = [{ id: 'a', nivel: 'info', created_at: '2027-01-05T09:00:00Z', titulo: 'T', url: 'https://x', fonte: 'F', areas: ['rh'] }, { id: 'u', nivel: 'urgente', created_at: '2027-01-05T09:00:00Z', titulo: 'T', url: 'https://x', fonte: 'F', areas: ['rh'] }]
+  const manha = new Date('2027-01-05T10:20:00Z'), tarde = new Date('2027-01-05T19:20:00Z')
+  assert.equal(A.escolherAvisos(c, l, PF.PERFIL_PADRAO, manha).noticias.length, 1)
+  const depois = A.escolherAvisos(c, l, PF.PERFIL_PADRAO, tarde, true); assert.deepEqual([depois.noticias.length, depois.resumo.length, depois.urgentes.length], [0, 0, 1], 'urgente continua saindo na hora')
+  const d = A.novoDia(3, manha); assert.deepEqual(A.lerDia(JSON.stringify(d), tarde), d); assert.equal(A.lerDia(JSON.stringify(d), new Date('2027-01-06T10:20:00Z')), null); assert.equal(A.lerDia('{', tarde), null)
+  assert.ok(A.horaDoLembrete(d, tarde)); assert.ok(!A.horaDoLembrete(d, new Date('2027-01-05T16:20:00Z'))); assert.ok(!A.horaDoLembrete({ ...d, lembrou: true }, tarde)); assert.ok(!A.horaDoLembrete(A.novoDia(0, manha), tarde)); assert.ok(!A.horaDoLembrete(A.novoDia(2, new Date('2027-01-05T19:20:00Z')), tarde))
+  assert.match(A.textoLembrete('FRANCIS X', 3, tarde), /^\*NOTÍCIAS\*[\s\S]*Ô Francis, boa tarde![\s\S]*nas 3 novidades/)
+  console.log('OK: notícias de manhã e lembrete à tarde')
+}

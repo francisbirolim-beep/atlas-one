@@ -6,7 +6,7 @@ import { gerarPdfAvisos } from './pdf'
 import { extrairBaseLegal, extrairTopicos } from './fontes'
 import { lerHtml } from './ler'
 import { analisar, chavePerfil, lerPerfil, type Perfil } from './perfil'
-import { chaveAvisos, escolherAvisos, lerConfigAvisos, porTopico, semanaDoResumo, textoAviso, textoEscritorio, textoNoticias, textoOQueMudou, textoSemana, topico, type AlertaAviso, type AvisoPronto, type ConfigAvisos } from './avisos'
+import { chaveAvisos, chaveDia, escolherAvisos, horaDoLembrete, lerConfigAvisos, lerDia, novoDia, textoLembrete, porTopico, semanaDoResumo, textoAviso, textoEscritorio, textoNoticias, textoOQueMudou, textoSemana, topico, type AlertaAviso, type AvisoPronto, type ConfigAvisos } from './avisos'
 
 export async function configAvisos(empresa: string): Promise<ConfigAvisos> {
   const { data, error } = await db.from('configuracoes_gerais').select('valor').eq('empresa_id', empresa).eq('chave', chaveAvisos(empresa)).maybeSingle()
@@ -71,7 +71,9 @@ export async function enviarAvisos(empresa: string, agora = new Date()) {
   const perfil = await perfilEmpresa(empresa)
   const { data, error } = await db.from('vigia_alertas').select(CAMPOS).eq('empresa_id', empresa).is('whatsapp_em', null).in('situacao', ['novo', 'levado']).gte('created_at', c.desde!).order('created_at', { ascending: false }).limit(100)
   if (error) throw error
-  const { urgentes, resumo, noticias } = escolherAvisos(c, (data || []) as AlertaAviso[], perfil, agora); let n = 0
+  const guardado = await db.from('configuracoes_gerais').select('valor').eq('empresa_id', empresa).eq('chave', chaveDia(empresa)).maybeSingle(); if (guardado.error) throw guardado.error
+  const hoje = lerDia(guardado.data?.valor, agora), daHora = !hoje && c.hora <= Number(new Intl.DateTimeFormat('en-US', { timeZone: 'America/Sao_Paulo', hour: '2-digit', hourCycle: 'h23' }).format(agora))
+  const { urgentes, resumo, noticias } = escolherAvisos(c, (data || []) as AlertaAviso[], perfil, agora, !!hoje); let n = 0, doDia = 0
   // Um assunto por mensagem: o que é de RH não vai junto com o que é de imposto.
   const envios = ([['urgente', urgentes], ['resumo', resumo], ['noticia', noticias]] as const).flatMap(([tipo, l]) => porTopico(l).map(([, lista]) => ({ tipo, lista })))
   for (const { tipo, lista } of envios) {
@@ -82,10 +84,18 @@ export async function enviarAvisos(empresa: string, agora = new Date()) {
     const soNoticia = tipo === 'noticia', prontos = await preparar(meus, perfil, !soNoticia), manda = (texto: string) => enfileirarEnvio(empresa, canal, { telefone: d.telefone, usuarioId: c.usuarioId, texto })
     try { await manda(soNoticia ? textoNoticias(d.nome, prontos, agora) : textoAviso(d.nome, prontos, tipo === 'urgente', agora)) }
     catch (e) { await db.from('vigia_alertas').update({ whatsapp_em: null }).eq('empresa_id', empresa).in('id', meus.map(a => a.id)); throw e }
-    n++
+    n++; if (tipo !== 'urgente') doDia += meus.length
     if (soNoticia) continue
     // O recado já está na fila. O que vem depois é complemento: se falhar, o recado não se repete.
     try { if (prontos.length > 1) await manda(textoOQueMudou(prontos)); await manda(textoEscritorio(prontos, perfil)); await pdfEAudio(empresa, prontos, tipo === 'urgente', agora) } catch (x) { console.error('vigia: complemento não enviado', x) }
+  }
+  const guardar = (valor: string) => db.from('configuracoes_gerais').upsert({ chave: chaveDia(empresa), empresa_id: empresa, valor, updated_at: agora.toISOString() }, { onConflict: 'chave' })
+  if (daHora) { const g = await guardar(JSON.stringify(novoDia(doDia, agora))); if (g.error) throw g.error }
+  else if (hoje && horaDoLembrete(hoje, agora)) {
+    // Só uma rotina manda o lembrete: quem não conseguir trocar o valor, não manda.
+    const v = await db.from('configuracoes_gerais').update({ valor: JSON.stringify({ ...hoje, lembrou: true }), updated_at: agora.toISOString() }).eq('empresa_id', empresa).eq('chave', chaveDia(empresa)).eq('valor', guardado.data!.valor).select('chave')
+    if (v.error) throw v.error
+    if (v.data?.length) { await enfileirarEnvio(empresa, canal, { telefone: d.telefone, usuarioId: c.usuarioId, texto: textoLembrete(d.nome, hoje.quantas, agora) }); n++ }
   }
   return n + await enviarSemana(empresa, c, d, canal, perfil, agora)
 }
