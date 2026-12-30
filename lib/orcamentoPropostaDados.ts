@@ -1,8 +1,8 @@
 import { supabase } from './supabase'
 import { gerarBasePrecificacao } from './orcamentoPrecificacao'
 import { lerDadosEmpresa } from './configGeral'
-import { usuarioAtual } from './auth'
-import { calcularDesconto, lerPadrao, motivoDaTrava, orcamentoTravado, telefoneBR, type PadraoProposta, type Proposta } from './orcamentoProposta'
+import { tokenAtual, usuarioAtual } from './auth'
+import { calcularDesconto, itensNaoVendidos, lerPadrao, numeroDaVersao, motivoDaTrava, orcamentoTravado, telefoneBR, type PadraoProposta, type Proposta } from './orcamentoProposta'
 
 const CHAVE_PADRAO = 'proposta_padrao'
 export type ContextoProposta = { padrao: PadraoProposta; empresa: Awaited<ReturnType<typeof lerDadosEmpresa>>; vendedor: { nome: string; telefone: string; semNumero: boolean }; master: boolean }
@@ -60,6 +60,12 @@ export async function novaVersao(orcamentoId: string, motivo: string) {
   const r = await gerarBasePrecificacao(String(data))
   return { ok: true as const, id: String(data), aviso: r.ok ? '' : r.error }
 }
+const DIAS_LEMBRETE = 7
+async function lembrarDoRestante(orcamento: any, vendidos: { ref: string; quantidade: number }[]) {
+  const responsavel = orcamento.vendedor_id || orcamento.criado_por_id, resto = itensNaoVendidos(orcamento, vendidos); if (!responsavel || !resto.length) return
+  const quando = new Date(); quando.setDate(quando.getDate() + DIAS_LEMBRETE); quando.setHours(9, 0, 0, 0)
+  await fetch('/api/tarefas/equipe', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${await tokenAtual() || ''}` }, body: JSON.stringify({ titulo: `Retomar com ${orcamento.cliente_nome || 'o cliente'} o que ficou do orçamento ${numeroDaVersao(orcamento)}`.slice(0, 300), descricao: `Não entraram na venda: ${resto.join('; ')}.`.slice(0, 2000), responsaveisIds: [responsavel], modo: 'individual', dataHora: quando.toISOString() }) })
+}
 /** Venda de uma parte: mesmos preços da proposta. Desconto em reais entra na proporção do que foi vendido. */
 export async function versaoDaVendaParcial(orcamento: any, itens: { ref: string; quantidade: number }[], semServicos: string[], desconto: number) {
   const { data, error } = await supabase.rpc('criar_versao_orcamento_v1', { p_orcamento_id: orcamento.id, p_motivo: 'Venda parcial', p_itens: itens, p_sem_servicos: semServicos })
@@ -67,5 +73,7 @@ export async function versaoDaVendaParcial(orcamento: any, itens: { ref: string;
   const id = String(data), r = await salvarProposta(id, { desconto: desconto > 0 ? { tipo: 'valor', valor: desconto } : null, descontos_itens: {} })
   if (!r.ok) return { ok: false as const, error: r.error }
   await travarProposta(id)
+  // O que não foi vendido vira tarefa do vendedor. Se o aviso falhar, a venda segue do mesmo jeito.
+  await lembrarDoRestante(orcamento, itens).catch(() => {})
   return { ok: true as const, id }
 }
