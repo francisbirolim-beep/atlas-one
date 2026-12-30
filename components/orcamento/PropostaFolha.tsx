@@ -1,6 +1,6 @@
 import TipologiaMiniatura from './TipologiaMiniatura'
 import type { ContextoProposta } from '@/lib/orcamentoPropostaDados'
-import { calcularDesconto, condicoesDaProposta, dadosDoItem, refDoItem, servicosDaProposta, telefoneBR, type Proposta } from '@/lib/orcamentoProposta'
+import { calcularDesconto, condicoesDaProposta, dadosDoItem, numeroDaVersao, refDoItem, servicosDaProposta, telefoneBR, type Proposta } from '@/lib/orcamentoProposta'
 
 const money = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
 const data = (v: string) => v ? v.split('-').reverse().join('/') : '—'
@@ -17,7 +17,7 @@ export default function PropostaFolha({ orcamento, politicas, componentes, conte
   // Numa proposta só com parte dos itens, desconto em reais vale para o conjunto e não é repetido.
   const desc = parcial ? calcularDesconto({ ...p, desconto: p.desconto?.tipo === 'pct' ? p.desconto : null, descontos_itens: Object.fromEntries(Object.entries(p.descontos_itens || {}).filter(([r]) => refs!.has(r))) }, bruto, venda) : { ...calcularDesconto(p, bruto, venda), total: Number(p.desconto_aplicado || 0), liquido: Number(orcamento.valor_estimado || 0) }
   const visiveis = servicos.filter(s => s.modo !== 'ocultar' && !parcial), valores = p.mostrar_valores !== false
-  const cliente = um(orcamento.clientes), obra = um(orcamento.obras), numero = `${orcamento.numero || '—'}${Number(orcamento.revisao_versao || 1) > 1 ? `/${Number(orcamento.revisao_versao) - 1}` : ''}`
+  const cliente = um(orcamento.clientes), obra = um(orcamento.obras), numero = numeroDaVersao(orcamento)
   const enderecoObra = linhas([[orcamento.obra_endereco, orcamento.obra_numero].filter(Boolean).join(', '), orcamento.obra_bairro, [orcamento.obra_cidade || obra?.cidade || orcamento.cidade, orcamento.obra_uf].filter(Boolean).join('/')])
   const cond = ([['Forma de pagamento', c.formaPagamento], ['Prazo de entrega', c.prazo], ['Validade do orçamento', c.validadeDias ? `${c.validadeDias} dias, até ${data(c.validaAte)}` : ''], ['Observações', c.observacoes]] as [string, string][]).filter(x => x[1].trim())
 

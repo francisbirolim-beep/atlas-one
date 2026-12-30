@@ -1,3 +1,4 @@
+import { descontoPrecisaLiberar, lerPadrao } from './orcamentoProposta'
 import { supabase } from './supabase'
 import { criarMedicaoDoOrcamento } from './medicaoFinal'
 import { Cliente, OrcamentoRapido, Usuario } from './tipos'
@@ -188,11 +189,16 @@ export async function iniciarProcessoVenda(
 ): Promise<{ success: boolean; projetoCardId?: string; vendaId?: string; contaId?: string; error?: string }> {
   const { data: orcamento, error: erroOrcamento } = await supabase
     .from('orcamentos')
-    .select('id, cliente_id, cliente_nome, itens')
+    .select('id, cliente_id, cliente_nome, itens, valor_estimado, proposta')
     .eq('id', orcamentoId)
     .maybeSingle()
 
   if (erroOrcamento || !orcamento) return { success: false, error: 'Orcamento nao encontrado.' }
+  const descontoVenda = Number(orcamento.proposta?.desconto_aplicado || 0), brutoVenda = Number(orcamento.valor_estimado || 0) + descontoVenda
+  if (descontoVenda > 0) {
+    const { data: cfg } = await supabase.from('configuracoes_gerais').select('valor').eq('chave', 'proposta_padrao').maybeSingle()
+    if (descontoPrecisaLiberar(descontoVenda / brutoVenda * 100, orcamento.proposta, lerPadrao(cfg?.valor))) return { success: false, error: 'O desconto deste orçamento passa do limite e ainda não foi liberado pelo responsável.' }
+  }
   if (!orcamento.cliente_id) return { success: false, error: 'Complete o cadastro do cliente antes de iniciar.' }
 
   if (camposConfigurados.length > 0) {

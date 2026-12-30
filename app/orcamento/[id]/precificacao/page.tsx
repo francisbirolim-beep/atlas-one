@@ -6,6 +6,8 @@ import { useParams, useRouter, useSearchParams } from 'next/navigation'
 import { ArrowLeft, Calculator, Check, ChevronLeft, ChevronRight, FileText, Loader2, Plus, RefreshCw, Shuffle, Trash2, TriangleAlert } from 'lucide-react'
 import BarrasOrcamento from '@/components/orcamento/BarrasOrcamento'
 import { usuarioAtual } from '@/lib/auth'
+import VersoesOrcamento from '@/components/orcamento/VersoesOrcamento'
+import { orcamentoTravado } from '@/lib/orcamentoProposta'
 import { montarRegras } from '@/lib/orcamentoSobra'
 import { listarExtrasUsados, salvarRegrasSobra, validarSobraDoPerfil } from '@/lib/orcamentoPrecificacao'
 import FluxoPrecificacaoEtapas from '@/components/orcamento/FluxoPrecificacaoEtapas'
@@ -143,7 +145,7 @@ export default function PrecificacaoOrcamentoPage(){
   const abaIndex=Math.max(0,ABAS.findIndex(a=>a.id===aba))
   const abaAnterior=ABAS[abaIndex-1]
   const proximaAba=ABAS[abaIndex+1]
-  const vendido=['vendido','convertido'].includes(String(dados?.orcamento?.status))
+  const vendido=orcamentoTravado(dados?.orcamento)
   const temPendencias=Boolean(dados?.pendencias?.length)
   useEffect(()=>{if((aba==='servicos'||aba==='despesas')&&extrasPermitidos.length&&!extrasPermitidos.some(x=>x.value===extra.categoria))setExtra(prev=>({...prev,categoria:extrasPermitidos[0].value}))},[aba,extrasPermitidos,extra.categoria])
   function trocarAba(id:string){if(!ABA_IDS.has(id))return;setAba(id);const filtro=itemRefFiltro?`&itemRef=${encodeURIComponent(itemRefFiltro)}`:'';router.push(`/orcamento/${orcamentoId}/precificacao?etapa=${id}${filtro}`,{scroll:false});window.setTimeout(()=>document.getElementById('fluxo-precificacao')?.scrollIntoView({behavior:'smooth',block:'start'}),0)}
@@ -200,7 +202,8 @@ export default function PrecificacaoOrcamentoPage(){
   return <main className="min-h-screen bg-slate-50 p-4 md:p-7"><div className="mx-auto max-w-7xl space-y-5">
     <header className="flex flex-wrap items-start justify-between gap-4"><div><Link href={`/orcamento/${orcamentoId}/composicao`} className="mb-2 inline-flex items-center gap-2 text-sm text-slate-500"><ArrowLeft size={16}/> Voltar à composição</Link><div className="flex items-center gap-3"><Calculator className="text-emerald-600"/><div><h1 className="text-2xl font-bold text-slate-900">Conferência de Custos</h1><p className="text-sm text-slate-500">Orçamento #{dados.orcamento.numero||'—'} · {dados.orcamento.clientes?.nome||dados.orcamento.cliente_nome||'Cliente'} · valide todos os custos reais antes de margem e sobra.</p></div></div></div><div className="flex flex-wrap gap-2"><Link href={`/orcamento/${orcamentoId}/materiais`} className="inline-flex items-center gap-2 rounded-xl border bg-white px-3 py-2 text-sm font-semibold"><FileText size={15}/> Lista de materiais</Link><Link href="/engenharia/historico-tipologias" className="rounded-xl border bg-white px-3 py-2 text-sm font-semibold">Histórico técnico</Link><button disabled={ocupado} onClick={()=>void recalcular()} className="inline-flex items-center gap-2 rounded-xl bg-slate-900 px-4 py-2 text-sm font-bold text-white disabled:opacity-50">{ocupado?<Loader2 size={15} className="animate-spin"/>:<RefreshCw size={15}/>} Recalcular composição</button></div></header>
     {erro&&<div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{erro}</div>}{mensagem&&<div className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-700">{mensagem}</div>}
-    {dados.orcamento.status==='rascunho'&&dados.orcamento.wvetro_fluxo?.origem!=='wvetro_api'&&materiaisDesatualizados(itens,(dados.pacote as any)?.snapshot_itens)&&<div className="flex flex-wrap items-center gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900"><span className="min-w-0 flex-1 basis-52">As esquadrias mudaram depois do último cálculo. Os materiais abaixo ainda são os de antes.</span><button onClick={()=>void recalcular()} disabled={ocupado} className="min-h-11 rounded-xl bg-amber-900 px-4 font-semibold text-white disabled:opacity-50">{ocupado?'Calculando…':'Calcular de novo'}</button></div>}
+    <VersoesOrcamento orcamento={dados.orcamento} verCusto={podeValidar}/>
+    {!vendido&&dados.orcamento.status==='rascunho'&&dados.orcamento.wvetro_fluxo?.origem!=='wvetro_api'&&materiaisDesatualizados(itens,(dados.pacote as any)?.snapshot_itens)&&<div className="flex flex-wrap items-center gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900"><span className="min-w-0 flex-1 basis-52">As esquadrias mudaram depois do último cálculo. Os materiais abaixo ainda são os de antes.</span><button onClick={()=>void recalcular()} disabled={ocupado} className="min-h-11 rounded-xl bg-amber-900 px-4 font-semibold text-white disabled:opacity-50">{ocupado?'Calculando…':'Calcular de novo'}</button></div>}
     <FluxoPrecificacaoEtapas orcamentoId={orcamentoId} atual="custos" pendencias={dados.pendencias}/>
 
 

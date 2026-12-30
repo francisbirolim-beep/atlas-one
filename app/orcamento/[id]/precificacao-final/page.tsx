@@ -8,7 +8,8 @@ import DadosProposta from '@/components/orcamento/DadosProposta'
 import FluxoPrecificacaoEtapas from '@/components/orcamento/FluxoPrecificacaoEtapas'
 import TipologiaMiniatura from '@/components/orcamento/TipologiaMiniatura'
 import { carregarPrecificacaoOrcamento, duplicarItemOrcamento, excluirItemOrcamento, podeValidarPreco, salvarPoliticaGeral, salvarPoliticaItem, type PrecificacaoOrcamento } from '@/lib/orcamentoPrecificacao'
-import { dadosDoItem, margemParaVenda } from '@/lib/orcamentoProposta'
+import VersoesOrcamento from '@/components/orcamento/VersoesOrcamento'
+import { dadosDoItem, margemParaVenda, numeroDaVersao, orcamentoTravado } from '@/lib/orcamentoProposta'
 import { carregarContextoProposta, type ContextoProposta } from '@/lib/orcamentoPropostaDados'
 
 const money = (v: unknown) => Number(v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
@@ -36,7 +37,7 @@ export default function PrecificacaoFinalPage() {
 
   if (carregando) return <div className="grid min-h-screen place-items-center bg-slate-50 text-slate-500"><Loader2 className="animate-spin" /></div>
   if (!dados || !contexto) return <div className="grid min-h-screen place-items-center bg-slate-50 text-slate-500">Orçamento não encontrado.</div>
-  const o = dados.orcamento, itens: any[] = Array.isArray(o.itens) ? o.itens : [], vendido = ['vendido', 'convertido'].includes(String(o.status)), parado = ocupado || vendido
+  const o = dados.orcamento, itens: any[] = Array.isArray(o.itens) ? o.itens : [], vendido = orcamentoTravado(o), parado = ocupado || vendido
   const voltar = <Link href={`/orcamento/${id}/precificacao?etapa=perfis`} className="mb-2 inline-flex min-h-11 items-center gap-2 text-sm text-slate-600"><ArrowLeft size={16} /> Conferência de custos</Link>
   if (dados.pendencias.length) return <main className="min-h-screen bg-slate-50 p-4 md:p-7"><div className="mx-auto max-w-7xl space-y-5">{voltar}<h1 className="text-2xl font-bold">Precificação final</h1><FluxoPrecificacaoEtapas orcamentoId={id} atual="final" pendencias={dados.pendencias} /><Link href={`/orcamento/${id}/precificacao?etapa=perfis`} className="inline-flex min-h-11 items-center rounded-xl bg-slate-900 px-4 text-sm font-bold text-white">Resolver custos</Link></div></main>
 
@@ -53,9 +54,9 @@ export default function PrecificacaoFinalPage() {
   const caixa = (t: string, v: string, extra?: string) => <div className="rounded-2xl border bg-white p-4"><p className="text-xs text-slate-600">{t}</p><p className="mt-1 text-xl font-bold text-slate-900">{v}</p>{extra && <p className="text-xs text-slate-600">{extra}</p>}</div>
 
   return <main className="min-h-screen bg-slate-50 p-4 pb-28 md:p-7"><div className="mx-auto max-w-7xl space-y-5">
-    <header className="flex flex-wrap items-end justify-between gap-4"><div>{voltar}<h1 className="text-2xl font-bold text-slate-900">Precificação final</h1><p className="text-sm text-slate-600">Orçamento {o.numero} · {o.cliente_nome}</p></div><div className="flex flex-wrap gap-2"><Link href={`/orcamento/${id}/materiais`} className="inline-flex min-h-11 items-center gap-2 rounded-xl border bg-white px-3 text-sm font-semibold"><FileText size={16} /> Lista de materiais</Link><Link href={proposta} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-emerald-700 px-4 text-sm font-bold text-white"><Printer size={16} /> {marcados.length ? `Proposta com ${marcados.length} marcado(s)` : 'Abrir proposta'}</Link></div></header>
+    <header className="flex flex-wrap items-end justify-between gap-4"><div>{voltar}<h1 className="text-2xl font-bold text-slate-900">Precificação final</h1><p className="text-sm text-slate-600">Orçamento {numeroDaVersao(o)} · {o.cliente_nome}</p></div><div className="flex flex-wrap gap-2"><Link href={`/orcamento/${id}/materiais`} className="inline-flex min-h-11 items-center gap-2 rounded-xl border bg-white px-3 text-sm font-semibold"><FileText size={16} /> Lista de materiais</Link><Link href={proposta} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-emerald-700 px-4 text-sm font-bold text-white"><Printer size={16} /> {marcados.length ? `Proposta com ${marcados.length} marcado(s)` : 'Abrir proposta'}</Link></div></header>
     <FluxoPrecificacaoEtapas orcamentoId={id} atual="final" pendencias={[]} />
-    {erro && <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-800">{erro}</p>}{vendido && <p className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900">Orçamento vendido: os valores estão travados.</p>}
+    {erro && <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-800">{erro}</p>}<VersoesOrcamento orcamento={o} verCusto={verCusto} />
 
     <section className="grid grid-cols-2 gap-3 lg:grid-cols-4">{verCusto && caixa('Custo total', money(custo), 'com a sobra cobrada')}{caixa('Total do cliente', money(total), desconto > 0 ? `já com ${money(desconto)} de desconto` : undefined)}{verCusto && caixa('Lucro bruto', money(total - custo), `${pct(custo > 0 ? (total / custo - 1) * 100 : 0)} sobre o custo · ${pct(total > 0 ? (1 - custo / total) * 100 : 0)} da venda`)}{m2 > 0 && caixa('Preço por m²', money(venda / m2), `${m2.toLocaleString('pt-BR', { maximumFractionDigits: 2 })} m²`)}</section>
 

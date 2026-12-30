@@ -7,6 +7,8 @@ export type Proposta = {
   emitida_em?: string; validade_dias?: number; forma_pagamento?: string; prazo?: string; observacoes?: string
   mostrar_valores?: boolean; desconto?: Desconto | null; descontos_itens?: Record<string, Desconto>; desconto_aplicado?: number
   liberacao?: { pct: number; por_nome?: string | null; em?: string } | null; servicos?: Record<string, ServicoNaProposta>
+  /** PDF gerado ou venda em andamento: a partir daqui, mudança só em nova versão. */
+  travada_em?: string | null; venda_parcial?: { versao_id: string; itens: { ref: string; quantidade: number }[]; em: string } | null
 }
 export type PadraoProposta = { validade_dias: number; forma_pagamento: string; prazo_normal: string; prazo_especial: string; observacoes: string; limite_desconto_pct: number }
 export const PADRAO_PROPOSTA: PadraoProposta = {
@@ -103,4 +105,30 @@ export function servicosDaProposta(componentes: any[], p: Proposta | null | unde
 /** Margem sobre o custo que chega no preço digitado. A sobra cobrada entra a preço de custo. */
 export function margemParaVenda(venda: number, base: number, sobraCobrada = 0) {
   return base > 0 && venda >= base + sobraCobrada - 0.005 ? Math.max(0, Math.round(((venda - sobraCobrada) / base - 1) * 1e6) / 1e4) : null
+}
+
+export const vendidoOuConvertido = (o: any) => ['vendido', 'convertido'].includes(String(o?.status))
+export const orcamentoTravado = (o: any) => vendidoOuConvertido(o) || !!o?.proposta?.travada_em
+export const motivoDaTrava = (o: any) => vendidoOuConvertido(o) ? 'Este orçamento já foi vendido.' : 'A proposta desta versão já foi gerada. Para mudar, crie a próxima versão.'
+export const numeroDaVersao = (o: any) => `${o?.numero || '—'}${Number(o?.revisao_versao || 1) > 1 ? `/${Number(o.revisao_versao) - 1}` : ''}`
+
+/** O que mudou entre duas versões, em frases curtas. */
+export function diferencas(antes: { orcamento: any; componentes: any[] }, agora: { orcamento: any; componentes: any[] }, comCusto: boolean): string[] {
+  const out: string[] = [], a: any[] = antes.orcamento?.itens || [], b: any[] = agora.orcamento?.itens || [], real = (v: unknown) => n(v).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
+  const ma = new Map(a.map((x, i) => [refDoItem(x, i), dadosDoItem(x, i, antes.orcamento)])), mb = new Map(b.map((x, i) => [refDoItem(x, i), dadosDoItem(x, i, agora.orcamento)]))
+  for (const [r, x] of ma) if (!mb.has(r)) out.push(`Saiu: ${x.nome}`)
+  for (const [r, y] of mb) {
+    const x = ma.get(r); if (!x) { out.push(`Entrou: ${y.nome}`); continue }
+    if (x.nome !== y.nome) out.push(`${x.nome} virou ${y.nome}. Confira a descrição.`)
+    if (x.quantidade !== y.quantidade) out.push(`${y.nome}: quantidade ${x.quantidade} para ${y.quantidade}`)
+    const cx = new Map(x.campos); for (const [k, v] of y.campos) if (cx.get(k) !== v) out.push(`${y.nome}: ${k.toLowerCase()} ${cx.get(k) || 'vazio'} para ${v}`)
+    if (x.descricao !== y.descricao && x.nome === y.nome) out.push(`${y.nome}: descrição mudou`)
+    if (x.observacao !== y.observacao) out.push(`${y.nome}: observação mudou`)
+  }
+  const chave = (c: any) => `${c.categoria}|${c.codigo || chaveCor(c.descricao)}|${c.categoria === 'vidro' ? chaveCor(c.referencia_custo_dados?.vidro) : ''}`
+  if (comCusto) { const pa = new Map(antes.componentes.filter(c => c.categoria !== 'perfil').map(c => [chave(c), c])), vistos = new Set<string>(); for (const c of agora.componentes) { const k = chave(c), x = pa.get(k); if (x && !vistos.has(k) && Math.abs(n(x.custo_unitario) - n(c.custo_unitario)) >= 0.01) { vistos.add(k); out.push(`Preço de ${c.codigo || c.descricao}: ${real(x.custo_unitario)} para ${real(c.custo_unitario)}`) } } }
+  if (n(antes.orcamento?.margem_padrao_pct) !== n(agora.orcamento?.margem_padrao_pct)) out.push(`Margem geral: ${n(antes.orcamento?.margem_padrao_pct)}% para ${n(agora.orcamento?.margem_padrao_pct)}%`)
+  if (n(antes.orcamento?.proposta?.desconto_aplicado) !== n(agora.orcamento?.proposta?.desconto_aplicado)) out.push(`Desconto: ${real(antes.orcamento?.proposta?.desconto_aplicado)} para ${real(agora.orcamento?.proposta?.desconto_aplicado)}`)
+  if (Math.abs(n(antes.orcamento?.valor_estimado) - n(agora.orcamento?.valor_estimado)) >= 0.01) out.push(`Total: ${real(antes.orcamento?.valor_estimado)} para ${real(agora.orcamento?.valor_estimado)}`)
+  return out
 }

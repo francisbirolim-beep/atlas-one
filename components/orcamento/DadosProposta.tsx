@@ -3,7 +3,7 @@
 import { useMemo, useState } from 'react'
 import { Loader2, Save } from 'lucide-react'
 import { salvarPadraoProposta, salvarProposta, type ContextoProposta } from '@/lib/orcamentoPropostaDados'
-import { calcularDesconto, condicoesDaProposta, dadosDoItem, descontoPrecisaLiberar, prazoPelaCor, servicosDaProposta, type Desconto, type PadraoProposta, type Proposta, type ServicoNaProposta } from '@/lib/orcamentoProposta'
+import { calcularDesconto, condicoesDaProposta, dadosDoItem, descontoPrecisaLiberar, motivoDaTrava, orcamentoTravado, prazoPelaCor, servicosDaProposta, type Desconto, type PadraoProposta, type Proposta, type ServicoNaProposta } from '@/lib/orcamentoProposta'
 
 const money = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
 const numero = (v: string) => { const s = v.trim(); return Number(s.includes(',') ? s.replace(/\./g, '').replace(',', '.') : s) || 0 }
@@ -25,7 +25,7 @@ export default function DadosProposta({ orcamento, politicas, componentes, conte
   const itens = useMemo(() => (Array.isArray(orcamento.itens) ? orcamento.itens : []).map((i: any, x: number) => dadosDoItem(i, x, orcamento)), [orcamento])
   const [textos, setTextos] = useState<Record<string, { descricao: string; observacao: string }>>(() => Object.fromEntries(itens.map((d: any) => [d.ref, { descricao: d.descricao, observacao: d.observacao }])))
   const [salvando, setSalvando] = useState(false), [erro, setErro] = useState(''), [aviso, setAviso] = useState('')
-  const vendido = ['vendido', 'convertido'].includes(String(orcamento.status)), venda = new Map<string, number>(politicas.map(p => [String(p.item_ref), Number(p.preco_venda || 0)]))
+  const vendido = orcamentoTravado(orcamento), venda = new Map<string, number>(politicas.map(p => [String(p.item_ref), Number(p.preco_venda || 0)]))
   const bruto = Number(orcamento.valor_estimado || 0) + Number(salvo.desconto_aplicado || 0), d = calcularDesconto({ desconto, descontos_itens: porItem }, bruto, venda), falta = descontoPrecisaLiberar(d.pct, salvo, padrao)
 
   async function salvar(liberar = false) {
@@ -50,7 +50,7 @@ export default function DadosProposta({ orcamento, politicas, componentes, conte
   const escolha = (k: string) => master && !vendido && <label className="mt-1 flex min-h-8 items-center gap-2 text-xs text-slate-600"><input type="checkbox" checked={!!comoPadrao[k]} onChange={e => setComoPadrao({ ...comoPadrao, [k]: e.target.checked })} /> Salvar também como padrão dos próximos</label>
 
   return <section className="rounded-2xl border bg-white p-5"><h2 className="font-bold text-slate-900">Dados da proposta</h2><p className="text-xs text-slate-600">O que você escrever aqui sai no PDF. Campo vazio não aparece para o cliente.</p>
-    {vendido && <p className="mt-3 rounded-xl bg-amber-50 p-3 text-sm text-amber-900">Este orçamento já foi vendido e a proposta está travada.</p>}
+    {vendido && <p className="mt-3 rounded-xl bg-amber-50 p-3 text-sm text-amber-900">{motivoDaTrava(orcamento)}</p>}
     <fieldset disabled={vendido || salvando} className="mt-4 grid gap-4 md:grid-cols-2">
       <div className="grid grid-cols-2 gap-3"><label className="text-sm font-semibold">Data da proposta<input type="date" className={campo} value={f.emitida} onChange={e => setF({ ...f, emitida: e.target.value })} /></label><div><label className="text-sm font-semibold">Validade (dias)<input inputMode="numeric" className={campo} value={f.validade} onChange={e => setF({ ...f, validade: e.target.value })} /></label>{escolha('validade')}</div></div>
       <div><label className="text-sm font-semibold">Forma de pagamento<input className={campo} value={f.pagamento} onChange={e => setF({ ...f, pagamento: e.target.value })} /></label>{escolha('pagamento')}</div>
