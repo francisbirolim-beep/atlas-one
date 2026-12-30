@@ -74,7 +74,7 @@ export async function carregarConfirmacaoVenda(orcamentoId: string): Promise<Con
   }
 
   const salvos = await carregarDadosVendaSalvos(orcamentoId)
-  const base = cadastroVendaDoCliente(cliente, orcamento as OrcamentoRapido)
+  const base = cadastroVendaDoCliente(cliente, orcamento as unknown as OrcamentoRapido)
 
   return {
     orcamentoAtual: orcamento as OrcamentoRapido,
@@ -207,7 +207,7 @@ export async function iniciarProcessoVenda(
     // A confirmação da venda deve validar a fonte persistida mais recente.
     // Dados salvos na tela têm prioridade quando preenchidos; valores vazios antigos
     // não podem apagar campos válidos já gravados no Cliente 360.
-    const basePersistida = cadastroVendaDoCliente((cliente as Cliente) || null, orcamento as OrcamentoRapido)
+    const basePersistida = cadastroVendaDoCliente((cliente as Cliente) || null, orcamento as unknown as OrcamentoRapido)
     const dadosVendaPreenchidos = Object.fromEntries(
       Object.entries(dadosVenda).filter(([, valor]) => String(valor ?? '').trim() !== '')
     ) as CadastroVenda

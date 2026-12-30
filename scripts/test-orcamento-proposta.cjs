@@ -42,4 +42,32 @@ assert.equal(cobra('preto', 2700, 2), 40, 'preto: só a perda'); assert.equal(co
 assert.equal(S.custoDaSobra(1000, 1, 36, 13), 23); assert.equal(S.custoDaSobra(1000, 1, 10, 13), 0)
 assert.equal(S.montarRegras('{"disco":4}', { minimos: { p: 300 } }, { perda_normal: 50 }).minimos.p, 300)
 const bs = calc(corte('preto', 2700, 4)).map((b, i) => ({ ...b, id: String(i) })), g = S.agruparBarras(bs, bs.flatMap(b => b.cortes.map(x => ({ ...x, barra_id: b.id })))); assert.equal(g[0].barras, 2); assert.equal(g[0].planos.length, 1); assert.equal(g[0].planos[0].vezes, 2)
-console.log('PASS: proposta, desconto, versões e sobra das barras')
+
+;(async () => {
+  const { PGlite } = await import('@electric-sql/pglite'), db = new PGlite(), ler = f => fs.readFileSync(path.join(__dirname, f), 'utf8')
+  const E = '00000000-0000-0000-0000-0000000000e1', M = '00000000-0000-0000-0000-0000000000a1', F = '00000000-0000-0000-0000-0000000000a2', O = '00000000-0000-0000-0000-0000000000c1', S1 = '00000000-0000-0000-0000-0000000000d1', PR = '00000000-0000-0000-0000-0000000000d2', K = '00000000-0000-0000-0000-0000000000f1'
+  await db.exec(`create schema auth;create schema private;create role anon;create role authenticated;create function auth.uid() returns uuid language sql as $$ select nullif(current_setting('t.uid', true), '')::uuid $$;` + ler('fixtures/orcamento-schema.sql') +
+    `create function private.current_empresa_id() returns uuid language sql as $$ select empresa_id from public.usuarios where id=auth.uid() $$;create function private.is_master_atlas() returns boolean language sql as $$ select exists(select 1 from public.usuarios where id=auth.uid() and role='master') $$;create function private.pode_validar_preco(u uuid) returns boolean language sql as $$ select exists(select 1 from public.usuarios where id=u and role='master') $$;`)
+  await db.exec(ler('../supabase/migrations/20261230170000_orcamento_proposta_v1.sql')); await db.exec(ler('../supabase/migrations/20261230170000_orcamento_proposta_v1.sql'))
+  await db.exec(`insert into usuarios(id,nome,role,empresa_id) values('${M}','Mestre','master','${E}'),('${F}','Vendedor','funcionario','${E}');insert into kanban_colunas(id,ordem) values('${K}',1);insert into produtos(id,empresa_id) values('${PR}','${E}');
+    insert into orcamentos(id,numero,empresa_id,status,itens,valor_estimado,revisao_grupo_id,revisao_versao,revisao_atual,proposta) values('${O}',737,'${E}','enviado','[{"id":"a","quantidade":2},{"quantidade":1},{"id":"c","quantidade":1}]',3150,'${O}',1,true,'{"travada_em":"x","emitida_em":"y","forma_pagamento":"PIX"}');
+    insert into orcamento_item_precificacao(orcamento_id,item_ref,preco_venda,custo_total) values('${O}','a',2000,1000),('${O}','item-2',500,200),('${O}','c',600,300);
+    insert into orcamento_precificacao_componentes(id,orcamento_id,item_ref,categoria,descricao,quantidade,custo_total,preco_venda,origem_custo,referencia_custo_dados,excluido) values('${S1}','${O}',null,'frete','Frete',1,20,50,'manual','{"motivo_manual":"combinado"}',false),(gen_random_uuid(),'${O}','a','acessorio','Roldana',8,80,160,'manual','{"motivo_manual":"x"}',false),(gen_random_uuid(),'${O}','c','acessorio','Fecho',1,10,20,'produto','{}',false)`)
+  const um = async (q, p) => (await db.query(q, p)).rows[0], como = u => db.exec(`select set_config('t.uid','${u}',false)`)
+  await como(F)
+  const v = (await um(`select criar_versao_orcamento_v1('${O}','trocar cor') id`)).id, nv = await um('select * from orcamentos where id=$1', [v])
+  assert.deepEqual([nv.numero, nv.revisao_versao, nv.revisao_atual, nv.status, nv.proposta, nv.revisao_criada_por_nome], [737, 2, true, 'rascunho', { forma_pagamento: 'PIX' }, 'Vendedor'])
+  assert.equal((await um('select count(*)::int n from orcamento_precificacao_componentes where orcamento_id=$1 and referencia_custo_dados ? $2', [v, 'motivo_manual'])).n, 2, 'valor na mão e motivo vão juntos'); assert.equal((await um(`select revisao_atual a from orcamentos where id='${O}'`)).a, false)
+  // Venda parcial: 1 de 2 do item a, mais o item sem id próprio, sem o frete
+  const pv = (await um(`select criar_versao_orcamento_v1('${v}','parcial','[{"ref":"a","quantidade":1},{"ref":"item-2","quantidade":1}]','{}') id`)).id, vp = await um('select * from orcamentos where id=$1', [pv])
+  assert.deepEqual(vp.itens, [{ id: 'a', quantidade: 1 }, { id: 'item-2', quantidade: 1 }]); assert.equal(Number(vp.valor_estimado), 1550); assert.equal(Number(vp.custo_estimado), 720)
+  assert.equal(Number((await um(`select quantidade q from orcamento_precificacao_componentes where orcamento_id=$1 and item_ref='a'`, [pv])).q), 4); assert.equal((await um('select proposta p from orcamentos where id=$1', [v])).p.venda_parcial.versao_id, pv); assert.equal((await um('select jsonb_array_length(itens) n from orcamentos where id=$1', [v])).n, 3, 'original fica inteiro')
+  const frete = (await um(`select id from orcamento_precificacao_componentes where orcamento_id=$1 and item_ref is null`, [v])).id
+  const sf = (await um(`select criar_versao_orcamento_v1('${v}','sem frete','[{"ref":"c","quantidade":1}]',array['${frete}']::uuid[]) id`)).id; assert.equal(Number((await um('select valor_estimado v from orcamentos where id=$1', [sf])).v), 600)
+  for (const ruim of ['[{"ref":"a","quantidade":3}]', '[{"ref":"zz","quantidade":1}]', '[]', '[{"ref":"a","quantidade":1.5}]']) await assert.rejects(db.query(`select criar_versao_orcamento_v1('${v}','x','${ruim}')`), /Confira os itens/)
+  // Só o master libera desconto; quem não é não consegue nem criar nem apagar a liberação
+  await db.query(`update orcamentos set proposta=proposta||'{"liberacao":{"pct":20}}' where id=$1`, [v]); assert.equal((await um('select proposta p from orcamentos where id=$1', [v])).p.liberacao, undefined)
+  await como(M); await db.query(`update orcamentos set proposta=proposta||'{"liberacao":{"pct":20}}' where id=$1`, [v]); await como(F); await db.query(`update orcamentos set proposta='{"liberacao":{"pct":50}}' where id=$1`, [v]); assert.equal((await um('select proposta p from orcamentos where id=$1', [v])).p.liberacao.pct, 20)
+  await assert.rejects(db.query(`select salvar_sobra_minima_perfil_v1('${PR}',400)`), /permissão/); await como(M); assert.equal((await um(`select salvar_sobra_minima_perfil_v1('${PR}',400) ok`)).ok, true); assert.equal((await um('select sobra_minima_validada_por n from produtos')).n, 'Mestre')
+  console.log('PASS: proposta, desconto, versões, venda parcial e sobra das barras'); process.exit(0)
+})().catch(e => { console.error(e); process.exit(1) })
