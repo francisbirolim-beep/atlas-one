@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { useParams, useSearchParams } from 'next/navigation'
 import { ArrowLeft, Loader2, Printer } from 'lucide-react'
 import SoDocumentoNaImpressao from '@/components/orcamento/SoDocumentoNaImpressao'
+import DesenhoPerfil from '@/components/DesenhoPerfil'
 import { DesenhoBarras, nomeDoPerfil } from '@/components/orcamento/BarrasOrcamento'
 import { carregarPrecificacaoOrcamento, type PrecificacaoOrcamento } from '@/lib/orcamentoPrecificacao'
 import { nomeDoItem, refDoItem } from '@/lib/orcamentoProposta'
@@ -25,6 +26,6 @@ export default function PlanoCorteOrcamentoPage() {
   return <main className="min-h-screen bg-slate-50 p-4 md:p-7 print:bg-white print:p-0">
     <SoDocumentoNaImpressao paisagem />
     <div className="documento-impresso mx-auto max-w-7xl space-y-4"><header className="flex flex-wrap items-end justify-between gap-4 border-b pb-3"><div><Link href={`/orcamento/${id}/precificacao?etapa=perfis`} className="nao-imprimir mb-1 inline-flex min-h-11 items-center gap-2 text-sm text-slate-600"><ArrowLeft size={16} /> Voltar aos perfis</Link><h1 className="text-2xl font-bold">Plano de corte · Orçamento {dados.orcamento.numero}</h1><p className="text-sm text-slate-700">{dados.orcamento.cliente_nome} · {refs.size ? `${refs.size} item(ns)` : 'todos os itens'} · {grupos.reduce((s, g) => s + g.barras, 0)} barras novas · verde é sobra, vermelho é sucata, cinza é perda</p></div><button onClick={() => window.print()} className="nao-imprimir inline-flex min-h-11 items-center gap-2 rounded-xl bg-slate-900 px-4 text-sm font-bold text-white"><Printer size={16} /> Imprimir / PDF</button></header>
-      {grupos.map(g => { const p = produto.get(g.produtoId); return <section key={g.chave} className="rounded-xl border bg-white p-3"><h2 className="mb-2 break-after-avoid font-bold">{nomeDoPerfil(p)} · {g.cor} <span className="font-normal">({g.barras} {g.barras === 1 ? 'barra' : 'barras'}, sobra {mm(g.sobraMm)}, sucata {mm(g.sucataMm)})</span></h2><DesenhoBarras grupo={g} nomeItem={nomeItem} /></section> })}</div>
+      {grupos.map(g => { const p = produto.get(g.produtoId); return <section key={g.chave} className="rounded-xl border bg-white p-3"><div className="mb-2 flex items-center gap-3 break-after-avoid"><DesenhoPerfil url={p?.foto_url} nome={nomeDoPerfil(p)} tamanho="h-16 w-16" /><h2 className="font-bold">{nomeDoPerfil(p)} · {g.cor} <span className="font-normal">({g.barras} {g.barras === 1 ? 'barra' : 'barras'}, sobra {mm(g.sobraMm)}, sucata {mm(g.sucataMm)})</span></h2></div><DesenhoBarras grupo={g} nomeItem={nomeItem} /></section> })}</div>
   </main>
 }

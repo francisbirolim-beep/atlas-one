@@ -21,6 +21,7 @@
     "test:rh-lembretes": "node scripts/test-rh-lembretes.cjs",
     "test:rh-acessos": "node scripts/test-rh-acessos.cjs",
     "test:orcamento-proposta": "node scripts/test-orcamento-proposta.cjs",
+    "test:porta-3d": "node scripts/test-porta-3d.cjs",
     "test:orcamento-precos": "node scripts/test-orcamento-precos.cjs",
     "test:orcamento-variaveis": "node scripts/test-orcamento-variaveis-padrao.cjs",
     "test:rh-pendencias": "node scripts/test-rh-pendencias.cjs",
@@ -107,6 +108,7 @@
     "@electric-sql/pglite": "^0.5.10",
     "@neondatabase/serverless": "^1.0.2",
     "@supabase/supabase-js": "^2.43.0",
+    "@types/three": "0.170.0",
     "@whiskeysockets/baileys": "^7.0.0-rc14",
     "fflate": "^0.8.3",
     "jspdf": "^2.5.1",
@@ -118,6 +120,7 @@
     "react": "^18.3.0",
     "react-dom": "^18.3.0",
     "react-dropzone": "^14.2.0",
+    "three": "0.170.0",
     "uuid": "^9.0.0",
     "web-push": "^3.6.7"
   },

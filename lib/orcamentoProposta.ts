@@ -5,7 +5,7 @@ export type Desconto = { tipo: 'pct' | 'valor'; valor: number }
 export type ServicoNaProposta = 'preco' | 'quantidade' | 'ocultar'
 export type Proposta = {
   emitida_em?: string; validade_dias?: number; forma_pagamento?: string; prazo?: string; observacoes?: string
-  mostrar_valores?: boolean; desconto?: Desconto | null; descontos_itens?: Record<string, Desconto>; desconto_aplicado?: number
+  mostrar_valores?: boolean; mostrar_3d?: boolean; desconto?: Desconto | null; descontos_itens?: Record<string, Desconto>; desconto_aplicado?: number
   liberacao?: { pct: number; por_nome?: string | null; em?: string } | null; servicos?: Record<string, ServicoNaProposta>
   /** PDF gerado ou venda em andamento: a partir daqui, mudança só em nova versão. */
   travada_em?: string | null; venda_parcial?: { versao_id: string; itens: { ref: string; quantidade: number }[]; em: string } | null

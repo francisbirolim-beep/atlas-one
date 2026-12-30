@@ -20,7 +20,7 @@ export function CampoDesconto({ valor, base, rotulo, desativado, aoMudar }: { va
 export default function DadosProposta({ orcamento, politicas, componentes, contexto, aoSalvar }: { orcamento: any; politicas: any[]; componentes: any[]; contexto: ContextoProposta; aoSalvar: () => Promise<void> }) {
   const salvo: Proposta = orcamento.proposta || {}, { padrao, master } = contexto, c0 = condicoesDaProposta(orcamento, padrao), autoPrazo = prazoPelaCor(orcamento, padrao)
   const [f, setF] = useState({ emitida: c0.emitidaEm, validade: String(c0.validadeDias), pagamento: c0.formaPagamento, prazo: c0.prazo, observacoes: c0.observacoes })
-  const [comoPadrao, setComoPadrao] = useState<Record<string, boolean>>({}), [valores, setValores] = useState(salvo.mostrar_valores !== false)
+  const [comoPadrao, setComoPadrao] = useState<Record<string, boolean>>({}), [valores, setValores] = useState(salvo.mostrar_valores !== false), [em3d, setEm3d] = useState(salvo.mostrar_3d !== false)
   const [desconto, setDesconto] = useState<Desconto | null>(salvo.desconto || null), [porItem, setPorItem] = useState<Record<string, Desconto>>(salvo.descontos_itens || {}), [servicos, setServicos] = useState<Record<string, ServicoNaProposta>>(salvo.servicos || {})
   const itens = useMemo(() => (Array.isArray(orcamento.itens) ? orcamento.itens : []).map((i: any, x: number) => dadosDoItem(i, x, orcamento)), [orcamento])
   const [textos, setTextos] = useState<Record<string, { descricao: string; observacao: string }>>(() => Object.fromEntries(itens.map((d: any) => [d.ref, { descricao: d.descricao, observacao: d.observacao }])))
@@ -32,7 +32,7 @@ export default function DadosProposta({ orcamento, politicas, componentes, conte
     setSalvando(true); setErro(''); setAviso('')
     const mudouTexto = itens.filter((i: any) => textos[i.ref] && (textos[i.ref].descricao !== i.descricao || textos[i.ref].observacao !== i.observacao))
     const r = await salvarProposta(orcamento.id, {
-      ...(f.emitida !== c0.emitidaEm ? { emitida_em: f.emitida } : {}), validade_dias: numero(f.validade), forma_pagamento: f.pagamento.trim(), observacoes: f.observacoes.trim(), mostrar_valores: valores, desconto, descontos_itens: porItem, servicos,
+      ...(f.emitida !== c0.emitidaEm ? { emitida_em: f.emitida } : {}), validade_dias: numero(f.validade), forma_pagamento: f.pagamento.trim(), observacoes: f.observacoes.trim(), mostrar_valores: valores, mostrar_3d: em3d, desconto, descontos_itens: porItem, servicos,
       // Prazo igual ao automático continua acompanhando a cor; escrito à mão, fica como está.
       prazo: f.prazo.trim() === autoPrazo ? undefined : f.prazo.trim(),
       ...(liberar ? { liberacao: { pct: Math.round(d.pct * 100) / 100, em: new Date().toISOString() } } : {}),
@@ -62,6 +62,7 @@ export default function DadosProposta({ orcamento, politicas, componentes, conte
       <dl className="text-sm">{d.total > 0 && <><div className="flex justify-between gap-8"><dt>Subtotal</dt><dd>{money(bruto)}</dd></div><div className="flex justify-between gap-8 text-amber-900"><dt>Desconto</dt><dd>- {money(d.total)} ({d.pct.toLocaleString('pt-BR', { maximumFractionDigits: 2 })}%)</dd></div></>}<div className="flex justify-between gap-8 text-lg font-bold text-emerald-800"><dt>Total do cliente</dt><dd>{money(d.liquido)}</dd></div></dl></div>
       {falta && <p role="alert" className="mt-3 rounded-xl bg-amber-50 p-3 text-sm text-amber-950">Desconto acima de {padrao.limite_desconto_pct.toLocaleString('pt-BR')}%. {master ? 'Salve e libere para a proposta poder sair.' : 'Ao salvar, a proposta fica esperando a liberação do responsável.'}</p>}
       <label className="mt-3 flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" checked={valores} onChange={e => setValores(e.target.checked)} /> Mostrar o valor de cada item na proposta (desmarcado, sai só o total)</label>
+      <label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" checked={em3d} onChange={e => setEm3d(e.target.checked)} /> Colocar o QR Code para o cliente ver a peça em 3D (portas e janelas de correr)</label>
     </fieldset>
 
     <details className="mt-3 border-t pt-3"><summary className="min-h-11 cursor-pointer py-2 text-sm font-bold">Texto, observação e desconto de cada tipologia</summary><div className="space-y-3">{itens.map((i: any, x: number) => <fieldset key={i.ref} disabled={vendido || salvando} className={`grid gap-3 rounded-xl border p-3 md:grid-cols-2 ${porItem[i.ref] ? 'border-amber-400 bg-amber-50/40' : ''}`}><legend className="px-1 text-sm font-bold">Item {x + 1}: {i.nome}</legend>

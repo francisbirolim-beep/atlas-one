@@ -77,6 +77,8 @@ export type ProdutoPrecificacao = {
   peso_kg_m?: number | null
   tamanho_barra_mm?: number | null
   tamanho_barra_mm_origem?: number | null
+  foto_url?: string | null
+  peso_cadastro_kg_m?: number | null
   sobra_minima_mm?: number | null
   sobra_minima_validada_em?: string | null
 } & Omit<ProdutoComPreco, 'id'>
@@ -127,13 +129,18 @@ function tamanhoBarra(p: any) {
   return num(p?.tamanho_barra_mm) || num(p?.tamanho_barra_mm_origem) || num(p?.dados_origem?.tamanho_raw) || 0
 }
 
+/** Peso corrigido só neste orçamento entra no lugar do peso do cadastro. */
+export function comPesos<T extends { id: string; peso_kg_m?: number | null }>(produtos: T[], aproveitamento: any): T[] {
+  const pesos = aproveitamento?.pesos && typeof aproveitamento.pesos === 'object' ? aproveitamento.pesos : null
+  return pesos ? produtos.map(p => Number(pesos[p.id]) > 0 ? { ...p, peso_cadastro_kg_m: p.peso_kg_m ?? null, peso_kg_m: Number(pesos[p.id]) } : p) : produtos
+}
 async function carregarProdutosAtivosPaginados() {
   const produtos: any[] = []
   const tamanhoPagina = 1000
   for (let inicio = 0; ; inicio += tamanhoPagina) {
     const { data, error } = await supabase
       .from('produtos')
-      .select('id,codigo,nome,categoria,unidade,unidade_origem,custo,custo_wvetro_ultimo,custo_wvetro_atualizado_em,custo_atualizado_em,custo_atualizado_por_nome,custo_validado_em,ultima_compra_custo,ultima_compra_em,preco,peso_kg_m,tamanho_barra_mm,tamanho_barra_mm_origem,dados_origem,sobra_minima_mm,sobra_minima_validada_em')
+      .select('id,codigo,nome,categoria,unidade,unidade_origem,custo,custo_wvetro_ultimo,custo_wvetro_atualizado_em,custo_atualizado_em,custo_atualizado_por_nome,custo_validado_em,ultima_compra_custo,ultima_compra_em,preco,peso_kg_m,tamanho_barra_mm,tamanho_barra_mm_origem,dados_origem,foto_url,sobra_minima_mm,sobra_minima_validada_em')
       .eq('ativo', true)
       .order('id')
       .range(inicio, inicio + tamanhoPagina - 1)
@@ -371,11 +378,11 @@ async function gerarComponentesDoPacote(orcamentoId: string, pacoteId: string, r
     supabase.from('pacote_tecnico_materiais').select('*').eq('pacote_id', pacoteId).order('ordem'),
     carregarProdutosAtivosPaginados(),
     supabase.from('catalogo_custos_tecnicos').select('*').eq('ativo', true),
-    supabase.from('orcamentos').select('margem_padrao_pct,itens,precos_kg').eq('id', orcamentoId).single(),
+    supabase.from('orcamentos').select('margem_padrao_pct,itens,precos_kg,aproveitamento').eq('id', orcamentoId).single(),
     listarCores(),
   ])
   const cfg = await carregarConfigs()
-  const pMap = new Map<string, any>(((produtos || []) as any[]).map((p: any) => [String(p.id), p]))
+  const pMap = new Map<string, any>(comPesos((produtos || []) as any[], orc?.aproveitamento).map((p: any) => [String(p.id), p]))
   const cProduto = new Map<string, any>(((catalogo || []) as any[]).filter((c: any) => c.produto_id).map((c: any) => [String(c.produto_id), c]))
   const cCodigo = new Map<string, any>(((catalogo || []) as any[]).filter((c: any) => c.codigo).map((c: any) => [codigoKey(c.codigo), c]))
   const margem = num(orc?.margem_padrao_pct, cfg.margemPadrao)
@@ -602,6 +609,20 @@ export async function salvarRegrasSobra(orcamentoId: string, patch: Partial<Regr
   const { error } = await supabase.from('orcamentos').update({ aproveitamento: { ...atual, ...patch, minimos: { ...(atual.minimos || {}), ...(patch.minimos || {}) } } }).eq('id', orcamentoId)
   return error ? { ok: false as const, error: 'Não foi possível salvar.' } : gerarBasePrecificacao(orcamentoId)
 }
+/** Peso do perfil em kg por metro. Geral muda o cadastro; senão vale só neste orçamento. Nulo volta ao cadastro. */
+export async function ajustarPesoDoPerfil(orcamentoId: string, produtoId: string, pesoKgM: number | null, geral: boolean) {
+  if (pesoKgM !== null && !(pesoKgM >= 0.01 && pesoKgM < 50)) return { ok: false as const, error: 'Confira o peso, em gramas por metro.' }
+  const { data: o } = await supabase.from('orcamentos').select('aproveitamento,status,proposta').eq('id', orcamentoId).maybeSingle()
+  if (!o || orcamentoTravado(o)) return { ok: false as const, error: motivoDaTrava(o) }
+  if (!await podeValidarPreco()) return { ok: false as const, error: 'Só quem valida os preços pode mudar o peso do perfil.' }
+  const pesos = { ...(((o.aproveitamento as any) || {}).pesos || {}) }; delete pesos[produtoId]
+  if (pesoKgM !== null && geral) {
+    const { data, error } = await supabase.from('produtos').update({ peso_kg_m: pesoKgM }).eq('id', produtoId).select('id')
+    if (error || !data?.length) return { ok: false as const, error: 'Não foi possível mudar o cadastro do perfil.' }
+  } else if (pesoKgM !== null) pesos[produtoId] = pesoKgM
+  const { error } = await supabase.from('orcamentos').update({ aproveitamento: { ...((o.aproveitamento as any) || {}), pesos } }).eq('id', orcamentoId)
+  return error ? { ok: false as const, error: 'Não foi possível salvar.' } : gerarBasePrecificacao(orcamentoId)
+}
 export async function validarSobraDoPerfil(orcamentoId: string, produtoId: string, minimo: number) {
   const { data, error } = await supabase.rpc('salvar_sobra_minima_perfil_v1', { p_produto_id: produtoId, p_minimo_mm: minimo })
   if (error || !data) return { ok: false as const, error: 'Só quem valida os preços pode validar o menor pedaço.' }
@@ -677,7 +698,7 @@ export async function carregarPrecificacaoOrcamento(orcamentoId: string): Promis
     componentes: (componentes || []) as ComponentePrecificacao[],
     politicas: (politicas || []) as PoliticaItem[],
     formulas,
-    produtos: (produtos || []) as ProdutoPrecificacao[],
+    produtos: comPesos((produtos || []) as any[], orcamento.aproveitamento) as ProdutoPrecificacao[],
     vidros,
     pendencias,
   }
@@ -942,7 +963,7 @@ export async function desligarPadrao(orcamentoId: string, id: string) {
 
 export async function recalcularResumoPrecificacao(orcamentoId: string, pacoteId: string) {
   const [{ data: orc }, { data: politicas }, { data: comps }, { data: barras }, { data: cortes }, produtos, { data: pacote }] = await Promise.all([
-    supabase.from('orcamentos').select('id,itens,valor_estimado,margem_padrao_pct,cobrar_sobra_padrao,modo_entrada,origem,wvetro_fluxo,proposta,status').eq('id', orcamentoId).single(),
+    supabase.from('orcamentos').select('id,itens,valor_estimado,margem_padrao_pct,cobrar_sobra_padrao,modo_entrada,origem,wvetro_fluxo,proposta,status,aproveitamento').eq('id', orcamentoId).single(),
     supabase.from('orcamento_item_precificacao').select('*').eq('orcamento_id', orcamentoId),
     supabase.from('orcamento_precificacao_componentes').select('*').eq('orcamento_id', orcamentoId).eq('excluido', false),
     supabase.from('pacote_tecnico_barras').select('*').eq('pacote_id', pacoteId),
@@ -959,7 +980,7 @@ export async function recalcularResumoPrecificacao(orcamentoId: string, pacoteId
   const sobraGeral = Boolean(orc.cobrar_sobra_padrao)
   const itens: any[] = Array.isArray(orc.itens) ? orc.itens : []
   const pMap = new Map<string, any>(((politicas || []) as any[]).map((p: any) => [String(p.item_ref), p]))
-  const pesoMap = new Map<string, number>(((produtos || []) as any[]).map((p: any) => [String(p.id), num(p.peso_kg_m)]))
+  const pesoMap = new Map<string, number>(comPesos((produtos || []) as any[], orc.aproveitamento).map((p: any) => [String(p.id), num(p.peso_kg_m)]))
   const refs: string[] = itens.map((item: any, idx: number): string => itemRef(item, idx))
   const custos = new Map<string, { produtivo: number; extras: number; sobra: number }>()
   refs.forEach((ref: string) => custos.set(ref, { produtivo: 0, extras: 0, sobra: 0 }))

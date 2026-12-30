@@ -10,7 +10,7 @@ import { destinoTeste, textoRestante } from '@/lib/testeLogin'
 export default function GuardaTeste() {
   const pathname = usePathname(), router = useRouter()
   const [teste, setTeste] = useState<SituacaoDoTeste | null>(null)
-  const publica = pathname === '/login' || pathname === '/redefinir-senha' || pathname.includes('/acesso/')
+  const publica = pathname === '/login' || pathname === '/redefinir-senha' || pathname === '/ver-3d' || pathname.includes('/acesso/')
 
   useEffect(() => {
     if (publica) { setTeste(null); return }
