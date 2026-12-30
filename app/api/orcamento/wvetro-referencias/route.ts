@@ -82,7 +82,7 @@ export async function GET(req: NextRequest) {
   if (req.nextUrl.searchParams.get('so') === 'vidros') {
     const [{ data, error }, { data: liberados }] = await Promise.all([
       supabaseAdmin.from('wvetro_tipologia_componentes').select('nome,custo_ultimo,custo_min,custo_max,medida_min,medida_max,ultimo_custo_em').eq('tipo', 'vidro').order('ultimo_custo_em', { ascending: false, nullsFirst: false }).limit(1000),
-      supabaseAdmin.from('engenharia_vidros_permitidos').select('wvetro_referencias_vidros(especificacao)').eq('empresa_id', usuario.empresa_id).limit(1000),
+      supabaseAdmin.from('engenharia_vidros_permitidos').select('linha_id,tipologia_id,padrao,wvetro_referencias_vidros(especificacao)').eq('empresa_id', usuario.empresa_id).order('ordem').limit(1000),
     ])
     if (error) return NextResponse.json({ error: 'Não foi possível carregar os vidros.' }, { status: 500 })
     const lista = new Map<string, { nome: string; sugerido: number; em: string | null }>()
@@ -94,7 +94,7 @@ export async function GET(req: NextRequest) {
       const nome = (l.wvetro_referencias_vidros as unknown as { especificacao: string } | null)?.especificacao
       if (nome && nome !== 'SEM VIDRO' && !lista.has(nome)) lista.set(nome, { nome, sugerido: 0, em: null })
     }
-    return NextResponse.json({ vidros: Array.from(lista.values()) })
+    return NextResponse.json({ vidros: Array.from(lista.values()), liberados: (liberados || []).map(l => ({ linha_id: l.linha_id, tipologia_id: l.tipologia_id, padrao: !!l.padrao, nome: (l.wvetro_referencias_vidros as unknown as { especificacao: string } | null)?.especificacao || '' })).filter(l => l.nome) })
   }
 
   try {

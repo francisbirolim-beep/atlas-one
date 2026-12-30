@@ -9,6 +9,7 @@ import { useState, useEffect, useRef } from 'react'
 import { useRouter } from 'next/navigation'
 import { ArrowLeft, Plus, Pencil, Trash2, X, Phone, MapPin, Camera, FileText, User, Building2, Clock, Play, Paperclip, MessageCircle, CheckCircle2, Search, Wrench, RefreshCw, Loader2, ShieldCheck, Share2 } from 'lucide-react'
 import Link from 'next/link'
+import { ConversasSemCard, EtiquetasPedidoGrupo, PainelPedidoGrupo } from '@/components/system/PedidoGrupo'
 import { supabase } from '@/lib/supabase'
 import { listarTipologias } from '@/lib/tipologias'
 import { KanbanColuna, OrcamentoRapido, ItemEsquadria, TipoEsquadria, HistoricoItem, Usuario, Anexo, Tipologia } from '@/lib/tipos'
@@ -30,6 +31,7 @@ import { prepararRascunhoWVetro } from '@/lib/wvetroRascunhoOrcamento'
 import LeituraTrenaIA from '@/components/system/LeituraTrenaIA'
 import WhatsAppOrcamentoNotas from '@/components/system/WhatsAppOrcamentoNotas'
 import VendedorOrcamento from '@/components/orcamento/VendedorOrcamento'
+import OutrosWVetroDoCard from '@/components/orcamento/OutrosWVetroDoCard'
 import EnderecosDoCard from '@/components/orcamento/EnderecosDoCard'
 import ParceirosNegociacao from '@/components/orcamento/ParceirosNegociacao'
 import { consultarCep } from '@/lib/consultaCep'
@@ -2137,6 +2139,7 @@ return (
 </header>
 
 <main className="max-w-7xl mx-auto px-3 py-4 sm:px-4 sm:py-6">
+<ConversasSemCard />
 <Link href="/kanban/comercial/wvetro" className="mb-2 flex min-h-11 w-full items-center justify-center rounded-xl border border-slate-300 bg-white px-3 text-center text-sm font-bold text-slate-700 sm:ml-auto sm:w-fit">W.Vetro para vincular</Link>
 <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2 mb-4">
 <div className="relative w-full flex-1 min-w-0 sm:min-w-[220px]">
@@ -2401,6 +2404,7 @@ style={est ? { backgroundColor: 'rgba(255,255,255,0.3)' } : undefined}
   </p>
 </div>
 )}
+{!card.eh_assistencia && card.modo_entrada === 'whatsapp' && !card.orcamento_finalizado_em && <EtiquetasPedidoGrupo card={card} />}
 {card.ia_criado && card.ia_validacao_status === 'aguardando' && !card.eh_assistencia && (
 <span
 className="inline-block text-[10px] px-1.5 py-0.5 rounded-full font-semibold mb-1 bg-violet-100 text-violet-700"
@@ -2560,6 +2564,13 @@ className="flex-shrink-0 w-[86vw] max-w-72 snap-start h-12 flex items-center jus
 </div>
 
 <div className="p-5 space-y-4">
+{cardSelecionado.modo_entrada === "whatsapp" && !cardSelecionado.eh_assistencia && <PainelPedidoGrupo key={'g'+cardSelecionado.id} card={cardSelecionado} eu={usuario?.id || null} ehMaster={usuario?.role === 'master'} aoMudar={patch => {
+const id = cardSelecionado.id
+setCardSelecionado(prev => prev?.id === id ? { ...prev, ...patch } : prev)
+setEditando(prev => prev?.id === id ? { ...prev, ...patch } : prev)
+setCards(prev => prev.map(c => c.id === id ? { ...c, ...patch } : c))
+void listarHistorico(id).then(setHistorico).catch(() => {})
+}}/>}
 {(cardSelecionado.modo_entrada === "whatsapp" || (Array.isArray(cardSelecionado.ia_fontes?.origem_cards) && cardSelecionado.ia_fontes.origem_cards.length > 0)) && <WhatsAppOrcamentoNotas key={cardSelecionado.id} card={cardSelecionado}/>}
 <div id="atlas-campos-orcamento" />
 <VendedorOrcamento key={'v'+cardSelecionado.id} orcamentoId={cardSelecionado.id}/>
@@ -2569,6 +2580,7 @@ className="flex-shrink-0 w-[86vw] max-w-72 snap-start h-12 flex items-center jus
   <p className="flex items-start gap-2 font-bold text-slate-800"><User size={16} className="mt-0.5 shrink-0"/>{cardSelecionado.cliente_nome}</p>
   {cardSelecionado.numero && <p className="mt-1 text-xs font-bold text-slate-800">Orçamento nº {cardSelecionado.numero}{numeroWVetroCard(cardSelecionado) ? ` · W.Vetro nº ${numeroWVetroCard(cardSelecionado)}` : ''}</p>}
   {cardSelecionado.cliente_whatsapp && <p className="mt-2 flex items-start gap-2 text-xs text-slate-700"><Phone size={14} className="shrink-0"/>{cardSelecionado.cliente_whatsapp}</p>}
+  {(cardSelecionado as any).wvetro_fluxo?.numero && <OutrosWVetroDoCard key={'w'+cardSelecionado.id} cardId={cardSelecionado.id} principal={String((cardSelecionado as any).wvetro_fluxo.numero)} />}
   {cardSelecionado.cliente_id && <EnderecosDoCard key={'e'+cardSelecionado.id} clienteId={cardSelecionado.cliente_id} clienteNome={cardSelecionado.cliente_nome} obraId={cardSelecionado.obra_id || null} aoSalvarObra={o=>setObrasPorId(prev=>({...prev,[o.id]:o}))} aoCompartilhar={t=>void enviarLocalizacao(t,'Localização do cliente')}/>}
   {cardSelecionado.obra_id && obrasPorId[cardSelecionado.obra_id] ? (
     <div className="mt-2 space-y-1 border-t border-blue-100 pt-2">

@@ -4,8 +4,18 @@ import { Cor } from './tipos'
 export async function listarCores(somenteAtivas = false): Promise<Cor[]> {
   let query = supabase.from('cores').select('*').order('nome')
   if (somenteAtivas) query = query.eq('ativo', true)
-  const { data } = await query
-  return (data as Cor[]) || []
+  // A lista é compartilhada; o adicional que a empresa pratica entra por cima.
+  const [{ data }, { data: daEmpresa }] = await Promise.all([query, supabase.from('cores_adicional_empresa').select('cor_id,adicional_kg')])
+  const meu = new Map(((daEmpresa || []) as { cor_id: string; adicional_kg: number }[]).map(x => [x.cor_id, Number(x.adicional_kg)]))
+  return ((data as Cor[]) || []).map(c => meu.has(c.id) ? { ...c, adicional_kg: meu.get(c.id)! } : c)
+}
+
+/** Adicional por quilo desta empresa para a cor. Só quem valida preço grava. */
+export async function salvarAdicionalDaCor(corId: string, adicional: number, porNome?: string | null) {
+  const dados = { adicional_kg: Math.round(adicional * 10000) / 10000, atualizado_por_nome: porNome || null, updated_at: new Date().toISOString() }
+  const { data, error } = await supabase.from('cores_adicional_empresa').update(dados).eq('cor_id', corId).select('cor_id')
+  if (error) return { error }
+  return data?.length ? { error: null } : supabase.from('cores_adicional_empresa').insert({ cor_id: corId, ...dados })
 }
 
 export async function criarCor(nome: string, pesoKgMetro?: number | null, adicionalKg?: number) {

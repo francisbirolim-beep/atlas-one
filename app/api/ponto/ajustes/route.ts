@@ -6,6 +6,7 @@ import { dataValida, hojeBrasil } from '@/lib/rhJornada'
 import { minutoLocal } from '@/lib/rhPonto'
 import { autenticarPonto, autorizarAprovador } from '@/lib/rhPontoServer'
 import { erroRH, okRH, textoRH, uuidRH } from '@/lib/rhRotaServer'
+import { avisarDecisaoPonto, diaCurto } from '@/lib/pontoDecisaoAviso'
 import { supabaseAdmin } from '@/lib/supabaseAdmin'
 
 export const runtime = 'nodejs'
@@ -57,7 +58,7 @@ export async function POST(req: NextRequest) {
       if (error.code !== '23505') throw error
       const j = await supabaseAdmin.from('rh_ponto_ajustes').select('id').eq('empresa_id', a.u.empresa_id).eq('id', b.id).eq('pedido_por_id', a.u.id).maybeSingle()
       if (!j.data) return erroRH('Já existe um pedido para este dia e horário.', 409)
-    }
+    } else if (rh) await avisarDecisaoPonto(a.u.empresa_id, await donoDe(a.u.empresa_id, pessoa), a.u.id, { title: 'Ponto ajustado', body: `O RH incluiu a batida das ${b.hora} do dia ${diaCurto(b.data)}.` })
     return okRH({}, 201)
   } catch (e) { console.error('Ponto ajuste POST', e); return erroRH('Não foi possível gravar. Tente de novo.', 500) }
 }
@@ -76,6 +77,8 @@ export async function PATCH(req: NextRequest) {
     if (b.decisao === 'aceita' && await mesFechado(a.u.empresa_id, j.data.rh_pessoa_id, j.data.data)) return erroRH('A folha deste mês está fechada. Reabra antes de aceitar.', 409)
     const r = await supabaseAdmin.from('rh_ponto_ajustes').update({ situacao: b.decisao, resposta: resposta || null, decidido_por_id: a.u.id, decidido_por_nome: a.u.nome, decidido_em: new Date().toISOString() }).eq('empresa_id', a.u.empresa_id).eq('id', b.id).eq('situacao', 'pendente').select('id').maybeSingle()
     if (r.error) throw r.error
-    return r.data ? okRH({}) : erroRH('Este pedido já foi respondido. Atualize a tela.', 409)
+    if (!r.data) return erroRH('Este pedido já foi respondido. Atualize a tela.', 409)
+    await avisarDecisaoPonto(a.u.empresa_id, await donoDe(a.u.empresa_id, j.data.rh_pessoa_id).catch(() => []), a.u.id, b.decisao === 'aceita' ? { title: 'Ponto ajustado', body: `O RH aceitou o seu pedido do dia ${diaCurto(j.data.data)}.` } : { title: 'Pedido de ponto respondido', body: `O RH não aceitou o pedido do dia ${diaCurto(j.data.data)}. Abra para ver o motivo.` })
+    return okRH({})
   } catch (e) { console.error('Ponto ajuste PATCH', e); return erroRH('Não foi possível gravar.', 500) }
 }

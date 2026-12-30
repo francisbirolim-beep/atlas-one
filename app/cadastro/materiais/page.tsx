@@ -6,7 +6,7 @@ import Link from 'next/link'
 import { usuarioAtual } from '@/lib/auth'
 import { carregarAcessoCadastro, podeAcaoCadastro } from '@/lib/acessoCadastroOperacional'
 import { listarLinhas, criarLinha, alternarAtivoLinha, excluirLinha } from '@/lib/linhas'
-import { listarCores, criarCor, atualizarCor, alternarAtivoCor, excluirCor } from '@/lib/cores'
+import { listarCores, criarCor, salvarAdicionalDaCor, alternarAtivoCor, excluirCor } from '@/lib/cores'
 import { lerPrecoKgAluminio, salvarPrecoKgAluminio } from '@/lib/configuracoesPrecificacao'
 import { Linha, Cor } from '@/lib/tipos'
 import BuscaAtlasInput from '@/components/system/BuscaAtlasInput'
@@ -28,7 +28,7 @@ export default function Materiais(){
  async function removerLinha(l:Linha){if(!podeEditar)return;if(!window.confirm(`Excluir a linha "${l.nome}"?`))return;await excluirLinha(l.id);setLinhas(await listarLinhas())}
  async function adicionarCor(e:React.FormEvent){e.preventDefault();if(!podeEditar)return;if(!novaCor.trim())return;setSalvandoCor(true);const peso=novaCorPeso.trim()?parseFloat(novaCorPeso.replace(',','.')):null,adicional=novaCorAdicional.trim()?parseFloat(novaCorAdicional.replace(',','.')):0;await criarCor(novaCor.trim(),peso,adicional);setNovaCor('');setNovaCorPeso('');setNovaCorAdicional('');setCores(await listarCores());setSalvandoCor(false)}
  async function alternarCor(c:Cor){if(!podeEditar)return;await alternarAtivoCor(c.id,!c.ativo);setCores(await listarCores())}
- async function editarAdicionalCor(c:Cor){if(!podeEditar)return;const atual=c.adicional_kg?String(c.adicional_kg).replace('.',','):'0',resp=window.prompt(`Adicional (R$/Kg) sobre o natural para "${c.nome}":`,atual);if(resp===null)return;const valor=parseFloat(resp.replace(',','.'));if(isNaN(valor)||valor<0)return;await atualizarCor(c.id,{adicional_kg:valor,pintura:valor>0});setCores(await listarCores())}
+ async function editarAdicionalCor(c:Cor){if(!podeEditar)return;const atual=c.adicional_kg?String(c.adicional_kg).replace('.',','):'0',resp=window.prompt(`Adicional (R$/Kg) sobre o natural para "${c.nome}":`,atual);if(resp===null)return;const valor=parseFloat(resp.replace(',','.'));if(isNaN(valor)||valor<0)return;const{error}=await salvarAdicionalDaCor(c.id,valor);if(error){window.alert('Não foi possível salvar o adicional.');return};setCores(await listarCores())}
  async function removerCor(c:Cor){if(!podeEditar)return;if(!window.confirm(`Excluir a cor "${c.nome}"?`))return;await excluirCor(c.id);setCores(await listarCores())}
  async function salvarPreco(e:React.FormEvent){e.preventDefault();if(!podeEditar)return;const valor=parseFloat(precoKg.replace(',','.'));if(isNaN(valor)||valor<0)return;setSalvandoPreco(true);await salvarPrecoKgAluminio(valor);setSalvandoPreco(false);setPrecoSalvo(true);setTimeout(()=>setPrecoSalvo(false),2500)}
  const precoKgNum=parseFloat(precoKg.replace(',','.'))||0

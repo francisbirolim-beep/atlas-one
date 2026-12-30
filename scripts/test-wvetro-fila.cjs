@@ -46,7 +46,7 @@ async function run() {
   const outros = { configuracoes_gerais: [], notificacoes: [], usuarios: [{ id: A }], orcamentos: [{ id: CARD, cliente_nome: 'Maria Teste' }] }
   function from(t) {
     const w = []; let op = 'select', dados, um = false
-    const q = {}; for (const m of ['select', 'order', 'limit', 'gte', 'neq', 'ilike']) q[m] = () => q
+    const q = {}; for (const m of ['select', 'order', 'limit', 'gte', 'neq', 'ilike', 'not']) q[m] = () => q
     q.eq = (k, v) => { if (!k.includes('->')) w.push(`${k}=${lit(v)}`); return q }; q.is = (k, v) => { w.push(`${k} is ${v}`); return q }
     q.in = (k, l) => { w.push(l.length ? `${k} in (${l.map(lit)})` : 'false'); return q }
     q.or = x => { w.push('(' + x.split(',').map(p => { const [k, o, v] = p.split('.'); return o === 'is' ? `${k} is ${v}` : `${k}=${lit(v)}` }).join(' or ') + ')'); return q }
@@ -92,6 +92,15 @@ async function run() {
   eu = { ...eu, id: M, nome: 'Master', role: 'master' }
   assert.equal((await post({ acao: 'liberar', numero: '901' }))[0], 200)
   assert.equal((await post({ acao: 'manter', numero: '904', cardId: CARD }))[0], 200); assert.equal((await linha('904')).estado, 'vinculado', 'card antigo conferido fica anotado')
+
+  // Outro orçamento do mesmo card: fica como histórico, sem mexer no card
+  await sql(`insert into public.wvetro_orcamentos_fila(empresa_id,numero,cliente_nome,valor,itens) values('${E}','905','Maria Teste',1500,2)`)
+  assert.equal((await post({ acao: 'guardar', numero: '905', cardId: 'x' }))[0], 409, 'card inválido não guarda')
+  outros.historico = []; outros.orcamentos[0].wvetro = '800'
+  const antesDoCard = JSON.stringify(outros.orcamentos)
+  assert.equal((await post({ acao: 'guardar', numero: '905', cardId: CARD }))[0], 200)
+  l = await linha('905'); assert.deepEqual([l.estado, l.orcamento_id, l.motivo], ['vinculado', CARD, 'Outro orçamento do mesmo card']); assert.equal(JSON.stringify(outros.orcamentos), antesDoCard, 'o card não muda'); assert.match(outros.historico[0].detalhes, /#905.*continua o #800/)
+  const rg = await rota.GET(new NextRequest('https://atlas.example/x?card=' + CARD)), jg = await rg.json(); assert.deepEqual(jg.outros.map(x => x.numero), ['905'])
 
   // Aviso: uma vez por orçamento novo, só para os responsáveis
   const cfg = F.lerConfigFila({ responsaveis: [A] })

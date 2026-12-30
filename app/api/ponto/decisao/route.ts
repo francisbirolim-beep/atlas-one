@@ -1,4 +1,5 @@
 import { NextRequest } from 'next/server'
+import { avisarDecisaoPonto, diaCurto } from '@/lib/pontoDecisaoAviso'
 import { supabaseAdmin } from '@/lib/supabaseAdmin'
 import { ehMaster } from '@/lib/perfilAcesso'
 import { autorizarAprovador, folhaDaPessoa } from '@/lib/rhPontoServer'
@@ -25,6 +26,7 @@ export async function POST(req: NextRequest) {
     if (!item || item.status !== 'pendente') return erroRH('Esta batida não está pendente. Atualize a tela.', 409)
     const { error } = await supabaseAdmin.from('rh_ponto_decisoes').insert({ empresa_id: a.u.empresa_id, marcacao_id: m.data.id, decisao: b.decisao, motivo: motivo || null, considerado_min: b.decisao === 'aprovada' ? item.considerado : item.previsto, decidido_por_id: a.u.id, decidido_por_nome: a.u.nome })
     if (error) throw error
+    await avisarDecisaoPonto(a.u.empresa_id, [m.data.usuario_id], a.u.id, b.decisao === 'aprovada' ? { title: 'Batida aprovada', body: `O RH aprovou a sua batida do dia ${diaCurto(m.data.data_local)}.` } : { title: 'Ponto ajustado', body: `O RH ajustou o seu ponto do dia ${diaCurto(m.data.data_local)}. Abra para ver o motivo.` })
     return okRH({}, 201)
   } catch (e) { console.error('Ponto decisão', e); return erroRH('Não foi possível gravar a decisão.', 500) }
 }

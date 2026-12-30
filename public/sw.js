@@ -1,6 +1,6 @@
-const CACHE_NAME = 'atlas-one-v21'
+const CACHE_NAME = 'atlas-one-v22'
 const APP_SHELL_CACHE = 'atlas-one-shell-v13'
-const OFFLINE_URLS = ['/', '/clientes', '/orcamento', '/orcamento/novo', '/orcamento-rapido', '/assistencia', '/producao/medicao-final', '/compartilhar']
+const OFFLINE_URLS = ['/', '/clientes', '/orcamento', '/orcamento/novo', '/orcamento-rapido', '/assistencia', '/producao/medicao-final', '/compartilhar', '/deu-problema.html']
 
 function ehAssetLocal(pathname) {
   return pathname.startsWith('/_next/static/') ||

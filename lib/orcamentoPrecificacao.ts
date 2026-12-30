@@ -7,10 +7,11 @@ import {
   type MaterialPacote,
   type PacoteTecnico,
 } from './materialPlanejamento'
-import { registrarOverrideOrcamento, substituirComponenteDefinitivo } from './historicoTipologias'
+import { registrarOverrideOrcamento } from './historicoTipologias'
+import { ajustesValendo, aplicarAjustes, chaveDoAjuste, padroesDosItens, type Ajuste, type DadosAjuste, type PadraoTipologia, type TipoAjuste } from './orcamentoAjustes'
 import { lerRegraSobraOrcamento } from './configGeral'
-import { listarCores } from './cores'
-import { adicionalDaCor, corDoPerfil } from './orcamentoCor'
+import { listarCores, salvarAdicionalDaCor } from './cores'
+import { adicionalDaCor, chaveCor, corDoPerfil, quiloAjustado, quiloDaCor, type PrecosKg } from './orcamentoCor'
 import { rotuloVidro, valorM2Vidro } from './orcamentoVidro'
 export { valorM2Vidro }
 import { chaveDaLinha, chaveVidro, ehProvisorio, linhasDesatualizadas, mantemPrecoDigitado, nomeDoVidro, precoDaTabela, situacaoPreco, type ProdutoComPreco, type VidroNaTabela } from './orcamentoPrecoAcessorio'
@@ -242,81 +243,39 @@ async function carregarConfigs() {
   }
 }
 
+/** Primeiro o padrão que a empresa deixou para a tipologia, depois o que foi mudado neste orçamento. */
 async function aplicarOverridesAoPacote(orcamentoId: string, pacoteId: string) {
-  const [{ data: overrides }, { data: materiais }, produtos] = await Promise.all([
+  const [ov, mt, pd, orc, produtos] = await Promise.all([
     supabase.from('orcamento_item_componentes_overrides').select('*').eq('orcamento_id', orcamentoId).order('created_at'),
     supabase.from('pacote_tecnico_materiais').select('*').eq('pacote_id', pacoteId).order('ordem'),
+    supabase.from('orcamento_componentes_padrao').select('*').eq('ativo', true).order('created_at'),
+    supabase.from('orcamentos').select('itens,wvetro_fluxo').eq('id', orcamentoId).maybeSingle(),
     carregarProdutosAtivosPaginados(),
   ])
-  const produtoMap = new Map<string, any>()
-  ;(produtos || []).forEach((p: any) => { if (p.codigo) produtoMap.set(codigoKey(p.codigo), p) })
-
-  for (const ov of (overrides || []) as any[]) {
-    const categorias = ov.componente_tipo === 'perfil' ? ['perfil','contramarco'] : [ov.componente_tipo]
-    const candidatas = ((materiais || []) as any[]).filter((m: any) =>
-      m.item_ref === ov.item_ref && categorias.includes(m.categoria) &&
-      (!ov.codigo_origem || codigoKey(m.codigo) === codigoKey(ov.codigo_origem))
-    )
-
-    if (ov.acao === 'remover') {
-      if (candidatas.length) await supabase.from('pacote_tecnico_materiais').update({ excluido: true, status_calculo: 'manual', justificativa_ajuste: ov.justificativa }).in('id', candidatas.map((m: any) => m.id))
-      continue
-    }
-
-    if (ov.acao === 'substituir') {
-      const destino = ov.produto_destino_id
-        ? ((produtos || []) as any[]).find((p: any) => p.id === ov.produto_destino_id)
-        : produtoMap.get(codigoKey(ov.codigo_destino))
-      for (const m of candidatas) {
-        await supabase.from('pacote_tecnico_materiais').update({
-          produto_id: destino?.id || ov.produto_destino_id || null,
-          codigo: ov.codigo_destino || destino?.codigo || m.codigo,
-          descricao: ov.descricao_destino || destino?.nome || m.descricao,
-          quantidade_ajustada: ov.quantidade_override == null ? m.quantidade_ajustada : Math.max(0, num(ov.quantidade_override)),
-          comprimento_corte_mm: ov.comprimento_override_mm == null ? m.comprimento_corte_mm : Math.max(0, num(ov.comprimento_override_mm)),
-          comprimento_barra_mm: tamanhoBarra(destino) || m.comprimento_barra_mm,
-          status_calculo: 'manual',
-          justificativa_ajuste: ov.justificativa,
-        }).eq('id', m.id)
-      }
-      continue
-    }
-
-    if (ov.acao === 'adicionar') {
-      const destino = ov.produto_destino_id
-        ? ((produtos || []) as any[]).find((p: any) => p.id === ov.produto_destino_id)
-        : produtoMap.get(codigoKey(ov.codigo_destino))
-      await supabase.from('pacote_tecnico_materiais').insert({
-        pacote_id: pacoteId,
-        item_ref: ov.item_ref,
-        categoria: ov.componente_tipo,
-        produto_id: destino?.id || ov.produto_destino_id || null,
-        codigo: ov.codigo_destino || destino?.codigo || null,
-        descricao: ov.descricao_destino || destino?.nome || ov.codigo_destino || 'Componente adicional',
-        unidade: destino?.unidade_origem || destino?.unidade || 'UN',
-        quantidade_tecnica: 0,
-        quantidade_ajustada: Math.max(0, num(ov.quantidade_override, 1)),
-        comprimento_corte_mm: ov.comprimento_override_mm == null ? null : Math.max(0, num(ov.comprimento_override_mm)),
-        comprimento_barra_mm: tamanhoBarra(destino) || null,
-        origem_calculo: 'manual',
-        status_calculo: 'manual',
-        incluido_manual: true,
-        excluido: false,
-        justificativa_ajuste: ov.justificativa,
-        ordem: 20000,
-      })
+  if (ov.error || mt.error || pd.error || orc.error) throw new Error('Não foi possível ler os ajustes de material deste orçamento. Tente de novo.')
+  const porId = new Map<string, any>(), porCodigo = new Map<string, any>()
+  for (const p of produtos as any[]) { porId.set(String(p.id), p); if (p.codigo) porCodigo.set(codigoKey(p.codigo), p) }
+  // Orçamento que veio do W.Vetro já traz a composição de lá: o padrão da empresa não entra por cima.
+  const itens: any[] = orc.data?.wvetro_fluxo?.origem === 'wvetro_api' ? [] : Array.isArray(orc.data?.itens) ? orc.data!.itens : []
+  const ajustes = [...padroesDosItens(itens, (pd.data || []) as PadraoTipologia[], itemRef), ...ajustesValendo((ov.data || []) as Ajuste[])]
+  if (ajustes.length) {
+    const r = aplicarAjustes((mt.data || []) as any[], ajustes, (id, codigo) => (id && porId.get(String(id))) || porCodigo.get(codigoKey(codigo)), tamanhoBarra)
+    for (const a of r.alterar) { const { error } = await supabase.from('pacote_tecnico_materiais').update(a.patch).eq('id', a.id); if (error) throw new Error('Não foi possível aplicar um ajuste de material.') }
+    if (r.incluir.length) {
+      const { error } = await supabase.from('pacote_tecnico_materiais').insert(r.incluir.map((m, n) => ({ ...m, pacote_id: pacoteId, quantidade_tecnica: 0, origem_calculo: 'manual', incluido_manual: true, ordem: 20000 + n })))
+      if (error) throw new Error('Não foi possível incluir um material.')
     }
   }
   await recalcularAproveitamentoPacote(pacoteId, [])
 }
 
-async function custoMaterial(material: MaterialPacote, produto: any, catalogo: any, cfg: { precoKg: number; pinturaKg: number }, adicionalCor: number | null = null) {
+async function custoMaterial(material: MaterialPacote, produto: any, catalogo: any, cfg: { precoKg: number; pinturaKg: number; naturalKg?: number }, adicionalCor: number | null = null) {
   if ((material.categoria === 'perfil' || material.categoria === 'contramarco') && num(material.comprimento_corte_mm) > 0) {
     const pesoM = num(produto?.peso_kg_m)
     if (pesoM > 0 && pesoM < 50 && cfg.precoKg > 0) {
       const kg = pesoM * (num(material.comprimento_corte_mm) / 1000)
       // Contramarco é sempre alumínio natural, em qualquer cor de esquadria (confere com os custos do W.Vetro).
-      const adicional = adicionalCor === null ? cfg.pinturaKg : material.categoria === 'contramarco' ? 0 : adicionalCor
+      const adicional = adicionalCor === null ? cfg.pinturaKg : material.categoria === 'contramarco' ? (cfg.naturalKg ?? cfg.precoKg) - cfg.precoKg : adicionalCor
       return { custo: kg * (cfg.precoKg + adicional), origem: 'calculado' as const, pendente: false, motivo: null }
     }
   }
@@ -405,10 +364,10 @@ function retirarCustoDiretoWvetro(
 
 async function gerarComponentesDoPacote(orcamentoId: string, pacoteId: string, referenciasWvetro: Record<string, ReferenciaWvetroPrecificacao> = {}) {
   const [{ data: materiais }, produtos, { data: catalogo }, { data: orc }, cores] = await Promise.all([
-    supabase.from('pacote_tecnico_materiais').select('*').eq('pacote_id', pacoteId).eq('excluido', false).order('ordem'),
+    supabase.from('pacote_tecnico_materiais').select('*').eq('pacote_id', pacoteId).order('ordem'),
     carregarProdutosAtivosPaginados(),
     supabase.from('catalogo_custos_tecnicos').select('*').eq('ativo', true),
-    supabase.from('orcamentos').select('margem_padrao_pct,itens').eq('id', orcamentoId).single(),
+    supabase.from('orcamentos').select('margem_padrao_pct,itens,precos_kg').eq('id', orcamentoId).single(),
     listarCores(),
   ])
   const cfg = await carregarConfigs()
@@ -424,6 +383,7 @@ async function gerarComponentesDoPacote(orcamentoId: string, pacoteId: string, r
 
   await supabase.from('orcamento_precificacao_componentes').delete().eq('orcamento_id', orcamentoId).eq('incluido_manual', false)
   const linhas: any[] = []
+  const precosKg = (orc?.precos_kg || null) as PrecosKg | null
   const itensOrcamento: any[] = Array.isArray(orc?.itens) ? orc.itens : []
   const tipologiaPorItemRef = new Map<string, string>()
   const adicionalPorItemRef = new Map<string, number | null>()
@@ -431,10 +391,15 @@ async function gerarComponentesDoPacote(orcamentoId: string, pacoteId: string, r
   itensOrcamento.forEach((item: any, idx: number) => {
     const tipologiaId = String(item?.tipologia_id || '')
     if (tipologiaId) tipologiaPorItemRef.set(itemRef(item, idx), tipologiaId)
-    adicionalPorItemRef.set(itemRef(item, idx), adicionalDaCor(cores, item))
+    const ajuste = quiloAjustado(precosKg, corDoPerfil(item))
+    adicionalPorItemRef.set(itemRef(item, idx), ajuste === null ? adicionalDaCor(cores, item) : ajuste - cfg.precoKg)
   })
 
   for (const m of (materiais || []) as MaterialPacote[]) {
+    // Item tirado gasta a vez do custo dele no W.Vetro, para o próximo de mesmo código não herdar. Incluído ou vidro trocado não usa custo antigo.
+    const extra = (m as any).wvetro_dados, custoDiretoWvetro = extra?.ajuste ? null : retirarCustoDiretoWvetro(custosWvetro, m.item_ref, m.categoria, m.codigo)
+    if ((m as any).excluido) continue
+    const custoDaEpoca = extra?.vidro_trocado ? null : custoDiretoWvetro
     const produto = m.produto_id ? pMap.get(m.produto_id) : null
     const vidroTabela = m.categoria === 'vidro' ? ((catalogo || []) as any[]).find(c => c.categoria === 'vidro' && c.chave && chaveVidro(c.chave) === chaveVidro(m.cor_ref || m.descricao)) : null
     const cat = m.categoria === 'vidro' ? vidroTabela : m.produto_id ? cProduto.get(m.produto_id) : cCodigo.get(codigoKey(m.codigo))
@@ -446,17 +411,16 @@ async function gerarComponentesDoPacote(orcamentoId: string, pacoteId: string, r
     } = await custoMaterial(m, produto, cat, cfg, m.item_ref ? adicionalPorItemRef.get(String(m.item_ref)) ?? null : null)
     const tipologiaId = m.item_ref ? tipologiaPorItemRef.get(String(m.item_ref)) : null
     const referencia = referenciaComponenteWvetro(referenciasWvetro, tipologiaId, m.categoria, m.codigo, m.descricao)
-    const custoDiretoWvetro = retirarCustoDiretoWvetro(custosWvetro, m.item_ref, m.categoria, m.codigo)
     let referenciaCustoUnitario: number | null = null
     let referenciaDados: Record<string, unknown> = {}
 
     // Orçamento importado do W.Vetro preserva o custo daquele orçamento como snapshot comercial.
     // Ele serve para reproduzir custo/margem do orçamento original, sem virar custo oficial de produção.
-    if (custoDiretoWvetro) {
-      referenciaCustoUnitario = custoDiretoWvetro.custoUnitario
-      referenciaDados = custoDiretoWvetro.dados
+    if (custoDaEpoca) {
+      referenciaCustoUnitario = custoDaEpoca.custoUnitario
+      referenciaDados = custoDaEpoca.dados
       custo = {
-        custo: custoDiretoWvetro.custoUnitario,
+        custo: custoDaEpoca.custoUnitario,
         origem: 'calculado' as const,
         pendente: false,
         motivo: 'Custo preservado do orçamento W.Vetro. Referência comercial; não substitui custo oficial Atlas para compra/produção.',
@@ -465,7 +429,7 @@ async function gerarComponentesDoPacote(orcamentoId: string, pacoteId: string, r
 
     // No orçamento comercial o vidro pode usar a referência histórica W.Vetro
     // em R$/m². Isso NÃO transforma o valor em custo oficial de compra/produção.
-    if (!custoDiretoWvetro && m.categoria === 'vidro' && unidadeKey(m.unidade) === 'M2') {
+    if (!custoDaEpoca && m.categoria === 'vidro' && unidadeKey(m.unidade) === 'M2') {
       // Receita guarda o vidro em cor_ref; composição copiada do W.Vetro guarda na descrição.
       const vidro = custoM2VidroWvetro(referenciasWvetro, tipologiaId, m.cor_ref) || custoM2VidroWvetro(referenciasWvetro, tipologiaId, m.descricao)
       // Preço da tabela da empresa vale primeiro; o do W.Vetro fica como sugestão.
@@ -496,7 +460,7 @@ async function gerarComponentesDoPacote(orcamentoId: string, pacoteId: string, r
 
     // Acessório sem custo no Atlas: entra o último custo unitário do W.Vetro como sugestão,
     // marcado "Ref. W.Vetro" até alguém validar ou corrigir.
-    if (!custoDiretoWvetro && m.categoria === 'acessorio' && custo.pendente && num(produto?.custo) <= 0) {
+    if (!custoDaEpoca && m.categoria === 'acessorio' && custo.pendente && num(produto?.custo) <= 0) {
       const sugerido = num(produto?.custo_wvetro_ultimo) || num(referencia?.custoUltimo)
       const unidadeSugestao = produto?.unidade_origem || referencia?.unidadeOrigem || produto?.unidade
       if (sugerido > 0 && unidadeCompativel(m.unidade, unidadeSugestao)) {
@@ -618,9 +582,9 @@ export async function gerarBasePrecificacao(orcamentoId: string, opcoes: { perda
   const gerado = await gerarPacoteTecnico(orcamentoId, 'orcamento_simulacao', usuario, { ...opcoes, referenciasWvetro })
   if (!gerado.ok) return gerado
   await supabase.from('pacotes_tecnicos').update({ status: 'substituido' }).eq('orcamento_id', orcamentoId).eq('origem', 'orcamento_simulacao').neq('id', gerado.pacote.id)
-  await aplicarOverridesAoPacote(orcamentoId, gerado.pacote.id)
   await garantirPoliticas(orcamento)
   try {
+    await aplicarOverridesAoPacote(orcamentoId, gerado.pacote.id)
     await gerarComponentesDoPacote(orcamentoId, gerado.pacote.id, referenciasWvetro)
     await recalcularResumoPrecificacao(orcamentoId, gerado.pacote.id)
   } catch (e) {
@@ -849,117 +813,77 @@ export async function excluirComponentePrecificacao(id: string, orcamentoId: str
   return { ok: true as const }
 }
 
-export async function trocarComponenteOrcamento(dados: {
-  orcamentoId: string
-  itemRef: string
-  tipologiaId?: string | null
-  formulaId?: string | null
-  componenteTipo: 'perfil' | 'acessorio'
-  codigoOrigem: string
-  produtoOrigemId?: string | null
-  produtoDestino: ProdutoPrecificacao
-  justificativa: string
-  escopo: 'orcamento' | 'tipologia_definitiva'
-  comprimentoOverrideMm?: number | null
-  quantidadeOverride?: number | null
+export type EscopoAjuste = 'esquadrias' | 'padrao'
+/** Um ajuste em uma ou mais esquadrias deste orçamento, ou o padrão da tipologia para este e os próximos. A receita técnica não muda. */
+export async function ajustarMaterial(d: {
+  orcamentoId: string; escopo: EscopoAjuste; itens: { ref: string; tipologiaId?: string | null; formulaId?: string | null; alvo?: string | null }[]
+  tipo: TipoAjuste; acao: Ajuste['acao']; codigoOrigem?: string | null; alvoDescricao?: string | null; destino?: ProdutoPrecificacao | null; quantidade?: number | null; comprimentoMm?: number | null; dados?: DadosAjuste; motivo: string
 }) {
-  if (dados.justificativa.trim().length < 3) return { ok: false as const, error: 'Informe o motivo da alteração.' }
-  if (dados.escopo === 'tipologia_definitiva') {
-    if (!dados.formulaId) return { ok: false as const, error: 'Esta tipologia não possui fórmula técnica identificada. Abra o Editor Técnico.' }
-    const r = await substituirComponenteDefinitivo({
-      formulaId: dados.formulaId,
-      componenteTipo: dados.componenteTipo,
-      codigoOrigem: dados.codigoOrigem,
-      codigoDestino: dados.produtoDestino.codigo || '',
-      justificativa: dados.justificativa,
-      orcamentoId: dados.orcamentoId,
-      itemRef: dados.itemRef,
-    })
-    if (!r.ok) return r
-  } else {
-    const usuario = await usuarioAtual()
+  const usuario = await usuarioAtual(), motivo = d.motivo.trim().length >= 3 ? d.motivo.trim() : 'Ajuste no orçamento'
+  if (!d.itens.length) return { ok: false as const, error: 'Escolha a esquadria.' }
+  const { data: orc } = await supabase.from('orcamentos').select('status').eq('id', d.orcamentoId).maybeSingle()
+  if (!orc || ['vendido', 'convertido'].includes(String(orc.status))) return { ok: false as const, error: 'Este orçamento já foi vendido. A mudança agora é na obra.' }
+  if (d.escopo === 'padrao') {
+    const tipologias = [...new Set(d.itens.map(i => i.tipologiaId).filter(Boolean))] as string[]
+    if (d.tipo !== 'perfil' && d.tipo !== 'acessorio' || !tipologias.length) return { ok: false as const, error: 'Este item não pode virar padrão por aqui.' }
+    const { error } = await supabase.from('orcamento_componentes_padrao').insert(tipologias.map(tipologia_id => ({ tipologia_id, componente_tipo: d.tipo, acao: d.acao, codigo_origem: d.acao === 'adicionar' ? null : d.codigoOrigem || null, codigo_destino: d.destino?.codigo || null, produto_destino_id: d.destino?.id || null, descricao_destino: d.destino?.nome || null, quantidade_override: d.quantidade ?? null, comprimento_override_mm: d.comprimentoMm ?? null, justificativa: motivo, criado_por_id: usuario?.id || null, criado_por_nome: usuario?.nome || null })))
+    if (error) return { ok: false as const, error: error.code === '42501' ? 'Você pode mudar neste orçamento. Para virar padrão, peça a quem valida os preços.' : 'Não foi possível salvar o padrão.' }
+  } else for (const [n, i] of d.itens.entries()) {
     const r = await registrarOverrideOrcamento({
-      orcamentoId: dados.orcamentoId,
-      itemRef: dados.itemRef,
-      tipologiaId: dados.tipologiaId || null,
-      formulaId: dados.formulaId || null,
-      componenteTipo: dados.componenteTipo,
-      acao: 'substituir',
-      codigoOrigem: dados.codigoOrigem,
-      produtoOrigemId: dados.produtoOrigemId || null,
-      codigoDestino: dados.produtoDestino.codigo || null,
-      produtoDestinoId: dados.produtoDestino.id,
-      descricaoDestino: dados.produtoDestino.nome,
-      quantidadeOverride: dados.quantidadeOverride ?? null,
-      comprimentoOverrideMm: dados.comprimentoOverrideMm ?? null,
-      justificativa: dados.justificativa,
-      criadoPorId: usuario?.id || null,
-      criadoPorNome: usuario?.nome || null,
+      orcamentoId: d.orcamentoId, itemRef: i.ref, tipologiaId: i.tipologiaId || null, formulaId: i.formulaId || null, componenteTipo: d.tipo, acao: d.acao, codigoOrigem: d.codigoOrigem || null,
+      codigoDestino: d.destino?.codigo || null, produtoDestinoId: d.destino?.id || null, descricaoDestino: d.destino?.nome || null, quantidadeOverride: d.quantidade ?? null, comprimentoOverrideMm: d.comprimentoMm ?? null, justificativa: motivo, criadoPorId: usuario?.id || null, criadoPorNome: usuario?.nome || null,
+      dados: { ...(d.dados || {}), ...(i.alvo ? { alvo: i.alvo } : {}), ...(d.alvoDescricao && !i.alvo ? { alvo_descricao: d.alvoDescricao } : {}), chave: crypto.randomUUID(), seq: Date.now() + n },
     })
     if (!r.ok) return r
   }
-  return gerarBasePrecificacao(dados.orcamentoId)
+  return gerarBasePrecificacao(d.orcamentoId)
 }
-
-export async function adicionarComponenteOrcamento(dados: {
-  orcamentoId: string
-  itemRef: string
-  tipologiaId?: string | null
-  formulaId?: string | null
-  componenteTipo: 'perfil' | 'acessorio' | 'vidro' | 'outro'
-  produto?: ProdutoPrecificacao | null
-  descricao: string
-  quantidade: number
-  comprimentoMm?: number | null
-  justificativa: string
-}) {
-  const usuario = await usuarioAtual()
-  const r = await registrarOverrideOrcamento({
-    orcamentoId: dados.orcamentoId,
-    itemRef: dados.itemRef,
-    tipologiaId: dados.tipologiaId || null,
-    formulaId: dados.formulaId || null,
-    componenteTipo: dados.componenteTipo,
-    acao: 'adicionar',
-    codigoDestino: dados.produto?.codigo || null,
-    produtoDestinoId: dados.produto?.id || null,
-    descricaoDestino: dados.produto?.nome || dados.descricao,
-    quantidadeOverride: dados.quantidade,
-    comprimentoOverrideMm: dados.comprimentoMm ?? null,
-    justificativa: dados.justificativa,
-    criadoPorId: usuario?.id || null,
-    criadoPorNome: usuario?.nome || null,
-  })
-  if (!r.ok) return r
-  return gerarBasePrecificacao(dados.orcamentoId)
+/** O vidro da receita é o que está escolhido na esquadria: trocar aqui muda lá também, e a proposta sai certa. */
+export async function trocarVidroDasEsquadrias(orcamentoId: string, refs: string[], vidro: string) {
+  const { data: o, error } = await supabase.from('orcamentos').select('itens,updated_at,status').eq('id', orcamentoId).maybeSingle()
+  if (error || !o) return { ok: false as const, error: 'Orçamento não encontrado.' }
+  if (['vendido', 'convertido'].includes(String(o.status))) return { ok: false as const, error: 'Este orçamento já foi vendido.' }
+  const itens = (Array.isArray(o.itens) ? o.itens : []).map((i: any, n: number) => refs.includes(itemRef(i, n)) ? { ...i, variaveis: { ...(i?.variaveis || {}), vidro } } : i)
+  let g = supabase.from('orcamentos').update({ itens }).eq('id', orcamentoId)
+  g = o.updated_at ? g.eq('updated_at', o.updated_at) : g.is('updated_at', null)
+  const r = await g.select('id').maybeSingle()
+  if (r.error || !r.data) return { ok: false as const, error: 'O orçamento mudou em outra tela. Tente de novo.' }
+  return gerarBasePrecificacao(orcamentoId)
 }
-
-export async function removerComponenteOrcamento(dados: {
-  orcamentoId: string
-  itemRef: string
-  tipologiaId?: string | null
-  formulaId?: string | null
-  componenteTipo: 'perfil' | 'acessorio' | 'vidro' | 'outro'
-  codigoOrigem?: string | null
-  produtoOrigemId?: string | null
-  justificativa: string
-}) {
+/** Quilo de uma cor. Vale neste orçamento; com sempre, vira o valor da empresa para a cor. Valor nulo volta ao da tabela. */
+export async function ajustarQuiloDaCor(orcamentoId: string, cor: { nome: string; id: string | null }, valor: number | null, sempre: boolean) {
+  if (valor !== null && !(valor > 0 && valor <= 5000)) return { ok: false as const, error: 'Informe o valor do quilo.' }
+  const usuario = await usuarioAtual(), { data: o } = await supabase.from('orcamentos').select('precos_kg,status').eq('id', orcamentoId).maybeSingle()
+  if (!o || ['vendido', 'convertido'].includes(String(o.status))) return { ok: false as const, error: 'Este orçamento já foi vendido.' }
+  const precos: PrecosKg = { ...((o.precos_kg as PrecosKg) || {}) }
+  delete precos[chaveCor(cor.nome)]
+  if (valor !== null && sempre) {
+    const { precoKg } = await carregarConfigs()
+    if (!cor.id || precoKg <= 0) return { ok: false as const, error: 'Cadastre antes o preço do quilo do alumínio natural.' }
+    const { error } = await salvarAdicionalDaCor(cor.id, valor - precoKg, usuario?.nome)
+    if (error) return { ok: false as const, error: 'Você pode ajustar neste orçamento. Para os próximos, peça a quem valida os preços.' }
+  } else if (valor !== null) precos[chaveCor(cor.nome)] = { valor, por: usuario?.nome || null }
+  const { data, error } = await supabase.from('orcamentos').update({ precos_kg: precos }).eq('id', orcamentoId).select('id')
+  if (error || !data?.length) return { ok: false as const, error: 'Não foi possível salvar o valor do quilo.' }
+  return gerarBasePrecificacao(orcamentoId)
+}
+export type MudancasMaterial = { ajustes: (Ajuste & { criado_por_nome?: string | null })[]; padroes: (PadraoTipologia & { criado_por_nome?: string | null })[] }
+export async function listarMudancasMaterial(orcamentoId: string, tipologias: string[]): Promise<MudancasMaterial> {
+  const [a, p] = await Promise.all([
+    supabase.from('orcamento_item_componentes_overrides').select('*').eq('orcamento_id', orcamentoId).order('created_at'),
+    tipologias.length ? supabase.from('orcamento_componentes_padrao').select('*').eq('ativo', true).in('tipologia_id', tipologias).order('created_at') : Promise.resolve({ data: [], error: null }),
+  ])
+  return { ajustes: ajustesValendo((a.data || []) as Ajuste[]), padroes: (p.data || []) as PadraoTipologia[] }
+}
+export async function desfazerAjuste(orcamentoId: string, a: Ajuste) {
   const usuario = await usuarioAtual()
-  const r = await registrarOverrideOrcamento({
-    orcamentoId: dados.orcamentoId,
-    itemRef: dados.itemRef,
-    tipologiaId: dados.tipologiaId || null,
-    formulaId: dados.formulaId || null,
-    componenteTipo: dados.componenteTipo,
-    acao: 'remover',
-    codigoOrigem: dados.codigoOrigem || null,
-    produtoOrigemId: dados.produtoOrigemId || null,
-    justificativa: dados.justificativa,
-    criadoPorId: usuario?.id || null,
-    criadoPorNome: usuario?.nome || null,
-  })
-  if (!r.ok) return r
-  return gerarBasePrecificacao(dados.orcamentoId)
+  const r = await registrarOverrideOrcamento({ orcamentoId, itemRef: a.item_ref, componenteTipo: a.componente_tipo, acao: 'remover', justificativa: 'Desfez um ajuste', criadoPorId: usuario?.id || null, criadoPorNome: usuario?.nome || null, dados: { anula: chaveDoAjuste(a), chave: crypto.randomUUID(), seq: Date.now() } })
+  return r.ok ? gerarBasePrecificacao(orcamentoId) : r
+}
+export async function desligarPadrao(orcamentoId: string, id: string) {
+  const { data, error } = await supabase.from('orcamento_componentes_padrao').update({ ativo: false, updated_at: new Date().toISOString() }).eq('id', id).select('id')
+  if (error || !data?.length) return { ok: false as const, error: 'Só quem valida os preços pode tirar um padrão.' }
+  return gerarBasePrecificacao(orcamentoId)
 }
 
 export async function recalcularResumoPrecificacao(orcamentoId: string, pacoteId: string) {
@@ -1006,15 +930,20 @@ export async function recalcularResumoPrecificacao(orcamentoId: string, pacoteId
     cortesPorBarra.set(chave, arr)
   }
 
+  // A sobra custa o mesmo quilo do perfil cortado: cor, ajuste do orçamento e contramarco natural. Importado do W.Vetro segue no natural.
+  const quiloDoMaterial = new Map<string, number>()
+  for (const c of (comps || []) as any[]) if (c.material_id && c.categoria === 'perfil' && c.origem_custo === 'calculado' && c.referencia_custo_dados?.fonte !== 'orcamento_wvetro') quiloDoMaterial.set(String(c.material_id), num(c.custo_unitario))
   let sobraTotalCusto = 0
   let sobraCobrada = 0
   for (const b of (barras || []) as any[]) {
     if (b.fonte_tipo !== 'barra_nova' || num(b.sobra_final_mm) <= 0) continue
     const pesoM = pesoMap.get(String(b.produto_id)) || 0
     if (pesoM <= 0 || pesoM >= 50 || cfg.precoKg <= 0) continue
-    const custoSobra = (num(b.sobra_final_mm) / 1000) * pesoM * (cfg.precoKg + cfg.pinturaKg)
-    sobraTotalCusto += custoSobra
     const barraCortes = cortesPorBarra.get(String(b.id)) || []
+    const quilos = barraCortes.map((c: any) => { const u = quiloDoMaterial.get(String(c.material_id)) || 0, kg = pesoM * num(c.comprimento_mm) / 1000; return u > 0 && kg > 0 ? u / kg : 0 }).filter(v => v > 0)
+    const quilo = quilos.length ? quilos.reduce((s, v) => s + v, 0) / quilos.length : cfg.precoKg + cfg.pinturaKg
+    const custoSobra = (num(b.sobra_final_mm) / 1000) * pesoM * quilo
+    sobraTotalCusto += custoSobra
     // A sobra existe economicamente mesmo quando a empresa decide não repassá-la ao cliente.
     // Ela é sempre rateada e exibida; o flag decide apenas se entra no preço de venda.
     const elegiveis = barraCortes.filter((c: any) => {
