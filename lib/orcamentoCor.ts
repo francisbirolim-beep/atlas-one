@@ -28,9 +28,21 @@ export const corDoAcessorio = (item: ItemComCor) => {
   return cor && cor !== 'mesma_cor_perfil' ? cor : corDoPerfil(item)
 }
 
+/** Quilo ajustado só neste orçamento, por cor (orcamentos.precos_kg). */
+export type PrecosKg = Record<string, { valor: number; por?: string | null }>
+export const quiloAjustado = (precos: PrecosKg | null | undefined, cor: unknown): number | null => {
+  const v = Number(precos?.[chaveCor(cor)]?.valor)
+  return v > 0 ? v : null
+}
+/** Preço do quilo da cor: o ajuste do orçamento vale primeiro; depois o natural mais o adicional. Nulo: cor fora do cadastro. */
+export function quiloDaCor(cores: CorCadastro[], cor: unknown, natural: number, precos?: PrecosKg | null): number | null {
+  const ajuste = quiloAjustado(precos, cor), c = acharCor(cores, cor)
+  return ajuste ?? (c && natural > 0 ? Math.max(0, natural + (Number(c.adicional_kg) || 0)) : null)
+}
+
 /** Adicional por quilo da cor escolhida nas variáveis. Nulo: item sem essa escolha ou cor fora do cadastro, o cálculo segue como antes. */
 export function adicionalDaCor(cores: CorCadastro[], item: ItemComCor): number | null {
   if (!texto(item?.variaveis?.wvetro_cor_aluminio)) return null
   const cor = acharCor(cores, corDoPerfil(item))
-  return cor ? Math.max(0, Number(cor.adicional_kg) || 0) : null
+  return cor ? Number(cor.adicional_kg) || 0 : null
 }

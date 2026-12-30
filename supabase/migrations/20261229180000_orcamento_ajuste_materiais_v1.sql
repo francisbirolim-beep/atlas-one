@@ -49,3 +49,29 @@ do $$ declare d text; begin
   if (length(d) - length(replace(d, 'comprimento_override_mm,escopo,justificativa', ''))) <> 2 * length('comprimento_override_mm,escopo,justificativa') then raise exception 'criar_revisao_orcamento mudou: conferir antes de aplicar'; end if;
   execute replace(d, 'comprimento_override_mm,escopo,justificativa', 'comprimento_override_mm,escopo,dados,justificativa');
 end $$;
+
+-- Quilo do alumínio por cor: ajuste só deste orçamento, e o adicional que cada empresa pratica em cada cor.
+-- A lista de cores é compartilhada; o valor da empresa entra por cima só para ela.
+alter table public.orcamentos add column if not exists precos_kg jsonb not null default '{}'::jsonb;
+create table if not exists public.cores_adicional_empresa (
+  empresa_id uuid not null default private.current_empresa_id() references public.empresas(id) on delete cascade,
+  cor_id uuid not null references public.cores(id) on delete cascade,
+  adicional_kg numeric not null check (adicional_kg between -1000 and 5000),
+  atualizado_por_nome text,
+  updated_at timestamptz not null default now(),
+  primary key (empresa_id, cor_id)
+);
+alter table public.cores_adicional_empresa enable row level security;
+revoke all on public.cores_adicional_empresa from public, anon, authenticated;
+grant select on public.cores_adicional_empresa to authenticated;
+grant insert (cor_id, adicional_kg, atualizado_por_nome, updated_at) on public.cores_adicional_empresa to authenticated;
+grant update (adicional_kg, atualizado_por_nome, updated_at) on public.cores_adicional_empresa to authenticated;
+grant select, insert, update, delete on public.cores_adicional_empresa to service_role;
+drop policy if exists teste_prazo on public.cores_adicional_empresa;
+create policy teste_prazo on public.cores_adicional_empresa as restrictive for all to authenticated using ((select private.teste_libera('cores_adicional_empresa')));
+drop policy if exists cor_ver on public.cores_adicional_empresa;
+create policy cor_ver on public.cores_adicional_empresa for select to authenticated using (empresa_id = (select private.current_empresa_id()));
+drop policy if exists cor_criar on public.cores_adicional_empresa;
+create policy cor_criar on public.cores_adicional_empresa for insert to authenticated with check (empresa_id = (select private.current_empresa_id()) and (select public.pode_validar_preco_v1()));
+drop policy if exists cor_mudar on public.cores_adicional_empresa;
+create policy cor_mudar on public.cores_adicional_empresa for update to authenticated using (empresa_id = (select private.current_empresa_id()) and (select public.pode_validar_preco_v1())) with check (empresa_id = (select private.current_empresa_id()));

@@ -10,8 +10,8 @@ import {
 import { registrarOverrideOrcamento } from './historicoTipologias'
 import { ajustesValendo, aplicarAjustes, chaveDoAjuste, padroesDosItens, type Ajuste, type DadosAjuste, type PadraoTipologia, type TipoAjuste } from './orcamentoAjustes'
 import { lerRegraSobraOrcamento } from './configGeral'
-import { listarCores } from './cores'
-import { adicionalDaCor, corDoPerfil } from './orcamentoCor'
+import { listarCores, salvarAdicionalDaCor } from './cores'
+import { adicionalDaCor, chaveCor, corDoPerfil, quiloAjustado, quiloDaCor, type PrecosKg } from './orcamentoCor'
 import { rotuloVidro, valorM2Vidro } from './orcamentoVidro'
 export { valorM2Vidro }
 import { chaveDaLinha, chaveVidro, ehProvisorio, linhasDesatualizadas, mantemPrecoDigitado, nomeDoVidro, precoDaTabela, situacaoPreco, type ProdutoComPreco, type VidroNaTabela } from './orcamentoPrecoAcessorio'
@@ -269,13 +269,13 @@ async function aplicarOverridesAoPacote(orcamentoId: string, pacoteId: string) {
   await recalcularAproveitamentoPacote(pacoteId, [])
 }
 
-async function custoMaterial(material: MaterialPacote, produto: any, catalogo: any, cfg: { precoKg: number; pinturaKg: number }, adicionalCor: number | null = null) {
+async function custoMaterial(material: MaterialPacote, produto: any, catalogo: any, cfg: { precoKg: number; pinturaKg: number; naturalKg?: number }, adicionalCor: number | null = null) {
   if ((material.categoria === 'perfil' || material.categoria === 'contramarco') && num(material.comprimento_corte_mm) > 0) {
     const pesoM = num(produto?.peso_kg_m)
     if (pesoM > 0 && pesoM < 50 && cfg.precoKg > 0) {
       const kg = pesoM * (num(material.comprimento_corte_mm) / 1000)
       // Contramarco é sempre alumínio natural, em qualquer cor de esquadria (confere com os custos do W.Vetro).
-      const adicional = adicionalCor === null ? cfg.pinturaKg : material.categoria === 'contramarco' ? 0 : adicionalCor
+      const adicional = adicionalCor === null ? cfg.pinturaKg : material.categoria === 'contramarco' ? (cfg.naturalKg ?? cfg.precoKg) - cfg.precoKg : adicionalCor
       return { custo: kg * (cfg.precoKg + adicional), origem: 'calculado' as const, pendente: false, motivo: null }
     }
   }
@@ -367,7 +367,7 @@ async function gerarComponentesDoPacote(orcamentoId: string, pacoteId: string, r
     supabase.from('pacote_tecnico_materiais').select('*').eq('pacote_id', pacoteId).order('ordem'),
     carregarProdutosAtivosPaginados(),
     supabase.from('catalogo_custos_tecnicos').select('*').eq('ativo', true),
-    supabase.from('orcamentos').select('margem_padrao_pct,itens').eq('id', orcamentoId).single(),
+    supabase.from('orcamentos').select('margem_padrao_pct,itens,precos_kg').eq('id', orcamentoId).single(),
     listarCores(),
   ])
   const cfg = await carregarConfigs()
@@ -383,6 +383,7 @@ async function gerarComponentesDoPacote(orcamentoId: string, pacoteId: string, r
 
   await supabase.from('orcamento_precificacao_componentes').delete().eq('orcamento_id', orcamentoId).eq('incluido_manual', false)
   const linhas: any[] = []
+  const precosKg = (orc?.precos_kg || null) as PrecosKg | null
   const itensOrcamento: any[] = Array.isArray(orc?.itens) ? orc.itens : []
   const tipologiaPorItemRef = new Map<string, string>()
   const adicionalPorItemRef = new Map<string, number | null>()
@@ -390,7 +391,8 @@ async function gerarComponentesDoPacote(orcamentoId: string, pacoteId: string, r
   itensOrcamento.forEach((item: any, idx: number) => {
     const tipologiaId = String(item?.tipologia_id || '')
     if (tipologiaId) tipologiaPorItemRef.set(itemRef(item, idx), tipologiaId)
-    adicionalPorItemRef.set(itemRef(item, idx), adicionalDaCor(cores, item))
+    const ajuste = quiloAjustado(precosKg, corDoPerfil(item))
+    adicionalPorItemRef.set(itemRef(item, idx), ajuste === null ? adicionalDaCor(cores, item) : ajuste - cfg.precoKg)
   })
 
   for (const m of (materiais || []) as MaterialPacote[]) {
@@ -848,6 +850,23 @@ export async function trocarVidroDasEsquadrias(orcamentoId: string, refs: string
   if (r.error || !r.data) return { ok: false as const, error: 'O orçamento mudou em outra tela. Tente de novo.' }
   return gerarBasePrecificacao(orcamentoId)
 }
+/** Quilo de uma cor. Vale neste orçamento; com sempre, vira o valor da empresa para a cor. Valor nulo volta ao da tabela. */
+export async function ajustarQuiloDaCor(orcamentoId: string, cor: { nome: string; id: string | null }, valor: number | null, sempre: boolean) {
+  if (valor !== null && !(valor > 0 && valor <= 5000)) return { ok: false as const, error: 'Informe o valor do quilo.' }
+  const usuario = await usuarioAtual(), { data: o } = await supabase.from('orcamentos').select('precos_kg,status').eq('id', orcamentoId).maybeSingle()
+  if (!o || ['vendido', 'convertido'].includes(String(o.status))) return { ok: false as const, error: 'Este orçamento já foi vendido.' }
+  const precos: PrecosKg = { ...((o.precos_kg as PrecosKg) || {}) }
+  delete precos[chaveCor(cor.nome)]
+  if (valor !== null && sempre) {
+    const { precoKg } = await carregarConfigs()
+    if (!cor.id || precoKg <= 0) return { ok: false as const, error: 'Cadastre antes o preço do quilo do alumínio natural.' }
+    const { error } = await salvarAdicionalDaCor(cor.id, valor - precoKg, usuario?.nome)
+    if (error) return { ok: false as const, error: 'Você pode ajustar neste orçamento. Para os próximos, peça a quem valida os preços.' }
+  } else if (valor !== null) precos[chaveCor(cor.nome)] = { valor, por: usuario?.nome || null }
+  const { data, error } = await supabase.from('orcamentos').update({ precos_kg: precos }).eq('id', orcamentoId).select('id')
+  if (error || !data?.length) return { ok: false as const, error: 'Não foi possível salvar o valor do quilo.' }
+  return gerarBasePrecificacao(orcamentoId)
+}
 export type MudancasMaterial = { ajustes: (Ajuste & { criado_por_nome?: string | null })[]; padroes: (PadraoTipologia & { criado_por_nome?: string | null })[] }
 export async function listarMudancasMaterial(orcamentoId: string, tipologias: string[]): Promise<MudancasMaterial> {
   const [a, p] = await Promise.all([
@@ -911,15 +930,20 @@ export async function recalcularResumoPrecificacao(orcamentoId: string, pacoteId
     cortesPorBarra.set(chave, arr)
   }
 
+  // A sobra custa o mesmo quilo do perfil cortado: cor, ajuste do orçamento e contramarco natural. Importado do W.Vetro segue no natural.
+  const quiloDoMaterial = new Map<string, number>()
+  for (const c of (comps || []) as any[]) if (c.material_id && c.categoria === 'perfil' && c.origem_custo === 'calculado' && c.referencia_custo_dados?.fonte !== 'orcamento_wvetro') quiloDoMaterial.set(String(c.material_id), num(c.custo_unitario))
   let sobraTotalCusto = 0
   let sobraCobrada = 0
   for (const b of (barras || []) as any[]) {
     if (b.fonte_tipo !== 'barra_nova' || num(b.sobra_final_mm) <= 0) continue
     const pesoM = pesoMap.get(String(b.produto_id)) || 0
     if (pesoM <= 0 || pesoM >= 50 || cfg.precoKg <= 0) continue
-    const custoSobra = (num(b.sobra_final_mm) / 1000) * pesoM * (cfg.precoKg + cfg.pinturaKg)
-    sobraTotalCusto += custoSobra
     const barraCortes = cortesPorBarra.get(String(b.id)) || []
+    const quilos = barraCortes.map((c: any) => { const u = quiloDoMaterial.get(String(c.material_id)) || 0, kg = pesoM * num(c.comprimento_mm) / 1000; return u > 0 && kg > 0 ? u / kg : 0 }).filter(v => v > 0)
+    const quilo = quilos.length ? quilos.reduce((s, v) => s + v, 0) / quilos.length : cfg.precoKg + cfg.pinturaKg
+    const custoSobra = (num(b.sobra_final_mm) / 1000) * pesoM * quilo
+    sobraTotalCusto += custoSobra
     // A sobra existe economicamente mesmo quando a empresa decide não repassá-la ao cliente.
     // Ela é sempre rateada e exibida; o flag decide apenas se entra no preço de venda.
     const elegiveis = barraCortes.filter((c: any) => {

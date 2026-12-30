@@ -6,19 +6,21 @@ import { useParams, useRouter, useSearchParams } from 'next/navigation'
 import { ArrowLeft, Calculator, Check, ChevronLeft, ChevronRight, FileText, Loader2, Plus, RefreshCw, Shuffle, Trash2, TriangleAlert } from 'lucide-react'
 import FluxoPrecificacaoEtapas from '@/components/orcamento/FluxoPrecificacaoEtapas'
 import AjusteMaterial, { type PedidoAjuste, type RespostaAjuste } from '@/components/orcamento/AjusteMaterial'
+import QuiloPorCor, { type LinhaCor } from '@/components/orcamento/QuiloPorCor'
 import PrecosConferencia from '@/components/orcamento/PrecosConferencia'
 import { materiaisDesatualizados } from '@/lib/orcamentoPacoteAtual'
 import { supabase } from '@/lib/supabase'
 import { chaveDoAjuste } from '@/lib/orcamentoAjustes'
 import { opcoesDeVidro, rotuloVidro, type VidrosOrcamento } from '@/lib/orcamentoVidro'
 import { chaveVidro, nomeDoVidro, precoDaTabela } from '@/lib/orcamentoPrecoAcessorio'
-import { acharCor, corDoPerfil } from '@/lib/orcamentoCor'
+import { acharCor, chaveCor, corDoPerfil, quiloAjustado, quiloDaCor } from '@/lib/orcamentoCor'
 import { listarCores } from '@/lib/cores'
 import { lerPrecoKgAluminio } from '@/lib/configuracoesPrecificacao'
 import { lerPrazosPreco, type PrazosPreco } from '@/lib/precoAlerta'
 import type { Cor } from '@/lib/tipos'
 import {
   ajustarMaterial,
+  ajustarQuiloDaCor,
   adicionarCustoExtra,
   carregarPrecificacaoOrcamento,
   excluirComponentePrecificacao,
@@ -144,6 +146,15 @@ export default function PrecificacaoOrcamentoPage(){
   const produtosPorId=useMemo(()=>new Map((dados?.produtos||[]).map(p=>[String(p.id),p])),[dados?.produtos])
   const tabelaDe=useCallback((c:ComponentePrecificacao)=>precoDaTabela(c,c.produto_id?produtosPorId.get(String(c.produto_id)):null,dados?.vidros||[]),[produtosPorId,dados?.vidros])
   const coresUsadas=useMemo(()=>Array.from(new Set(itens.map((i:any)=>i?.variaveis?.wvetro_cor_aluminio?corDoPerfil(i):null).filter(Boolean) as string[])).map(nome=>({nome,cor:acharCor(cores,nome)})),[itens,cores])
+  // Peso e custo de cada cor somam os perfis das esquadrias dela. Contramarco é natural e fica fora do peso da cor.
+  const linhasCor:LinhaCor[]=coresUsadas.map(({nome,cor})=>{
+    const precos=dados?.orcamento?.precos_kg,refs=new Set(itens.map((i:any,n:number)=>i?.variaveis?.wvetro_cor_aluminio&&chaveCor(corDoPerfil(i))===chaveCor(nome)?itemRef(i,n):'').filter(Boolean))
+    let kg=0,custo=0,sobraKg=0,barras=0
+    for(const b of (dados?.barras||[]) as any[]){if(b.fonte_tipo!=='barra_nova'||chaveCor(b.cor_ref)!==chaveCor(nome))continue;const peso=Number(produtosPorId.get(String(b.produto_id))?.peso_kg_m||0);barras+=1;if(peso>0&&peso<50)sobraKg+=peso*Number(b.sobra_final_mm||0)/1000}
+    for(const c of dados?.componentes||[]){const m=dados?.materiais.find(x=>x.id===c.material_id) as any,peso=Number(produtosPorId.get(String(c.produto_id))?.peso_kg_m||0);if(c.categoria!=='perfil'||m?.categoria==='contramarco'||!refs.has(String(c.item_ref))||c.custo_pendente||!(peso>0&&peso<50))continue;kg+=peso*Number(m?.comprimento_corte_mm||0)/1000*Number(c.quantidade||0);custo+=Number(c.custo_total||0)}
+    return {chave:chaveCor(nome),nome:cor?.nome||nome,corId:cor?.id||null,tabela:quiloDaCor(cores,nome,precoKg),valor:quiloDaCor(cores,nome,precoKg,precos),ajustado:quiloAjustado(precos,nome)!==null,por:precos?.[chaveCor(nome)]?.por||null,kg,custo,sobraKg,barras}
+  })
+  async function salvarQuilo(l:LinhaCor,valor:number|null,sempre:boolean){setOcupado(true);setErro('');setMensagem('');const r=await ajustarQuiloDaCor(orcamentoId,{nome:l.chave,id:l.corId},valor,sempre).catch(()=>({ok:false as const,error:'Não foi possível salvar o valor do quilo.'}));if(r.ok&&sempre)setCores(await listarCores());setOcupado(false);if(!r.ok){setErro(r.error);window.scrollTo({top:0,behavior:'smooth'});return false}await carregar();setMensagem(sempre?'Quilo atualizado aqui e para os próximos orçamentos.':valor===null?'Voltou o valor da tabela.':'Quilo ajustado neste orçamento.');return true}
   function nomeItem(ref?:string|null){const i=itens.findIndex((x:any,n:number)=>itemRef(x,n)===ref);return i>=0?itemLabel(itens[i],i):'Geral'}
   async function salvarPrecos(precos:Array<{componente:ComponentePrecificacao;custo:number}>,definitivo:boolean){setOcupado(true);setErro('');setMensagem('');const r=await(definitivo?validarPrecos:salvarPrecosProvisorios)(orcamentoId,precos);setOcupado(false);if(!r.ok){setErro(r.error);window.scrollTo({top:0,behavior:'smooth'});return false}setMensagem(definitivo?'Preço validado e tabela atualizada.':'Preço provisório salvo. O orçamento pode seguir; valide antes de confirmar a venda.');await carregar();return true}
   async function editarCusto(c:ComponentePrecificacao){const atual=String(c.custo_unitario||0).replace('.',',');const valor=window.prompt(`Custo unitário de ${c.codigo||c.descricao}:`,atual);if(valor==null)return;const n=Number(valor.replace(',','.'));if(!Number.isFinite(n)||n<0)return;const salvar=podeValidar&&c.categoria!=='perfil'&&window.confirm('Salvar este custo no catálogo para os próximos orçamentos?');setOcupado(true);const r=await salvarCustoComponente(c,n,salvar);setOcupado(false);if(!r.ok)setErro(r.error);else{setMensagem(salvar?'Custo atualizado e salvo no catálogo.':'Custo alterado somente neste orçamento.');await carregar()}}
@@ -196,7 +207,7 @@ export default function PrecificacaoOrcamentoPage(){
       {mudancas.ajustes.map(a=><li key={chaveDoAjuste(a)} className="flex flex-wrap items-center justify-between gap-2 py-2"><span className="min-w-0 flex-1 basis-52 break-words">{textoMudanca(a)}<span className="block text-xs text-slate-600">{nomeItem(a.item_ref)}{a.criado_por_nome?` · ${a.criado_por_nome}`:''}</span></span><button disabled={ocupado} onClick={()=>void desfazer(()=>desfazerAjuste(orcamentoId,a),'Mudança desfeita.')} className="min-h-11 rounded-lg border px-3 font-semibold disabled:opacity-50">Desfazer</button></li>)}
       {!wv&&mudancas.padroes.map(a=><li key={a.id} className="flex flex-wrap items-center justify-between gap-2 py-2"><span className="min-w-0 flex-1 basis-52 break-words">Padrão da empresa: {textoMudanca(a)}<span className="block text-xs text-slate-600">{itens.find((x:any)=>x?.tipologia_id===a.tipologia_id)?.configuracao_nome||'Tipologia'}{a.criado_por_nome?` · ${a.criado_por_nome}`:''}</span></span>{podeValidar&&<button disabled={ocupado} onClick={()=>{if(window.confirm('Tirar do padrão? Os próximos orçamentos voltam a usar a receita original.'))void desfazer(()=>desligarPadrao(orcamentoId,a.id),'Saiu do padrão.')}} className="min-h-11 rounded-lg border px-3 font-semibold disabled:opacity-50">Tirar do padrão</button>}</li>)}</ul></details>}
 
-    {aba==='perfis'&&<section className="rounded-2xl border bg-white p-4"><div className="flex flex-wrap items-center justify-between gap-3"><div className="space-y-1 text-sm"><h2 className="font-bold text-slate-900">Alumínio por quilo</h2>{precoKg<=0&&<p className="text-red-800">Falta cadastrar o preço do quilo em Cadastro, Materiais.</p>}{coresUsadas.map(({nome,cor})=><p key={nome} className={cor?'text-slate-700':'text-amber-800'}>{cor?<>{cor.nome}: <b>{money(precoKg+Number(cor.adicional_kg||0))}</b> por quilo</>:`${nome}: cor fora do cadastro. Escolha a cor certa nas variáveis.`}</p>)}</div><label className="flex min-h-10 items-center gap-2 text-sm text-slate-700"><input type="checkbox" checked={verValores} onChange={e=>setVerValores(e.target.checked)} className="h-4 w-4"/> Mostrar valor de cada perfil</label></div></section>}
+    {aba==='perfis'&&<section className="rounded-2xl border bg-white p-4"><div className="flex flex-wrap items-center justify-between gap-3"><div className="space-y-1 text-sm"><h2 className="font-bold text-slate-900">Alumínio por quilo</h2>{precoKg<=0&&<p className="text-red-800">Falta cadastrar o preço do quilo em Cadastro, Materiais.</p>}</div><label className="flex min-h-10 items-center gap-2 text-sm text-slate-700"><input type="checkbox" checked={verValores} onChange={e=>setVerValores(e.target.checked)} className="h-4 w-4"/> Mostrar valor de cada perfil</label></div><QuiloPorCor linhas={linhasCor} podeTabela={podeValidar} ocupado={ocupado} onSalvar={salvarQuilo} onVoltar={l=>void salvarQuilo(l,null,false)}/></section>}
 
     {(aba==='acessorios'||aba==='vidros')&&<><h2 className="text-lg font-bold">{ABAS.find(a=>a.id===aba)?.label}</h2><PrecosConferencia tipo={aba==='vidros'?'vidro':'acessorio'} componentes={componentesAba} tabelaDe={tabelaDe} nomeItem={nomeItem} podeValidar={podeValidar} diasAlerta={aba==='vidros'?prazos.vidro:prazos.acessorio} ocupado={ocupado} onSalvar={salvarPrecos} onTrocar={c=>{setErro('');setPedido({modo:'trocar',tipo:tipoDe(c),componente:c})}} onTamanho={c=>{setErro('');setPedido({modo:'tamanho',tipo:'vidro',componente:c})}} onRemover={c=>void remover(c)}/></>}
 
