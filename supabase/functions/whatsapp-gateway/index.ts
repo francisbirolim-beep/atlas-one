@@ -278,7 +278,7 @@ async function notificarMensagemWhatsApp(config: any, channel: any, conversation
     : String(text || "Nova mensagem").slice(0, 500);
 
   // Não consultar nem alterar a rota de notificações legadas com o piloto desligado.
-  const piloto = Deno.env.get("ATLAS_CHAT_NOTIFICACOES_PILOTO") === "true";
+  const piloto = false;
   const usuariosPiloto = Deno.env.get("ATLAS_CHAT_USUARIOS") || "";
   let atual = conversation;
   if (piloto && !grupo && channel.principal === true) {
@@ -2051,7 +2051,7 @@ async function conversationForInbound(
   const isGroup = chatTipo === "grupo";
   // Modo sombra: não altera responsável, não grava conteúdo/identidade em logs.
   // O fluxo legado permanece exatamente igual com a flag desligada.
-  if (Deno.env.get("ATLAS_CHAT_ROTEAMENTO_SOMBRA") === "true") {
+  if (false) {
     const shadow = await avaliarRoteamentoAtlas(db,{
       ativo:true,empresa:config.empresa_id,canal:channel,telefone,jid:chatJid,
       grupo:isGroup,fromMe,existente:existing || null,
@@ -2062,7 +2062,7 @@ async function conversationForInbound(
   }
 
   // Avaliação de comandos @, sem enviar menu, confirmar ou transferir.
-  if (Deno.env.get("ATLAS_CHAT_ARROBAS_SOMBRA") === "true") {
+  if (false) {
     const resultado = await avaliarArrobaEntrada(db,{
       ativo:true,empresa:config.empresa_id,canal:channel,telefone,jid:chatJid,
       grupo:isGroup,fromMe,texto,
@@ -2074,7 +2074,7 @@ async function conversationForInbound(
 
   // Execução experimental restrita a uma origem de homologação explícita.
   // O projeto principal é bloqueado mesmo com configuração indevida.
-  if (Deno.env.get("ATLAS_CHAT_ATRIBUICAO_HOMOLOGACAO") === "true") {
+  if (false) {
     const atribuida = await aplicarVinculoEncerrado(db,{
       ativo:true,empresa:config.empresa_id,canal:channel,telefone,jid:chatJid,
       grupo:isGroup,fromMe,existente:existing || null,
