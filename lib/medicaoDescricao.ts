@@ -28,7 +28,7 @@ export function identificarItensMedicao(itens: MedicaoItem[], origem: ItemEsquad
     return {
       ...item,
       descricao: descricaoGenericaMedicao(item.descricao) ? descricaoItemMedicao(origemItem || item) : item.descricao,
-      observacoes_medicao: item.observacoes_medicao || origemItem?.observacao_producao || null,
+      observacoes_medicao: item.observacoes_medicao || observacoesDoItem(origemItem),
       ambiente: origemItem?.ambiente || item.ambiente || null,
       folhas: origemItem?.folhas || item.folhas || null,
       orcamento_largura_mm: origemItem?.largura_mm ?? item.orcamento_largura_mm ?? null,
@@ -46,4 +46,9 @@ export function identificarItensMedicao(itens: MedicaoItem[], origem: ItemEsquad
       referencia_vista: item.referencia_vista || origemItem?.referencia_vista || null,
     }
   })
+}
+/** Tudo o que foi escrito no orçamento segue a obra: vai junto para a medição, a produção e a instalação. */
+export function observacoesDoItem(item: Partial<ItemEsquadria> | null | undefined): string | null {
+  const partes = [item?.observacao_producao, item?.observacao_cliente, item?.observacao_geral].map(v => String(v || '').trim()).filter(Boolean)
+  return Array.from(new Set(partes)).join('\n') || null
 }

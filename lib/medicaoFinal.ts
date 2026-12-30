@@ -2,7 +2,7 @@ import { supabase } from './supabase'
 import { tokenAtual } from './auth'
 import { ehWVetroVendidoValidado } from './medicaoVendaElegivel'
 import { usoContramarcoAutomatico } from './contramarcoRegrasCorte'
-import { descricaoItemMedicao, identificarItensMedicao } from './medicaoDescricao'
+import { descricaoItemMedicao, identificarItensMedicao, observacoesDoItem } from './medicaoDescricao'
 import {
     MedicaoColuna, MedicaoFinal, MedicaoItem, TipologiaCampoExtra, TipoValorCampoExtra,
     Usuario, ItemEsquadria,
@@ -344,7 +344,7 @@ export async function criarMedicaoDoOrcamento(
                       ? { medido: true, status_medicao: 'concluida' } : {}),
                     cadeirinha: (it as any).cadeirinha || null,
                     descricao: descricaoItemMedicao(it),
-                    observacoes_medicao: it.observacao_producao || null,
+                    observacoes_medicao: observacoesDoItem(it),
                     quantidade: it.quantidade || 1,
                     ordem: idx,
             }))
