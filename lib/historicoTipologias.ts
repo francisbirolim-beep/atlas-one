@@ -111,6 +111,7 @@ export async function registrarOverrideOrcamento(dados: {
   descricaoDestino?: string | null
   quantidadeOverride?: number | null
   comprimentoOverrideMm?: number | null
+  dados?: Record<string, unknown>
   justificativa: string
   criadoPorId?: string | null
   criadoPorNome?: string | null
@@ -130,6 +131,7 @@ export async function registrarOverrideOrcamento(dados: {
     quantidade_override: dados.quantidadeOverride ?? null,
     comprimento_override_mm: dados.comprimentoOverrideMm ?? null,
     escopo: 'orcamento',
+    ...(dados.dados ? { dados: dados.dados } : {}),
     justificativa: dados.justificativa.trim(),
     criado_por_id: dados.criadoPorId || null,
     criado_por_nome: dados.criadoPorNome || null,

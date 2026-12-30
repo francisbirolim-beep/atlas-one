@@ -171,6 +171,9 @@ const comCor = wvetro_cor_aluminio => ({ variaveis: { wvetro_cor_aluminio } })
 assert.deepEqual(['preto', 'aco corten', 'natural', 'outro'].map(c => adicionalDaCor(cores, comCor(c))), [3, 18, 0, null])
 assert.equal(adicionalDaCor(cores, { cor: 'PRETO' }), null, 'item importado, sem a escolha nas variáveis, não muda de preço')
 assert.deepEqual([corDoPerfil({ cor: 'BRANCO', ...comCor('preto') }), corDoPerfil(comCor('preto')), corDoAcessorio({ variaveis: { wvetro_cor_aluminio: 'natural', wvetro_cor_acessorios: 'preto' } }), corDoAcessorio({ variaveis: { wvetro_cor_aluminio: 'natural', wvetro_cor_acessorios: 'mesma_cor_perfil' } })], ['BRANCO', 'preto', 'preto', 'natural'])
+const { quiloDaCor } = require('../lib/orcamentoCor.ts')
+assert.deepEqual([quiloDaCor(cores, 'preto', 36), quiloDaCor(cores, 'Aço Corten', 36), quiloDaCor(cores, 'outro', 36)], [39, 54, null])
+assert.deepEqual([quiloDaCor(cores, 'preto', 36, { preto: { valor: 41.5 } }), quiloDaCor(cores, 'aco corten', 36, { preto: { valor: 41.5 } })], [41.5, 54], 'o ajuste vale só para a cor dele')
 // Vidro: só o liberado para a linha e com preço; a lista da tipologia vale no lugar da lista da linha.
 const { opcoesDeVidro, vidroPadrao, rotuloVidro } = require('../lib/orcamentoVidro.ts')
 const vidros = { comPreco: ['INCOLOR 06MM - TEMPERADO', 'INCOLOR 04MM - COMUM', 'INCOLOR 08MM - TEMPERADO', 'MINI-BOREAL 04MM - COMUM'], liberados: [

@@ -6,6 +6,7 @@ import { logout } from '@/lib/auth'
 import { apiPonto, mensagem, SemEnvio } from '@/components/ponto/apiPonto'
 import CartaoAjuste, { type Ajuste } from '@/components/ponto/CartaoAjuste'
 import FormAjuste from '@/components/ponto/FormAjuste'
+import MinhasHoras from '@/components/ponto/MinhasHoras'
 import MinhasFolhas, { type FolhaFechada } from '@/components/ponto/MinhasFolhas'
 import CartaoJustificativa from '@/components/ponto/CartaoJustificativa'
 import FormJustificativa from '@/components/ponto/FormJustificativa'
@@ -172,6 +173,7 @@ export default function MeuPonto() {
     {dados?.participa && <InstalarPonto />}
     {dados?.participa && dados.avisoLido && !semRede && <LembretePonto />}
     {dados?.participa && jornadaHoje && dados.folha && <MinhaJornada jornada={jornadaHoje} folha={dados.folha} hoje={dados.hoje} />}
+    {dados?.participa && !semRede && <MinhasHoras versao={dados} />}
     {hoje && <section className="space-y-2"><h2 className="font-bold text-slate-900">Hoje</h2><CartaoDia dia={hoje} /></section>}
     {dados?.folha && <section className="space-y-3"><h2 className="font-bold text-slate-900">Folha de {nomeMes(dados.mes)}</h2><div className="flex flex-wrap items-end gap-2"><EscolherMes mes={mes || dados.mes} hoje={dados.hoje} mudar={setMes} /><Link href={`/ponto/espelho?mes=${dados.mes}`} className="inline-flex min-h-11 items-center rounded-lg border bg-white px-4 text-sm font-bold">Abrir para imprimir</Link></div><ResumoMeuPonto folha={dados.folha} /><FolhaPonto folha={dados.folha} /></section>}
     {fora && <div role="dialog" aria-modal="true" aria-label="Fora do horário" className="fixed inset-0 !m-0 z-[94] overflow-y-auto bg-slate-950/60 p-4"><div className="mx-auto mt-6 max-w-md space-y-3 rounded-2xl bg-white p-4">

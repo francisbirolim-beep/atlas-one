@@ -1,8 +1,31 @@
+## 2026-12-29 — Leva de pendências
+
+1. Com o ok do Francis: aplicar 20261229160000, 20261229170000 e 20261229180000 (antes do site: a conferência de custos lê a tabela nova), publicar a função whatsapp-gateway (conferir antes se a publicada é igual à main) e depois o site.
+   A função publicada (v42) é igual à main, menos quatro chaves de piloto do Atlas Chat, fixas em false no ar. Manter em false ao publicar.
+2. Rollback: deployment anterior, versão anterior da função whatsapp-gateway, e drop trigger zz_lembrete_whatsapp. Colunas novas podem ficar.
+3. Próximo do orçamento: levar os ajustes de material para o pacote da obra (compra e produção), hoje só no custo e na proposta.
+4. Falta: trocar qual orçamento do W.Vetro é o principal do card; aviso no celular se o banco cair (precisa de um vigia fora do banco).
+
+## 2026-12-29 — Vigia especialista e robô no WhatsApp
+1. Com o ok do Francis: publicar, preencher Sobre a empresa e trocar o texto do recesso já salvo (a tela só muda o padrão). Sem migration; rollback é o deployment anterior.
+2. Conferir o primeiro aviso real: os pontos de "O que mudou" dependem do formato de cada site; se a página não abrir, sai o resumo guardado.
+3. Conversas separadas (Tributário, RH, Comercial) precisam de um número próprio. Por enquanto sai pelo particular do Master.
+4. Mensagem do Atlas em dobro no histórico: a importação chega antes da confirmação do envio (139 casos em 15 dias).
+## 2026-12-29 — Card do grupo de orçamento
+1. Com o ok do Francis, nesta ordem: aplicar 20261229160000, publicar a função whatsapp-gateway (com supabase/functions/_shared/lerPedidoOrcamento.ts) e publicar o site.
+2. Rollback: publicar de novo a versão anterior da função e voltar o deployment; as colunas podem ficar. Antes de aplicar, copiar atendimento_whatsapp_grupo_automacoes: a migration desliga os grupos que estavam marcados e nunca criaram card.
+3. A IA gratuita em uso não lê foto. Para ler foto é preciso um modelo que aceite imagem.
+## 2026-12-29 — W.Vetro para vincular
+
+1. Com o ok do Francis: aplicar 20261229130000, publicar e escolher os responsáveis pelo aviso (tela W.Vetro para vincular › Quem recebe o aviso).
+2. Rollback: voltar o deployment anterior; a tabela wvetro_orcamentos_fila pode ficar. A varredura antiga volta a criar os cards dos que estavam na lista, dentro da janela de dias dela.
+3. Depois: card do grupo de orçamento do WhatsApp lendo cliente e itens, com Assumir.
+
 ## 2026-12-28 — Atlas Ponto
 
-1. Com o ok do Francis: aplicar 20261229060000 e publicar.
+1. Com o ok do Francis: aplicar 20261229140000 (hora extra e banco de horas) e publicar, a migration antes do deploy.
 2. Testar em iPhone e Android de verdade: instalar na tela de início, bater sem internet, enviar atestado com o login só do ponto.
-3. Falta: pedido de férias pelo celular, meus dados e documentos, banco de horas entre meses, adicional noturno e turno que vira o dia.
+3. Falta: pedido de férias pelo celular, meus dados e documentos, prazo de vencimento do banco de horas (depende do acordo), hora extra entrando sozinha no holerite, adicional noturno e turno que vira o dia.
 4. Referências de código aberto só para ideias: wesleysbl/ponto-livre (MIT), lista "antes de fechar" e trilha de correção. Não copiar visual nem marca de outros aplicativos.
 5. Para virar ponto oficial: REP-P com registro no INPI, comprovante assinado, AFD e AEJ (Portaria MTP 671/2021). Decidir com advogado e contador.
 

@@ -35,7 +35,7 @@ export default function MargemSobraPage() {
   const [sobraGeral, setSobraGeral] = useState(false)
 
   async function carregar() {
-    setCarregando(true)
+    setCarregando(!dados)
     const d = await carregarPrecificacaoOrcamento(orcamentoId)
     setDados(d)
     if (d) {
@@ -104,7 +104,7 @@ export default function MargemSobraPage() {
           return <article key={ref} className="rounded-2xl border bg-white p-5">
             <div className="flex items-start justify-between gap-3"><div><h3 className="font-bold text-slate-900">{itemLabel(item, index)}</h3><p className="mt-1 text-xs text-slate-500">Custo validado: {money(p.custo_total)}</p></div><div className="text-right"><p className="text-[10px] uppercase text-slate-400">Venda atual</p><b className="text-emerald-700">{money(p.preco_venda)}</b></div></div>
             <div className="mt-4 grid gap-3 sm:grid-cols-2">
-              <div className="rounded-xl bg-slate-50 p-3"><label className="flex items-center gap-2 text-xs font-semibold"><input type="checkbox" checked={p.margem_herda_geral !== false} onChange={e => void salvarItem(ref, { margem_herda_geral: e.target.checked })}/> Usar margem geral</label>{p.margem_herda_geral === false && <input defaultValue={p.margem_pct ?? dados.orcamento.margem_padrao_pct} onBlur={e => void salvarItem(ref, { margem_pct: Number(e.target.value.replace(',', '.')) || 0 })} className="mt-2 w-full rounded-lg border px-2 py-1.5 text-sm"/>}<p className="mt-2 text-[11px] text-slate-500">Aplicada: {Number(margemEfetiva || 0).toLocaleString('pt-BR', {maximumFractionDigits:2})}%</p></div>
+              <div className="rounded-xl bg-slate-50 p-3"><label className="flex items-center gap-2 text-xs font-semibold"><input type="checkbox" checked={p.margem_herda_geral !== false} onChange={e => void salvarItem(ref, { margem_herda_geral: e.target.checked })}/> Usar margem geral</label>{p.margem_herda_geral === false && <input inputMode="decimal" aria-label="Margem deste item (%)" defaultValue={p.margem_pct ?? dados.orcamento.margem_padrao_pct} onBlur={e => void salvarItem(ref, { margem_pct: Number(e.target.value.replace(',', '.')) || 0 })} className="mt-2 w-full rounded-lg border px-2 py-1.5 text-sm"/>}<p className="mt-2 text-[11px] text-slate-500">Aplicada: {Number(margemEfetiva || 0).toLocaleString('pt-BR', {maximumFractionDigits:2})}%</p></div>
               <div className="rounded-xl bg-slate-50 p-3"><label className="flex items-center gap-2 text-xs font-semibold"><input type="checkbox" checked={p.sobra_herda_geral !== false} onChange={e => void salvarItem(ref, { sobra_herda_geral: e.target.checked })}/> Usar regra geral de sobra</label>{p.sobra_herda_geral === false && <label className="mt-2 flex items-center gap-2 text-sm"><input type="checkbox" checked={Boolean(p.cobrar_sobra)} onChange={e => void salvarItem(ref, { cobrar_sobra: e.target.checked })}/> Cobrar sobra deste item</label>}<p className="mt-2 text-[11px] text-slate-500">Sobra: {sobraEfetiva ? 'cobrada' : 'não cobrada'} · {money(p.custo_sobra)}</p></div>
             </div>
           </article>

@@ -5,8 +5,8 @@ import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import { ChevronDown, Command, FileText, LogOut, MapPin, Plus, Search, Settings, Sparkles, UserRound, X } from 'lucide-react'
 import { logout, usuarioAtual, usuarioCacheLocal } from '@/lib/auth'
-import { supabase } from '@/lib/supabase'
 import { bateBusca } from '@/lib/texto'
+import { esquecerListaDaBusca, listaDaBusca } from '@/lib/listaBusca'
 import { nomeClienteComApelido } from '@/lib/nomeClienteComApelido'
 import type { Usuario } from '@/lib/tipos'
 import HomeNotificationBell from '@/components/system/HomeNotificationBell'
@@ -50,13 +50,15 @@ const PAGINAS: { id: string; titulo: string; subtitulo: string; href: string; te
   { id: 'pagina-orcamentos', titulo: 'Orçamentos', subtitulo: 'Página · Pesquisar orçamentos', href: '/orcamento/pesquisar', termos: ['orcamento', 'orcamentos', 'orçamento'] },
   { id: 'pagina-visao-geral', titulo: 'Visão Geral de Projetos', subtitulo: 'Kanban de acompanhamento das obras', href: '/visao-geral-projetos', termos: ['projetos','tv','visão geral','acompanhamento'] },
   { id: 'pagina-calendario-instalacao', titulo: 'Capacidade de Instalação', subtitulo: 'Calendário, metas e programação de obras', href: '/relatorios/instalacoes', termos: ['instalacao','instalação','agenda','meta mensal','calendário'] },
-  { id: 'pagina-kanban', titulo: 'Kanban', subtitulo: 'Página · Monitoramento por setor', href: '/kanban', termos: ['kanban', 'funil'] },
+  { id: 'pagina-kanban-comercial', titulo: 'Kanban Comercial', subtitulo: 'Página · Orçamentos e vendas', href: '/kanban/comercial', termos: ['kanban', 'comercial', 'funil', 'orcamento'] },
+  { id: 'pagina-kanban', titulo: 'Kanban Geral', subtitulo: 'Página · Todas as obras', href: '/visao-geral-projetos', termos: ['kanban', 'geral', 'obras'] },
   { id: 'pagina-prospeccao', titulo: 'Prospecção', subtitulo: 'Página · Obras e contatos em campo', href: '/prospeccao', termos: ['prospeccao', 'prospecção', 'obra', 'visita', 'vendedor'] },
   { id: 'pagina-medicao-final', titulo: 'Medição Final', subtitulo: 'Página · Medições', href: '/producao/medicao-final', termos: ['medicao final', 'medicao', 'medida'] },
   { id: 'pagina-producao', titulo: 'Produção', subtitulo: 'Página · Produção', href: '/producao', termos: ['producao'] },
   { id: 'pagina-engenharia', titulo: 'Engenharia', subtitulo: 'Página · Receitas e plano de corte', href: '/engenharia', termos: ['engenharia', 'receita', 'plano de corte'] },
   { id: 'pagina-cadastro', titulo: 'Cadastro', subtitulo: 'Página · Linhas, cores, materiais, produtos, fornecedores', href: '/cadastro', termos: ['cadastro', 'linhas', 'cores', 'materiais', 'produtos', 'fornecedores', 'aluminio', 'alumínio', 'kg', 'pintura'] },
   { id: 'pagina-setores', titulo: 'Setores', subtitulo: 'Página · Setores do sistema', href: '/setores', termos: ['setores', 'setor'] },
+  { id: 'pagina-deu-problema', titulo: 'Deu problema?', subtitulo: 'Página · O que fazer quando o Atlas para', href: '/deu-problema.html', termos: ['problema', 'erro', 'parou', 'fora do ar', 'lento', 'ajuda', 'travou'] },
   { id: 'pagina-configuracoes', titulo: 'Configurações', subtitulo: 'Página · Configurações gerais', href: '/configuracoes', termos: ['configuracoes', 'config', 'ajustes'] },
   { id: 'pagina-padrao-orcamento', titulo: 'Padrão do Orçamento', subtitulo: 'Página · Configurações de orçamento', href: '/configuracoes/orcamento', termos: ['padrao do orcamento', 'padrao orcamento', 'modelo de orcamento'] },
 ]
@@ -67,6 +69,7 @@ type ResultadoBusca = {
   titulo: string
   subtitulo: string
   href: string
+  alterado?: string
 }
 
 function iniciais(nome?: string | null) {
@@ -125,29 +128,22 @@ export default function AppTopbar() {
       setBuscando(true)
       setErroBusca('')
       try {
-        const [clientesResp, clientesPorApelidoResp, orcamentosResp, medicoesResp] = await Promise.all([
-          supabase.from('clientes').select('*').eq('ativo', true).order('created_at', { ascending: false }).limit(300),
-          // Localiza apelidos também de clientes antigos, fora dos 300 cadastros recentes.
-          supabase.from('clientes').select('id,nome,apelido,cidade,bairro,cep,endereco,cpf_cnpj,whatsapp,telefone,email').eq('ativo', true).ilike('apelido', `%${q}%`).limit(50),
-          supabase.from('orcamentos').select('*').order('created_at', { ascending: false }).limit(300),
-          supabase.from('medicoes_finais').select('*').order('created_at', { ascending: false }).limit(200),
-        ])
+        const lista = await listaDaBusca()
         if (cancelado) return
-        const erros = [clientesResp.error, clientesPorApelidoResp.error, orcamentosResp.error, medicoesResp.error].filter(Boolean)
-        if (erros.length === 4) {
+        if (lista.falhas === 3) {
           setErroBusca('Não foi possível consultar os dados agora. Tente novamente em instantes.')
           setResultados([])
           return
         }
         const encontrados: ResultadoBusca[] = []
         const clientesEncontrados = new Set<string>()
-        for (const c of [...(clientesPorApelidoResp.data || []), ...(clientesResp.data || [])] as any[]) {
+        for (const c of lista.clientes) {
           if (clientesEncontrados.has(c.id) || !bateBusca(q, c.nome, c.apelido, c.cidade, c.bairro, c.cep, c.endereco, c.cpf_cnpj, c.whatsapp, c.telefone, c.email)) continue
           clientesEncontrados.add(c.id)
           encontrados.push({ id: `cliente-${c.id}`, tipo: 'cliente', titulo: nomeClienteComApelido(c.nome, c.apelido), subtitulo: [c.cidade, c.whatsapp || c.telefone].filter(Boolean).join(' · ') || 'Cliente', href: `/clientes/${c.id}` })
         }
-        for (const o of (orcamentosResp.data || []) as any[]) if (bateBusca(q, o.numero, o.cliente_nome, o.cidade, o.cliente_whatsapp, o.criado_por_nome)) encontrados.push({ id: `orcamento-${o.id}`, tipo: 'orcamento', titulo: `ORÇAMENTO ${o.numero ? `#${o.numero}` : ''} — ${o.cliente_nome || 'SEM CLIENTE'}`.trim(), subtitulo: [o.cidade, o.valor_estimado != null ? `R$ ${Number(o.valor_estimado).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}` : null].filter(Boolean).join(' · '), href: `/kanban/comercial?orcamento=${o.id}` })
-        for (const m of (medicoesResp.data || []) as any[]) if (bateBusca(q, m.cliente_nome, m.cidade, m.bairro, m.endereco, m.cep)) encontrados.push({ id: `medicao-${m.id}`, tipo: 'medicao', titulo: `MEDIÇÃO — ${m.cliente_nome || 'SEM CLIENTE'}`, subtitulo: [m.endereco, m.cidade].filter(Boolean).join(' · '), href: `/producao/medicao-final/${m.id}` })
+        for (const o of lista.orcamentos) if (bateBusca(q, o.numero, o.cliente_nome, o.cidade, o.cliente_whatsapp, o.criado_por_nome)) encontrados.push({ id: `orcamento-${o.id}`, tipo: 'orcamento', titulo: `ORÇAMENTO ${o.numero ? `#${o.numero}` : ''} — ${o.cliente_nome || 'SEM CLIENTE'}`.trim(), subtitulo: [o.cidade, o.valor_estimado != null ? `R$ ${Number(o.valor_estimado).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}` : null].filter(Boolean).join(' · '), href: `/kanban/comercial?orcamento=${o.id}`, alterado: o.updated_at ? `Última alteração: ${new Date(o.updated_at).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })}` : undefined })
+        for (const m of lista.medicoes) if (bateBusca(q, m.cliente_nome, m.cidade, m.bairro, m.endereco, m.cep)) encontrados.push({ id: `medicao-${m.id}`, tipo: 'medicao', titulo: `MEDIÇÃO — ${m.cliente_nome || 'SEM CLIENTE'}`, subtitulo: [m.endereco, m.cidade].filter(Boolean).join(' · '), href: `/producao/medicao-final/${m.id}` })
         const paginasEncontradas: ResultadoBusca[] = PAGINAS.filter(p => bateBusca(q, p.titulo, p.href, ...p.termos)).map(p => ({ id: p.id, tipo: 'pagina' as const, titulo: p.titulo, subtitulo: p.subtitulo, href: p.href }))
         encontrados.unshift(...paginasEncontradas)
         setResultados(encontrados.slice(0, 20))
@@ -166,6 +162,7 @@ export default function AppTopbar() {
 
   function abrirBusca() {
     setBuscaAberta(true)
+    void listaDaBusca()
     window.setTimeout(() => document.getElementById('atlas-global-search')?.focus(), 0)
   }
 
@@ -177,6 +174,7 @@ export default function AppTopbar() {
   }
 
   async function sair() {
+    esquecerListaDaBusca()
     await logout()
     setPerfilAberto(false)
     router.replace('/login')
@@ -234,7 +232,7 @@ export default function AppTopbar() {
           <div className="mx-auto w-full max-w-2xl overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl">
             <div className="flex items-center gap-3 border-b border-slate-100 px-4 py-3"><Search size={18} className="text-slate-400" /><input id="atlas-global-search" value={termo} onChange={e => setTermo(e.target.value)} autoFocus className="min-w-0 flex-1 bg-transparent text-base text-slate-900 outline-none placeholder:text-slate-400" placeholder="Digite nome, apelido, cidade, CEP, orçamento..." /><button onClick={fecharBusca} className="rounded-lg p-2 text-slate-400 hover:bg-slate-100 hover:text-slate-700" title="Fechar"><X size={17} /></button></div>
             <div className="max-h-[58vh] overflow-y-auto p-2">
-              {termo.trim().length < 2 ? <div className="px-4 py-10 text-center text-sm text-slate-400">Digite pelo menos 2 caracteres. A busca ignora acentos e maiúsculas/minúsculas.</div> : buscando ? <div className="px-4 py-10 text-center text-sm text-slate-400">Pesquisando...</div> : erroBusca ? <div className="px-4 py-10 text-center text-sm text-red-500">{erroBusca}</div> : resultados.length === 0 ? <div className="px-4 py-10 text-center text-sm text-slate-400">Nenhum resultado encontrado.</div> : <div className="space-y-1">{resultados.map(resultado => <Link key={resultado.id} href={resultado.href} onClick={fecharBusca} className="flex items-start gap-3 rounded-xl px-3 py-3 transition hover:bg-slate-50"><div className="mt-0.5 flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-xl bg-slate-100 text-slate-600"><IconeResultado tipo={resultado.tipo} /></div><div className="min-w-0 flex-1"><div className="truncate text-sm font-semibold text-slate-800">{resultado.titulo}</div><div className="mt-0.5 truncate text-xs text-slate-500">{resultado.subtitulo}</div></div><span className="mt-1 rounded-full bg-slate-100 px-2 py-1 text-[10px] font-semibold uppercase tracking-wide text-slate-500">{resultado.tipo}</span></Link>)}</div>}
+              {termo.trim().length < 2 ? <div className="px-4 py-10 text-center text-sm text-slate-400">Digite pelo menos 2 caracteres. A busca ignora acentos e maiúsculas/minúsculas.</div> : buscando ? <div className="px-4 py-10 text-center text-sm text-slate-400">Pesquisando...</div> : erroBusca ? <div className="px-4 py-10 text-center text-sm text-red-500">{erroBusca}</div> : resultados.length === 0 ? <div className="px-4 py-10 text-center text-sm text-slate-400">Nenhum resultado encontrado.</div> : <div className="space-y-1">{resultados.map(resultado => <Link key={resultado.id} href={resultado.href} onClick={fecharBusca} className="flex items-start gap-3 rounded-xl px-3 py-3 transition hover:bg-slate-50"><div className="mt-0.5 flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-xl bg-slate-100 text-slate-600"><IconeResultado tipo={resultado.tipo} /></div><div className="min-w-0 flex-1"><div className="truncate text-sm font-semibold text-slate-800">{resultado.titulo}</div><div className="mt-0.5 truncate text-xs text-slate-500">{resultado.subtitulo}</div>{resultado.alterado && <div className="mt-0.5 text-xs text-slate-500">{resultado.alterado}</div>}</div><span className="mt-1 rounded-full bg-slate-100 px-2 py-1 text-[10px] font-semibold uppercase tracking-wide text-slate-500">{resultado.tipo}</span></Link>)}</div>}
             </div>
             <div className="border-t border-slate-100 bg-slate-50 px-4 py-2.5 text-[11px] text-slate-400">Ex.: “joao” encontra “JOÃO”; “sao jose” encontra “SÃO JOSÉ”.</div>
           </div>

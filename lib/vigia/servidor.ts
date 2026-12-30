@@ -1,21 +1,12 @@
 import { supabaseAdmin } from '@/lib/supabaseAdmin'
-import { consultarFonteHttp } from '@/lib/contabilidade/monitoramento'
-import { enviarAvisos } from './avisosServidor'
+import { enviarAvisos, perfilEmpresa } from './avisosServidor'
+import { lerHtml } from './ler'
+import { analisar } from './perfil'
 import { FONTES_VIGIA, extrairPublicacoes, extrairResumo, type FonteVigia, type Publicacao } from './fontes'
 
 export type SaudeFonte = { id: string; nome: string; url: string; ok: boolean; encontradas: number; erro?: string }
 const hojeBR = () => new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date())
 
-async function lerHtml(url: string) {
-  const r = await consultarFonteHttp(url)
-  if (!r.ok || !r.body || !r.headers.get('content-type')?.includes('text/html')) { await r.body?.cancel(); throw new Error('Resposta HTTP ' + r.status) }
-  const leitor = r.body.getReader(), partes: Uint8Array[] = []
-  let n = 0
-  for (;;) { const { done, value } = await leitor.read(); if (done) break; n += value.byteLength; if (n > 3_000_000) { await leitor.cancel(); throw new Error('Página grande demais') } partes.push(value) }
-  const bytes = Buffer.concat(partes)
-  const charset = /charset=["']?([\w-]+)/i.exec(r.headers.get('content-type') || '')?.[1] || /charset=["']?([\w-]+)/i.exec(bytes.subarray(0, 2000).toString('latin1'))?.[1] || 'utf-8'
-  try { return new TextDecoder(charset).decode(bytes) } catch { return bytes.toString('utf8') }
-}
 async function lerFonte(f: FonteVigia): Promise<{ saude: SaudeFonte; itens: Publicacao[] }> {
   try {
     const html = await lerHtml(f.url), itens = extrairPublicacoes(html, f)
@@ -48,7 +39,9 @@ export async function rodarVigia(somenteEmpresa?: string) {
     const { error: e2 } = await supabaseAdmin.from('vigia_alertas').upsert(novos.map(n => ({ ...n, empresa_id, resumo: resumos.get(n.url) ?? null })), { onConflict: 'empresa_id,chave', ignoreDuplicates: true })
     if (e2) throw e2
     novosTotal += novos.length
-    const importantes = novos.filter(n => n.nivel !== 'info')
+    // O sino só toca pelo que pode ter efeito nesta empresa. O restante fica na tela, com o motivo.
+    const perfil = await perfilEmpresa(empresa_id)
+    const importantes = novos.filter(n => n.nivel !== 'info' && analisar({ ...n, resumo: resumos.get(n.url) }, perfil).efeito !== 'nao_afeta')
     if (!importantes.length) continue
     const { error: e3 } = await supabaseAdmin.from('notificacoes').insert((masters || []).filter(m => m.empresa_id === empresa_id).map(m => ({
       empresa_id, usuario_id: m.id, categoria: 'operacao', tipo: 'vigia_leis', titulo: importantes.length === 1 ? 'Mudança de lei para ver com o contador' : `${importantes.length} mudanças de lei para ver com o contador`,

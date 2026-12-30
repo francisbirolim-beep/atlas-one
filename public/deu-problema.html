@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Deu problema? · Atlas</title><meta name="robots" content="noindex">
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f6fa;color:#16203a;font:17px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:720px;margin:auto;padding:20px 16px 48px}h1{font-size:26px;margin:0 0 4px}h2{font-size:19px;margin:0 0 6px}p{margin:0 0 10px}
+section,details{background:#fff;border:1px solid #d6dcea;border-radius:14px;padding:16px;margin-top:14px}
+#estado{border-width:2px}#estado.ok{border-color:#1a7f4b}#estado.lento{border-color:#b26a00}#estado.parado{border-color:#b3261e}
+#titulo{font-size:20px;font-weight:700}ol{margin:0;padding-left:22px}li{margin:8px 0}
+button,.b{display:inline-flex;align-items:center;justify-content:center;min-height:46px;padding:0 18px;border-radius:10px;border:1px solid #182444;background:#182444;color:#fff;font:600 16px system-ui;text-decoration:none;cursor:pointer}
+.c{background:#fff;color:#182444}.linha{display:flex;flex-wrap:wrap;gap:10px;margin-top:10px}summary{font-weight:700;min-height:44px;display:flex;align-items:center;cursor:pointer}a{color:#1d4ed8}
+@media print{body{background:#fff;font-size:12pt}.nao{display:none}details>*{display:block!important}section,details{break-inside:avoid}}
+</style></head><body><main>
+<h1>Deu problema?</h1><p>Esta página abre mesmo com o Atlas parado. Siga na ordem.</p>
+<section id="estado" aria-live="polite"><div id="titulo">Conferindo o Atlas…</div><p id="texto" style="margin-top:4px"></p><div class="linha nao"><button id="de-novo">Conferir de novo</button><a class="b c" href="/">Abrir o Atlas</a></div></section>
+<section><h2>Para todo mundo</h2><ol>
+<li><b>Veja se é só com você.</b> Pergunte para alguém ao lado se o Atlas abre.</li>
+<li><b>Teste a internet.</b> Abra outro site. Se não abrir, o problema é a internet, não o Atlas.</li>
+<li><b>Só com você?</b> Feche o Atlas por completo e abra de novo. No computador, aperte Ctrl e F5 juntos (no Mac, Command, Shift e R).</li>
+<li><b>Pediu senha de novo?</b> Entre com o seu login. Se esqueceu a senha, use "Esqueci minha senha".</li>
+<li><b>Com todo mundo?</b> Espere 5 minutos e confira aqui de novo. O que já foi salvo continua guardado.</li>
+<li><b>Bater ponto:</b> pode bater. Sem internet a batida fica no celular e sobe sozinha depois.</li>
+<li><b>Continua parado?</b> Avise o responsável pelo Atlas na empresa e mande uma foto desta tela.</li></ol></section>
+<details><summary>Para o responsável pelo Atlas</summary><ol>
+<li>Veja se é uma queda geral: <a href="https://status.supabase.com" target="_blank" rel="noreferrer">banco de dados (Supabase)</a> e <a href="https://www.vercel-status.com" target="_blank" rel="noreferrer">site (Vercel)</a>. Se for, é esperar: não mexa em nada.</li>
+<li>Se lá está tudo certo e aqui diz <b>banco parado há mais de 10 minutos</b>, reinicie o banco. Entre em <a href="https://supabase.com/dashboard" target="_blank" rel="noreferrer">supabase.com/dashboard</a>, abra o projeto do Atlas, vá em Project Settings, General, e toque em <b>Restart project</b>.</li>
+<li>Volta em 2 a 5 minutos. Reiniciar não apaga dados. <b>Nunca</b> use Pause ou Delete.</li>
+<li>O problema começou logo depois de uma atualização? No painel da <a href="https://vercel.com/dashboard" target="_blank" rel="noreferrer">Vercel</a>, em Deployments, abra a versão anterior e use <b>Instant Rollback</b>.</li>
+<li>Anote a hora em que parou, a hora em que voltou e o que as pessoas estavam fazendo. Isso ajuda a achar a causa.</li></ol>
+<p style="margin-top:10px">Nunca passe a senha desses painéis por mensagem. Vale ter duas pessoas de confiança com acesso próprio.</p></details>
+<div class="linha nao"><button class="c" onclick="document.querySelectorAll('details').forEach(d=>d.open=true);print()">Imprimir ou salvar em PDF</button></div>
+</main><script>
+var e=document.getElementById('estado'),t=document.getElementById('titulo'),x=document.getElementById('texto'),b=document.getElementById('de-novo'),rodando=false;
+function mostra(c,a,p){e.className=c;t.textContent=a;x.textContent=p+' Conferido às '+new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})+'.'}
+function conferir(){if(rodando)return;if(!navigator.onLine){mostra('parado','Este aparelho está sem internet.','O Atlas pode estar funcionando para os outros.');return}
+rodando=true;b.disabled=true;var c=new AbortController(),k=setTimeout(function(){c.abort()},12000);
+fetch('/api/saude',{cache:'no-store',signal:c.signal}).then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(j){
+if(j.banco==='ok')mostra('ok','O Atlas está funcionando.','Se não abre aí, o problema deve ser neste aparelho. Veja os passos abaixo.');
+else if(j.banco==='lento')mostra('lento','O Atlas está lento agora.','Ele responde, mas demora. Espere alguns minutos e evite abrir muitas telas ao mesmo tempo.');
+else mostra('parado','O banco de dados não está respondendo.','O problema é geral, não é o seu aparelho. O que já foi salvo continua guardado.')})
+.catch(function(){mostra('parado','Não consegui falar com o Atlas.','Pode ser a internet daqui ou o site fora do ar. Teste outro site.')}).finally(function(){clearTimeout(k);rodando=false;b.disabled=false})}
+b.onclick=conferir;conferir();setInterval(function(){if(!document.hidden)conferir()},60000);
+</script></body></html>

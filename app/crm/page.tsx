@@ -53,7 +53,7 @@ export default function CRM() {
     if (nv !== 'oculto' && me) {
       let acesso
       try { acesso=await lerAcessoUsuarioConfig(me) } catch { setNivel('oculto');setCarregando(false);return }
-      let orcQuery = supabase.from('orcamentos').select('*').order('created_at', { ascending: false })
+      let orcQuery = supabase.from('orcamentos').select('id,created_at,cliente_id,cliente_nome,cidade,status,temperatura,valor_estimado,criado_por_id,criado_por_nome').order('created_at', { ascending: false })
       if (me.role !== 'master' && acesso.crmEscopo === 'proprios') orcQuery = orcQuery.eq('criado_por_id', me.id)
 
       const [{ data: orcs }, { data: interacoes }, tarefasPendentes, metas] = await Promise.all([
@@ -62,7 +62,7 @@ export default function CRM() {
         listarTarefasPendentes(),
         listarMetas(mesAtual()),
       ])
-      const orcsVisiveis = (orcs || []) as OrcamentoRapido[]
+      const orcsVisiveis = (orcs || []) as unknown as OrcamentoRapido[]
       setCards(orcsVisiveis)
       const ultimoContato: Record<string, string> = {}
       const clientesVisiveis = new Set(orcsVisiveis.map(o => o.cliente_id).filter(Boolean))

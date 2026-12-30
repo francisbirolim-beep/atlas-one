@@ -1,4 +1,5 @@
 'use client'
+import MotivosProntos from './MotivosProntos'
 import { useState } from 'react'
 import { apiPonto, mensagem } from './apiPonto'
 import { diaBR } from './FolhaPonto'
@@ -15,7 +16,7 @@ export default function CartaoAjuste({ a, validar = false, trava = false, aoMuda
     {a.decidido_por_nome && <p className="break-words text-xs text-slate-600">{a.resposta ? `Resposta: ${a.resposta}. ` : ''}Por {a.decidido_por_nome}.</p>}
     {erro && <p role="alert" className="mt-1 text-sm text-red-800">{erro}</p>}
     {!validar && a.situacao === 'pendente' && <button disabled={salvando} onClick={() => void mandar('POST', { acao: 'cancelar' })} className="min-h-9 text-xs font-bold underline">Cancelar pedido</button>}
-    {validar && (trava ? <p className="text-xs text-slate-600">Este pedido é seu. Outra pessoa precisa responder.</p> : recusar ? <form onSubmit={e => { e.preventDefault(); void mandar('PATCH', { decisao: 'recusada', resposta }) }} className="mt-2 space-y-2"><label className="block text-xs font-semibold">Motivo da recusa<textarea required minLength={5} maxLength={300} rows={2} value={resposta} onChange={e => setResposta(e.target.value)} className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-base" /></label><div className="flex gap-2"><button type="button" onClick={() => setRecusar(false)} className={botao}>Voltar</button><button disabled={salvando} className={botao + ' border-red-700 bg-red-700 text-white'}>Recusar</button></div></form>
+    {validar && (trava ? <p className="text-xs text-slate-600">Este pedido é seu. Outra pessoa precisa responder.</p> : recusar ? <form onSubmit={e => { e.preventDefault(); void mandar('PATCH', { decisao: 'recusada', resposta }) }} className="mt-2 space-y-2"><MotivosProntos tipo="ajuste" valor={resposta} aoEscolher={setResposta} /><label className="block text-xs font-semibold">Motivo da recusa<textarea required minLength={5} maxLength={300} rows={2} value={resposta} onChange={e => setResposta(e.target.value)} className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-base" /></label><div className="flex gap-2"><button type="button" onClick={() => setRecusar(false)} className={botao}>Voltar</button><button disabled={salvando} className={botao + ' border-red-700 bg-red-700 text-white'}>Recusar</button></div></form>
       : <div className="mt-2 flex gap-2"><button disabled={salvando} onClick={() => setRecusar(true)} className={botao}>Recusar</button><button disabled={salvando} onClick={() => void mandar('PATCH', { decisao: 'aceita' })} className={botao + ' border-blue-900 bg-blue-900 text-white'}>{salvando ? 'Gravando...' : 'Aceitar'}</button></div>)}
   </article>
 }

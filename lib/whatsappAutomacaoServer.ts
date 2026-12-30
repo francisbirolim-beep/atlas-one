@@ -2,12 +2,13 @@
 // Por empresa, a partir da configuração de distribuição; sem nomes fixos.
 import { supabaseAdmin } from '@/lib/supabaseAdmin'
 import { mensagemParaConhecido, nomeDeTratamento } from '@/lib/nomeDeTratamento'
-import { decidir, deveMandarForaHorario, soCortesia, dentroDoHorario, inicioRecesso, minutosDesdeAbertura, minutosEsperando, montarMensagemForaHorario, montarMensagemRecesso, noIntervalo, recessoAtivo, recessoDoMomento, type ConfigAutomacao, type HorarioSemanal, type Recesso } from '@/lib/whatsappAutomacao'
+import { decidir, deveMandarForaHorario, soCortesia, soRobo, dentroDoHorario, inicioRecesso, minutosDesdeAbertura, minutosEsperando, montarMensagemForaHorario, montarMensagemRecesso, noIntervalo, recessoAtivo, recessoDoMomento, type ConfigAutomacao, type HorarioSemanal, type Recesso } from '@/lib/whatsappAutomacao'
 
 const EVENTO_FORA = 'automacao_fora_horario'
 const EVENTO_DEVOLVIDA = 'automacao_devolvida_principal'
 const EVENTO_REPASSE = 'automacao_repasse'
 const EVENTO_MENSAGEM = 'automacao_mensagem_fora_horario'
+const EVENTO_ROBO = 'automacao_robo_sem_resposta'
 const JANELA_MS = 3 * 86400000
 // Fechada, conversa que já está com alguém da equipe também vai para o plantão, se ninguém responder neste prazo.
 const ESPERA_EM_ATENDIMENTO_MS = 10 * 60000
@@ -138,7 +139,7 @@ export async function executarAutomacaoWhatsApp(agoraData = new Date()): Promise
           const respondida = minhas.some(t => t >= entrada)
           const respondidaRecente = minhas.some(t => t < entrada && t >= entrada - 12 * 3600000)
           const evs = evPor.get(c.id) || []
-          const ultimaAcao = evs.find(e => e.tipo !== EVENTO_MENSAGEM)
+          const ultimaAcao = evs.find(e => e.tipo !== EVENTO_MENSAGEM && e.tipo !== EVENTO_ROBO)
           // Na abertura, volta para quem estava com o cliente.
           const antes = ultimaAcao?.tipo === EVENTO_FORA && ultimaAcao.dados?.em_atendimento ? ultimaAcao.dados.de as string | null : null
           // No almoço, primeiro o particular de quem cuida da conversa; sem resposta no prazo, segue para o plantão.
@@ -188,13 +189,19 @@ export async function executarAutomacaoWhatsApp(agoraData = new Date()): Promise
           // Mensagem automática ao cliente fora do horário: só responde o que chegou com a empresa fechada, sem repetir se o cliente não escreveu de novo.
           if (!cfg.aberto && cfg.foraHorarioAtivo && modeloFora && canal.gateway_status === 'connected' && !respondida && !meioDeConversa) {
             // A equipe respondeu há pouco e o cliente só agradeceu ou se despediu: conversa encerrada, sem mensagem automática.
+            // Mensagem de sistema (cobrança, propaganda, menu, assistente virtual): não responde. O plantão continua recebendo.
             let encerrada = false
-            if (!jaAvisado && respondidaRecente) {
+            if (!jaAvisado) {
+              const anterior = minhas.filter(t => t < entrada), desdeQuando = Math.max(entrada - 12 * 3600000, ...anterior)
               const { data: ultimas, error: e5 } = await supabaseAdmin.from('atendimento_mensagens').select('texto')
                 .eq('empresa_id', d.empresa_id).eq('conversa_id', c.id).eq('direcao', 'entrada')
-                .gte('created_at', new Date(Math.max(...minhas.filter(t => t < entrada))).toISOString()).limit(20)
+                .gte('created_at', new Date(desdeQuando).toISOString()).limit(20)
               if (e5) throw e5
-              encerrada = soCortesia((ultimas || []).map(m => m.texto))
+              const textos = (ultimas || []).map(m => m.texto), robo = soRobo(textos)
+              encerrada = robo || respondidaRecente && soCortesia(textos)
+              if (robo && !evs.some(e => e.tipo === EVENTO_ROBO && Date.parse(e.created_at) >= entrada)) await supabaseAdmin.from('atendimento_eventos').insert({
+                empresa_id: d.empresa_id, conversa_id: c.id, tipo: EVENTO_ROBO, usuario_id: null, usuario_nome: 'Regra automática', dados: {},
+              })
             }
             if (!jaAvisado && !encerrada) {
               const modelo = emRecesso ? montarMensagemRecesso(recesso!, horario) : montarMensagemForaHorario(modeloFora, canal.horario_semanal as HorarioSemanal, agoraData, tz)

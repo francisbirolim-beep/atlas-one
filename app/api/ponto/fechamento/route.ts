@@ -2,6 +2,7 @@ import { NextRequest } from 'next/server'
 import { ehMaster } from '@/lib/perfilAcesso'
 import { codigoDaFolha, faltaParaFechar } from '@/lib/rhFechamento'
 import { fecharFolha, noMes } from '@/lib/rhFechamentoServer'
+import { bancoNaFolha } from '@/lib/rhBancoHorasServer'
 import { hojeBrasil } from '@/lib/rhJornada'
 import { EXTENSAO_ARQUIVO } from '@/lib/rhJustificativa'
 import { limitesMes, mesValido } from '@/lib/rhPonto'
@@ -35,7 +36,7 @@ export async function GET(req: NextRequest) {
         return okRH({ url: s.data.signedUrl })
       }
       const { conteudo, ...dados } = f
-      return okRH({ ...conteudo, trabalhador: { ...conteudo.trabalhador, cpf: cpfVisivel(conteudo.trabalhador.cpf, f.usuario_id === a.u.id || ehMaster(a.u.role)) }, fechada: folhaDaTela(dados) })
+      return okRH({ ...conteudo, banco: await bancoNaFolha(a.u.empresa_id, f.rh_pessoa_id, f.mes), trabalhador: { ...conteudo.trabalhador, cpf: cpfVisivel(conteudo.trabalhador.cpf, f.usuario_id === a.u.id || ehMaster(a.u.role)) }, fechada: folhaDaTela(dados) })
     }
     if (!aprova) return erroRH('Sem autorização para o fechamento.', 403)
     const mes = q.get('mes') || ''

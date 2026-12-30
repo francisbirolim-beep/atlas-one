@@ -1,7 +1,7 @@
 'use client'
 
 import { useMemo, useState } from 'react'
-import { Check, Pencil, Shuffle, Trash2, TriangleAlert } from 'lucide-react'
+import { Check, Pencil, Ruler, Shuffle, Trash2, TriangleAlert } from 'lucide-react'
 import { ehProvisorio, idadeEmDias, nomeDoVidro, situacaoPreco, type PrecoTabela, type SituacaoPreco } from '@/lib/orcamentoPrecoAcessorio'
 import { rotuloVidro } from '@/lib/orcamentoVidro'
 import type { ComponentePrecificacao } from '@/lib/orcamentoPrecificacao'
@@ -17,6 +17,7 @@ type Props = {
   ocupado: boolean
   onSalvar: (precos: Preco[], definitivo: boolean) => Promise<boolean>
   onTrocar: (c: ComponentePrecificacao) => void
+  onTamanho?: (c: ComponentePrecificacao) => void
   onRemover: (c: ComponentePrecificacao) => void
 }
 
@@ -38,7 +39,7 @@ export function DataDoPreco({ data, por, dias }: { data: string | null; por?: st
   return <span className={velho ? 'inline-block rounded bg-red-100 px-1.5 py-0.5 font-semibold text-red-800' : 'text-slate-600'}>{velho && <TriangleAlert size={13} className="mr-1 inline" />}Atualizado em {dia(data)}{por ? ` por ${por}` : ''}{velho ? `, há ${idade} dias. Confira.` : ''}</span>
 }
 
-export default function PrecosConferencia({ tipo, componentes, tabelaDe, nomeItem, podeValidar, diasAlerta, ocupado, onSalvar, onTrocar, onRemover }: Props) {
+export default function PrecosConferencia({ tipo, componentes, tabelaDe, nomeItem, podeValidar, diasAlerta, ocupado, onSalvar, onTrocar, onTamanho, onRemover }: Props) {
   const [editando, setEditando] = useState(''), [valor, setValor] = useState(''), [soFalta, setSoFalta] = useState(false)
   const linhas = useMemo(() => componentes.map(c => { const tabela = tabelaDe(c); return { c, tabela, situacao: situacaoPreco(c, tabela) } })
     .sort((a, b) => ORDEM.indexOf(a.situacao) - ORDEM.indexOf(b.situacao)), [componentes, tabelaDe])
@@ -80,7 +81,8 @@ export default function PrecosConferencia({ tipo, componentes, tabelaDe, nomeIte
           <div className="col-span-2 flex gap-2 lg:col-span-1 lg:justify-end">
             {!aberto && podeValidar && noCadastro(c) && Number(c.custo_unitario) > 0 && (situacao === 'a_validar' || (situacao === 'validado' && vencido(tabela))) && <button type="button" disabled={ocupado} onClick={() => void onSalvar([{ componente: c, custo: Number(c.custo_unitario) }], true)} className="inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl bg-emerald-700 px-2 sm:px-3 lg:flex-none text-sm font-bold text-white disabled:opacity-50"><Check size={14} /> {situacao === 'a_validar' ? 'Validar' : 'Mesmo valor'}</button>}
             {!aberto && <button type="button" disabled={ocupado} onClick={() => abrir(c, tabela.sugerido)} className="inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border px-2 sm:px-3 lg:flex-none text-sm font-semibold hover:bg-slate-50"><Pencil size={14} /> {situacao === 'sem_preco' ? 'Informar' : 'Alterar'}</button>}
-            {tipo === 'acessorio' && c.codigo && c.item_ref && <button type="button" onClick={() => onTrocar(c)} aria-label={`Trocar ${c.codigo}`} className="grid h-11 w-11 place-items-center rounded-xl border"><Shuffle size={15} /></button>}
+            {c.item_ref && (tipo === 'vidro' || c.codigo) && <button type="button" onClick={() => onTrocar(c)} aria-label={`Trocar ${tipo === 'vidro' ? c.descricao : c.codigo}`} className="grid h-11 w-11 place-items-center rounded-xl border"><Shuffle size={15} /></button>}
+            {tipo === 'vidro' && c.item_ref && onTamanho && <button type="button" onClick={() => onTamanho(c)} aria-label={`Mudar o tamanho de ${c.descricao}`} className="grid h-11 w-11 place-items-center rounded-xl border"><Ruler size={15} /></button>}
             <button type="button" onClick={() => onRemover(c)} aria-label={`Remover ${c.codigo || c.descricao}`} className="grid h-11 w-11 place-items-center rounded-xl border text-red-600"><Trash2 size={15} /></button>
           </div>
         </div>
