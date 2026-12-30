@@ -38,7 +38,7 @@ export default function OrcamentoSobMedida() {
       if (!vivo) return
       if (error || !data) { setErro('Não foi possível abrir este pedido.'); return }
       const x = { ...data, itens: Array.isArray(data.itens) ? data.itens : [] } as Pedido
-      setP(x); const itens = x.itens.filter(sobMedida), primeiro = itens.find(i => !pronto(i)) || itens[0]; if (primeiro) abrir(primeiro)
+      setP(x); const itens = x.itens.filter(sobMedida), pedida = new URLSearchParams(window.location.search).get('item'), primeiro = itens.find(i => i.id === pedida) || itens.find(i => !pronto(i)) || itens[0]; if (primeiro) abrir(primeiro)
     })
     listarLinhasTecnicas().then(l => { if (vivo) setLinhas(l) }).catch(() => {})
     return () => { vivo = false }

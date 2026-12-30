@@ -10,6 +10,7 @@ import {
 import { registrarOverrideOrcamento } from './historicoTipologias'
 import { ajustesValendo, aplicarAjustes, chaveDoAjuste, padroesDosItens, type Ajuste, type DadosAjuste, type PadraoTipologia, type TipoAjuste } from './orcamentoAjustes'
 import { calcularDesconto } from './orcamentoProposta'
+import { custoDaSobra, destinoDaBarra, montarRegras, type RegrasSobra } from './orcamentoSobra'
 import { lerRegraSobraOrcamento } from './configGeral'
 import { listarCores, salvarAdicionalDaCor } from './cores'
 import { adicionalDaCor, chaveCor, corDoPerfil, quiloAjustado, quiloDaCor, type PrecosKg } from './orcamentoCor'
@@ -76,6 +77,8 @@ export type ProdutoPrecificacao = {
   peso_kg_m?: number | null
   tamanho_barra_mm?: number | null
   tamanho_barra_mm_origem?: number | null
+  sobra_minima_mm?: number | null
+  sobra_minima_validada_em?: string | null
 } & Omit<ProdutoComPreco, 'id'>
 
 export type PrecificacaoOrcamento = {
@@ -130,7 +133,7 @@ async function carregarProdutosAtivosPaginados() {
   for (let inicio = 0; ; inicio += tamanhoPagina) {
     const { data, error } = await supabase
       .from('produtos')
-      .select('id,codigo,nome,categoria,unidade,unidade_origem,custo,custo_wvetro_ultimo,custo_wvetro_atualizado_em,custo_atualizado_em,custo_atualizado_por_nome,custo_validado_em,ultima_compra_custo,ultima_compra_em,preco,peso_kg_m,tamanho_barra_mm,tamanho_barra_mm_origem,dados_origem')
+      .select('id,codigo,nome,categoria,unidade,unidade_origem,custo,custo_wvetro_ultimo,custo_wvetro_atualizado_em,custo_atualizado_em,custo_atualizado_por_nome,custo_validado_em,ultima_compra_custo,ultima_compra_em,preco,peso_kg_m,tamanho_barra_mm,tamanho_barra_mm_origem,dados_origem,sobra_minima_mm,sobra_minima_validada_em')
       .eq('ativo', true)
       .order('id')
       .range(inicio, inicio + tamanhoPagina - 1)
@@ -548,7 +551,8 @@ async function garantirPoliticas(orcamento: any) {
     .filter(({ ref }) => !refs.has(ref))
     .map(({ item, ref }) => {
       const cor = normalizarCorSobra(corItemOrcamento(item, orcamento))
-      const cobrar = cor ? (!semCobranca.has(cor) && regra.cobrarDemaisCores) : Boolean(orcamento.cobrar_sobra_padrao)
+      // Com a regra nova, branco e preto só cobram a sucata; por isso a cobrança já nasce ligada.
+      const cobrar = !importadoWvetro(orcamento) ? true : cor ? (!semCobranca.has(cor) && regra.cobrarDemaisCores) : Boolean(orcamento.cobrar_sobra_padrao)
       return {
         orcamento_id: orcamento.id,
         item_ref: ref,
@@ -575,12 +579,41 @@ async function garantirPoliticas(orcamento: any) {
   }
 }
 
+const CHAVE_REGRAS_SOBRA = 'regras_sobra_barras'
+const importadoWvetro = (o: any) => o?.wvetro_fluxo?.origem === 'wvetro_api'
+/** Regra da empresa, depois a de cada perfil, depois o que foi mudado neste orçamento. O que veio do W.Vetro segue a conta de lá. */
+export async function regrasDoOrcamento(orcamento: any): Promise<RegrasSobra | null> {
+  if (importadoWvetro(orcamento)) return null
+  const [cfg, perfis] = await Promise.all([
+    supabase.from('configuracoes_gerais').select('valor').eq('chave', CHAVE_REGRAS_SOBRA).maybeSingle(),
+    supabase.from('produtos').select('id,sobra_minima_mm').not('sobra_minima_mm', 'is', null).limit(1000),
+  ])
+  return montarRegras(cfg.data?.valor, { minimos: Object.fromEntries((perfis.data || []).map((p: any) => [String(p.id), p.sobra_minima_mm])) }, orcamento?.aproveitamento)
+}
+export async function salvarRegrasSobra(orcamentoId: string, patch: Partial<RegrasSobra>, comoPadrao: boolean) {
+  const { data: o } = await supabase.from('orcamentos').select('aproveitamento,status').eq('id', orcamentoId).maybeSingle()
+  if (!o || ['vendido', 'convertido'].includes(String(o.status))) return { ok: false as const, error: 'Este orçamento já foi vendido.' }
+  if (comoPadrao) {
+    const { data } = await supabase.from('configuracoes_gerais').select('valor').eq('chave', CHAVE_REGRAS_SOBRA).maybeSingle(), { minimos: _m, ...regra } = montarRegras(data?.valor, patch)
+    const { error } = await supabase.from('configuracoes_gerais').upsert({ chave: CHAVE_REGRAS_SOBRA, valor: JSON.stringify(regra), updated_at: new Date().toISOString() })
+    if (error) return { ok: false as const, error: 'Só o master muda o padrão da empresa. Dá para mudar só neste orçamento.' }
+  }
+  const atual = (o.aproveitamento || {}) as Partial<RegrasSobra>
+  const { error } = await supabase.from('orcamentos').update({ aproveitamento: { ...atual, ...patch, minimos: { ...(atual.minimos || {}), ...(patch.minimos || {}) } } }).eq('id', orcamentoId)
+  return error ? { ok: false as const, error: 'Não foi possível salvar.' } : gerarBasePrecificacao(orcamentoId)
+}
+export async function validarSobraDoPerfil(orcamentoId: string, produtoId: string, minimo: number) {
+  const { data, error } = await supabase.rpc('salvar_sobra_minima_perfil_v1', { p_produto_id: produtoId, p_minimo_mm: minimo })
+  if (error || !data) return { ok: false as const, error: 'Só quem valida os preços pode validar o menor pedaço.' }
+  return salvarRegrasSobra(orcamentoId, { minimos: { [produtoId]: minimo } }, false)
+}
+
 export async function gerarBasePrecificacao(orcamentoId: string, opcoes: { perdaCorteMm?: number; minimoSobraReaproveitavelMm?: number } = {}) {
   const usuario = await usuarioAtual()
   const { data: orcamento } = await supabase.from('orcamentos').select('*').eq('id', orcamentoId).maybeSingle()
   if (!orcamento) return { ok: false as const, error: 'Orçamento não encontrado.' }
   const referenciasWvetro = await carregarReferenciasWvetroPrecificacao()
-  const gerado = await gerarPacoteTecnico(orcamentoId, 'orcamento_simulacao', usuario, { ...opcoes, referenciasWvetro })
+  const gerado = await gerarPacoteTecnico(orcamentoId, 'orcamento_simulacao', usuario, { ...opcoes, referenciasWvetro, regrasSobra: await regrasDoOrcamento(orcamento) })
   if (!gerado.ok) return gerado
   await supabase.from('pacotes_tecnicos').update({ status: 'substituido' }).eq('orcamento_id', orcamentoId).eq('origem', 'orcamento_simulacao').neq('id', gerado.pacote.id)
   await garantirPoliticas(orcamento)
@@ -664,7 +697,7 @@ export async function salvarPoliticaItem(orcamentoId: string, itemRefValue: stri
   return { ok: true as const }
 }
 
-export async function salvarCustoComponente(componente: ComponentePrecificacao, custoUnitario: number, salvarCatalogo: boolean) {
+export async function salvarCustoComponente(componente: ComponentePrecificacao, custoUnitario: number, salvarCatalogo: boolean, motivo = '') {
   const custo = Math.max(0, num(custoUnitario))
   if (custo <= 0) return { ok: false as const, error: 'Informe um custo maior que R$ 0,00. Custo zero continua pendente até existir uma exceção controlada com justificativa.' }
   const total = custo * num(componente.quantidade)
@@ -674,6 +707,7 @@ export async function salvarCustoComponente(componente: ComponentePrecificacao, 
     origem_custo: 'manual',
     origem_custo_oficial: 'manual',
     custo_pendente: false,
+    ...(motivo.trim() ? { referencia_custo_dados: { ...(((componente as any).referencia_custo_dados) || {}), motivo_manual: motivo.trim(), valor_sistema: componente.origem_custo === 'manual' ? ((componente as any).referencia_custo_dados?.valor_sistema ?? null) : componente.custo_unitario, motivo_em: new Date().toISOString() } } : {}),
   }).eq('id', componente.id)
   if (error) return { ok: false as const, error: error.message }
 
@@ -804,6 +838,15 @@ export async function adicionarCustoExtra(dados: { orcamentoId: string; itemRef?
   return { ok: true as const, componente: data as ComponentePrecificacao }
 }
 
+/** Serviços e despesas que a empresa já usou, com o último valor. */
+export async function listarExtrasUsados() {
+  const { data } = await supabase.from('orcamento_precificacao_componentes').select('categoria,descricao,custo_unitario,created_at').eq('incluido_manual', true)
+    .in('categoria', ['mao_obra', 'instalacao', 'deslocamento', 'frete', 'pintura', 'terceiro', 'consumivel', 'outro']).order('created_at', { ascending: false }).limit(300)
+  const vistos = new Map<string, { categoria: string; descricao: string; custo: number }>()
+  for (const x of (data || []) as any[]) { const k = `${x.categoria}|${chaveCor(x.descricao)}`; if (!vistos.has(k)) vistos.set(k, { categoria: x.categoria, descricao: x.descricao, custo: num(x.custo_unitario) }) }
+  return [...vistos.values()]
+}
+
 export async function excluirComponentePrecificacao(id: string, orcamentoId: string) {
   const { error } = await supabase.from('orcamento_precificacao_componentes').update({ excluido: true }).eq('id', id)
   if (error) return { ok: false as const, error: error.message }
@@ -886,14 +929,16 @@ export async function desligarPadrao(orcamentoId: string, id: string) {
 }
 
 export async function recalcularResumoPrecificacao(orcamentoId: string, pacoteId: string) {
-  const [{ data: orc }, { data: politicas }, { data: comps }, { data: barras }, { data: cortes }, produtos] = await Promise.all([
+  const [{ data: orc }, { data: politicas }, { data: comps }, { data: barras }, { data: cortes }, produtos, { data: pacote }] = await Promise.all([
     supabase.from('orcamentos').select('id,itens,margem_padrao_pct,cobrar_sobra_padrao,modo_entrada,origem,wvetro_fluxo,proposta').eq('id', orcamentoId).single(),
     supabase.from('orcamento_item_precificacao').select('*').eq('orcamento_id', orcamentoId),
     supabase.from('orcamento_precificacao_componentes').select('*').eq('orcamento_id', orcamentoId).eq('excluido', false),
     supabase.from('pacote_tecnico_barras').select('*').eq('pacote_id', pacoteId),
     supabase.from('pacote_tecnico_cortes').select('*,pacote_tecnico_barras!inner(pacote_id)').eq('pacote_tecnico_barras.pacote_id', pacoteId),
     carregarProdutosAtivosPaginados(),
+    supabase.from('pacotes_tecnicos').select('regras_sobra').eq('id', pacoteId).maybeSingle(),
   ])
+  const regras = pacote?.regras_sobra ? montarRegras(pacote.regras_sobra) : null
   if (!orc) return { ok: false as const, error: 'Orçamento não encontrado.' }
 
   const cfg = await carregarConfigs()
@@ -935,13 +980,13 @@ export async function recalcularResumoPrecificacao(orcamentoId: string, pacoteId
   let sobraTotalCusto = 0
   let sobraCobrada = 0
   for (const b of (barras || []) as any[]) {
-    if (b.fonte_tipo !== 'barra_nova' || num(b.sobra_final_mm) <= 0) continue
+    if (b.fonte_tipo !== 'barra_nova' || (!regras && num(b.sobra_final_mm) <= 0)) continue
     const pesoM = pesoMap.get(String(b.produto_id)) || 0
     if (pesoM <= 0 || pesoM >= 50 || cfg.precoKg <= 0) continue
     const barraCortes = cortesPorBarra.get(String(b.id)) || []
     const quilos = barraCortes.map((c: any) => { const u = quiloDoMaterial.get(String(c.material_id)) || 0, kg = pesoM * num(c.comprimento_mm) / 1000; return u > 0 && kg > 0 ? u / kg : 0 }).filter(v => v > 0)
     const quilo = quilos.length ? quilos.reduce((s, v) => s + v, 0) / quilos.length : cfg.precoKg + cfg.pinturaKg
-    const custoSobra = (num(b.sobra_final_mm) / 1000) * pesoM * quilo
+    const custoSobra = regras ? custoDaSobra(destinoDaBarra(b, barraCortes.reduce((s, c) => s + num(c.comprimento_mm), 0)).cobrarMm, pesoM, quilo, regras.sucata_kg) : (num(b.sobra_final_mm) / 1000) * pesoM * quilo
     sobraTotalCusto += custoSobra
     // A sobra existe economicamente mesmo quando a empresa decide não repassá-la ao cliente.
     // Ela é sempre rateada e exibida; o flag decide apenas se entra no preço de venda.

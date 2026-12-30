@@ -71,7 +71,7 @@ function mesmaCor(a?: string | null, b?: string | null) {
 export function otimizarPerfis(
   cortes: CortePerfil[],
   sobras: SobraPerfilDisponivel[] = [],
-  opcoes: { perdaCorteMm?: number; minimoSobraReaproveitavelMm?: number } = {}
+  opcoes: { perdaCorteMm?: number; minimoSobraReaproveitavelMm?: number; /** perda fixa de cada barra nova */ perdaBarraMm?: (cor?: string | null) => number; minimoDoPerfilMm?: (produtoId: string) => number } = {}
 ): ResultadoAproveitamento {
   const perdaCorteMm = Math.max(0, Number(opcoes.perdaCorteMm || 0))
   const minimoSobraReaproveitavelMm = Math.max(0, Number(opcoes.minimoSobraReaproveitavelMm || 0))
@@ -135,6 +135,7 @@ export function otimizarPerfis(
       })
     }
 
+    const minimoGrupo = Math.max(0, Number(opcoes.minimoDoPerfilMm?.(modelo.produto_id) ?? minimoSobraReaproveitavelMm)), perdaBarra = Math.max(0, Number(opcoes.perdaBarraMm?.(modelo.cor_ref) || 0))
     let numeroBarraNova = 0
     for (const peca of grupo) {
       const consumo = peca.comprimento_mm + perdaCorteMm
@@ -150,6 +151,8 @@ export function otimizarPerfis(
       let barra = queCabem[0]
       if (!barra) {
         numeroBarraNova += 1
+        // Corte quase do tamanho da barra ainda sai dela: a perda encolhe até caber.
+        const perda = Math.min(perdaBarra, Math.max(0, peca.comprimento_barra_mm - consumo))
         barra = {
           chave: `nova:${grupoChave}:${numeroBarraNova}`,
           produto_id: peca.produto_id,
@@ -158,8 +161,8 @@ export function otimizarPerfis(
           fonte_tipo: 'barra_nova',
           sobra_estoque_id: null,
           comprimento_inicial_mm: peca.comprimento_barra_mm,
-          comprimento_usado_mm: 0,
-          sobra_final_mm: peca.comprimento_barra_mm,
+          comprimento_usado_mm: perda,
+          sobra_final_mm: peca.comprimento_barra_mm - perda,
           reaproveitavel: false,
           cortes: [],
         }
@@ -176,7 +179,7 @@ export function otimizarPerfis(
       })
       barra.comprimento_usado_mm += consumo
       barra.sobra_final_mm = Math.max(0, barra.comprimento_inicial_mm - barra.comprimento_usado_mm)
-      barra.reaproveitavel = barra.sobra_final_mm >= minimoSobraReaproveitavelMm && barra.sobra_final_mm > 0
+      barra.reaproveitavel = barra.sobra_final_mm >= minimoGrupo && barra.sobra_final_mm > 0
     }
 
     // Sobras de estoque não utilizadas não fazem parte do plano final.
