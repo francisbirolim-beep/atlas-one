@@ -1,5 +1,5 @@
 // Regras da proposta: condições, prazo pela cor, desconto e o texto de cada item. Só funções puras.
-import { chaveCor, corDoPerfil } from './orcamentoCor'
+import { chaveCor, corComum, corDoPerfil } from './orcamentoCor'
 
 export type Desconto = { tipo: 'pct' | 'valor'; valor: number }
 export type ServicoNaProposta = 'preco' | 'quantidade' | 'ocultar'
@@ -32,7 +32,7 @@ export const corDoItem = (item: any, orcamento: any) => t(corDoPerfil(item) || o
 /** Branco e preto saem no prazo normal. Uma peça de outra cor, ou sem cor, leva o orçamento inteiro para o prazo maior. */
 export function prazoPelaCor(orcamento: any, padrao: PadraoProposta) {
   const itens: any[] = Array.isArray(orcamento?.itens) ? orcamento.itens : []
-  const normal = itens.length > 0 && itens.every(i => /^(branco|preto)( (brilhante|fosco|liso|acetinado|ral \d+))?$/.test(chaveCor(corDoItem(i, orcamento))))
+  const normal = itens.length > 0 && itens.every(i => corComum(corDoItem(i, orcamento)))
   return normal ? padrao.prazo_normal : padrao.prazo_especial
 }
 
@@ -131,4 +131,9 @@ export function diferencas(antes: { orcamento: any; componentes: any[] }, agora:
   if (n(antes.orcamento?.proposta?.desconto_aplicado) !== n(agora.orcamento?.proposta?.desconto_aplicado)) out.push(`Desconto: ${real(antes.orcamento?.proposta?.desconto_aplicado)} para ${real(agora.orcamento?.proposta?.desconto_aplicado)}`)
   if (Math.abs(n(antes.orcamento?.valor_estimado) - n(agora.orcamento?.valor_estimado)) >= 0.01) out.push(`Total: ${real(antes.orcamento?.valor_estimado)} para ${real(agora.orcamento?.valor_estimado)}`)
   return out
+}
+
+export function itensNaoVendidos(orcamento: any, vendidos: { ref: string; quantidade: number }[]): string[] {
+  const q = new Map(vendidos.map(v => [v.ref, v.quantidade]))
+  return (Array.isArray(orcamento?.itens) ? orcamento.itens : []).flatMap((x: any, i: number) => { const d = dadosDoItem(x, i, orcamento), falta = d.quantidade - (q.get(d.ref) || 0), amb = d.campos.find(c => c[0] === 'Ambiente')?.[1]; return falta > 0 ? [`${falta} ${d.nome}${amb ? ` (${amb})` : ''}`] : [] })
 }

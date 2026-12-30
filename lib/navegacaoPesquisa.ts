@@ -93,6 +93,7 @@ export const ATALHOS_PESQUISA_ATLAS: AtalhoPesquisaAtlas[] = [
   { href:'/engenharia/clone-wvetro', label:'Clone W.Vetro', grupo:'Engenharia', descricao:'Fórmulas aprendidas do W.Vetro e comparação', palavras:'clone wvetro w.vetro formula corte comparar orçamento tipologia preço' },
   { href:'/engenharia/historico-tipologias', label:'Histórico de tipologias', grupo:'Engenharia', descricao:'Histórico e alterações técnicas', palavras:'engenharia historico tipologia alteração versão receita' },
 
+  { href:'/producao/plano-corte/conjunto', label:'Corte juntando obras', grupo:'Produção', descricao:'Encaixa os cortes de várias obras vendidas', palavras:'corte conjunto juntar obras barra economia sobra' },
   { href:'/producao/plano-corte', label:'Plano de corte', grupo:'Produção', descricao:'Otimização e plano de corte', palavras:'produção producao plano corte barra perfil otimização otimizacao sobra' },
   { href:'/producao/medicao-final', label:'Medição final', grupo:'Produção', descricao:'Medições finais antes da produção', palavras:'produção medição final medida obra trena conferência' },
   { href:'/estoque', label:'Estoque', grupo:'Operações', descricao:'Consulta e gestão de estoque', palavras:'estoque material produto saldo almoxarifado' },

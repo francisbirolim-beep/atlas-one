@@ -357,7 +357,7 @@ export default function PlanoCortePage() {
       <div className="mb-6 flex flex-wrap items-start justify-between gap-3">
         <div className="flex items-start gap-3">
           <Link href="/producao" className="rounded-xl border border-slate-200 bg-white p-2 text-slate-500"><ArrowLeft size={18}/></Link>
-          <div><p className="text-xs font-semibold uppercase tracking-[.16em] text-emerald-600">Produção</p><h1 className="mt-1 flex items-center gap-2 text-2xl font-bold text-slate-950"><FileSpreadsheet size={22}/> Plano de Corte</h1><p className="mt-1 text-sm text-slate-500">Pesquise um produto cadastrado, escolha a linha/tipologia e as variáveis para esta produção.</p></div>
+          <div><p className="text-xs font-semibold uppercase tracking-[.16em] text-emerald-600">Produção</p><h1 className="mt-1 flex items-center gap-2 text-2xl font-bold text-slate-950"><FileSpreadsheet size={22}/> Plano de Corte</h1><p className="mt-1 text-sm text-slate-500">Pesquise um produto cadastrado, escolha a linha/tipologia e as variáveis para esta produção.</p><Link href="/producao/plano-corte/conjunto" className="mt-2 inline-flex min-h-11 items-center rounded-xl border border-emerald-300 px-4 text-sm font-bold text-emerald-800">Cortar várias obras juntas</Link></div>
         </div>
         <span className={`rounded-full px-3 py-1.5 text-xs font-semibold ${podeEditar ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-600'}`}>{podeEditar ? 'Edição liberada' : 'Somente consulta'}</span>
       </div>

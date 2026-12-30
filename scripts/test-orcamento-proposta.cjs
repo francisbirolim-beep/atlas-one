@@ -5,7 +5,7 @@ require.extensions['.ts'] = (m, f) => m._compile(ts.transpileModule(fs.readFileS
 const P = require('../lib/orcamentoProposta.ts'), S = require('../lib/orcamentoSobra.ts'), A = require('../lib/aproveitamentoPerfis.ts')
 const pad = P.PADRAO_PROPOSTA, item = (cor, x = {}) => ({ id: 'a', tipo_outro_texto: 'porta de correr 4 folhas ', linha_nome: 'SUPREMA', ambiente: 'SALA', largura_mm: 3500, altura_mm: 2200, quantidade: 1, contramarco: 'sem', variaveis: { wvetro_cor_aluminio: cor, vidro: 'INCOLOR 06MM - TEMPERADO', reforco_aba: 'sim', montante_mao_amigo: 'comum_reforco_externo', puxador: 'nao' }, ...x })
 // Prazo
-for (const c of ['preto', 'BRANCO', 'Branco Brilhante', 'preto_fosco']) assert.equal(P.prazoPelaCor({ itens: [item(c)] }, pad), pad.prazo_normal, c)
+for (const c of ['preto', 'BRANCO', 'Branco Brilhante', 'preto_fosco', 'PINTURA PRETO', 'BRANCO POLAR UV']) assert.equal(P.prazoPelaCor({ itens: [item(c)] }, pad), pad.prazo_normal, c)
 for (const c of ['amadeirado', 'bronze', 'preto e amadeirado', '']) assert.equal(P.prazoPelaCor({ itens: [item(c)] }, pad), pad.prazo_especial, c)
 assert.equal(P.prazoPelaCor({ itens: [item('preto'), item('amadeirado')] }, pad), pad.prazo_especial, 'duas cores: vale o maior')
 // Item
@@ -42,6 +42,12 @@ assert.equal(cobra('preto', 2700, 2), 40, 'preto: só a perda'); assert.equal(co
 assert.equal(S.custoDaSobra(1000, 1, 36, 13), 23); assert.equal(S.custoDaSobra(1000, 1, 10, 13), 0)
 assert.equal(S.montarRegras('{"disco":4}', { minimos: { p: 300 } }, { perda_normal: 50 }).minimos.p, 300)
 const bs = calc(corte('preto', 2700, 4)).map((b, i) => ({ ...b, id: String(i) })), g = S.agruparBarras(bs, bs.flatMap(b => b.cortes.map(x => ({ ...x, barra_id: b.id })))); assert.equal(g[0].barras, 2); assert.equal(g[0].planos.length, 1); assert.equal(g[0].planos[0].vezes, 2)
+
+// Corte juntando obras, resultado e lembrete
+const C = require('../lib/corteConjunto.ts'), R = require('../lib/resultadoOrcamentos.ts'), cj = (obra, mm, cor = 'preto') => ({ obra, produto_id: 'p', cor_ref: cor, comprimento_mm: mm, barra_mm: 6000 })
+const jt = C.juntarObras([cj('A', 3500), cj('B', 2400, 'PRETO')], r); assert.deepEqual([jt.separado, jt.junto, jt.porPerfil.length], [2, 1, 1], 'mesma cor escrita diferente encaixa junto'); assert.equal(C.juntarObras([cj('A', 3500), cj('B', 2400, 'branco')], r).junto, 2, 'cor diferente não mistura')
+const rs = R.resumoOrcamentos([{ venda: 210, custo: 100, desconto: 5 }, { venda: 500, custo: 0, desconto: 0 }]); assert.deepEqual([rs.venda, rs.lucro, Math.round(rs.sobreCusto), rs.semCusto], [710, 110, 110, 1])
+assert.deepEqual(P.itensNaoVendidos({ itens: [item('preto', { quantidade: 2 }), item('preto', { id: 'b' })] }, [{ ref: 'a', quantidade: 1 }, { ref: 'b', quantidade: 1 }]), ['1 Porta de correr 4 folhas (Sala)'])
 
 ;(async () => {
   const { PGlite } = await import('@electric-sql/pglite'), db = new PGlite(), ler = f => fs.readFileSync(path.join(__dirname, f), 'utf8')

@@ -1,5 +1,5 @@
 // Perda, sobra e sucata das barras no orçamento. Só funções puras.
-import { chaveCor } from './orcamentoCor'
+import { chaveCor, corComum } from './orcamentoCor'
 
 /** perda: o que se perde por barra nas pontas. disco: espessura do corte. minimo: menor pedaço que ainda se aproveita. sucata: valor do quilo da sucata. */
 export type RegrasSobra = { perda_normal: number; perda_especial: number; disco: number; minimo: number; sucata_kg: number; minimos: Record<string, number> }
@@ -18,7 +18,7 @@ export function montarRegras(...fontes: unknown[]): RegrasSobra {
   return r
 }
 /** Branco e preto voltam para o estoque com facilidade; as outras cores, quase nunca. */
-export const corComum = (cor: unknown) => /^(branco|preto)\b/.test(chaveCor(cor))
+export { corComum }
 export const perdaDaBarra = (r: RegrasSobra, cor: unknown) => corComum(cor) ? r.perda_normal : r.perda_especial
 export const minimoDoPerfil = (r: RegrasSobra, produtoId: unknown) => r.minimos[String(produtoId)] ?? r.minimo
 
