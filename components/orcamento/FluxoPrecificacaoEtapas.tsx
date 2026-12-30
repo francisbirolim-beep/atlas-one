@@ -3,35 +3,27 @@
 import Link from 'next/link'
 import { Check, LockKeyhole } from 'lucide-react'
 
-type Etapa = 'composicao' | 'custos' | 'margem' | 'final' | 'proposta'
+type Etapa = 'composicao' | 'custos' | 'final' | 'proposta'
 
-const ETAPAS: Array<{ id: Etapa; numero: number; label: string }> = [
-  { id: 'composicao', numero: 2, label: 'Composição técnica' },
-  { id: 'custos', numero: 3, label: 'Conferência de custos' },
-  { id: 'margem', numero: 4, label: 'Margem e sobra' },
-  { id: 'final', numero: 5, label: 'Precificação final' },
-  { id: 'proposta', numero: 6, label: 'Proposta' },
+const ETAPAS: Array<{ id: Etapa; label: string }> = [
+  { id: 'composicao', label: 'Composição técnica' },
+  { id: 'custos', label: 'Conferência de custos' },
+  { id: 'final', label: 'Precificação final' },
+  { id: 'proposta', label: 'Proposta' },
 ]
 
-export default function FluxoPrecificacaoEtapas({ orcamentoId, atual, bloqueado }: { orcamentoId: string; atual: Etapa; bloqueado: boolean }) {
-  const atualIndex = ETAPAS.findIndex(etapa => etapa.id === atual)
-  const href = (id: Etapa) => {
-    if (id === 'composicao') return `/orcamento/${orcamentoId}/composicao`
-    if (id === 'custos') return `/orcamento/${orcamentoId}/precificacao?etapa=perfis`
-    if (id === 'margem') return `/orcamento/${orcamentoId}/margem-sobra`
-    if (id === 'final') return `/orcamento/${orcamentoId}/precificacao-final`
-    return `/orcamento/${orcamentoId}/imprimir`
-  }
+export default function FluxoPrecificacaoEtapas({ orcamentoId, atual, bloqueado, pendencias }: { orcamentoId: string; atual: Etapa; bloqueado?: boolean; pendencias?: string[] }) {
+  const atualIndex = ETAPAS.findIndex(etapa => etapa.id === atual), trancado = bloqueado ?? Boolean(pendencias?.length)
+  const custos = `/orcamento/${orcamentoId}/precificacao?etapa=perfis`
+  const href = { composicao: `/orcamento/${orcamentoId}/composicao`, custos, final: `/orcamento/${orcamentoId}/precificacao-final`, proposta: `/orcamento/${orcamentoId}/imprimir` }
 
   return <section className="rounded-2xl border bg-white p-4">
-    <div className="mb-3 flex flex-wrap items-center justify-between gap-2"><div><p className="text-xs font-bold uppercase tracking-wide text-slate-400">Fluxo do orçamento sob medida</p><h2 className="font-bold text-slate-900">1. Dados, medidas e tipologias <span className="text-emerald-600">concluído</span></h2></div>{bloqueado && <span className="rounded-full bg-amber-100 px-3 py-1 text-xs font-bold text-amber-800">Custos pendentes bloqueiam as próximas telas</span>}</div>
-    <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-5">{ETAPAS.map((etapa,index)=>{
-      const ativa=etapa.id===atual
-      const concluida=index<atualIndex
-      const travada=bloqueado && ['margem','final','proposta'].includes(etapa.id)
-      const conteudo=<><span className="flex items-center gap-1 font-bold">{travada?<LockKeyhole size={13}/>:concluida?<Check size={13}/>:null}{etapa.numero}. {etapa.label}</span><span className="mt-1 block text-[10px] opacity-70">{travada?'Resolva os custos para liberar':ativa?'Tela atual':concluida?'Concluída':'Próxima etapa'}</span></>
-      const classes=`rounded-xl border px-3 py-2 text-left text-xs ${ativa?'border-emerald-500 bg-emerald-50 text-emerald-800':travada?'cursor-not-allowed bg-slate-50 text-slate-400':'bg-white text-slate-600 hover:bg-slate-50'}`
-      return travada?<div key={etapa.id} className={classes}>{conteudo}</div>:<Link key={etapa.id} href={href(etapa.id)} className={classes}>{conteudo}</Link>
+    <div className="mb-3"><p className="text-xs font-bold uppercase tracking-wide text-slate-500">Fluxo do orçamento sob medida</p><h2 className="font-bold text-slate-900">1. Dados, medidas e tipologias <span className="text-emerald-700">concluído</span></h2></div>
+    <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">{ETAPAS.map((etapa, index) => {
+      const ativa = etapa.id === atual, concluida = index < atualIndex, travada = trancado && ['final', 'proposta'].includes(etapa.id)
+      // Etapa travada leva direto ao que falta resolver.
+      return <Link key={etapa.id} href={travada ? custos : href[etapa.id]} aria-current={ativa ? 'step' : undefined} className={`rounded-xl border px-3 py-2 text-left text-xs ${ativa ? 'border-emerald-500 bg-emerald-50 text-emerald-900' : travada ? 'bg-slate-50 text-slate-600 hover:bg-amber-50' : 'bg-white text-slate-700 hover:bg-slate-50'}`}><span className="flex items-center gap-1 font-bold">{travada ? <LockKeyhole size={13} /> : concluida ? <Check size={13} /> : null}{index + 2}. {etapa.label}</span><span className="mt-1 block">{travada ? 'Falta conferir custos. Toque para resolver' : ativa ? 'Tela atual' : concluida ? 'Concluída' : 'Próxima etapa'}</span></Link>
     })}</div>
+    {!!pendencias?.length && <details className="mt-3 rounded-xl bg-amber-50 p-3 text-sm text-amber-950"><summary className="cursor-pointer font-bold">O que está travando: {pendencias.length} {pendencias.length === 1 ? 'material' : 'materiais'}</summary><ul className="mt-2 list-disc space-y-1 pl-5 text-xs">{pendencias.map((p, i) => <li key={i}>{p}</li>)}</ul></details>}
   </section>
 }

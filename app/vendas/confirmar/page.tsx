@@ -2,6 +2,7 @@
 
 import VendedorOrcamento from '@/components/orcamento/VendedorOrcamento'
 import { useEffect, useMemo, useState } from 'react'
+import VendaParcial from '@/components/orcamento/VendaParcial'
 import { useRouter } from 'next/navigation'
 import { ArrowLeft, CheckCircle2, FileText, Play, UserRound, AlertTriangle, Paperclip, Building2, Plus, Trash2 } from 'lucide-react'
 import { OrcamentoRapido, Usuario } from '@/lib/tipos'
@@ -404,6 +405,7 @@ export default function ConfirmarVendaPage() {
           </div>
         )}
 
+        {selecionadoId && <VendaParcial key={selecionadoId} orcamentoId={selecionadoId} aoCriar={id => window.location.assign(`/vendas/confirmar?orcamento=${encodeURIComponent(id)}${origemFluxo ? `&origem=${encodeURIComponent(origemFluxo)}` : ''}`)} />}
         <section className="bg-white border border-slate-200 rounded-2xl p-5">
           <div className="flex items-center gap-2 mb-4"><UserRound size={18} className="text-brand-navy"/><div><h2 className="font-semibold text-slate-800">1. Cadastro e dados da venda</h2><p className="text-xs text-slate-500">Campos, ordem e obrigatoriedade obedecem às Configurações do Atlas.</p></div></div>
           {cadastro && <div className="grid md:grid-cols-2 gap-3">{camposVenda.map(campo => <label key={campo.id} className={campo.tipo === 'texto_longo' ? 'md:col-span-2' : ''}><span className="block text-xs font-medium text-slate-600 mb-1">{campo.label}{campo.obrigatorioEm.includes('confirmacao_venda') ? ' *' : ''}</span>{campoFormulario(campo)}{campo.ajuda && <span className="block mt-1 text-[11px] text-slate-400">{campo.ajuda}</span>}</label>)}</div>}

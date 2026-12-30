@@ -1,7 +1,7 @@
 // Trocar, tirar, incluir e mudar tamanho de material no orçamento, e o padrão que a empresa deixa para cada tipologia.
 // Regras sem banco e sem tela (testado em scripts/test-orcamento-ajustes.cjs).
 export type TipoAjuste = 'perfil' | 'acessorio' | 'vidro' | 'outro'
-export type DadosAjuste = { chave?: string; seq?: number; alvo?: string; alvo_descricao?: string; anula?: string; vidro?: string; largura_mm?: number; altura_mm?: number; pecas?: number }
+export type DadosAjuste = { chave?: string; seq?: number; alvo?: string; alvo_descricao?: string; anula?: string; vidro?: string; largura_mm?: number; altura_mm?: number; pecas?: number; /** com vários cortes do mesmo perfil, qual deles */ alvo_corte_mm?: number }
 export type Ajuste = {
   id: string; item_ref: string; componente_tipo: TipoAjuste; acao: 'adicionar' | 'remover' | 'substituir'; codigo_origem?: string | null; codigo_destino?: string | null
   produto_destino_id?: string | null; descricao_destino?: string | null; quantidade_override?: number | null; comprimento_override_mm?: number | null; justificativa?: string | null; created_at?: string | null; dados?: DadosAjuste | null
@@ -52,7 +52,7 @@ export function aplicarAjustes(materiais: MaterialAjustavel[], ajustes: Ajuste[]
       })
       continue
     }
-    const alvo = lista.filter(m => !m.excluido && m.item_ref === a.item_ref && tipos.includes(m.categoria) && (d.alvo ? m._ajuste === d.alvo : !m._ajuste && (!a.codigo_origem || cod(m.codigo) === cod(a.codigo_origem)) && (!d.alvo_descricao || m.descricao === d.alvo_descricao)))
+    const alvo = lista.filter(m => !m.excluido && m.item_ref === a.item_ref && tipos.includes(m.categoria) && (d.alvo ? m._ajuste === d.alvo : !m._ajuste && (!a.codigo_origem || cod(m.codigo) === cod(a.codigo_origem)) && (!d.alvo_descricao || m.descricao === d.alvo_descricao)) && (!d.alvo_corte_mm || Math.abs(num(m.comprimento_corte_mm) - d.alvo_corte_mm) < 0.5))
     if (a.acao === 'remover') { for (const m of alvo) mudar(m, { excluido: true }, a); continue }
     if (a.componente_tipo === 'vidro') {
       for (const m of alvo) mudar(m, { ...(d.vidro ? { cor_ref: d.vidro, wvetro_dados: { ...(m.wvetro_dados || {}), vidro_trocado: true } } : {}), ...(temMedida(d) ? { quantidade_ajustada: areaVidro(d), unidade: 'M2', descricao: textoMedidaVidro(num(d.pecas, 1), num(d.largura_mm), num(d.altura_mm)) } : {}) }, a)

@@ -1,3 +1,4 @@
+import { minimoDoPerfil, montarRegras, perdaDaBarra, type RegrasSobra } from './orcamentoSobra'
 import { supabase } from './supabase'
 import { vincularMateriaisGerados } from './producaoSeparacaoRegras'
 import { selecionarUnidadesAprovadas } from './producaoPacoteParcial'
@@ -527,6 +528,7 @@ export async function gerarPacoteTecnico(
   opcoes: {
     perdaCorteMm?: number
     minimoSobraReaproveitavelMm?: number
+    regrasSobra?: RegrasSobra | null
     referenciasWvetro?: Record<string, any>
     medicaoId?: string
     db?: typeof supabase
@@ -614,8 +616,9 @@ export async function gerarPacoteTecnico(
     origem,
     versao,
     status: 'rascunho',
-    perda_corte_mm: Math.max(0, n(opcoes.perdaCorteMm, 0)),
-    minimo_sobra_reaproveitavel_mm: Math.max(0, n(opcoes.minimoSobraReaproveitavelMm, 0)),
+    perda_corte_mm: Math.max(0, n(opcoes.regrasSobra?.disco ?? opcoes.perdaCorteMm, 0)),
+    minimo_sobra_reaproveitavel_mm: Math.max(0, n(opcoes.regrasSobra?.minimo ?? opcoes.minimoSobraReaproveitavelMm, 0)),
+    ...(opcoes.regrasSobra ? { regras_sobra: opcoes.regrasSobra } : {}),
     custo_previsto: estado.custo_previsto || null,
     snapshot_itens: itens,
     criado_por_id: usuario?.id || null,
@@ -938,7 +941,9 @@ export async function recalcularAproveitamentoPacote(pacoteId: string, sobraIds:
       comprimento_barra_mm: n(m.comprimento_barra_mm),
     }))
 
+  const regras = (pacote as any).regras_sobra ? montarRegras((pacote as any).regras_sobra) : null
   const resultado = otimizarPerfis(cortes, (sobras || []) as SobraPerfilDisponivel[], {
+    ...(regras ? { perdaBarraMm: (cor?: string | null) => perdaDaBarra(regras, cor), minimoDoPerfilMm: (id: string) => minimoDoPerfil(regras, id) } : {}),
     perdaCorteMm: n(pacote.perda_corte_mm),
     minimoSobraReaproveitavelMm: n(pacote.minimo_sobra_reaproveitavel_mm),
   })

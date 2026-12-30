@@ -9,6 +9,8 @@ import {
 } from './materialPlanejamento'
 import { registrarOverrideOrcamento } from './historicoTipologias'
 import { ajustesValendo, aplicarAjustes, chaveDoAjuste, padroesDosItens, type Ajuste, type DadosAjuste, type PadraoTipologia, type TipoAjuste } from './orcamentoAjustes'
+import { calcularDesconto, motivoDaTrava, orcamentoTravado } from './orcamentoProposta'
+import { custoDaSobra, destinoDaBarra, montarRegras, type RegrasSobra } from './orcamentoSobra'
 import { lerRegraSobraOrcamento } from './configGeral'
 import { listarCores, salvarAdicionalDaCor } from './cores'
 import { adicionalDaCor, chaveCor, corDoPerfil, quiloAjustado, quiloDaCor, type PrecosKg } from './orcamentoCor'
@@ -75,6 +77,8 @@ export type ProdutoPrecificacao = {
   peso_kg_m?: number | null
   tamanho_barra_mm?: number | null
   tamanho_barra_mm_origem?: number | null
+  sobra_minima_mm?: number | null
+  sobra_minima_validada_em?: string | null
 } & Omit<ProdutoComPreco, 'id'>
 
 export type PrecificacaoOrcamento = {
@@ -129,7 +133,7 @@ async function carregarProdutosAtivosPaginados() {
   for (let inicio = 0; ; inicio += tamanhoPagina) {
     const { data, error } = await supabase
       .from('produtos')
-      .select('id,codigo,nome,categoria,unidade,unidade_origem,custo,custo_wvetro_ultimo,custo_wvetro_atualizado_em,custo_atualizado_em,custo_atualizado_por_nome,custo_validado_em,ultima_compra_custo,ultima_compra_em,preco,peso_kg_m,tamanho_barra_mm,tamanho_barra_mm_origem,dados_origem')
+      .select('id,codigo,nome,categoria,unidade,unidade_origem,custo,custo_wvetro_ultimo,custo_wvetro_atualizado_em,custo_atualizado_em,custo_atualizado_por_nome,custo_validado_em,ultima_compra_custo,ultima_compra_em,preco,peso_kg_m,tamanho_barra_mm,tamanho_barra_mm_origem,dados_origem,sobra_minima_mm,sobra_minima_validada_em')
       .eq('ativo', true)
       .order('id')
       .range(inicio, inicio + tamanhoPagina - 1)
@@ -547,7 +551,8 @@ async function garantirPoliticas(orcamento: any) {
     .filter(({ ref }) => !refs.has(ref))
     .map(({ item, ref }) => {
       const cor = normalizarCorSobra(corItemOrcamento(item, orcamento))
-      const cobrar = cor ? (!semCobranca.has(cor) && regra.cobrarDemaisCores) : Boolean(orcamento.cobrar_sobra_padrao)
+      // Com a regra nova, branco e preto só cobram a sucata; por isso a cobrança já nasce ligada.
+      const cobrar = !importadoWvetro(orcamento) ? true : cor ? (!semCobranca.has(cor) && regra.cobrarDemaisCores) : Boolean(orcamento.cobrar_sobra_padrao)
       return {
         orcamento_id: orcamento.id,
         item_ref: ref,
@@ -574,15 +579,49 @@ async function garantirPoliticas(orcamento: any) {
   }
 }
 
+const CHAVE_REGRAS_SOBRA = 'regras_sobra_barras'
+const importadoWvetro = (o: any) => o?.wvetro_fluxo?.origem === 'wvetro_api'
+/** Regra da empresa, depois a de cada perfil, depois o que foi mudado neste orçamento. O que veio do W.Vetro segue a conta de lá. */
+export async function regrasDoOrcamento(orcamento: any): Promise<RegrasSobra | null> {
+  if (importadoWvetro(orcamento)) return null
+  const [cfg, perfis] = await Promise.all([
+    supabase.from('configuracoes_gerais').select('valor').eq('chave', CHAVE_REGRAS_SOBRA).maybeSingle(),
+    supabase.from('produtos').select('id,sobra_minima_mm').not('sobra_minima_mm', 'is', null).limit(1000),
+  ])
+  return montarRegras(cfg.data?.valor, { minimos: Object.fromEntries((perfis.data || []).map((p: any) => [String(p.id), p.sobra_minima_mm])) }, orcamento?.aproveitamento)
+}
+export async function salvarRegrasSobra(orcamentoId: string, patch: Partial<RegrasSobra>, comoPadrao: boolean) {
+  const { data: o } = await supabase.from('orcamentos').select('aproveitamento,status,proposta').eq('id', orcamentoId).maybeSingle()
+  if (!o || orcamentoTravado(o)) return { ok: false as const, error: motivoDaTrava(o) }
+  if (comoPadrao) {
+    const { data } = await supabase.from('configuracoes_gerais').select('valor').eq('chave', CHAVE_REGRAS_SOBRA).maybeSingle(), { minimos: _m, ...regra } = montarRegras(data?.valor, patch)
+    const { error } = await supabase.from('configuracoes_gerais').upsert({ chave: CHAVE_REGRAS_SOBRA, valor: JSON.stringify(regra), updated_at: new Date().toISOString() })
+    if (error) return { ok: false as const, error: 'Só o master muda o padrão da empresa. Dá para mudar só neste orçamento.' }
+  }
+  const atual = (o.aproveitamento || {}) as Partial<RegrasSobra>
+  const { error } = await supabase.from('orcamentos').update({ aproveitamento: { ...atual, ...patch, minimos: { ...(atual.minimos || {}), ...(patch.minimos || {}) } } }).eq('id', orcamentoId)
+  return error ? { ok: false as const, error: 'Não foi possível salvar.' } : gerarBasePrecificacao(orcamentoId)
+}
+export async function validarSobraDoPerfil(orcamentoId: string, produtoId: string, minimo: number) {
+  const { data, error } = await supabase.rpc('salvar_sobra_minima_perfil_v1', { p_produto_id: produtoId, p_minimo_mm: minimo })
+  if (error || !data) return { ok: false as const, error: 'Só quem valida os preços pode validar o menor pedaço.' }
+  return salvarRegrasSobra(orcamentoId, { minimos: { [produtoId]: minimo } }, false)
+}
+
 export async function gerarBasePrecificacao(orcamentoId: string, opcoes: { perdaCorteMm?: number; minimoSobraReaproveitavelMm?: number } = {}) {
   const usuario = await usuarioAtual()
   const { data: orcamento } = await supabase.from('orcamentos').select('*').eq('id', orcamentoId).maybeSingle()
   if (!orcamento) return { ok: false as const, error: 'Orçamento não encontrado.' }
   const referenciasWvetro = await carregarReferenciasWvetroPrecificacao()
-  const gerado = await gerarPacoteTecnico(orcamentoId, 'orcamento_simulacao', usuario, { ...opcoes, referenciasWvetro })
+  const gerado = await gerarPacoteTecnico(orcamentoId, 'orcamento_simulacao', usuario, { ...opcoes, referenciasWvetro, regrasSobra: await regrasDoOrcamento(orcamento) })
   if (!gerado.ok) return gerado
   await supabase.from('pacotes_tecnicos').update({ status: 'substituido' }).eq('orcamento_id', orcamentoId).eq('origem', 'orcamento_simulacao').neq('id', gerado.pacote.id)
   await garantirPoliticas(orcamento)
+  // Versão fechada guarda os preços da proposta: o cálculo novo só mostra as barras.
+  if (orcamentoTravado(orcamento)) {
+    const { count } = await supabase.from('orcamento_precificacao_componentes').select('id', { count: 'exact', head: true }).eq('orcamento_id', orcamentoId).eq('excluido', false)
+    if (count) return { ok: true as const, pacoteId: gerado.pacote.id }
+  }
   try {
     await aplicarOverridesAoPacote(orcamentoId, gerado.pacote.id)
     await gerarComponentesDoPacote(orcamentoId, gerado.pacote.id, referenciasWvetro)
@@ -644,11 +683,10 @@ export async function carregarPrecificacaoOrcamento(orcamentoId: string): Promis
   }
 }
 
-export async function salvarPoliticaGeral(orcamentoId: string, margem: number, cobrarSobra: boolean) {
+export async function salvarPoliticaGeral(orcamentoId: string, margem: number, cobrarSobra: boolean, soSobra = false) {
+  const trava = await erroSeTravado(orcamentoId); if (trava) return { ok: false as const, error: trava }
   const { error } = await supabase.from('orcamentos').update({
-    margem_padrao_pct: Math.max(0, num(margem)),
-    margem_padrao_origem: 'manual',
-    margem_regra_cidade_id: null,
+    ...(soSobra ? {} : { margem_padrao_pct: Math.max(0, num(margem)), margem_padrao_origem: 'manual', margem_regra_cidade_id: null }),
     cobrar_sobra_padrao: cobrarSobra,
   }).eq('id', orcamentoId)
   if (error) return { ok: false as const, error: error.message }
@@ -658,6 +696,7 @@ export async function salvarPoliticaGeral(orcamentoId: string, margem: number, c
 }
 
 export async function salvarPoliticaItem(orcamentoId: string, itemRefValue: string, patch: Partial<Pick<PoliticaItem,'margem_herda_geral'|'margem_pct'|'sobra_herda_geral'|'cobrar_sobra'>>) {
+  const trava = await erroSeTravado(orcamentoId); if (trava) return { ok: false as const, error: trava }
   const { error } = await supabase.from('orcamento_item_precificacao').update(patch).eq('orcamento_id', orcamentoId).eq('item_ref', itemRefValue)
   if (error) return { ok: false as const, error: error.message }
   const { data: pacote } = await supabase.from('pacotes_tecnicos').select('id').eq('orcamento_id', orcamentoId).eq('origem','orcamento_simulacao').neq('status','substituido').order('versao',{ascending:false}).limit(1).maybeSingle()
@@ -665,7 +704,8 @@ export async function salvarPoliticaItem(orcamentoId: string, itemRefValue: stri
   return { ok: true as const }
 }
 
-export async function salvarCustoComponente(componente: ComponentePrecificacao, custoUnitario: number, salvarCatalogo: boolean) {
+export async function salvarCustoComponente(componente: ComponentePrecificacao, custoUnitario: number, salvarCatalogo: boolean, motivo = '') {
+  const trava = await erroSeTravado(componente.orcamento_id); if (trava) return { ok: false as const, error: trava }
   const custo = Math.max(0, num(custoUnitario))
   if (custo <= 0) return { ok: false as const, error: 'Informe um custo maior que R$ 0,00. Custo zero continua pendente até existir uma exceção controlada com justificativa.' }
   const total = custo * num(componente.quantidade)
@@ -675,6 +715,7 @@ export async function salvarCustoComponente(componente: ComponentePrecificacao, 
     origem_custo: 'manual',
     origem_custo_oficial: 'manual',
     custo_pendente: false,
+    ...(motivo.trim() ? { referencia_custo_dados: { ...(((componente as any).referencia_custo_dados) || {}), motivo_manual: motivo.trim(), valor_sistema: componente.origem_custo === 'manual' ? ((componente as any).referencia_custo_dados?.valor_sistema ?? null) : componente.custo_unitario, motivo_em: new Date().toISOString() } } : {}),
   }).eq('id', componente.id)
   if (error) return { ok: false as const, error: error.message }
 
@@ -705,7 +746,7 @@ export async function salvarCustoComponente(componente: ComponentePrecificacao, 
   return { ok: true as const }
 }
 
-async function recalcularDoOrcamento(orcamentoId: string) {
+export async function recalcularDoOrcamento(orcamentoId: string) {
   const { data: pacote } = await supabase.from('pacotes_tecnicos').select('id').eq('orcamento_id', orcamentoId).eq('origem','orcamento_simulacao').neq('status','substituido').order('versao',{ascending:false}).limit(1).maybeSingle()
   if (pacote) await recalcularResumoPrecificacao(orcamentoId, pacote.id)
 }
@@ -720,6 +761,7 @@ const precoInvalido = (precos: PrecoDigitado[]) => !precos.length || precos.some
 
 /** Provisório: vale só neste orçamento, deixa seguir e fica marcado para validar depois. */
 export async function salvarPrecosProvisorios(orcamentoId: string, precos: PrecoDigitado[]) {
+  const trava = await erroSeTravado(orcamentoId); if (trava) return { ok: false as const, error: trava }
   if (precoInvalido(precos)) return { ok: false as const, error: 'Informe um valor maior que zero.' }
   const usuario = await usuarioAtual(), em = new Date().toISOString()
   for (const { componente: c, custo } of precos) {
@@ -769,7 +811,7 @@ async function aplicarPrecoDaTabela(itens: Array<{ linha: ComponentePrecificacao
 export async function sincronizarPrecosDaTabela(dados: PrecificacaoOrcamento): Promise<{ atualizados: number; diferentes: number }> {
   const produtos = new Map(dados.produtos.map(p => [String(p.id), p]))
   const mudaram = linhasDesatualizadas(dados.componentes, l => precoDaTabela(l, l.produto_id ? produtos.get(String(l.produto_id)) : null, dados.vidros))
-  const vendido = ['vendido', 'convertido'].includes(String(dados.orcamento?.status))
+  const vendido = orcamentoTravado(dados.orcamento)
   // Provisório já validado sai da pendência mesmo com o orçamento enviado, para a venda poder ser confirmada.
   const aplicar = vendido ? [] : dados.orcamento?.status === 'rascunho' ? mudaram : mudaram.filter(m => ehProvisorio(m.linha))
   if (aplicar.length) { await aplicarPrecoDaTabela(aplicar); await recalcularDoOrcamento(dados.orcamento.id) }
@@ -777,6 +819,7 @@ export async function sincronizarPrecosDaTabela(dados: PrecificacaoOrcamento): P
 }
 
 export async function adicionarCustoExtra(dados: { orcamentoId: string; itemRef?: string | null; categoria: CategoriaPrecificacao; descricao: string; unidade?: string; quantidade: number; custoUnitario: number }) {
+  const trava = await erroSeTravado(dados.orcamentoId); if (trava) return { ok: false as const, error: trava }
   const { data: orc } = await supabase.from('orcamentos').select('margem_padrao_pct').eq('id', dados.orcamentoId).single()
   const margem = num(orc?.margem_padrao_pct, 40)
   const qtd = Math.max(0, num(dados.quantidade, 1))
@@ -805,7 +848,17 @@ export async function adicionarCustoExtra(dados: { orcamentoId: string; itemRef?
   return { ok: true as const, componente: data as ComponentePrecificacao }
 }
 
+/** Serviços e despesas que a empresa já usou, com o último valor. */
+export async function listarExtrasUsados() {
+  const { data } = await supabase.from('orcamento_precificacao_componentes').select('categoria,descricao,custo_unitario,created_at').eq('incluido_manual', true)
+    .in('categoria', ['mao_obra', 'instalacao', 'deslocamento', 'frete', 'pintura', 'terceiro', 'consumivel', 'outro']).order('created_at', { ascending: false }).limit(300)
+  const vistos = new Map<string, { categoria: string; descricao: string; custo: number }>()
+  for (const x of (data || []) as any[]) { const k = `${x.categoria}|${chaveCor(x.descricao)}`; if (!vistos.has(k)) vistos.set(k, { categoria: x.categoria, descricao: x.descricao, custo: num(x.custo_unitario) }) }
+  return [...vistos.values()]
+}
+
 export async function excluirComponentePrecificacao(id: string, orcamentoId: string) {
+  const trava = await erroSeTravado(orcamentoId); if (trava) return { ok: false as const, error: trava }
   const { error } = await supabase.from('orcamento_precificacao_componentes').update({ excluido: true }).eq('id', id)
   if (error) return { ok: false as const, error: error.message }
   const { data: pacote } = await supabase.from('pacotes_tecnicos').select('id').eq('orcamento_id', orcamentoId).eq('origem','orcamento_simulacao').neq('status','substituido').order('versao',{ascending:false}).limit(1).maybeSingle()
@@ -821,8 +874,8 @@ export async function ajustarMaterial(d: {
 }) {
   const usuario = await usuarioAtual(), motivo = d.motivo.trim().length >= 3 ? d.motivo.trim() : 'Ajuste no orçamento'
   if (!d.itens.length) return { ok: false as const, error: 'Escolha a esquadria.' }
-  const { data: orc } = await supabase.from('orcamentos').select('status').eq('id', d.orcamentoId).maybeSingle()
-  if (!orc || ['vendido', 'convertido'].includes(String(orc.status))) return { ok: false as const, error: 'Este orçamento já foi vendido. A mudança agora é na obra.' }
+  const { data: orc } = await supabase.from('orcamentos').select('status,proposta').eq('id', d.orcamentoId).maybeSingle()
+  if (!orc || orcamentoTravado(orc)) return { ok: false as const, error: motivoDaTrava(orc) }
   if (d.escopo === 'padrao') {
     const tipologias = [...new Set(d.itens.map(i => i.tipologiaId).filter(Boolean))] as string[]
     if (d.tipo !== 'perfil' && d.tipo !== 'acessorio' || !tipologias.length) return { ok: false as const, error: 'Este item não pode virar padrão por aqui.' }
@@ -840,9 +893,9 @@ export async function ajustarMaterial(d: {
 }
 /** O vidro da receita é o que está escolhido na esquadria: trocar aqui muda lá também, e a proposta sai certa. */
 export async function trocarVidroDasEsquadrias(orcamentoId: string, refs: string[], vidro: string) {
-  const { data: o, error } = await supabase.from('orcamentos').select('itens,updated_at,status').eq('id', orcamentoId).maybeSingle()
+  const { data: o, error } = await supabase.from('orcamentos').select('itens,updated_at,status,proposta').eq('id', orcamentoId).maybeSingle()
   if (error || !o) return { ok: false as const, error: 'Orçamento não encontrado.' }
-  if (['vendido', 'convertido'].includes(String(o.status))) return { ok: false as const, error: 'Este orçamento já foi vendido.' }
+  if (orcamentoTravado(o)) return { ok: false as const, error: motivoDaTrava(o) }
   const itens = (Array.isArray(o.itens) ? o.itens : []).map((i: any, n: number) => refs.includes(itemRef(i, n)) ? { ...i, variaveis: { ...(i?.variaveis || {}), vidro } } : i)
   let g = supabase.from('orcamentos').update({ itens }).eq('id', orcamentoId)
   g = o.updated_at ? g.eq('updated_at', o.updated_at) : g.is('updated_at', null)
@@ -853,8 +906,8 @@ export async function trocarVidroDasEsquadrias(orcamentoId: string, refs: string
 /** Quilo de uma cor. Vale neste orçamento; com sempre, vira o valor da empresa para a cor. Valor nulo volta ao da tabela. */
 export async function ajustarQuiloDaCor(orcamentoId: string, cor: { nome: string; id: string | null }, valor: number | null, sempre: boolean) {
   if (valor !== null && !(valor > 0 && valor <= 5000)) return { ok: false as const, error: 'Informe o valor do quilo.' }
-  const usuario = await usuarioAtual(), { data: o } = await supabase.from('orcamentos').select('precos_kg,status').eq('id', orcamentoId).maybeSingle()
-  if (!o || ['vendido', 'convertido'].includes(String(o.status))) return { ok: false as const, error: 'Este orçamento já foi vendido.' }
+  const usuario = await usuarioAtual(), { data: o } = await supabase.from('orcamentos').select('precos_kg,status,proposta').eq('id', orcamentoId).maybeSingle()
+  if (!o || orcamentoTravado(o)) return { ok: false as const, error: motivoDaTrava(o) }
   const precos: PrecosKg = { ...((o.precos_kg as PrecosKg) || {}) }
   delete precos[chaveCor(cor.nome)]
   if (valor !== null && sempre) {
@@ -876,6 +929,7 @@ export async function listarMudancasMaterial(orcamentoId: string, tipologias: st
   return { ajustes: ajustesValendo((a.data || []) as Ajuste[]), padroes: (p.data || []) as PadraoTipologia[] }
 }
 export async function desfazerAjuste(orcamentoId: string, a: Ajuste) {
+  const trava = await erroSeTravado(orcamentoId); if (trava) return { ok: false as const, error: trava }
   const usuario = await usuarioAtual()
   const r = await registrarOverrideOrcamento({ orcamentoId, itemRef: a.item_ref, componenteTipo: a.componente_tipo, acao: 'remover', justificativa: 'Desfez um ajuste', criadoPorId: usuario?.id || null, criadoPorNome: usuario?.nome || null, dados: { anula: chaveDoAjuste(a), chave: crypto.randomUUID(), seq: Date.now() } })
   return r.ok ? gerarBasePrecificacao(orcamentoId) : r
@@ -887,15 +941,18 @@ export async function desligarPadrao(orcamentoId: string, id: string) {
 }
 
 export async function recalcularResumoPrecificacao(orcamentoId: string, pacoteId: string) {
-  const [{ data: orc }, { data: politicas }, { data: comps }, { data: barras }, { data: cortes }, produtos] = await Promise.all([
-    supabase.from('orcamentos').select('id,itens,margem_padrao_pct,cobrar_sobra_padrao,modo_entrada,origem,wvetro_fluxo').eq('id', orcamentoId).single(),
+  const [{ data: orc }, { data: politicas }, { data: comps }, { data: barras }, { data: cortes }, produtos, { data: pacote }] = await Promise.all([
+    supabase.from('orcamentos').select('id,itens,valor_estimado,margem_padrao_pct,cobrar_sobra_padrao,modo_entrada,origem,wvetro_fluxo,proposta,status').eq('id', orcamentoId).single(),
     supabase.from('orcamento_item_precificacao').select('*').eq('orcamento_id', orcamentoId),
     supabase.from('orcamento_precificacao_componentes').select('*').eq('orcamento_id', orcamentoId).eq('excluido', false),
     supabase.from('pacote_tecnico_barras').select('*').eq('pacote_id', pacoteId),
     supabase.from('pacote_tecnico_cortes').select('*,pacote_tecnico_barras!inner(pacote_id)').eq('pacote_tecnico_barras.pacote_id', pacoteId),
     carregarProdutosAtivosPaginados(),
+    supabase.from('pacotes_tecnicos').select('regras_sobra').eq('id', pacoteId).maybeSingle(),
   ])
+  const regras = pacote?.regras_sobra ? montarRegras(pacote.regras_sobra) : null
   if (!orc) return { ok: false as const, error: 'Orçamento não encontrado.' }
+  if (orcamentoTravado(orc) && num(orc.valor_estimado) > 0) return { ok: true as const, valorTotal: num(orc.valor_estimado), custoOtimizado: 0, sobraCobrada: 0 }
 
   const cfg = await carregarConfigs()
   const margemGeral = num(orc.margem_padrao_pct, cfg.margemPadrao)
@@ -936,13 +993,13 @@ export async function recalcularResumoPrecificacao(orcamentoId: string, pacoteId
   let sobraTotalCusto = 0
   let sobraCobrada = 0
   for (const b of (barras || []) as any[]) {
-    if (b.fonte_tipo !== 'barra_nova' || num(b.sobra_final_mm) <= 0) continue
+    if (b.fonte_tipo !== 'barra_nova' || (!regras && num(b.sobra_final_mm) <= 0)) continue
     const pesoM = pesoMap.get(String(b.produto_id)) || 0
     if (pesoM <= 0 || pesoM >= 50 || cfg.precoKg <= 0) continue
     const barraCortes = cortesPorBarra.get(String(b.id)) || []
     const quilos = barraCortes.map((c: any) => { const u = quiloDoMaterial.get(String(c.material_id)) || 0, kg = pesoM * num(c.comprimento_mm) / 1000; return u > 0 && kg > 0 ? u / kg : 0 }).filter(v => v > 0)
     const quilo = quilos.length ? quilos.reduce((s, v) => s + v, 0) / quilos.length : cfg.precoKg + cfg.pinturaKg
-    const custoSobra = (num(b.sobra_final_mm) / 1000) * pesoM * quilo
+    const custoSobra = regras ? custoDaSobra(destinoDaBarra(b, barraCortes.reduce((s, c) => s + num(c.comprimento_mm), 0)).cobrarMm, pesoM, quilo, regras.sucata_kg) : (num(b.sobra_final_mm) / 1000) * pesoM * quilo
     sobraTotalCusto += custoSobra
     // A sobra existe economicamente mesmo quando a empresa decide não repassá-la ao cliente.
     // Ela é sempre rateada e exibida; o flag decide apenas se entra no preço de venda.
@@ -963,6 +1020,7 @@ export async function recalcularResumoPrecificacao(orcamentoId: string, pacoteId
   }
 
   let valorTotal = vendaGlobal
+  const vendaPorItem = new Map<string, number>()
   let custoProdutivoTotal = custoGlobal
   for (const ref of refs) {
     const pol: any = pMap.get(ref) || {}
@@ -973,6 +1031,7 @@ export async function recalcularResumoPrecificacao(orcamentoId: string, pacoteId
     const vendaBase = margemVenda(base, margem)
     const venda = vendaBase + (cobrarSobra ? c.sobra : 0)
     valorTotal += venda
+    vendaPorItem.set(ref, venda)
     custoProdutivoTotal += base
     await supabase.from('orcamento_item_precificacao').update({
       custo_produtivo: c.produtivo,
@@ -990,8 +1049,12 @@ export async function recalcularResumoPrecificacao(orcamentoId: string, pacoteId
     await supabase.from('orcamento_precificacao_componentes').update({ preco_venda: margemVenda(num(c.custo_total), margem), margem_pct: margem }).eq('id', c.id)
   }
 
+  // O valor do orçamento é o que o cliente paga: já com o desconto da proposta.
+  const desconto = calcularDesconto(orc.proposta, valorTotal, vendaPorItem), temDesconto = desconto.total > 0 || num(orc.proposta?.desconto_aplicado) > 0
+  if (desconto.total > 0) valorTotal = desconto.liquido
   const otimizado = custoProdutivoTotal + sobraTotalCusto
   await supabase.from('orcamentos').update({
+    ...(temDesconto ? { proposta: { ...(orc.proposta || {}), desconto_aplicado: desconto.total } } : {}),
     valor_estimado: valorTotal,
     custo_estimado: otimizado,
     custo_otimizado: otimizado,
@@ -1010,4 +1073,34 @@ export async function recalcularResumoPrecificacao(orcamentoId: string, pacoteId
   }).eq('id', orcamentoId)
 
   return { ok: true as const, valorTotal, custoOtimizado: otimizado, sobraCobrada }
+}
+
+/** Muda a lista de itens sem atropelar outra tela e recalcula tudo. */
+async function mudarItens(orcamentoId: string, f: (itens: any[]) => any[], depois?: () => Promise<void>) {
+  const { data: o } = await supabase.from('orcamentos').select('status,itens,updated_at,proposta').eq('id', orcamentoId).maybeSingle()
+  if (!o || orcamentoTravado(o)) return { ok: false as const, error: motivoDaTrava(o) }
+  const { data, error } = await supabase.from('orcamentos').update({ itens: f(Array.isArray(o.itens) ? o.itens : []) }).eq('id', orcamentoId).eq('updated_at', o.updated_at).select('id').maybeSingle()
+  if (error || !data) return { ok: false as const, error: 'O orçamento mudou em outra tela. Recarregue a página.' }
+  if (depois) await depois()
+  return gerarBasePrecificacao(orcamentoId)
+}
+export async function duplicarItemOrcamento(orcamentoId: string, ref: string) {
+  const novo = crypto.randomUUID()
+  return mudarItens(orcamentoId, itens => itens.flatMap((i, x) => itemRef(i, x) === ref ? [i, { ...i, id: novo }] : [i]), async () => {
+    // A cópia leva as trocas de material e a margem da original.
+    const [{ data: aj }, { data: pol }] = await Promise.all([
+      supabase.from('orcamento_item_componentes_overrides').select('*').eq('orcamento_id', orcamentoId).eq('item_ref', ref),
+      supabase.from('orcamento_item_precificacao').select('margem_herda_geral,margem_pct,sobra_herda_geral,cobrar_sobra').eq('orcamento_id', orcamentoId).eq('item_ref', ref).maybeSingle(),
+    ])
+    if (aj?.length) await supabase.from('orcamento_item_componentes_overrides').insert(aj.map(({ id: _i, created_at: _c, updated_at: _u, ...r }: any) => ({ ...r, item_ref: novo })))
+    if (pol) await supabase.from('orcamento_item_precificacao').upsert({ orcamento_id: orcamentoId, item_ref: novo, ...pol }, { onConflict: 'orcamento_id,item_ref' })
+  })
+}
+export async function excluirItemOrcamento(orcamentoId: string, ref: string) {
+  return mudarItens(orcamentoId, itens => itens.filter((i, x) => itemRef(i, x) !== ref))
+}
+
+async function erroSeTravado(orcamentoId: string) {
+  const { data } = await supabase.from('orcamentos').select('status,proposta').eq('id', orcamentoId).maybeSingle()
+  return !data ? 'Orçamento não encontrado.' : orcamentoTravado(data) ? motivoDaTrava(data) : ''
 }

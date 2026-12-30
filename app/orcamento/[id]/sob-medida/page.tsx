@@ -8,10 +8,11 @@ import { supabase } from '@/lib/supabase'
 import { tokenAtual } from '@/lib/auth'
 import { listarLinhasTecnicas, type LinhaTecnica } from '@/lib/linhasTecnicas'
 import { registrarConfiguracaoTecnicaAtlas } from '@/lib/ai/aprendizadoAtlas'
+import { motivoDaTrava, orcamentoTravado } from '@/lib/orcamentoProposta'
 import SeletorEsquadria, { type SelecaoEsquadriaOrcamento } from '@/components/orcamento/SeletorEsquadriaInteligente'
 import type { SugestaoTipologia } from '@/lib/orcamentoSugestoes'
 
-type Pedido = { id: string; numero?: number | null; cliente_nome: string | null; cidade: string | null; status: string; updated_at: string | null; contramarco: string | null; wvetro_fluxo: any; itens: any[] }
+type Pedido = { id: string; numero?: number | null; cliente_nome: string | null; cidade: string | null; status: string; proposta?: any; revisao_versao?: number; updated_at: string | null; contramarco: string | null; wvetro_fluxo: any; itens: any[] }
 const SEQUENCIAL = 'porta_correr_sequencial_suprema'
 const texto = (v: unknown) => v === null || v === undefined ? '' : String(v)
 const nomeItem = (i: any, n: number) => i?.ambiente || i?.tipo_outro_texto || i?.configuracao_nome || `Esquadria ${n + 1}`
@@ -34,11 +35,11 @@ export default function OrcamentoSobMedida() {
   const abrir = useCallback((item: any) => { setAtivo(item.id); setTrocando(false); setV(valorDe(item)); setQuantidade(texto(item.quantidade || 1)); setMudou(false); setVersao(n => n + 1) }, [])
   useEffect(() => {
     let vivo = true
-    supabase.from('orcamentos').select('id,numero,cliente_nome,cidade,status,updated_at,contramarco,wvetro_fluxo,itens').eq('id', id).maybeSingle().then(({ data, error }) => {
+    supabase.from('orcamentos').select('id,numero,cliente_nome,cidade,status,proposta,revisao_versao,updated_at,contramarco,wvetro_fluxo,itens').eq('id', id).maybeSingle().then(({ data, error }) => {
       if (!vivo) return
       if (error || !data) { setErro('Não foi possível abrir este pedido.'); return }
       const x = { ...data, itens: Array.isArray(data.itens) ? data.itens : [] } as Pedido
-      setP(x); const itens = x.itens.filter(sobMedida), primeiro = itens.find(i => !pronto(i)) || itens[0]; if (primeiro) abrir(primeiro)
+      setP(x); const itens = x.itens.filter(sobMedida), pedida = new URLSearchParams(window.location.search).get('item'), primeiro = itens.find(i => i.id === pedida) || itens.find(i => !pronto(i)) || itens[0]; if (primeiro) abrir(primeiro)
     })
     listarLinhasTecnicas().then(l => { if (vivo) setLinhas(l) }).catch(() => {})
     return () => { vivo = false }
@@ -59,7 +60,7 @@ export default function OrcamentoSobMedida() {
     return () => { vivo = false; clearTimeout(t) }
   }, [pedidoTexto, largura, altura])
 
-  const vendido = p?.status === 'vendido', importado = p?.wvetro_fluxo?.origem === 'wvetro_api' || itens.some(i => i.wvetro_item)
+  const vendido = orcamentoTravado(p), importado = p?.wvetro_fluxo?.origem === 'wvetro_api' || itens.some(i => i.wvetro_item)
   const mudar = (patch: Partial<SelecaoEsquadriaOrcamento>) => { setV(a => a ? { ...a, ...patch } : a); setMudou(true); setAviso(''); if (patch.tipologiaId) setTrocando(false) }
   // Escolheu, escolheu: as outras sugestões e a busca só voltam em Trocar.
   const escolhida = !!v?.tipologiaId && !trocando
@@ -101,7 +102,7 @@ export default function OrcamentoSobMedida() {
   return <main className="mx-auto max-w-3xl px-4 pb-32 pt-4 text-slate-900">
     <div className="mb-4 flex items-center gap-2"><Link href="/kanban" aria-label="Voltar ao Kanban" className="grid h-11 w-11 shrink-0 place-items-center rounded-xl hover:bg-slate-100"><ArrowLeft size={19} /></Link><div className="min-w-0"><h1 className="text-lg font-bold">Orçamento sob medida</h1><p className="truncate text-sm text-slate-600">{[p.numero && `Nº ${p.numero}`, p.cliente_nome, p.cidade].filter(Boolean).join(' · ')}</p></div></div>
     {erro && <p role="alert" className="mb-3 rounded-xl bg-red-50 p-3 text-sm text-red-800">{erro}</p>}{aviso && <p role="status" className="mb-3 rounded-xl bg-emerald-50 p-3 text-sm text-emerald-900">{aviso}</p>}
-    {vendido || importado ? <p className="rounded-xl bg-amber-50 p-4 text-sm text-amber-900">{vendido ? 'Este orçamento já foi vendido. Ele não pode ser refeito por aqui.' : 'Este orçamento veio do W.Vetro. Confira as esquadrias dele dentro do card do Kanban.'}</p>
+    {vendido || importado ? <p className="rounded-xl bg-amber-50 p-4 text-sm text-amber-900">{vendido ? motivoDaTrava(p) : 'Este orçamento veio do W.Vetro. Confira as esquadrias dele dentro do card do Kanban.'}</p>
       : !itens.length ? <p className="rounded-xl bg-amber-50 p-4 text-sm text-amber-900">Este pedido ainda não tem esquadria sob medida. No card do Kanban, adicione uma tipologia.</p>
       : <div className="space-y-4">
         {itens.length > 1 && <div className="grid gap-2 sm:grid-cols-2" role="group" aria-label="Esquadrias do pedido">{itens.map((i, n) => <button key={i.id} type="button" aria-pressed={i.id === ativo} onClick={() => trocar(i)} className={`flex min-h-11 items-center justify-between gap-2 rounded-xl border px-3 py-2 text-left text-sm font-semibold ${i.id === ativo ? 'border-blue-700 bg-blue-50 text-blue-900' : 'bg-white'}`}><span className="min-w-0 truncate">{n + 1}. {nomeItem(i, n)}</span>{pronto(i) && <CheckCircle2 size={16} className="shrink-0 text-emerald-700" aria-label="Com tipologia" />}</button>)}</div>}

@@ -62,7 +62,7 @@ function nivelResumo(entrada: Edicao, modulo: ItemPermissaoBloco | undefined, re
 export default function PermissoesContextuais() {
   const pathname = usePathname()
   // Nas telas de conversa o botão vira uma aba na lateral, para não cobrir os botões do cliente.
-  const telaDeConversa = /^\/(whatsapp|chat|atendimento)(\/|$)/.test(pathname || '')
+  const telaDeConversa = /^\/(whatsapp|chat|atendimento|orcamento\/[^/]+)(\/|$)/.test(pathname || '')
   const [master, setMaster] = useState(false)
   const [aberto, setAberto] = useState(false)
   const [abaCliente, setAbaCliente] = useState<RecursoCliente360>('visao')

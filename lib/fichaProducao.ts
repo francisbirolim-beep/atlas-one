@@ -23,7 +23,7 @@ async function carregarPacote(orcamentoId: string, ref?: string | null) {
 }
 function observacoes(item: any, pacote: PacoteTecnico | null) {
   const out: string[] = []
-  for (const v of [item?.observacoes_producao, item?.observacao_producao, item?.observacoes, item?.observacao, pacote?.observacoes]) if (typeof v === 'string' && v.trim() && !out.includes(v.trim())) out.push(v.trim())
+  for (const v of [item?.observacoes_producao, item?.observacao_producao, item?.observacao_cliente, item?.observacoes, item?.observacao, pacote?.observacoes]) if (typeof v === 'string' && v.trim() && !out.includes(v.trim())) out.push(v.trim())
   return out
 }
 export async function carregarFichaProducao(ordemId: string): Promise<FichaProducao | null> {
