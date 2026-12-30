@@ -42,6 +42,12 @@ const limpo = (t: string) => t.replace(/^\d{2}\/\d{2}\/\d{4}\s+/, '').replace(/\
 const br = (d?: string | null) => d ? d.slice(0, 10).split('-').reverse().join('/') : ''
 const oi = (nome: string, agora: Date) => `Oi${primeiro(nome) ? `, ${primeiro(nome)}` : ''}, ${saudacao(agora)}, tudo bem?`
 const assunto = (l: AlertaAviso[]) => { const r = l.some(a => a.areas.includes('rh')), t = l.some(a => a.areas.includes('tributario')); return r && t ? 'impostos e funcionários' : r ? 'funcionários' : 'impostos' }
+/** O assunto no alto de cada mensagem, para achar pela busca do WhatsApp. Cada mensagem leva um assunto só. */
+export const topico = (a: Pick<AlertaAviso, 'areas'>) => a.areas.includes('rh') ? (a.areas.includes('tributario') ? 'TRIBUTÁRIO E RH' : 'RH') : 'TRIBUTÁRIO'
+export function porTopico<T extends Pick<AlertaAviso, 'areas'>>(l: T[]): [string, T[]][] {
+  const m = new Map<string, T[]>(); for (const a of l) m.set(topico(a), [...(m.get(topico(a)) || []), a])
+  return [...m]
+}
 const efeito = (a: AvisoPronto) => `${a.analise.efeito === 'afeta' ? 'Pode afetar vocês' : 'Vale conferir'}: ${a.analise.porque}`
 const MAX = 6
 export function textoAviso(nome: string, l: AvisoPronto[], urgente: boolean, agora = new Date()): string {
@@ -49,15 +55,15 @@ export function textoAviso(nome: string, l: AvisoPronto[], urgente: boolean, ago
   const abre = `${oi(nome, agora)} Passando para te avisar que ${um ? 'mudou uma coisa' : `saíram ${l.length} mudanças`} na lei, na parte de ${assunto(l)}, que ${um ? 'pode' : 'podem'} afetar a sua empresa.${urgente ? (um ? ' Essa tem prazo ou já começa a valer.' : ' Elas têm prazo ou já começam a valer.') : ''}`
   const itens = l.slice(0, MAX).map((a, i) => `*${um ? '' : `${i + 1}. `}${limpo(a.titulo)}*\n${efeito(a)}\n${a.url}`)
   if (l.length > MAX) itens.push(`Tem mais ${l.length - MAX} no PDF.`)
-  return [abre, ...itens, 'Te mando em seguida o que mudou. Dá uma confirmada com o contador ou o advogado antes de mudar qualquer coisa.'].join('\n\n')
+  return [`*${topico(l[0])}*${urgente ? ' · com prazo' : ''}`, abre, ...itens, 'Te mando em seguida o que mudou. Dá uma confirmada com o contador ou o advogado antes de mudar qualquer coisa.'].join('\n\n')
 }
 export function textoOQueMudou(l: AvisoPronto[]): string {
   const um = l.length === 1
-  return ['*O que mudou*', ...l.slice(0, MAX).map((a, i) => [um ? '' : `*${i + 1}. ${limpo(a.titulo)}*`, ...(a.topicos.length ? a.topicos : [a.resumo || limpo(a.titulo)]).map(t => `• ${t}`), `Fonte: ${a.fonte}${a.publicado_em ? `, ${br(a.publicado_em)}` : ''}`].filter(Boolean).join('\n'))].join('\n\n').slice(0, 3800)
+  return [`*${topico(l[0])}* · o que mudou`, ...l.slice(0, MAX).map((a, i) => [um ? '' : `*${i + 1}. ${limpo(a.titulo)}*`, ...(a.topicos.length ? a.topicos : [a.resumo || limpo(a.titulo)]).map(t => `• ${t}`), `Fonte: ${a.fonte}${a.publicado_em ? `, ${br(a.publicado_em)}` : ''}`].filter(Boolean).join('\n'))].join('\n\n').slice(0, 3800)
 }
 /** O que não afeta a empresa, ou é só para saber: curto, sem pressa e sem PDF. */
 export function textoNoticias(nome: string, l: AvisoPronto[], agora = new Date()): string {
-  return [`${oi(nome, agora)} Só para você ficar por dentro do que saiu de ${assunto(l)}. Não tem nada urgente aqui.`, ...l.slice(0, MAX).map(a => `• ${limpo(a.titulo)}\n  ${a.analise.efeito === 'nao_afeta' ? `Não afeta vocês: ${a.analise.porque}` : a.analise.porque[0].toUpperCase() + a.analise.porque.slice(1)}\n  ${a.url}`), ...(l.length > MAX ? [`E mais ${l.length - MAX}, que entram no resumo da semana.`] : [])].join('\n\n').slice(0, 3800)
+  return [`*${topico(l[0])}* · notícias`, `${oi(nome, agora)} Só para você ficar por dentro do que saiu de ${assunto(l)}. Não tem nada urgente aqui.`, ...l.slice(0, MAX).map(a => `• ${limpo(a.titulo)}\n  ${a.analise.efeito === 'nao_afeta' ? `Não afeta vocês: ${a.analise.porque}` : a.analise.porque[0].toUpperCase() + a.analise.porque.slice(1)}\n  ${a.url}`), ...(l.length > MAX ? [`E mais ${l.length - MAX}, que entram no resumo da semana.`] : [])].join('\n\n').slice(0, 3800)
 }
 /** Escrito em primeira pessoa porque é o dono quem encaminha ao escritório. */
 export function textoEscritorio(l: AvisoPronto[], perfil: Perfil): string {
@@ -67,10 +73,10 @@ export function textoEscritorio(l: AvisoPronto[], perfil: Perfil): string {
 export function textoSemana(nome: string, l: AvisoPronto[], perfil: Perfil, falhas: string[] = [], agora = new Date()): string {
   const regime = NOME_REGIME[perfil.regime]
   const de = (e: Analise['efeito']) => l.filter(a => a.analise.efeito === e), sim = de('afeta'), ver = de('conferir'), nao = de('nao_afeta')
-  const bloco = (t: string, x: AvisoPronto[], link: boolean) => x.length ? [`*${t}*\n${x.slice(0, MAX).map(a => `• ${limpo(a.titulo)}\n  ${a.analise.porque[0].toUpperCase() + a.analise.porque.slice(1)}${link ? `\n  ${a.url}` : ''}`).join('\n')}${x.length > MAX ? `\nE mais ${x.length - MAX}.` : ''}`] : []
+  const bloco = (t: string, x: AvisoPronto[], link: boolean) => x.length ? [`*${t}*\n${x.slice(0, MAX).map(a => `• *${topico(a)}*: ${limpo(a.titulo)}\n  ${a.analise.porque[0].toUpperCase() + a.analise.porque.slice(1)}${link ? `\n  ${a.url}` : ''}`).join('\n')}${x.length > MAX ? `\nE mais ${x.length - MAX}.` : ''}`] : []
   const abre = !l.length ? `${oi(nome, agora)} Esta semana não saiu novidade de impostos nem de funcionários nas fontes oficiais que a gente acompanha.`
     : `${oi(nome, agora)} Segue o resumo da semana. ${l.length === 1 ? 'Saiu uma novidade' : `Saíram ${l.length} novidades`} de ${assunto(l)}. ${sim.length ? `Para quem está no ${regime}, ${sim.length === 1 ? 'tem uma que pode afetar' : `tem ${sim.length} que podem afetar`} vocês.` : ver.length ? `Nenhuma é direto do ${regime}, mas ${ver.length === 1 ? 'tem uma que vale' : `tem ${ver.length} que vale`} conferir.` : `Para o ${regime}, não apareceu nada para correr atrás.`}`
-  return [abre, ...bloco('Pode afetar vocês', sim, true), ...bloco('Vale conferir com o contador', ver, true), ...bloco('Não é para vocês', nao, false), ...(falhas.length ? [`Não deu para abrir ${falhas.join(', ')} nos últimos dias, então pode ter saído algo lá.`] : [])].join('\n\n').slice(0, 3800)
+  return ['*RESUMO DA SEMANA*', abre, ...bloco('Pode afetar vocês', sim, true), ...bloco('Vale conferir com o contador', ver, true), ...bloco('Não é para vocês', nao, false), ...(falhas.length ? [`Não deu para abrir ${falhas.join(', ')} nos últimos dias, então pode ter saído algo lá.`] : [])].join('\n\n').slice(0, 3800)
 }
 
 /** "O que mudou este mês?": responde pelo que o vigia já guardou, sem IA e sem custo. */

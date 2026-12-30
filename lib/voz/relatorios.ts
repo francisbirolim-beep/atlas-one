@@ -31,8 +31,8 @@ export async function destinoVoz(empresa: string, aviso: AvisoVoz) {
   return canal.envio ? { config: c, usuarioId: c.usuarioId, nome: String(u.data.nome || ''), telefone: String(p.data.telefone), canal } : null
 }
 export type DestinoVoz = NonNullable<Awaited<ReturnType<typeof destinoVoz>>>
-export async function pedirAudio(empresa: string, d: DestinoVoz, roteiro: string) {
+export async function pedirAudio(empresa: string, d: DestinoVoz, roteiro: string, legenda = '') {
   if (!MODELOS_VOZ[d.config.modelo]) throw Error('Voz não permitida.')
-  const { error } = await db.from('audios_voz').insert({ empresa_id: empresa, usuario_id: d.usuarioId, canal_envio_id: d.canal.id, telefone: d.telefone, roteiro: roteiro.slice(0, 2000), modelo: d.config.modelo, voz: d.config.voz })
+  const { error } = await db.from('audios_voz').insert({ empresa_id: empresa, usuario_id: d.usuarioId, canal_envio_id: d.canal.id, telefone: d.telefone, roteiro: roteiro.slice(0, 2000), legenda, modelo: d.config.modelo, voz: d.config.voz })
   if (error) throw error
 }

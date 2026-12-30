@@ -71,7 +71,7 @@ const rodar = async (v = {}, l = 1, g = []) => { linha = { id: 'x', empresa_id: 
   // Sexta-feira? Não: 26/12/2026 é sábado às 16h, dentro da janela do resumo da semana, mas ele foi ligado depois da sexta.
   let g = await leis(vz); assert.deepEqual(g.map(x => [x[0], x[1].tipo || 'text']), [['whatsapp_envios', 'text'], ['whatsapp_envios', 'text'], ['whatsapp_envios', 'text'], ['whatsapp_envios', 'document'], ['audios_voz', 'text']])
   for (const x of g) { assert.equal(x[1].canal_envio_id, 'c', 'sempre pelo número de envio'); assert.equal(x[1].canal_principal_id, undefined, 'nunca pelo número da empresa') }
-  assert.match(g[4][1].roteiro, /Prazo do eSocial/); assert.match(g[0][1].texto, /Pode afetar vocês/); assert.match(g[1][1].texto, /O que mudou/)
+  assert.match(g[4][1].roteiro, /Prazo do eSocial/); assert.match(g[0][1].texto, /Pode afetar vocês/); assert.match(g[0][1].texto, /^\*RH\* · com prazo/); assert.match(g[1][1].texto, /^\*RH\* · o que mudou/); assert.match(g[3][1].payload.fileName, /- RH\.pdf$/); assert.equal(g[4][1].legenda, '*RH* · áudio')
   assert.equal((await leis({ ...vz, leis: false })).length, 3); assert.equal((await leis(vz, true)).length, 3)
   semCanal = true; assert.deepEqual(await leis(vz, false, 0), [], 'número desconectado: nada sai'); semCanal = false
   console.log('test-voz-relatorios: ok')

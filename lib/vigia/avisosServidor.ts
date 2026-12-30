@@ -6,7 +6,7 @@ import { gerarPdfAvisos } from './pdf'
 import { extrairTopicos } from './fontes'
 import { lerHtml } from './ler'
 import { analisar, chavePerfil, lerPerfil, type Perfil } from './perfil'
-import { chaveAvisos, escolherAvisos, lerConfigAvisos, semanaDoResumo, textoAviso, textoEscritorio, textoNoticias, textoOQueMudou, textoSemana, type AlertaAviso, type AvisoPronto, type ConfigAvisos } from './avisos'
+import { chaveAvisos, escolherAvisos, lerConfigAvisos, porTopico, semanaDoResumo, textoAviso, textoEscritorio, textoNoticias, textoOQueMudou, textoSemana, topico, type AlertaAviso, type AvisoPronto, type ConfigAvisos } from './avisos'
 
 export async function configAvisos(empresa: string): Promise<ConfigAvisos> {
   const { data, error } = await db.from('configuracoes_gerais').select('valor').eq('empresa_id', empresa).eq('chave', chaveAvisos(empresa)).maybeSingle()
@@ -60,8 +60,8 @@ async function pdfEAudio(empresa: string, avisos: AvisoPronto[], urgente: boolea
   const bytes = new Uint8Array(await (await gerarPdfAvisos(avisos)).arrayBuffer())
   const caminho = `${empresa}/saida/${agora.toISOString().slice(0, 7)}/leis/${crypto.randomUUID()}.pdf`
   const up = await db.storage.from('whatsapp-midia').upload(caminho, bytes, { contentType: 'application/pdf', upsert: false }); if (up.error) throw up.error
-  await enfileirarEnvio(empresa, d.canal, { telefone: d.telefone, usuarioId: d.usuarioId, texto: '', arquivo: { caminho, nome: 'Mudancas na lei.pdf' } })
-  await pedirAudio(empresa, d, roteiroLeis(d.nome, avisos, urgente, agora))
+  await enfileirarEnvio(empresa, d.canal, { telefone: d.telefone, usuarioId: d.usuarioId, texto: '', arquivo: { caminho, nome: `Mudancas na lei - ${topico(avisos[0]) === 'RH' ? 'RH' : topico(avisos[0]) === 'TRIBUTÁRIO' ? 'Tributario' : 'Tributario e RH'}.pdf` } })
+  await pedirAudio(empresa, d, roteiroLeis(d.nome, avisos, urgente, agora), `*${topico(avisos[0])}* · áudio`)
 }
 const CAMPOS = 'id,titulo,url,fonte,nivel,areas,regimes,publicado_em,created_at,resumo'
 type Destino = { nome: string; telefone: string }
@@ -72,18 +72,19 @@ export async function enviarAvisos(empresa: string, agora = new Date()) {
   const { data, error } = await db.from('vigia_alertas').select(CAMPOS).eq('empresa_id', empresa).is('whatsapp_em', null).in('situacao', ['novo', 'levado']).gte('created_at', c.desde!).order('created_at', { ascending: false }).limit(100)
   if (error) throw error
   const { urgentes, resumo, noticias } = escolherAvisos(c, (data || []) as AlertaAviso[], perfil, agora); let n = 0
-  for (const lista of [urgentes, resumo, noticias]) {
-    if (!lista.length) continue
+  // Um assunto por mensagem: o que é de RH não vai junto com o que é de imposto.
+  const envios = ([['urgente', urgentes], ['resumo', resumo], ['noticia', noticias]] as const).flatMap(([tipo, l]) => porTopico(l).map(([, lista]) => ({ tipo, lista })))
+  for (const { tipo, lista } of envios) {
     // Marca antes de mandar: duas rotinas ao mesmo tempo não repetem o aviso.
     const m = await db.from('vigia_alertas').update({ whatsapp_em: agora.toISOString() }).eq('empresa_id', empresa).in('id', lista.map(a => a.id)).is('whatsapp_em', null).select('id')
     if (m.error) throw m.error
     const meus = lista.filter(a => m.data!.some(x => x.id === a.id)); if (!meus.length) continue
-    const soNoticia = lista === noticias, prontos = await preparar(meus, perfil, !soNoticia), manda = (texto: string) => enfileirarEnvio(empresa, canal, { telefone: d.telefone, usuarioId: c.usuarioId, texto })
-    try { await manda(soNoticia ? textoNoticias(d.nome, prontos, agora) : textoAviso(d.nome, prontos, lista === urgentes, agora)) }
+    const soNoticia = tipo === 'noticia', prontos = await preparar(meus, perfil, !soNoticia), manda = (texto: string) => enfileirarEnvio(empresa, canal, { telefone: d.telefone, usuarioId: c.usuarioId, texto })
+    try { await manda(soNoticia ? textoNoticias(d.nome, prontos, agora) : textoAviso(d.nome, prontos, tipo === 'urgente', agora)) }
     catch (e) { await db.from('vigia_alertas').update({ whatsapp_em: null }).eq('empresa_id', empresa).in('id', meus.map(a => a.id)); throw e }
     n++; if (soNoticia) continue
     // O recado já está na fila. O que vem depois é complemento: se falhar, o recado não se repete.
-    try { await manda(textoOQueMudou(prontos)); await manda(textoEscritorio(prontos, perfil)); await pdfEAudio(empresa, prontos, lista === urgentes, agora) } catch (x) { console.error('vigia: complemento não enviado', x) }
+    try { await manda(textoOQueMudou(prontos)); await manda(textoEscritorio(prontos, perfil)); await pdfEAudio(empresa, prontos, tipo === 'urgente', agora) } catch (x) { console.error('vigia: complemento não enviado', x) }
   }
   return n + await enviarSemana(empresa, c, d, canal, perfil, agora)
 }
