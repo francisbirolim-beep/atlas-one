@@ -30,6 +30,7 @@ import { prepararRascunhoWVetro } from '@/lib/wvetroRascunhoOrcamento'
 import LeituraTrenaIA from '@/components/system/LeituraTrenaIA'
 import WhatsAppOrcamentoNotas from '@/components/system/WhatsAppOrcamentoNotas'
 import VendedorOrcamento from '@/components/orcamento/VendedorOrcamento'
+import OutrosWVetroDoCard from '@/components/orcamento/OutrosWVetroDoCard'
 import EnderecosDoCard from '@/components/orcamento/EnderecosDoCard'
 import ParceirosNegociacao from '@/components/orcamento/ParceirosNegociacao'
 import { consultarCep } from '@/lib/consultaCep'
@@ -2569,6 +2570,7 @@ className="flex-shrink-0 w-[86vw] max-w-72 snap-start h-12 flex items-center jus
   <p className="flex items-start gap-2 font-bold text-slate-800"><User size={16} className="mt-0.5 shrink-0"/>{cardSelecionado.cliente_nome}</p>
   {cardSelecionado.numero && <p className="mt-1 text-xs font-bold text-slate-800">Orçamento nº {cardSelecionado.numero}{numeroWVetroCard(cardSelecionado) ? ` · W.Vetro nº ${numeroWVetroCard(cardSelecionado)}` : ''}</p>}
   {cardSelecionado.cliente_whatsapp && <p className="mt-2 flex items-start gap-2 text-xs text-slate-700"><Phone size={14} className="shrink-0"/>{cardSelecionado.cliente_whatsapp}</p>}
+  {(cardSelecionado as any).wvetro_fluxo?.numero && <OutrosWVetroDoCard key={'w'+cardSelecionado.id} cardId={cardSelecionado.id} principal={String((cardSelecionado as any).wvetro_fluxo.numero)} />}
   {cardSelecionado.cliente_id && <EnderecosDoCard key={'e'+cardSelecionado.id} clienteId={cardSelecionado.cliente_id} clienteNome={cardSelecionado.cliente_nome} obraId={cardSelecionado.obra_id || null} aoSalvarObra={o=>setObrasPorId(prev=>({...prev,[o.id]:o}))} aoCompartilhar={t=>void enviarLocalizacao(t,'Localização do cliente')}/>}
   {cardSelecionado.obra_id && obrasPorId[cardSelecionado.obra_id] ? (
     <div className="mt-2 space-y-1 border-t border-blue-100 pt-2">

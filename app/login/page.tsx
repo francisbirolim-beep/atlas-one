@@ -212,6 +212,9 @@ export default function Login() {
             Não tem uma conta? Peça para o responsável cadastrar você em Configurações.
           </p>
         )}
+        {!modoRecuperar && (
+          <p className="text-center"><a href="/deu-problema.html" className="inline-flex min-h-11 items-center text-sm font-medium text-brand-navy underline">O Atlas não abre? Veja o que fazer</a></p>
+        )}
       </div>
     </div>
   )

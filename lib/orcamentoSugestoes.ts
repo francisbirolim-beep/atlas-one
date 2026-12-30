@@ -16,12 +16,15 @@ export function sugerirTipologias(pedido: { texto: string; largura: number | nul
   // Palavra que nenhuma tipologia usa (nome da sala, observação) não pode esconder as opções.
   const termos = [...new Set(palavras(pedido.texto))].filter(p => conhecidas.has(p)), folhas = folhasDoTexto(pedido.texto)
   if (!termos.length) return []
+  // Pedido com número de folhas que a linha já tem pronto: a sequencial só aparece se a pessoa escrever "sequencial".
+  const temExata = (linha: string) => !!folhas && tipologias.some(x => x.chave !== 'porta_correr_sequencial_suprema' && norm(linhaDe(x.label)) === linha && folhasDoTexto(corpo(x.label)) === folhas && termos.every(y => palavras(x.label).includes(y)))
   const hist = historico.map(h => ({ ...h, linha: norm(linhaDe(h.tipologia)), termos: new Set(palavras(h.tipologia)), nf: folhasDoTexto(corpo(h.tipologia)) || String(Number(h.folhas) || '') }))
   return tipologias.flatMap(t => {
     const p = new Set(palavras(t.label)), nf = folhasDoTexto(corpo(t.label))
     if (!termos.every(x => p.has(x)) || folhas && nf && nf !== folhas) return []
     // A porta sequencial é uma tipologia só, que atende de 2 a 6 folhas.
     if (t.chave === 'porta_correr_sequencial_suprema' && folhas && (Number(folhas) < 2 || Number(folhas) > 6)) return []
+    if (t.chave === 'porta_correr_sequencial_suprema' && !termos.includes('sequencial') && temExata(norm(linhaDe(t.label)))) return []
     const linha = linhaDe(t.label), usos = hist.filter(h => h.linha === norm(linha) && termos.every(x => h.termos.has(x)) && (!(folhas || nf) || h.nf === (folhas || nf)))
     const vezes = usos.reduce((s, h) => s + h.vezes, 0), parecidos = usos.filter(h => perto(h.largura, pedido.largura) && (!pedido.altura || perto(h.altura, pedido.altura))).reduce((s, h) => s + h.vezes, 0)
     const quem = [linha && `linha ${linha}`, (folhas || nf) && `${folhas || nf} ${(folhas || nf) === '1' ? 'folha' : 'folhas'}`].filter(Boolean).join(', ')

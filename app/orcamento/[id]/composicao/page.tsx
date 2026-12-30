@@ -7,6 +7,7 @@ import {
   ArrowLeft, Boxes, CheckSquare, ChevronDown, ExternalLink, FileText, Loader2,
   MoreVertical, Printer, RefreshCw, Square, TriangleAlert
 } from 'lucide-react'
+import { materiaisDesatualizados, podeCalcularSozinho } from '@/lib/orcamentoPacoteAtual'
 import {
   carregarPrecificacaoOrcamento,
   gerarBasePrecificacao,
@@ -66,7 +67,7 @@ export default function ComposicaoOrcamentoPage(){
     let d=await carregarPrecificacaoOrcamento(orcamentoId)
     const wv=d?.orcamento?.wvetro_fluxo?.origem==='wvetro_api'
     const markupVersao=Number(d?.orcamento?.otimizacao_orcamento?.markup_versao||0)
-    if(d&&wv&&(!d.pacote||d.componentes.length===0||markupVersao<1)&&!geracaoAutomatica.current){
+    if(d&&(wv?(!d.pacote||d.componentes.length===0||markupVersao<1):!d.pacote&&podeCalcularSozinho(d.orcamento))&&!geracaoAutomatica.current){
       geracaoAutomatica.current=true;setOcupado(true)
       const g=await gerarBasePrecificacao(orcamentoId,{perdaCorteMm:0,minimoSobraReaproveitavelMm:300})
       setOcupado(false)
@@ -128,6 +129,7 @@ export default function ComposicaoOrcamentoPage(){
     </header>
 
     {erro&&<div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{erro}</div>}
+    {!wv&&dados.pacote&&orc.status==='rascunho'&&materiaisDesatualizados(orc.itens,(dados.pacote as any).snapshot_itens)&&<div className="flex flex-wrap items-center gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900"><span className="min-w-0 flex-1 basis-52">As esquadrias mudaram depois do último cálculo. Os materiais e o preço abaixo ainda são os de antes.</span><button onClick={()=>void recalcular()} disabled={ocupado} className="min-h-11 rounded-xl bg-amber-900 px-4 font-semibold text-white disabled:opacity-50">{ocupado?'Calculando…':'Calcular de novo'}</button></div>}
     {dados.pendencias.length>0&&<div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900"><TriangleAlert size={16} className="mr-2 inline"/>{dados.pendencias.length} pendência(s) técnica(s) precisam de conferência antes do fechamento.</div>}
 
     <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-6">

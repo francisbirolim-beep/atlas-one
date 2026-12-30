@@ -10,6 +10,8 @@ import {
   type LinhaMaterialOrcamento,
   type ListaMateriaisOrcamento,
 } from '@/lib/listaMateriaisOrcamento'
+import { gerarBasePrecificacao } from '@/lib/orcamentoPrecificacao'
+import { podeCalcularSozinho } from '@/lib/orcamentoPacoteAtual'
 
 type Modo = 'individual' | 'consolidada'
 type Filtro = 'todos' | GrupoMaterialOrcamento
@@ -92,7 +94,7 @@ export default function ListaMateriaisOrcamentoPage() {
   const searchParams = useSearchParams()
   const orcamentoId = String(params?.id || '')
   const [dados, setDados] = useState<ListaMateriaisOrcamento | null>(null)
-  const [carregando, setCarregando] = useState(true)
+  const [carregando, setCarregando] = useState(true), [calculando, setCalculando] = useState(false), [erro, setErro] = useState('')
   const filtroInicial = (searchParams.get('filtro') || 'todos') as Filtro
   const [modo, setModo] = useState<Modo>('individual')
   const [filtro, setFiltro] = useState<Filtro>(FILTROS.some(f => f.id === filtroInicial) ? filtroInicial : 'todos')
@@ -100,10 +102,19 @@ export default function ListaMateriaisOrcamentoPage() {
 
   useEffect(() => {
     if (!orcamentoId) return
-    void carregarListaMateriaisOrcamento(orcamentoId).then(resultado => {
-      setDados(resultado)
-      setCarregando(false)
-    })
+    let vivo = true
+    void (async () => {
+      let resultado = await carregarListaMateriaisOrcamento(orcamentoId)
+      // Quem abre os materiais antes do cálculo não encontra a tela vazia: o Atlas calcula na hora.
+      if (vivo && resultado && !resultado.pacote && podeCalcularSozinho(resultado.orcamento)) {
+        setCalculando(true)
+        const g = await gerarBasePrecificacao(orcamentoId, { perdaCorteMm: 0, minimoSobraReaproveitavelMm: 300 }).catch(() => ({ ok: false as const, error: 'Não foi possível calcular os materiais.' }))
+        if (vivo && !g.ok) setErro(g.error)
+        if (g.ok) resultado = await carregarListaMateriaisOrcamento(orcamentoId)
+      }
+      if (vivo) { setDados(resultado); setCarregando(false); setCalculando(false) }
+    })()
+    return () => { vivo = false }
   }, [orcamentoId])
 
   const linhas = useMemo(() => {
@@ -124,7 +135,7 @@ export default function ListaMateriaisOrcamentoPage() {
     return mapa
   }, [linhas, modo])
 
-  if (carregando) return <div className="grid min-h-screen place-items-center bg-slate-50 text-slate-500"><Loader2 className="animate-spin" /></div>
+  if (carregando) return <div className="grid min-h-screen place-items-center bg-slate-50 text-slate-500"><div className="flex flex-col items-center gap-3"><Loader2 className="animate-spin" />{calculando && <p role="status" className="text-sm">Calculando os materiais…</p>}</div></div>
   if (!dados) return <div className="grid min-h-screen place-items-center bg-slate-50 text-slate-500">Orçamento não encontrado.</div>
 
   const cliente = relacao(dados.orcamento.clientes)?.nome || dados.orcamento.cliente_nome || 'Cliente'
@@ -162,7 +173,7 @@ export default function ListaMateriaisOrcamentoPage() {
         <div><p className="text-xs uppercase text-slate-400">Pacote técnico</p><p className="font-semibold">{dados.pacote ? `v${dados.pacote.versao}` : 'Não gerado'}</p></div>
       </section>
 
-      {!dados.pacote ? <section className="rounded-xl border border-amber-300 bg-amber-50 p-5 text-amber-900"><div className="flex items-start gap-3"><TriangleAlert className="mt-0.5 shrink-0" /><div><h2 className="font-bold">Lista ainda não disponível</h2><p className="mt-1 text-sm">Este orçamento ainda não possui pacote técnico. Gere/recalcule a Composição e Precificação antes de emitir a lista. Nenhum material foi inferido.</p></div></div></section> : <>
+      {!dados.pacote ? <section className="rounded-xl border border-amber-300 bg-amber-50 p-5 text-amber-900"><div className="flex items-start gap-3"><TriangleAlert className="mt-0.5 shrink-0" /><div><h2 className="font-bold">Lista ainda não disponível</h2><p className="mt-1 text-sm">{erro || 'Falta escolher a tipologia de alguma esquadria deste orçamento. Depois disso, os materiais são calculados sozinhos.'}</p><Link href={`/orcamento/${orcamentoId}/${erro ? 'precificacao?etapa=perfis' : 'sob-medida'}`} className="nao-imprimir mt-3 inline-flex min-h-11 items-center rounded-xl border border-amber-700 bg-white px-4 text-sm font-semibold">{erro ? 'Abrir a conferência de custos' : 'Escolher a tipologia'}</Link></div></div></section> : <>
         {dados.pendencias > 0 && <section className="rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900 print:border-2"><div className="flex items-start gap-2"><TriangleAlert className="mt-0.5 shrink-0" size={18} /><div><b>PRÉVIA — existem {dados.pendencias} pendência(s) técnica(s).</b><div>Linhas pendentes permanecem identificadas e não devem ser tratadas como material definitivo.</div></div></div></section>}
 
         <section className="nao-imprimir flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-white p-3">

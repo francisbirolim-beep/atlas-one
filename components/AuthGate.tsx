@@ -126,6 +126,7 @@ export default function AuthGate({ children }: { children: React.ReactNode }) {
         >
           Entrar novamente
         </a>
+        <p className="mt-4"><a href="/deu-problema.html" className="inline-flex min-h-11 items-center text-sm font-semibold text-brand-navy underline">Deu problema?</a></p>
       </div>
     </div>
   )

@@ -28,6 +28,8 @@
     "test:orcamento-vendedor": "node scripts/test-orcamento-vendedor.cjs",
     "test:rh-endereco": "node scripts/test-rh-endereco.cjs",
     "test:telefone": "node scripts/test-telefone-mascara.cjs",
+    "test:orcamento-pacote-atual": "node scripts/test-orcamento-pacote-atual.cjs",
+    "test:whatsapp-lembrete": "node scripts/test-whatsapp-lembrete.cjs",
     "test:vigia-leis": "node scripts/test-vigia-leis.cjs",
     "test:voz-relatorios": "node scripts/test-voz-relatorios.cjs",
     "test:testador-fluxo": "node scripts/testador/rodar.cjs fluxo",
