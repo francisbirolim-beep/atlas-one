@@ -4,7 +4,7 @@ export type OpcaoCor = { chave: string; label: string }
 
 const texto = (v: unknown) => String(v ?? '').trim()
 /** Nomes diferentes da mesma cor. */
-const MESMA_COR: Record<string, string> = { 'pintura preto': 'preto', 'pintura preta': 'preto', preta: 'preto' }
+const MESMA_COR: Record<string, string> = { 'pintura preto': 'preto', 'pintura preta': 'preto', preta: 'preto', 'pintura branco': 'branco', 'pintura branca': 'branco', branca: 'branco' }
 export const chaveCor = (nome: unknown) => { const c = texto(nome).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[\s_]+/g, ' '); return MESMA_COR[c] || c }
 /** Nome para mostrar: o apelido antigo aparece com o nome que ficou. */
 export const nomeDaCor = (nome: unknown) => { const t = texto(nome), k = chaveCor(t); return Object.values(MESMA_COR).includes(k) && t.toLowerCase() !== k ? k.toUpperCase() : t }

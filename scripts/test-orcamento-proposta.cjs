@@ -46,6 +46,7 @@ const bs = calc(corte('preto', 2700, 4)).map((b, i) => ({ ...b, id: String(i) })
 // Preto e pintura preto são a mesma cor
 const Q = require('../lib/orcamentoCor.ts'), cs = [{ nome: 'PINTURA PRETO', adicional_kg: 3 }, { nome: 'PRETO', adicional_kg: 3 }, { nome: 'ANODIZADO PRETO', adicional_kg: 12 }]
 assert.equal(Q.acharCor(cs, 'pintura preto').nome, 'PRETO'); assert.equal(Q.acharCor(cs, 'Preta').nome, 'PRETO'); assert.equal(Q.acharCor(cs, 'anodizado preto').adicional_kg, 12, 'anodizado continua separado'); assert.deepEqual(Q.opcoesDeCor(cs).map(x => x.label), ['PRETO', 'ANODIZADO PRETO']); assert.equal(Q.nomeDaCor('PINTURA PRETO'), 'PRETO'); assert.equal(Q.nomeDaCor('Preto Fosco'), 'Preto Fosco')
+assert.equal(Q.nomeDaCor('Pintura branca'), 'BRANCO'); assert.equal(Q.chaveCor('PINTURA BRANCO'), 'branco'); assert.equal(Q.chaveCor('PINTURA BRANCO BRILHANTE'), 'pintura branco brilhante', 'brilhante continua separado')
 // Corte juntando obras, resultado e lembrete
 const C = require('../lib/corteConjunto.ts'), R = require('../lib/resultadoOrcamentos.ts'), cj = (obra, mm, cor = 'preto') => ({ obra, produto_id: 'p', cor_ref: cor, comprimento_mm: mm, barra_mm: 6000 })
 const jt = C.juntarObras([cj('A', 3500), cj('B', 2400, 'PINTURA PRETO')], r); assert.deepEqual([jt.separado, jt.junto, jt.porPerfil.length], [2, 1, 1], 'mesma cor escrita diferente encaixa junto'); assert.equal(C.juntarObras([cj('A', 3500), cj('B', 2400, 'branco')], r).junto, 2, 'cor diferente não mistura')
