@@ -1,8 +1,9 @@
 ## 2026-12-29 — Leva de pendências
 
-1. Com o ok do Francis: aplicar 20261229160000 e 20261229170000, publicar a função whatsapp-gateway (conferir antes se a publicada é igual à main) e depois o site.
+1. Com o ok do Francis: aplicar 20261229160000, 20261229170000 e 20261229180000 (antes do site: a conferência de custos lê a tabela nova), publicar a função whatsapp-gateway (conferir antes se a publicada é igual à main) e depois o site.
 2. Rollback: deployment anterior, versão anterior da função whatsapp-gateway, e drop trigger zz_lembrete_whatsapp. Colunas novas podem ficar.
-3. Falta: trocar qual orçamento do W.Vetro é o principal do card; aviso no celular se o banco cair (precisa de um vigia fora do banco).
+3. Próximo do orçamento: levar os ajustes de material para o pacote da obra (compra e produção), hoje só no custo e na proposta.
+4. Falta: trocar qual orçamento do W.Vetro é o principal do card; aviso no celular se o banco cair (precisa de um vigia fora do banco).
 
 ## 2026-12-29 — Vigia especialista e robô no WhatsApp
 1. Com o ok do Francis: publicar, preencher Sobre a empresa e trocar o texto do recesso já salvo (a tela só muda o padrão). Sem migration; rollback é o deployment anterior.

@@ -96,7 +96,7 @@ export default function ListaMateriaisOrcamentoPage() {
   const [dados, setDados] = useState<ListaMateriaisOrcamento | null>(null)
   const [carregando, setCarregando] = useState(true), [calculando, setCalculando] = useState(false), [erro, setErro] = useState('')
   const filtroInicial = (searchParams.get('filtro') || 'todos') as Filtro
-  const [modo, setModo] = useState<Modo>('individual')
+  const [modo, setModo] = useState<Modo>(searchParams.get('modo') === 'somado' ? 'consolidada' : 'individual')
   const [filtro, setFiltro] = useState<Filtro>(FILTROS.some(f => f.id === filtroInicial) ? filtroInicial : 'todos')
   const refsSelecionados = useMemo(() => new Set((searchParams.get('refs') || '').split(',').filter(Boolean)), [searchParams])
 

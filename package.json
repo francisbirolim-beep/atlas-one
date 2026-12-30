@@ -32,6 +32,7 @@
     "test:orcamento-pacote-atual": "node scripts/test-orcamento-pacote-atual.cjs",
     "test:whatsapp-lembrete": "node scripts/test-whatsapp-lembrete.cjs",
     "test:orcamento-sugestoes": "node scripts/test-orcamento-sugestoes.cjs",
+    "test:orcamento-ajustes": "node scripts/test-orcamento-ajustes.cjs",
     "test:vigia-leis": "node scripts/test-vigia-leis.cjs",
     "test:voz-relatorios": "node scripts/test-voz-relatorios.cjs",
     "test:testador-fluxo": "node scripts/testador/rodar.cjs fluxo",
