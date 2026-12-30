@@ -3,6 +3,7 @@ import { aplicarVinculoEncerrado } from "../_shared/atlasChatAplicarVinculo.ts";
 import { avaliarArrobaEntrada } from "../_shared/atlasChatArrobaEntrada.ts";
 import { avaliarRoteamentoAtlas } from "../_shared/atlasChatRoteamento.ts";
 import { atlasChatNotificacao } from "../_shared/atlasChatNotificacao.ts";
+import { aprenderCorrecoes, juntarLeituras, lerPedidoOrcamento, proximaTentativaIA, type Leitura } from "../_shared/lerPedidoOrcamento.ts";
 import { canaisEnvio, canalEnvio, confirmarEnvio, entradaEquipe, eventoEnvio, foraDoAtendimento, proximoEnvio } from "../_shared/whatsappEnvio.ts";
 
 const db = createClient(
@@ -126,6 +127,19 @@ async function customerByPhone(empresaId: string, telefone: string) {
     normalizePhone(c.whatsapp) === target || normalizePhone(c.telefone) === target
   ) || null;
 }
+// O banco devolve no máximo 1000 linhas por consulta.
+async function lerTudo(tabela: string, colunas: string, empresaId: string, coluna?: string) {
+  const linhas: any[] = [];
+  for (let de = 0; de < 20000; de += 1000) {
+    let q = db.from(tabela).select(colunas).eq("empresa_id", empresaId).order("id").range(de, de + 999);
+    if (coluna) q = q.not(coluna, "is", null);
+    const { data, error } = await q;
+    if (error) throw error;
+    linhas.push(...(data || []));
+    if ((data || []).length < 1000) break;
+  }
+  return linhas;
+}
 async function customerByName(empresaId: string, nome: string) {
   const normaliza = (value: unknown) => String(value || "")
     .normalize("NFD")
@@ -135,11 +149,8 @@ async function customerByName(empresaId: string, nome: string) {
     .replace(/\s+/g, " ");
   const target = normaliza(nome);
   if (!target) return null;
-  const { data } = await db.from("clientes")
-    .select("id,nome")
-    .eq("empresa_id", empresaId)
-    .limit(1500);
-  const matches = (data || []).filter((c: any) => normaliza(c.nome) === target);
+  const data = await lerTudo("clientes", "id,nome", empresaId);
+  const matches = data.filter((c: any) => normaliza(c.nome) === target);
   return matches.length === 1 ? matches[0] : null;
 }
 
@@ -900,9 +911,9 @@ function itensEstruturados(value: unknown) {
   }))
 }
 
-async function aiGatewayCall(baseUrl: string, gatewayToken: string, path: string, body: unknown) {
+async function aiGatewayCall(baseUrl: string, gatewayToken: string, path: string, body: unknown, limiteMs = 60_000) {
   const controller = new AbortController()
-  const timeout = setTimeout(() => controller.abort(), 60_000)
+  const timeout = setTimeout(() => controller.abort(), limiteMs)
   try {
     const resp = await fetch(`${baseUrl}${path}`, {
       method: "POST",
@@ -995,10 +1006,10 @@ function normalizarTipologiaEvidente(structured: any, evidencias: string) {
   const tipoExplicito = (v: string) => {
     if (/\bporta\s+de\s+correr\b/.test(v)) return "porta_correr"
     if (/\bjanela\s+de\s+correr\b/.test(v)) return "janela_correr"
-    if (/\bporta\s+(?:de\s+)?giro\b/.test(v)) return "porta_giro"
+    if (/\bporta\s+(?:de\s+)?giro\b/.test(v)) return "porta_abrir"
     if (/\bporta\s+pivotante\b/.test(v)) return "porta_pivotante"
-    if (/\bmaxi(?:m)?[- ]?ar\b/.test(v)) return "maxim_ar"
-    if (/\bbasculante\b/.test(v)) return "basculante"
+    if (/\bmaxi(?:m)?[- ]?ar\b/.test(v)) return "janela_maximiar"
+    if (/\bbasculante\b/.test(v)) return "janela_basculante"
     if (/\bporta\s+balcao\b/.test(v)) return "porta_balcao"
     return null
   }
@@ -1057,7 +1068,79 @@ function ehComandoAguarde(value: unknown) {
   ].includes(texto)
 }
 
-async function criarCardIntakeOrcamento(intake: any, structured: any, aiErro: string | null) {
+/** Lê a mensagem pelas regras do Atlas. Não depende da IA e, se o cadastro não responder, lê sem ele. */
+async function lerIntake(intake: any): Promise<Leitura> {
+  let cidades: string[] = [], clientes: string[] = [], correcoes: any[] = []
+  try {
+    const [c, o, f] = await Promise.all([
+      lerTudo("clientes", "id,nome,cidade", intake.empresa_id),
+      lerTudo("orcamentos", "id,cidade", intake.empresa_id, "cidade"),
+      db.from("ai_orcamento_feedback").select("diferencas").eq("empresa_id", intake.empresa_id)
+        .eq("avaliacao", "corrigido").not("intake_id", "is", null).order("created_at", { ascending: false }).limit(300),
+    ])
+    clientes = c.map((x: any) => x.nome).filter(Boolean)
+    cidades = [...c, ...o].map((x: any) => x.cidade).filter(Boolean)
+    correcoes = f.data || []
+  } catch (error) {
+    console.error("Leitura do pedido sem o cadastro:", error instanceof Error ? error.message : error)
+  }
+  const leitura = lerPedidoOrcamento(String(intake.conteudo_bruto || ""), {
+    remetentes: [intake.participante_nome || ""], cidades, clientes,
+    totalAnexos: Array.isArray(intake.anexos) ? intake.anexos.length : 0,
+    aprendido: aprenderCorrecoes(correcoes),
+  })
+  return { ...leitura, itens: itensEstruturados(leitura.itens) as any }
+}
+
+async function resolverClienteLeitura(empresaId: string, leitura: Leitura) {
+  let nome = textoOpcional(leitura.cliente_nome), id: string | null = null
+  const whatsapp = normalizePhone(leitura.cliente_whatsapp || "")
+  if (whatsapp) {
+    const cliente = await customerByPhone(empresaId, whatsapp)
+    if (cliente?.id) { id = cliente.id; nome = nome || cliente.nome || null }
+  }
+  // Vincula por nome somente quando há um único cadastro com nome exato.
+  // Em caso de nomes repetidos, mantém o cliente para validação humana.
+  if (!id && nome) {
+    const cliente = await customerByName(empresaId, nome)
+    if (cliente?.id) { id = cliente.id; nome = cliente.nome || nome }
+  }
+  // Nome em dúvida nunca vira cadastro.
+  if (!id && nome && whatsapp && !leitura.nome_duvidoso) {
+    const { data: novoCliente, error } = await db.from("clientes").insert({
+      empresa_id: empresaId,
+      nome,
+      whatsapp,
+      telefone: whatsapp,
+      cidade: textoOpcional(leitura.cidade),
+      origem: "whatsapp",
+      observacoes: "Cadastro criado automaticamente a partir do grupo de orçamento. Aguardando validação humana do orçamento.",
+    }).select("id,nome").single()
+    if (!error && novoCliente?.id) id = novoCliente.id
+  }
+  return { id, nome, whatsapp: whatsapp || null }
+}
+
+const CLIENTE_A_IDENTIFICAR = "Cliente a identificar"
+function pendenciasDaLeitura(leitura: Leitura, nome: string | null) {
+  const p = [...(leitura.pendencias || [])]
+  if (!nome) p.unshift("Identificar o cliente correto.")
+  if (!leitura.itens.length) p.push("Confirmar o que deve ser orçado e as tipologias/itens.")
+  return [...new Set(p)]
+}
+function observacoesDaLeitura(leitura: Leitura, pendencias: string[], aiErro: string | null) {
+  return [
+    "Entrada automática consolidada pelo grupo de orçamento do WhatsApp.",
+    leitura.resumo ? `Resumo: ${leitura.resumo}` : null,
+    leitura.observacoes ? `Observações: ${leitura.observacoes}` : null,
+    pendencias.length ? `Pendências: ${pendencias.join("; ")}` : "Pendências: nenhuma identificada.",
+    aiErro ? "A IA não respondeu. O card foi montado pela leitura da mensagem; confira com o texto original." : null,
+    "O remetente do grupo não é assumido como cliente sem evidência explícita.",
+  ].filter(Boolean).join("\n")
+}
+
+/** Cria o card uma vez só: o id do card é o do pacote, então repetir a chamada encontra o mesmo card. */
+async function criarCardIntakeOrcamento(intake: any, leitura: Leitura) {
   const { data: automation, error: automationError } = await db
     .from("atendimento_whatsapp_grupo_automacoes")
     .select("*")
@@ -1067,57 +1150,11 @@ async function criarCardIntakeOrcamento(intake: any, structured: any, aiErro: st
   if (automationError) throw automationError
   if (!automation || automation.criar_rascunho === false) return { quoteId: null, taskId: null }
 
-  const itens = itensEstruturados(structured?.itens)
-  let clienteNome = textoOpcional(structured?.cliente_nome)
-  const clienteWhatsapp = normalizePhone(structured?.cliente_whatsapp || "")
-  let clienteId: string | null = null
-
-  if (clienteWhatsapp) {
-    const cliente = await customerByPhone(intake.empresa_id, clienteWhatsapp)
-    if (cliente?.id) {
-      clienteId = cliente.id
-      clienteNome = clienteNome || cliente.nome || null
-    }
-  }
-
-  // Vincula por nome somente quando há um único cadastro com nome exato.
-  // Em caso de nomes repetidos, mantém o cliente para validação humana.
-  if (!clienteId && clienteNome) {
-    const cliente = await customerByName(intake.empresa_id, clienteNome)
-    if (cliente?.id) {
-      clienteId = cliente.id
-      clienteNome = cliente.nome || clienteNome
-    }
-  }
-
-  if (!clienteId && clienteNome && clienteWhatsapp) {
-    const { data: novoCliente, error: clienteError } = await db.from("clientes").insert({
-      empresa_id: intake.empresa_id,
-      nome: clienteNome,
-      whatsapp: clienteWhatsapp,
-      telefone: clienteWhatsapp,
-      cidade: textoOpcional(structured?.cidade),
-      origem: "whatsapp",
-      observacoes: "Cadastro criado automaticamente a partir do grupo de orçamento. Aguardando validação humana do orçamento.",
-    }).select("id,nome").single()
-    if (!clienteError && novoCliente?.id) clienteId = novoCliente.id
-  }
-
-  const nomeSeguro = clienteNome || "Cliente a identificar"
-  const cidade = textoOpcional(structured?.cidade)
-  const obraNome = textoOpcional(structured?.obra_nome)
-  const obraEndereco = textoOpcional(structured?.obra_endereco)
-  const acabamento = textoOpcional(structured?.acabamento)
-  const contramarco = textoOpcional(structured?.contramarco)
-  const tipoMedida = textoOpcional(structured?.tipo_medida)
-  const resumo = textoOpcional(structured?.resumo)
-  const observacoesIA = textoOpcional(structured?.observacoes)
-  const pendencias = Array.isArray(structured?.pendencias)
-    ? structured.pendencias.map((p: unknown) => String(p || "").trim()).filter(Boolean).slice(0, 30)
-    : []
-
-  if (!clienteNome) pendencias.unshift("Identificar o cliente correto.")
-  if (!itens.length) pendencias.push("Confirmar o que deve ser orçado e as tipologias/itens.")
+  const itens = leitura.itens as any[]
+  const cliente = await resolverClienteLeitura(intake.empresa_id, leitura)
+  const nomeSeguro = cliente.nome || CLIENTE_A_IDENTIFICAR
+  const pendencias = pendenciasDaLeitura(leitura, cliente.nome)
+  const observacoes = observacoesDaLeitura(leitura, pendencias, null)
 
   const { data: colunas, error: colunasError } = await db.from("kanban_colunas")
     .select("id,nome,ordem")
@@ -1127,69 +1164,64 @@ async function criarCardIntakeOrcamento(intake: any, structured: any, aiErro: st
   const normaliza = (v: unknown) => String(v || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLocaleLowerCase("pt-BR").trim()
   const fazerOrcamento = (colunas || []).find((c: any) => normaliza(c.nome) === "fazer orcamento") || (colunas || [])[0] || null
 
-  const quoteId = intake.orcamento_id || crypto.randomUUID()
-  const quotePayload: Record<string, unknown> = {
-    empresa_id: intake.empresa_id,
-    cliente_id: clienteId,
-    cliente_nome: nomeSeguro,
-    cliente_whatsapp: clienteWhatsapp || null,
-    tipo_esquadria: itens[0]?.tipo_esquadria || "outro",
-    modo_entrada: "whatsapp",
-    descricao_livre: String(intake.conteudo_bruto || ""),
-    observacoes: [
-      "Entrada automática consolidada pelo grupo de orçamento do WhatsApp.",
-      resumo ? `Resumo IA: ${resumo}` : null,
-      observacoesIA ? `Observações: ${observacoesIA}` : null,
-      pendencias.length ? `Pendências: ${[...new Set(pendencias)].join("; ")}` : "Pendências: nenhuma identificada pela IA.",
-      aiErro ? `IA: falhou ao estruturar completamente (${aiErro}). Conteúdo bruto preservado para revisão.` : null,
-      "O remetente do grupo não é assumido como cliente sem evidência explícita.",
-    ].filter(Boolean).join("\n"),
-    valor_estimado: null,
-    status: "rascunho",
-    origem: "whatsapp",
-    itens,
-    fotos_urls: [],
-    anexos: [],
-    coluna_id: fazerOrcamento?.id || null,
-    coluna_atualizada_em: new Date().toISOString(),
-    revisao_grupo_id: quoteId,
-    revisao_versao: 1,
-    revisao_atual: true,
-    ia_criado: true,
-    ia_validacao_status: "aguardando",
-    ia_resultado_original: structured && typeof structured === "object" ? structured : null,
-    ia_fontes: {
-      intake_id: intake.id,
-      conteudo_bruto: String(intake.conteudo_bruto || ""),
-      anexos: Array.isArray(intake.anexos) ? intake.anexos : [],
-      ai_erro: aiErro || null,
-    },
-  }
-  if (cidade) quotePayload.cidade = cidade
-  if (obraNome) quotePayload.obra_nome = obraNome
-  if (obraEndereco) quotePayload.obra_endereco = obraEndereco
-  if (acabamento) quotePayload.acabamento = acabamento
-  if (contramarco) quotePayload.contramarco = contramarco
-  if (tipoMedida) quotePayload.tipo_medida = tipoMedida
-  if (itens.length === 1) {
-    quotePayload.largura_mm = itens[0]?.largura_mm || null
-    quotePayload.altura_mm = itens[0]?.altura_mm || null
-    quotePayload.quantidade = itens[0]?.quantidade || 1
-  }
-
-  if (intake.orcamento_id) {
-    const { error } = await db.from("orcamentos")
-      .update({ ...quotePayload, updated_at: new Date().toISOString() })
-      .eq("id", intake.orcamento_id)
-      .eq("empresa_id", intake.empresa_id)
-      .eq("status", "rascunho")
-    if (error) throw error
-  } else {
-    const { error } = await db.from("orcamentos").insert({ id: quoteId, ...quotePayload })
-    if (error) throw error
+  const quoteId = String(intake.orcamento_id || intake.id)
+  if (!intake.orcamento_id) {
+    const quotePayload: Record<string, unknown> = {
+      id: quoteId,
+      empresa_id: intake.empresa_id,
+      cliente_id: cliente.id,
+      cliente_nome: nomeSeguro,
+      cliente_whatsapp: cliente.whatsapp,
+      tipo_esquadria: itens[0]?.tipo_esquadria || "outro",
+      modo_entrada: "whatsapp",
+      descricao_livre: String(intake.conteudo_bruto || ""),
+      observacoes,
+      valor_estimado: null,
+      status: "rascunho",
+      origem: "whatsapp",
+      itens,
+      fotos_urls: [],
+      anexos: [],
+      coluna_id: fazerOrcamento?.id || null,
+      coluna_atualizada_em: new Date().toISOString(),
+      revisao_grupo_id: quoteId,
+      revisao_versao: 1,
+      revisao_atual: true,
+      ia_criado: true,
+      ia_validacao_status: "aguardando",
+      ia_resultado_original: leitura,
+      ia_fontes: {
+        intake_id: intake.id,
+        conteudo_bruto: String(intake.conteudo_bruto || ""),
+        anexos: Array.isArray(intake.anexos) ? intake.anexos : [],
+        ai_erro: null,
+        pendencias,
+        observacoes_auto: observacoes,
+      },
+    }
+    for (const campo of ["cidade", "obra_nome", "obra_endereco", "acabamento", "contramarco", "tipo_medida"] as const) {
+      const v = textoOpcional(leitura[campo])
+      if (v) quotePayload[campo] = v
+    }
+    if (itens.length === 1) {
+      quotePayload.largura_mm = itens[0]?.largura_mm || null
+      quotePayload.altura_mm = itens[0]?.altura_mm || null
+      quotePayload.quantidade = itens[0]?.quantidade || 1
+    }
+    const { error } = await db.from("orcamentos").insert(quotePayload)
+    // Já existe: outra chamada criou este mesmo card um instante antes.
+    if (error && error.code !== "23505") throw error
+    const { error: vinculoError } = await db.from("atendimento_whatsapp_intakes")
+      .update({ orcamento_id: quoteId }).eq("id", intake.id).eq("empresa_id", intake.empresa_id)
+    if (vinculoError) throw vinculoError
   }
 
   let taskId: string | null = intake.tarefa_id || null
+  if (!taskId && automation.criar_tarefa !== false && automation.responsavel_id) {
+    const { data: jaTem } = await db.from("tarefas").select("id").eq("empresa_id", intake.empresa_id)
+      .eq("orcamento_id", quoteId).eq("usuario_id", automation.responsavel_id).limit(1).maybeSingle()
+    taskId = jaTem?.id || null
+  }
   if (!taskId && automation.criar_tarefa !== false && automation.responsavel_id) {
     const columnId = await ensureTaskColumn(intake.empresa_id, automation.responsavel_id)
     const { data: task, error: taskError } = await db.from("tarefas").insert({
@@ -1199,9 +1231,9 @@ async function criarCardIntakeOrcamento(intake: any, structured: any, aiErro: st
       titulo: `Orçamento via WhatsApp · ${nomeSeguro}`.slice(0, 180),
       descricao: [
         `Grupo: ${intake?.atendimento_whatsapp_grupos?.nome || "WhatsApp"}`,
-        clienteWhatsapp ? `WhatsApp identificado: ${clienteWhatsapp}` : null,
-        resumo ? `Resumo IA: ${resumo}` : null,
-        pendencias.length ? `Pendências: ${[...new Set(pendencias)].join("; ")}` : null,
+        cliente.whatsapp ? `WhatsApp identificado: ${cliente.whatsapp}` : null,
+        leitura.resumo ? `Resumo: ${leitura.resumo}` : null,
+        pendencias.length ? `Pendências: ${pendencias.join("; ")}` : null,
         "",
         String(intake.conteudo_bruto || ""),
       ].filter(v => v !== null).join("\n"),
@@ -1220,7 +1252,7 @@ async function criarCardIntakeOrcamento(intake: any, structured: any, aiErro: st
       categoria: "tarefas",
       tipo: "whatsapp_orcamento",
       titulo: "Novo orçamento consolidado do WhatsApp",
-      mensagem: resumo || `${nomeSeguro} · revisar pedido recebido no grupo`,
+      mensagem: leitura.resumo || `${nomeSeguro} · revisar pedido recebido no grupo`,
       href: `/kanban?orcamento=${quoteId}`,
       origem_tipo: "whatsapp_orcamento_intake",
       origem_id: intake.id,
@@ -1235,11 +1267,222 @@ async function criarCardIntakeOrcamento(intake: any, structured: any, aiErro: st
     orcamento_id: quoteId,
     tarefa_id: taskId,
     status: "processado",
+    leitura,
     updated_at: new Date().toISOString(),
   }).eq("id", intake.id).eq("empresa_id", intake.empresa_id)
   if (intakeUpdateError) throw intakeUpdateError
 
   return { quoteId, taskId }
+}
+
+/** A IA chega depois do card. Só preenche o que está vazio: nada que a pessoa mudou é trocado, nem a etapa do quadro. */
+async function completarCardIntake(intake: any, original: Leitura, leitura: Leitura, aiErro: string | null) {
+  for (let tentativa = 0; tentativa < 3; tentativa++) {
+    const { data: card, error } = await db.from("orcamentos").select("*")
+      .eq("id", intake.orcamento_id).eq("empresa_id", intake.empresa_id).maybeSingle()
+    if (error) throw error
+    if (!card || card.status !== "rascunho" || card.modo_entrada !== "whatsapp" || card.ia_validacao_status !== "aguardando" || card.kanban_retirado_em) return
+    const patch: Record<string, unknown> = {}
+    const semCliente = !textoOpcional(card.cliente_nome) || card.cliente_nome === CLIENTE_A_IDENTIFICAR
+    const nomeIntacto = semCliente || (!card.cliente_id && original.nome_duvidoso && card.cliente_nome === original.cliente_nome)
+    let nome = semCliente ? null : String(card.cliente_nome)
+    if (nomeIntacto && !card.cliente_id && leitura.cliente_nome) {
+      const c = await resolverClienteLeitura(intake.empresa_id, leitura)
+      if (c.nome) { nome = c.nome; patch.cliente_nome = c.nome; patch.cliente_id = c.id }
+      if (c.whatsapp && !card.cliente_whatsapp) patch.cliente_whatsapp = c.whatsapp
+    }
+    for (const campo of ["cidade", "obra_nome", "obra_endereco", "acabamento", "contramarco", "tipo_medida"] as const) {
+      const v = textoOpcional(leitura[campo])
+      if (v && !textoOpcional(card[campo])) patch[campo] = v
+    }
+    const atuais = Array.isArray(card.itens) ? card.itens : []
+    const itensIntactos = JSON.stringify(itensEstruturados(atuais)) === JSON.stringify(itensEstruturados(card.ia_resultado_original?.itens))
+    const itens = itensEstruturados(leitura.itens)
+    if ((!atuais.length || itensIntactos) && itens.length) {
+      patch.itens = itens
+      patch.tipo_esquadria = itens[0]?.tipo_esquadria || "outro"
+      if (itens.length === 1) Object.assign(patch, { largura_mm: itens[0].largura_mm || null, altura_mm: itens[0].altura_mm || null, quantidade: itens[0].quantidade || 1 })
+    }
+    const pendencias = pendenciasDaLeitura(leitura, nome)
+    const observacoes = observacoesDaLeitura(leitura, pendencias, aiErro)
+    if (!textoOpcional(card.observacoes) || card.observacoes === card.ia_fontes?.observacoes_auto) patch.observacoes = observacoes
+    patch.ia_resultado_original = { ...leitura, itens }
+    patch.ia_fontes = { ...(card.ia_fontes || {}), ai_erro: aiErro, pendencias, ...(patch.observacoes ? { observacoes_auto: observacoes } : {}) }
+    patch.updated_at = new Date().toISOString()
+    let q = db.from("orcamentos").update(patch).eq("id", card.id).eq("empresa_id", intake.empresa_id)
+    // Se alguém salvou o card neste instante, relê e confere de novo antes de gravar.
+    q = card.updated_at ? q.eq("updated_at", card.updated_at) : q.is("updated_at", null)
+    const { data: gravado, error: gravarErro } = await q.select("id").maybeSingle()
+    if (gravarErro) throw gravarErro
+    if (gravado) return
+  }
+}
+
+const erroCurto = (error: unknown) => String(error instanceof Error ? error.message : error).slice(0, 1200)
+
+async function lerComIA(intake: any, gatewayToken: string, limiteMs: number) {
+  if (!gatewayToken) throw new Error("Token da automação de IA indisponível.")
+  const { data: endpoint, error: endpointError } = await db
+    .from("ai_runtime_endpoints")
+    .select("base_url")
+    .eq("chave", "opencode_gateway")
+    .eq("ativo", true)
+    .maybeSingle()
+  if (endpointError) throw endpointError
+  const baseUrl = String(endpoint?.base_url || "").replace(/\/$/, "")
+  if (!baseUrl) throw new Error("Endpoint privado do OpenCode não configurado.")
+  const sessao = await aiGatewayCall(baseUrl, gatewayToken, "/session", {
+    title: `WhatsApp Orçamento - ${intake.id}`.slice(0, 120),
+  })
+  const sessionId = String(sessao?.data?.id || sessao?.id || "").trim()
+  if (!sessionId) throw new Error("OpenCode não retornou sessão.")
+
+  const anexos = Array.isArray(intake.anexos) ? intake.anexos : []
+  const midias = await prepararMidiasIntake(anexos, gatewayToken)
+  const { data: feedbacks } = await db.from("ai_orcamento_feedback")
+    .select("diferencas,resultado_original,resultado_final,created_at")
+    .eq("empresa_id", intake.empresa_id)
+    .eq("avaliacao", "corrigido")
+    .not("intake_id", "is", null)
+    .order("created_at", { ascending: false })
+    .limit(12)
+  const transcricoesAudio = midias.audios
+    .filter(a => a.transcricao)
+    .map((a, i) => "Áudio " + (i + 1) + ": " + a.transcricao)
+    .join("\n")
+  const system = [
+    "Você estrutura pedidos de orçamento de esquadrias recebidos pelo WhatsApp.",
+    "Responda SOMENTE com JSON válido, sem markdown.",
+    "O conteúdo pode ter sido enviado em várias mensagens; trate o pacote inteiro como um único pedido.",
+    "Identifique o CLIENTE pelo conteúdo do pedido (nome/telefone explicitamente citados). O remetente do grupo pode ser apenas o colaborador que encaminhou e NÃO deve ser assumido como cliente.",
+    "Só preencha cliente_nome quando houver evidência de que o texto representa uma pessoa ou empresa cliente. Não transforme cidade, bairro, ambiente, cor, produto ou observação em nome de cliente.",
+    "Quando a mensagem, áudio ou texto visível na foto identificar explicitamente o cliente pelo nome (por exemplo, 'cliente Igor'), copie esse nome para cliente_nome e preserve a grafia; não use o nome de quem encaminhou a mensagem no grupo.",
+    "Um município isolado, por exemplo José Bonifácio ou São José do Rio Preto, deve ser interpretado como cidade quando não houver marcador explícito de cliente. Se houver dúvida entre cidade e cliente, use cliente_nome=null e registre a dúvida em pendências.",
+    "Identifique também claramente o que precisa ser orçado, separando ambientes, tipologias, medidas e quantidades quando estiverem explícitos.",
+    "Extraia apenas informações explicitamente presentes. Nunca invente medida, preço, cidade, acabamento, quantidade, tipologia ou identidade do cliente.",
+    "Se um dado não estiver presente ou houver dúvida, use null e registre em pendências.",
+    "Medidas devem ser convertidas para milímetros apenas quando a unidade estiver explícita.",
+    "Não calcule preço nem custo nesta etapa.",
+    "No campo resumo, escreva de forma curta quem é o cliente (se identificado) e o que ele está pedindo.",
+    "Leia também TODO texto visível nas imagens anexadas. Cartão/print de contato pode conter nome e telefone do cliente; use esses dados quando forem legíveis.",
+    "Considere as transcrições dos áudios como parte integral do pedido. Se áudio e texto divergirem, registre a divergência em pendências em vez de inventar.",
+    "Prioridade semântica: uma tipologia escrita de forma explícita pelo humano vence inferências visuais. Valores aceitos em tipo_esquadria: porta_correr, porta_abrir, porta_pivotante, janela_correr, janela_maximiar, janela_basculante, box, outro (com tipo_outro_texto). Se estiver escrito 'porta de correr', tipo_esquadria DEVE ser 'porta_correr' e nunca 'janela_correr'. Se estiver escrito 'janela de correr', use 'janela_correr'.",
+    "Quando houver '4 folhas', '3 folhas' etc., preencha folhas com o número explicitamente informado.",
+    "Os exemplos supervisionados de correções humanas são referências de erros anteriores. Use-os para evitar repetir o mesmo erro, sem copiar dados pessoais de um orçamento para outro.",
+    "Schema obrigatório: {cliente_nome:string|null,cliente_whatsapp:string|null,cidade:string|null,obra_nome:string|null,obra_endereco:string|null,acabamento:string|null,contramarco:string|null,tipo_medida:string|null,itens:Array<{ambiente:string|null,tipo_esquadria:string|null,tipo_outro_texto:string|null,folhas:string|null,largura_mm:number|null,altura_mm:number|null,quantidade:number|null,descricao:string|null}>,resumo:string|null,observacoes:string|null,pendencias:string[]}.",
+  ].join("\n")
+
+  const prompt = JSON.stringify({
+    origem: "whatsapp_grupo_orcamento",
+    grupo: intake?.atendimento_whatsapp_grupos?.nome || null,
+    remetente_grupo: {
+      nome: intake.participante_nome || null,
+      telefone: intake.participante_telefone || null,
+    },
+    conteudo_bruto: intake.conteudo_bruto || "",
+    audio_transcrito: transcricoesAudio || null,
+    imagens_anexadas: midias.imagens,
+    anexos: anexos.map((a: any) => ({
+      tipo: a?.tipo || null,
+      nome: a?.nome || null,
+      mime_type: a?.mime_type || null,
+      tamanho: a?.tamanho || null,
+    })),
+    exemplos_supervisionados: (feedbacks || []).map((f: any) => ({
+      diferencas: f.diferencas || {},
+      original: f.resultado_original || null,
+      corrigido: f.resultado_final || null,
+    })),
+  })
+
+  // O modelo gratuito em uso recusa imagem. Com foto recusada, tenta de novo só com o texto em vez de perder a leitura inteira.
+  const perguntar = (sessao: string, partes: any[]) => aiGatewayCall(baseUrl, gatewayToken, `/session/${encodeURIComponent(sessao)}/message`, {
+    agent: "atlas-comercial",
+    model: { providerID: "freellmapi", modelID: "auto" },
+    system,
+    parts: [{ type: "text", text: prompt }, ...partes],
+  }, limiteMs)
+  let resposta: any, semFotos = false, usada = sessionId
+  try {
+    resposta = await perguntar(sessionId, midias.partes)
+  } catch (error) {
+    if (!midias.partes.length || (error as Error)?.name === "AbortError") throw error
+    const nova = await aiGatewayCall(baseUrl, gatewayToken, "/session", { title: `WhatsApp Orçamento - ${intake.id} - texto`.slice(0, 120) })
+    usada = String(nova?.data?.id || nova?.id || "").trim()
+    if (!usada) throw error
+    resposta = await perguntar(usada, [])
+    semFotos = true
+  }
+  const structured = normalizarTipologiaEvidente(
+    parseJsonObject(openCodeText(resposta)),
+    [String(intake.conteudo_bruto || ""), transcricoesAudio].filter(Boolean).join("\n"),
+  )
+  return { structured, sessionId: usada, semFotos }
+}
+
+/** Uma rodada da IA sobre um card que já existe. Falhou: marca a próxima tentativa; acabaram as tentativas: fica para uma pessoa. */
+async function rodarIAIntake(intake: any, gatewayToken: string, limiteMs: number) {
+  const original = (intake.leitura || await lerIntake(intake)) as Leitura
+  let structured: any = null, sessionId: string | null = null, aiErro: string | null = null, semFotos = false
+  try {
+    const r = await lerComIA(intake, gatewayToken, limiteMs)
+    structured = r.structured; sessionId = r.sessionId; semFotos = r.semFotos
+  } catch (error) {
+    aiErro = erroCurto(error)
+  }
+  const leitura = juntarLeituras(original, structured)
+  if (semFotos) leitura.pendencias.push("Olhar as fotos: a IA não conseguiu ler imagem.")
+  const feitas = Number(intake.ai_tentativas || 0) + 1
+  const campos: Record<string, unknown> = {
+    ai_status: aiErro ? "erro" : "concluido",
+    ai_session_id: sessionId,
+    ai_resultado: structured,
+    ai_erro: aiErro,
+    ai_tentativas: feitas,
+    ai_proxima_tentativa_em: aiErro ? proximaTentativaIA(feitas, Date.now()) : null,
+    ai_processado_em: new Date().toISOString(),
+  }
+  try {
+    await completarCardIntake(intake, original, leitura, aiErro)
+  } catch (error) {
+    Object.assign(campos, { ai_status: "erro", ai_erro: erroCurto(error), ai_proxima_tentativa_em: proximaTentativaIA(feitas, Date.now()) })
+  }
+  await db.from("atendimento_whatsapp_intakes").update({ ...campos, updated_at: new Date().toISOString() })
+    .eq("id", intake.id).eq("empresa_id", intake.empresa_id)
+}
+
+async function buscarIntake(id: string) {
+  const { data, error } = await db.from("atendimento_whatsapp_intakes")
+    .select("*, atendimento_whatsapp_grupos(nome)").eq("id", id).maybeSingle()
+  if (error) throw error
+  return data
+}
+
+/** Lê, separa conversa de pedido e cria o card. Se algo falhar aqui, a rotina de nova tentativa recomeça deste ponto. */
+async function abrirCardDoIntake(intake: any) {
+  const leitura = await lerIntake(intake)
+  if (leitura.eh_conversa && !intake.forcar_card && !intake.orcamento_id) {
+    const { data: automation } = await db.from("atendimento_whatsapp_grupo_automacoes")
+      .select("separar_conversa").eq("id", intake.automacao_id).eq("empresa_id", intake.empresa_id).maybeSingle()
+    if (automation?.separar_conversa !== false) {
+      // Não some: fica na lista do quadro, onde uma pessoa pode criar o card.
+      const { error } = await db.from("atendimento_whatsapp_intakes").update({
+        status: "conversa", leitura, ai_status: "concluido", ai_proxima_tentativa_em: null, updated_at: new Date().toISOString(),
+      }).eq("id", intake.id).eq("empresa_id", intake.empresa_id)
+      if (error) throw error
+      return null
+    }
+  }
+  const card = await criarCardIntakeOrcamento(intake, leitura)
+  return card.quoteId ? { ...intake, leitura, orcamento_id: card.quoteId, tarefa_id: card.taskId } : null
+}
+
+async function falhouAntesDoCard(intake: any, error: unknown) {
+  const feitas = Number(intake.ai_tentativas || 0) + 1
+  await db.from("atendimento_whatsapp_intakes").update({
+    status: intake.orcamento_id ? "processado" : "erro", ai_status: "erro", ai_erro: erroCurto(error), ai_tentativas: feitas,
+    ai_proxima_tentativa_em: proximaTentativaIA(feitas, Date.now()), updated_at: new Date().toISOString(),
+  }).eq("id", intake.id).eq("empresa_id", intake.empresa_id)
 }
 
 async function estruturarIntakeComIA(
@@ -1248,12 +1491,8 @@ async function estruturarIntakeComIA(
   gatilho: "silencio" | "pronto",
   snapshotUltimaMensagem?: string,
 ) {
-  let { data: intake, error: intakeError } = await db
-    .from("atendimento_whatsapp_intakes")
-    .select("*, atendimento_whatsapp_grupos(nome)")
-    .eq("id", intakeId)
-    .maybeSingle()
-  if (intakeError || !intake) return null
+  const intake = await buscarIntake(intakeId)
+  if (!intake) return null
   if (intake.status !== "aberto" || intake.fechado_em) return null
   if (snapshotUltimaMensagem && String(intake.ultima_mensagem_em || "") !== snapshotUltimaMensagem) return null
 
@@ -1271,137 +1510,52 @@ async function estruturarIntakeComIA(
   if (lockError) throw lockError
   if (!locked) return null
 
-  // O card nasce antes da IA. Assim, "pronto" ou o minuto de silêncio
-  // nunca ficam dependentes do tempo de resposta do modelo.
-  await criarCardIntakeOrcamento(intake, null, null)
-
-  let structured: any = null
-  let sessionId: string | null = null
-  let aiErro: string | null = null
-
+  // O card nasce da leitura da mensagem, antes da IA. Assim, "pronto" ou o minuto de silêncio
+  // nunca dependem do modelo responder.
+  let comCard: any = null
   try {
-    if (!gatewayToken) throw new Error("Token da automação de IA indisponível.")
-    const { data: endpoint, error: endpointError } = await db
-      .from("ai_runtime_endpoints")
-      .select("base_url")
-      .eq("chave", "opencode_gateway")
-      .eq("ativo", true)
-      .maybeSingle()
-    if (endpointError) throw endpointError
-    const baseUrl = String(endpoint?.base_url || "").replace(/\/$/, "")
-    if (!baseUrl) throw new Error("Endpoint privado do OpenCode não configurado.")
-
-    const sessao = await aiGatewayCall(baseUrl, gatewayToken, "/session", {
-      title: `WhatsApp Orçamento - ${intake.id}`.slice(0, 120),
-    })
-    sessionId = String(sessao?.data?.id || sessao?.id || "").trim()
-    if (!sessionId) throw new Error("OpenCode não retornou sessão.")
-
-    const anexos = Array.isArray(intake.anexos) ? intake.anexos : []
-    const midias = await prepararMidiasIntake(anexos, gatewayToken)
-    const { data: feedbacks } = await db.from("ai_orcamento_feedback")
-      .select("diferencas,resultado_original,resultado_final,created_at")
-      .eq("empresa_id", intake.empresa_id)
-      .eq("avaliacao", "corrigido")
-      .order("created_at", { ascending: false })
-      .limit(12)
-    const transcricoesAudio = midias.audios
-      .filter(a => a.transcricao)
-      .map((a, i) => "Áudio " + (i + 1) + ": " + a.transcricao)
-      .join("\n")
-    const system = [
-      "Você estrutura pedidos de orçamento recebidos pelo WhatsApp da Esquadrifácio dentro do Atlas One.",
-      "Responda SOMENTE com JSON válido, sem markdown.",
-      "O conteúdo pode ter sido enviado em várias mensagens; trate o pacote inteiro como um único pedido.",
-      "Identifique o CLIENTE pelo conteúdo do pedido (nome/telefone explicitamente citados). O remetente do grupo pode ser apenas o colaborador que encaminhou e NÃO deve ser assumido como cliente.",
-      "Só preencha cliente_nome quando houver evidência de que o texto representa uma pessoa ou empresa cliente. Não transforme cidade, bairro, ambiente, cor, produto ou observação em nome de cliente.",
-      "Quando a mensagem, áudio ou texto visível na foto identificar explicitamente o cliente pelo nome (por exemplo, 'cliente Igor'), copie esse nome para cliente_nome e preserve a grafia; não use o nome de quem encaminhou a mensagem no grupo.",
-      "Um município isolado, por exemplo José Bonifácio ou São José do Rio Preto, deve ser interpretado como cidade quando não houver marcador explícito de cliente. Se houver dúvida entre cidade e cliente, use cliente_nome=null e registre a dúvida em pendências.",
-      "Identifique também claramente o que precisa ser orçado, separando ambientes, tipologias, medidas e quantidades quando estiverem explícitos.",
-      "Extraia apenas informações explicitamente presentes. Nunca invente medida, preço, cidade, acabamento, quantidade, tipologia ou identidade do cliente.",
-      "Se um dado não estiver presente ou houver dúvida, use null e registre em pendências.",
-      "Medidas devem ser convertidas para milímetros apenas quando a unidade estiver explícita.",
-      "Não calcule preço nem custo nesta etapa.",
-      "No campo resumo, escreva de forma curta quem é o cliente (se identificado) e o que ele está pedindo.",
-      "Leia também TODO texto visível nas imagens anexadas. Cartão/print de contato pode conter nome e telefone do cliente; use esses dados quando forem legíveis.",
-      "Considere as transcrições dos áudios como parte integral do pedido. Se áudio e texto divergirem, registre a divergência em pendências em vez de inventar.",
-      "Prioridade semântica: uma tipologia escrita de forma explícita pelo humano vence inferências visuais. Se estiver escrito 'porta de correr', tipo_esquadria DEVE ser 'porta_correr' e nunca 'janela_correr'. Se estiver escrito 'janela de correr', use 'janela_correr'.",
-      "Quando houver '4 folhas', '3 folhas' etc., preencha folhas com o número explicitamente informado.",
-      "Os exemplos supervisionados de correções humanas são referências de erros anteriores. Use-os para evitar repetir o mesmo erro, sem copiar dados pessoais de um orçamento para outro.",
-      "Schema obrigatório: {cliente_nome:string|null,cliente_whatsapp:string|null,cidade:string|null,obra_nome:string|null,obra_endereco:string|null,acabamento:string|null,contramarco:string|null,tipo_medida:string|null,itens:Array<{ambiente:string|null,tipo_esquadria:string|null,tipo_outro_texto:string|null,folhas:string|null,largura_mm:number|null,altura_mm:number|null,quantidade:number|null,descricao:string|null}>,resumo:string|null,observacoes:string|null,pendencias:string[]}.",
-    ].join("\n")
-
-    const prompt = JSON.stringify({
-      origem: "whatsapp_grupo_orcamento",
-      grupo: intake?.atendimento_whatsapp_grupos?.nome || null,
-      remetente_grupo: {
-        nome: intake.participante_nome || null,
-        telefone: intake.participante_telefone || null,
-      },
-      conteudo_bruto: intake.conteudo_bruto || "",
-      audio_transcrito: transcricoesAudio || null,
-      imagens_anexadas: midias.imagens,
-      anexos: anexos.map((a: any) => ({
-        tipo: a?.tipo || null,
-        nome: a?.nome || null,
-        mime_type: a?.mime_type || null,
-        tamanho: a?.tamanho || null,
-      })),
-      exemplos_supervisionados: (feedbacks || []).map((f: any) => ({
-        diferencas: f.diferencas || {},
-        original: f.resultado_original || null,
-        corrigido: f.resultado_final || null,
-      })),
-    })
-
-    const resposta = await aiGatewayCall(
-      baseUrl,
-      gatewayToken,
-      `/session/${encodeURIComponent(sessionId)}/message`,
-      {
-        agent: "atlas-comercial",
-        model: { providerID: "freellmapi", modelID: "auto" },
-        system,
-        parts: [{ type: "text", text: prompt }, ...midias.partes],
-      },
-    )
-    structured = parseJsonObject(openCodeText(resposta))
-    structured = normalizarTipologiaEvidente(
-      structured,
-      [String(intake.conteudo_bruto || ""), transcricoesAudio].filter(Boolean).join("\n"),
-    )
+    comCard = await abrirCardDoIntake(intake)
   } catch (error) {
-    aiErro = String(error instanceof Error ? error.message : error).slice(0, 1200)
-  }
-
-  try {
-    const { data: intakeAtual, error: refreshError } = await db
-      .from("atendimento_whatsapp_intakes")
-      .select("*, atendimento_whatsapp_grupos(nome)")
-      .eq("id", intake.id)
-      .maybeSingle()
-    if (refreshError || !intakeAtual) throw refreshError || new Error("Pacote de orçamento não encontrado.")
-    intake = intakeAtual
-
-    const card = await criarCardIntakeOrcamento(intake, structured, aiErro)
-    await db.from("atendimento_whatsapp_intakes").update({
-      ai_status: aiErro ? "erro" : "concluido",
-      ai_session_id: sessionId,
-      ai_resultado: structured,
-      ai_erro: aiErro,
-      ai_processado_em: new Date().toISOString(),
-      status: "processado",
-      updated_at: new Date().toISOString(),
-    }).eq("id", intake.id).eq("empresa_id", intake.empresa_id)
-    return card
-  } catch (error) {
-    await db.from("atendimento_whatsapp_intakes").update({
-      ai_status: "erro",
-      ai_erro: String(error instanceof Error ? error.message : error).slice(0, 1200),
-      status: "erro",
-      updated_at: new Date().toISOString(),
-    }).eq("id", intake.id)
+    await falhouAntesDoCard(intake, error)
     throw error
+  }
+  if (!comCard) return null
+  await rodarIAIntake(comCard, gatewayToken, 60_000)
+  return { quoteId: comCard.orcamento_id, taskId: comCard.tarefa_id }
+}
+
+/** Retoma o que a IA não respondeu na hora marcada e o que ficou parado no meio (função encerrada pelo servidor). */
+async function retomarIntakes(empresaId: string, gatewayToken: string) {
+  const agora = Date.now(), iso = (ms: number) => new Date(agora - ms).toISOString()
+  const { data: fila, error } = await db.from("atendimento_whatsapp_intakes")
+    .select("id,updated_at,ai_status,ai_tentativas")
+    .eq("empresa_id", empresaId)
+    .in("status", ["aberto", "processado", "erro"])
+    .or(`forcar_card.eq.true,created_at.gte.${iso(3 * 24 * 60 * 60_000)}`)
+    .lte("ai_tentativas", 3)
+    .or(`ai_proxima_tentativa_em.lte.${iso(0)},and(ai_status.eq.processando,updated_at.lt.${iso(10 * 60_000)})`)
+    .order("updated_at", { ascending: true })
+    .limit(2)
+  if (error || !fila?.length) return
+  for (const item of fila) {
+    // Só uma chamada pega o pacote: a gravação confere se ele ainda está como foi lido.
+    const { data: pego } = await db.from("atendimento_whatsapp_intakes")
+      .update({
+        ai_status: "processando", ai_proxima_tentativa_em: null, updated_at: new Date().toISOString(),
+        // Pacote que para no meio também conta tentativa, para nunca repetir sem fim.
+        ai_tentativas: Number(item.ai_tentativas || 0) + (item.ai_status === "processando" ? 1 : 0),
+      })
+      .eq("id", item.id).eq("empresa_id", empresaId).eq("updated_at", item.updated_at).select("id").maybeSingle()
+    if (!pego) continue
+    let intake = await buscarIntake(item.id)
+    if (!intake) continue
+    try {
+      if (!intake.orcamento_id) intake = await abrirCardDoIntake(intake)
+    } catch (e) {
+      await falhouAntesDoCard(intake, e)
+      continue
+    }
+    if (intake) await rodarIAIntake(intake, gatewayToken, 100_000)
   }
 }
 
@@ -1425,6 +1579,7 @@ async function agendarFechamentoIntake(
 
 async function processarIntakesVencidos(config: any, gatewayToken: string) {
   if (!gatewayToken) return
+  await retomarIntakes(config.empresa_id, gatewayToken)
   const { data: intakes, error } = await db.from("atendimento_whatsapp_intakes")
     .select("id,automacao_id,status,fechado_em,ultima_mensagem_em")
     .eq("empresa_id", config.empresa_id)
@@ -1862,12 +2017,7 @@ async function processGroupBudgetIntake(
     .eq("ativo", true)
     .maybeSingle()
   if (!group) return null
-  // Segurança: somente este grupo pode gerar orçamentos no Kanban Comercial.
-  const nomeGrupoOrcamento = String(group.nome || "").normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "").toLocaleLowerCase("pt-BR")
-    .replace(/\s+/g, " ").trim();
-  if (nomeGrupoOrcamento !== "orcamento / assistencia") return null;
-
+  // Só gera orçamento o grupo que a empresa ligou em WhatsApp › Configurações.
   let { data: automation } = await db.from("atendimento_whatsapp_grupo_automacoes")
     .select("*")
     .eq("empresa_id", config.empresa_id)

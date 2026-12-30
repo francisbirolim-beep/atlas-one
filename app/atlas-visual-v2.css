@@ -246,8 +246,16 @@ html[data-atlas-theme="escuro"] header.sticky {
   color: #f8fafc !important;
 }
 
+/* Barras fixas usam branco quase cheio: sem isto o texto claro some no escuro. */
+html[data-atlas-theme="escuro"] [class~="bg-white/90"],
+html[data-atlas-theme="escuro"] [class~="bg-white/95"],
 html[data-atlas-theme="escuro"] .bg-white {
   background-color: #111c2d !important;
+}
+
+html[data-atlas-theme="escuro"] [class~="bg-white/90"][class*="text-indigo-"],
+html[data-atlas-theme="escuro"] [class~="bg-white/95"][class*="text-indigo-"] {
+  color: #c7d2fe !important;
 }
 
 html[data-atlas-theme="escuro"] .bg-slate-50 {

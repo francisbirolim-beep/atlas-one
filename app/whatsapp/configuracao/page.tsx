@@ -41,6 +41,7 @@ type GrupoAutomacao = {
   criarRascunho: boolean
   criarTarefa: boolean
   janelaAgregacaoMinutos: number
+  separarConversa?: boolean
 }
 type PermissaoGrupo = {
   id?: string
@@ -177,6 +178,7 @@ export default function ConfiguracaoWhatsAppPage() {
         criarRascunho:a?.criar_rascunho!==false,
         criarTarefa:a?.criar_tarefa!==false,
         janelaAgregacaoMinutos:Number(a?.janela_agregacao_minutos||1),
+        separarConversa:a?.separar_conversa!==false,
       }
     }))
     const c=json.configuracao
@@ -638,6 +640,12 @@ export default function ConfiguracaoWhatsAppPage() {
                       <span className="text-[11px] text-slate-500">min</span>
                     </div>
                   </label>
+                  {auto?.ativo===true&&<label className="flex min-h-11 items-center gap-2 text-xs font-semibold text-slate-700 md:col-span-4">
+                    <input type="checkbox" checked={auto.separarConversa!==false}
+                      onChange={e=>alterarGrupo(g.id,'separarConversa',e.target.checked)}
+                      className="h-4 w-4 rounded border-slate-300"/>
+                    Conversa solta não vira card. Fica numa lista no quadro, onde dá para criar o card.
+                  </label>}
                 </div>
 
                 <details className="border-t bg-slate-50/70">

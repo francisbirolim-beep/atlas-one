@@ -4,6 +4,7 @@ import { hojeBrasil } from '@/lib/rhJornada'
 import { erroJustificativa, EXTENSAO_ARQUIVO } from '@/lib/rhJustificativa'
 import { autenticarPonto, autorizarAprovador, podeAprovarPonto, type UsuarioPonto } from '@/lib/rhPontoServer'
 import { BUCKET_RH, erroRH, okRH, textoRH, uuidRH } from '@/lib/rhRotaServer'
+import { avisarDecisaoPonto } from '@/lib/pontoDecisaoAviso'
 import { supabaseAdmin } from '@/lib/supabaseAdmin'
 
 export const runtime = 'nodejs'
@@ -92,6 +93,7 @@ export async function PATCH(req: NextRequest) {
     if (b.decisao === 'recusada' && resposta.length < 5) return erroRH('Escreva o motivo da recusa.')
     const { error } = await supabaseAdmin.rpc('rh_justificativa_decidir', { p_empresa_id: a.u.empresa_id, p_id: j.id, p_decisao: b.decisao, p_resposta: resposta || null, p_usuario_id: a.u.id, p_nome: a.u.nome })
     if (error) { const e = ERROS.find(x => String(error.message).includes(x[0])); if (e) return erroRH(e[1], e[2]); throw error }
+    await avisarDecisaoPonto(a.u.empresa_id, [j.usuario_id], a.u.id, { title: 'Justificativa respondida', body: 'O RH respondeu a sua justificativa. Abra o ponto para ver.' })
     return okRH({})
   } catch (e) { console.error('Justificativa PATCH', e); return erroRH('Não foi possível gravar.', 500) }
 }

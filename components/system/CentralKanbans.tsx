@@ -269,7 +269,7 @@ export default function CentralKanbans(){
  }
  return <div ref={tela} className="mx-auto w-full max-w-[1800px] px-3 py-5 md:px-6 md:py-7">
   <div className="flex flex-wrap items-start justify-between gap-4">
-   <div><h1 className="flex items-center gap-2 text-2xl font-black text-slate-950"><Columns3 className="text-blue-700"/>Central de Kanbans</h1>
+   <div><h1 className="flex items-center gap-2 text-2xl font-black text-slate-950"><Columns3 className="text-blue-700"/>Kanban</h1>
     <p className="mt-1 text-sm text-slate-600">Acompanhe clientes e obras por setor. Cada card representa uma venda/obra.</p></div>
    <div className="flex flex-wrap gap-2">
     <button onClick={()=>void carregar()} className="rounded-lg border bg-white px-3 py-2 text-xs font-semibold"><RefreshCcw size={14} className="mr-1 inline"/> Atualizar</button>
@@ -281,9 +281,14 @@ export default function CentralKanbans(){
   {dados&&!dados.usuarioMaster&&dados.quadros.length<=1&&<div role="alert" className="mt-6 rounded-2xl border border-amber-200 bg-amber-50 p-5 text-sm text-amber-900"><p className="font-bold">Setor ou tela sem permissão</p><p className="mt-1">A Central de Kanbans é para quem acompanha mais de um setor. Abra a tela do seu setor pelo menu.</p></div>}
   {dados&&(dados.usuarioMaster||dados.quadros.length>1)&&<>
    <div className="mt-5 flex flex-wrap gap-2">
-    <button onClick={irGeral} className={'rounded-xl px-4 py-3 text-sm font-bold '+(modo==='geral'?'bg-slate-950 text-white':'border bg-white text-slate-800')}>Visão Geral</button>
-    {dados.quadros.map(q=><button key={q.id} onClick={()=>selecionarQuadro(q.id)} className={'rounded-xl px-4 py-3 text-sm font-bold '+(setor===q.id&&modo==='setor'?'bg-blue-700 text-white':'border bg-white text-slate-700')}>{q.nome} {(q.id==='comercial'||q.id==='assistencia')?'↗':''}</button>)}
+    {dados.quadros.some(q=>q.id==='comercial')&&<Link href="/kanban/comercial" className="min-h-11 rounded-xl border bg-white px-4 py-3 text-sm font-bold text-slate-800">Kanban Comercial</Link>}
+    <button onClick={irGeral} className={'min-h-11 rounded-xl px-4 py-3 text-sm font-bold '+(modo==='geral'?'bg-slate-950 text-white':'border bg-white text-slate-800')}>Kanban Geral</button>
    </div>
+   {/* O dia a dia usa os dois quadros acima e o painel da venda, dentro do cliente. Os quadros de setor continuam aqui. */}
+   <details className="mt-2 text-sm" open={modo==='setor'||undefined}><summary className="min-h-11 cursor-pointer py-3 font-semibold text-slate-700">Quadros por setor</summary>
+   <div className="flex flex-wrap gap-2 pb-2">
+    {dados.quadros.filter(q=>q.id!=='comercial').map(q=><button key={q.id} onClick={()=>selecionarQuadro(q.id)} className={'rounded-xl px-4 py-3 text-sm font-bold '+(setor===q.id&&modo==='setor'?'bg-blue-700 text-white':'border bg-white text-slate-700')}>{q.nome} {q.id==='assistencia'?'↗':''}</button>)}
+   </div></details>
    <div className="mt-4 flex flex-wrap gap-2">
     <input aria-label="Buscar cliente ou obra" value={filtro} onChange={e=>setFiltro(e.target.value)} placeholder="Buscar cliente, obra, cidade ou nº" className="min-w-[220px] flex-1 rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm"/>
     <select aria-label="Filtrar cidade" value={cidade} onChange={e=>setCidade(e.target.value)} className="rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm"><option value="">Todas as cidades</option>{cidades.map(c=><option key={c}>{c}</option>)}</select>

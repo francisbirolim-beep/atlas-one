@@ -1,4 +1,5 @@
 'use client'
+import MotivosProntos from '@/components/ponto/MotivosProntos'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { Loader2 } from 'lucide-react'
@@ -77,6 +78,7 @@ export default function EquipePonto() {
     {recusa && <div role="dialog" aria-modal="true" aria-label="Recusar batida" className="fixed inset-0 !m-0 z-[90] overflow-y-auto bg-slate-950/60 p-4"><form onSubmit={e => { e.preventDefault(); void decidir(recusa.item.id, 'recusada', motivo) }} className="mx-auto mt-10 max-w-md space-y-3 rounded-2xl bg-white p-4">
       <h2 className="text-lg font-bold">Recusar batida de {recusa.nome}</h2><ul><LinhaBatida item={recusa.item} /></ul>
       <p className="text-sm text-slate-700">{recusa.item.previsto === null ? 'Esta batida deixa de contar na folha.' : 'A folha passa a usar o horário previsto.'} A batida original continua guardada, e a pessoa vê o motivo.</p>
+      <MotivosProntos tipo="batida" valor={motivo} aoEscolher={setMotivo} />
       <label className="block text-xs font-semibold">Motivo<textarea required minLength={5} maxLength={300} rows={3} value={motivo} onChange={e => setMotivo(e.target.value)} className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-base" /></label>
       {erro && <p role="alert" className="text-sm text-red-800">{erro}</p>}
       <div className="flex gap-2"><button type="button" onClick={() => setRecusa(null)} className="min-h-11 flex-1 rounded-lg border text-sm font-bold">Voltar</button><button disabled={!!salvando} className="min-h-11 flex-1 rounded-lg bg-red-700 text-sm font-bold text-white disabled:opacity-60">{salvando ? 'Gravando...' : 'Recusar'}</button></div>

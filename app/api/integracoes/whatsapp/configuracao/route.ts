@@ -49,7 +49,7 @@ export async function GET(req: NextRequest) {
       .order('nome'),
     supabaseAdmin
       .from('atendimento_whatsapp_grupo_automacoes')
-      .select('id,grupo_id,tipo,responsavel_id,ativo,criar_rascunho,criar_tarefa,janela_agregacao_minutos')
+      .select('id,grupo_id,tipo,responsavel_id,ativo,criar_rascunho,criar_tarefa,janela_agregacao_minutos,separar_conversa')
       .eq('empresa_id', usuario.empresa_id)
       .eq('tipo', 'orcamento'),
     supabaseAdmin
@@ -177,43 +177,41 @@ export async function PUT(req: NextRequest) {
       : { data: [] as { id: string }[], error: null }
     if (gruposPermitidosError) throw gruposPermitidosError
     const idsPermitidos = new Set((gruposPermitidos || []).map(g => g.id))
-    const idsParaAtualizar = [...new Set(gruposAutomacao
+    const idsParaAtualizar: string[] = [...new Set<string>(gruposAutomacao
       .map((item: any) => String(item?.grupoId || ''))
       .filter((id: string) => idsPermitidos.has(id)))]
-    if (idsParaAtualizar.length) {
-      const { error: limparAutomacoesError } = await supabaseAdmin
-        .from('atendimento_whatsapp_grupo_automacoes')
-        .delete()
-        .eq('empresa_id', usuario.empresa_id)
-        .eq('tipo', 'orcamento')
-        .in('grupo_id', idsParaAtualizar)
-      if (limparAutomacoesError) throw limparAutomacoesError
-    }
-
-    const linhasAutomacao = gruposAutomacao
-      .filter((item: any) => item?.ativo === true && idsPermitidos.has(String(item?.grupoId || '')))
-      .map((item: any) => {
-        const responsavelId = item?.responsavelId ? String(item.responsavelId) : null
-        const janela = Number(item?.janelaAgregacaoMinutos || 1)
-        return {
-          empresa_id: usuario.empresa_id,
-          grupo_id: String(item.grupoId),
-          tipo: 'orcamento',
-          responsavel_id: responsavelId,
-          ativo: true,
-          criar_rascunho: item?.criarRascunho !== false,
-          criar_tarefa: item?.criarTarefa !== false && Boolean(responsavelId),
-          janela_agregacao_minutos: Math.max(1, Math.min(120, Number.isFinite(janela) ? janela : 1)),
-          created_by: usuario.id,
-          updated_at: new Date().toISOString(),
-        }
-      })
-
-    if (linhasAutomacao.length) {
-      const { error: automacoesError } = await supabaseAdmin
-        .from('atendimento_whatsapp_grupo_automacoes')
-        .insert(linhasAutomacao)
-      if (automacoesError) throw automacoesError
+    // Atualiza no lugar: apagar a automação apagava junto os pedidos do grupo ligados a ela, até os que ainda iam virar card.
+    const { data: automacoesAtuais, error: automacoesAtuaisError } = idsParaAtualizar.length
+      ? await supabaseAdmin.from('atendimento_whatsapp_grupo_automacoes').select('id,grupo_id')
+          .eq('empresa_id', usuario.empresa_id).eq('tipo', 'orcamento').in('grupo_id', idsParaAtualizar)
+      : { data: [] as { id: string; grupo_id: string }[], error: null }
+    if (automacoesAtuaisError) throw automacoesAtuaisError
+    const automacaoDoGrupo = new Map((automacoesAtuais || []).map(a => [a.grupo_id as string, a.id as string]))
+    const agoraAutomacao = new Date().toISOString()
+    for (const grupoId of idsParaAtualizar) {
+      const item = gruposAutomacao.find((x: any) => String(x?.grupoId || '') === grupoId), atualId = automacaoDoGrupo.get(grupoId)
+      if (item?.ativo !== true) {
+        if (!atualId) continue
+        const { error } = await supabaseAdmin.from('atendimento_whatsapp_grupo_automacoes')
+          .update({ ativo: false, updated_at: agoraAutomacao }).eq('empresa_id', usuario.empresa_id).eq('id', atualId)
+        if (error) throw error
+        continue
+      }
+      const responsavelId = item?.responsavelId ? String(item.responsavelId) : null
+      const janela = Number(item?.janelaAgregacaoMinutos || 1)
+      const linha = {
+        responsavel_id: responsavelId,
+        ativo: true,
+        criar_rascunho: item?.criarRascunho !== false,
+        criar_tarefa: item?.criarTarefa !== false && Boolean(responsavelId),
+        janela_agregacao_minutos: Math.max(1, Math.min(120, Number.isFinite(janela) ? janela : 1)),
+        separar_conversa: item?.separarConversa !== false,
+        updated_at: agoraAutomacao,
+      }
+      const { error } = atualId
+        ? await supabaseAdmin.from('atendimento_whatsapp_grupo_automacoes').update(linha).eq('empresa_id', usuario.empresa_id).eq('id', atualId)
+        : await supabaseAdmin.from('atendimento_whatsapp_grupo_automacoes').insert({ ...linha, empresa_id: usuario.empresa_id, grupo_id: grupoId, tipo: 'orcamento', created_by: usuario.id })
+      if (error) throw error
     }
 
     return NextResponse.json({ ok: true })

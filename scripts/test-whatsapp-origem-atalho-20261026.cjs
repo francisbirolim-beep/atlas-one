@@ -23,5 +23,7 @@ assert.match(pagina,/\/api\/integracoes\/whatsapp\/conversa-direta\?conversaId=/
 assert.match(pagina,/setCanalFiltro\(canal\)/)
 assert.match(pagina,/setAreaAtendimento\(solicitada\.whatsapp_chat_tipo === 'grupo' \? 'grupos' : 'individuais'\)/)
 assert.match(pagina,/c\.id === conversaDiretaId && c\.whatsapp_chat_tipo === 'grupo'/)
-assert.match(edge,/nomeGrupoOrcamento !== "orcamento \/ assistencia"\) return null/)
+// Vale o grupo ligado nas configurações da empresa, sem nome fixo no código.
+assert.match(edge, /\.eq\("tipo", "orcamento"\)\s*\.eq\("ativo", true\)/)
+assert.doesNotMatch(edge, /nomeGrupoOrcamento/)
 console.log('PASS: origem comprovada, grupos incorretos sinalizados, links diretos com ACL e grupo exclusivo')

@@ -13,12 +13,14 @@ export async function GET(req:NextRequest){
   if(!usuario)
     return NextResponse.json({error:'Sem permissão de consulta comercial. Solicite acesso ao Master.'},{status:403})
   try{
-    const [config,cores]=await Promise.all([
+    const [config,cores,daEmpresa]=await Promise.all([
       supabaseAdmin.from('configuracoes_precificacao').select('valor')
         .eq('empresa_id',usuario.empresa_id).eq('chave','preco_kg_aluminio').maybeSingle(),
       supabaseAdmin.from('cores').select('id,nome,ativo,adicional_kg,pintura')
         .eq('ativo',true).order('nome',{ascending:true}).limit(500),
+      supabaseAdmin.from('cores_adicional_empresa').select('cor_id,adicional_kg').eq('empresa_id',usuario.empresa_id),
     ])
+    const meu=new Map((daEmpresa.data||[]).map(x=>[x.cor_id,Number(x.adicional_kg)]))
     if(config.error||cores.error)throw config.error||cores.error
     // Zero/nulo no alumínio natural significa preço pendente para orçamento.
     const bruto=config.data?.valor==null?null:Number(config.data.valor)
@@ -26,7 +28,7 @@ export async function GET(req:NextRequest){
     return NextResponse.json({
       natural,cores:(cores.data||[]).map(c=>({
         id:c.id,nome:c.nome,ativo:c.ativo,pintura:c.pintura,
-        adicionalKg:c.adicional_kg==null?null:Number(c.adicional_kg),
+        adicionalKg:meu.has(c.id)?meu.get(c.id)!:c.adicional_kg==null?null:Number(c.adicional_kg),
       })),somenteLeitura:true,
     },{headers:{'Cache-Control':'no-store'}})
   }catch(e){

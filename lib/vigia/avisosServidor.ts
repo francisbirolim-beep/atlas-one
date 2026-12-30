@@ -82,7 +82,8 @@ export async function enviarAvisos(empresa: string, agora = new Date()) {
     const soNoticia = tipo === 'noticia', prontos = await preparar(meus, perfil, !soNoticia), manda = (texto: string) => enfileirarEnvio(empresa, canal, { telefone: d.telefone, usuarioId: c.usuarioId, texto })
     try { await manda(soNoticia ? textoNoticias(d.nome, prontos, agora) : textoAviso(d.nome, prontos, tipo === 'urgente', agora)) }
     catch (e) { await db.from('vigia_alertas').update({ whatsapp_em: null }).eq('empresa_id', empresa).in('id', meus.map(a => a.id)); throw e }
-    n++; if (soNoticia) continue
+    n++
+    if (soNoticia) continue
     // O recado já está na fila. O que vem depois é complemento: se falhar, o recado não se repete.
     try { if (prontos.length > 1) await manda(textoOQueMudou(prontos)); await manda(textoEscritorio(prontos, perfil)); await pdfEAudio(empresa, prontos, tipo === 'urgente', agora) } catch (x) { console.error('vigia: complemento não enviado', x) }
   }
