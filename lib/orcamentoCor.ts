@@ -3,19 +3,25 @@ export type CorCadastro = { nome: string; adicional_kg?: number | null }
 export type OpcaoCor = { chave: string; label: string }
 
 const texto = (v: unknown) => String(v ?? '').trim()
-export const chaveCor = (nome: unknown) => texto(nome).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[\s_]+/g, ' ')
+/** Nomes diferentes da mesma cor. */
+const MESMA_COR: Record<string, string> = { 'pintura preto': 'preto', 'pintura preta': 'preto', preta: 'preto' }
+export const chaveCor = (nome: unknown) => { const c = texto(nome).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[\s_]+/g, ' '); return MESMA_COR[c] || c }
+/** Nome para mostrar: o apelido antigo aparece com o nome que ficou. */
+export const nomeDaCor = (nome: unknown) => { const t = texto(nome), k = chaveCor(t); return Object.values(MESMA_COR).includes(k) && t.toLowerCase() !== k ? k.toUpperCase() : t }
 
 /** Branco e preto, com ou sem "pintura" na frente. Duas cores na mesma peça não contam como comum. */
 export const corComum = (cor: unknown) => { const c = chaveCor(cor); return /^(pintura )?(branco|preto)\b/.test(c) && !/ e |\/|amadeir|madeira/.test(c) }
 export const acharCor = <T extends CorCadastro>(cores: T[], resposta: unknown): T | null => {
   const chave = chaveCor(resposta)
-  return chave ? cores.find(c => chaveCor(c.nome) === chave) || null : null
+  if (!chave) return null
+  const iguais = cores.filter(c => chaveCor(c.nome) === chave)
+  return iguais.find(c => texto(c.nome).toLowerCase() === chave) || iguais[0] || null
 }
 
 /** Lista das cores cadastradas. Uma resposta antiga que saiu do cadastro continua visível, para não sumir do pedido. */
 export function opcoesDeCor(cores: CorCadastro[], atual?: string, antigas: OpcaoCor[] = []): OpcaoCor[] {
   const vistas = new Set<string>()
-  const lista = cores.map(c => ({ chave: chaveCor(c.nome), label: texto(c.nome) })).filter(o => o.chave && !vistas.has(o.chave) && !!vistas.add(o.chave))
+  const lista = cores.map(c => ({ chave: chaveCor(c.nome), label: nomeDaCor(c.nome) })).filter(o => o.chave && !vistas.has(o.chave) && !!vistas.add(o.chave))
   if (!lista.length) return antigas
   const chave = chaveCor(atual)
   if (!chave || vistas.has(chave)) return lista.map(o => o.chave === chave ? { ...o, chave: texto(atual) } : o)

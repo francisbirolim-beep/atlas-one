@@ -9,6 +9,7 @@ import {
 } from './materialPlanejamento'
 import { registrarOverrideOrcamento } from './historicoTipologias'
 import { ajustesValendo, aplicarAjustes, chaveDoAjuste, padroesDosItens, type Ajuste, type DadosAjuste, type PadraoTipologia, type TipoAjuste } from './orcamentoAjustes'
+import { materiaisDesatualizados } from './orcamentoPacoteAtual'
 import { calcularDesconto, motivoDaTrava, orcamentoTravado } from './orcamentoProposta'
 import { custoDaSobra, destinoDaBarra, montarRegras, type RegrasSobra } from './orcamentoSobra'
 import { lerRegraSobraOrcamento } from './configGeral'
@@ -837,6 +838,28 @@ export async function sincronizarPrecosDaTabela(dados: PrecificacaoOrcamento): P
   const aplicar = vendido ? [] : dados.orcamento?.status === 'rascunho' ? mudaram : mudaram.filter(m => ehProvisorio(m.linha))
   if (aplicar.length) { await aplicarPrecoDaTabela(aplicar); await recalcularDoOrcamento(dados.orcamento.id) }
   return { atualizados: aplicar.length, diferentes: vendido ? 0 : mudaram.length - aplicar.length }
+}
+
+/** Por que o preço na tela pode estar velho. Lista vazia: está tudo calculado. */
+export async function motivosParaRecalcular(dados: PrecificacaoOrcamento): Promise<string[]> {
+  const o = dados.orcamento, pacote = dados.pacote as any
+  if (!pacote || orcamentoTravado(o) || importadoWvetro(o)) return []
+  const out: string[] = [], [cfg, cores, regras] = await Promise.all([carregarConfigs(), listarCores(), regrasDoOrcamento(o)]), itens: any[] = Array.isArray(o.itens) ? o.itens : []
+  if (materiaisDesatualizados(itens, pacote.snapshot_itens)) out.push('Medida, cor, tipologia ou quantidade de um item')
+  if (!pacote.regras_sobra) out.push('Regra nova de perda, sobra e sucata')
+  else if (regras) { const usados = new Set(dados.barras.map((b: any) => String(b.produto_id))), a = montarRegras(pacote.regras_sobra), igual = (['perda_normal', 'perda_especial', 'disco', 'minimo', 'sucata_kg'] as const).every(k => a[k] === regras[k]) && [...usados].every(id => (a.minimos[id] ?? a.minimo) === (regras.minimos[id] ?? regras.minimo)); if (!igual) out.push('Regra de perda, sobra ou sucata') }
+  const produtos = new Map(dados.produtos.map(p => [String(p.id), p])), mats = new Map(dados.materiais.map(m => [String(m.id), m as any]))
+  const trocados = linhasDesatualizadas(dados.componentes, l => precoDaTabela(l, l.produto_id ? produtos.get(String(l.produto_id)) : null, dados.vidros)).length
+  if (trocados) out.push(`Preço de ${trocados} ${trocados === 1 ? 'material' : 'materiais'} na tabela`)
+  // O quilo ou o peso mudou: refaz a conta de cada perfil da cor e compara com o que está gravado.
+  const quilo = dados.componentes.some((c: any) => {
+    const m = mats.get(String(c.material_id)), item = itens.find((x, i) => itemRef(x, i) === String(c.item_ref)), peso = num(produtos.get(String(c.produto_id))?.peso_kg_m)
+    if (c.categoria !== 'perfil' || c.origem_custo !== 'calculado' || !m || m.categoria === 'contramarco' || !item || !(peso > 0 && peso < 50)) return false
+    const kg = quiloAjustado(o.precos_kg, corDoPerfil(item)) ?? (adicionalDaCor(cores, item) === null ? null : cfg.precoKg + adicionalDaCor(cores, item)!)
+    return kg !== null && num(m.comprimento_corte_mm) > 0 && Math.abs(peso * num(m.comprimento_corte_mm) / 1000 * kg - num(c.custo_unitario)) > 0.02
+  })
+  if (quilo) out.push('Preço do quilo ou peso de um perfil')
+  return out
 }
 
 export async function adicionarCustoExtra(dados: { orcamentoId: string; itemRef?: string | null; categoria: CategoriaPrecificacao; descricao: string; unidade?: string; quantidade: number; custoUnitario: number }) {

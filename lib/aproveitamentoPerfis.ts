@@ -1,3 +1,5 @@
+import { chaveCor } from './orcamentoCor'
+
 export type CortePerfil = {
   id: string
   material_id?: string | null
@@ -53,7 +55,7 @@ export type ResultadoAproveitamento = {
 }
 
 function normalizarCor(valor?: string | null) {
-  return (valor || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase()
+  return chaveCor(valor)
 }
 
 function mesmaCor(a?: string | null, b?: string | null) {

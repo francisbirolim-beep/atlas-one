@@ -28,7 +28,7 @@ const simples = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, ''
 
 export default function OrcamentoSobMedida() {
   const id = String(useParams()?.id || '')
-  const [p, setP] = useState<Pedido | null>(null), [erro, setErro] = useState(''), [aviso, setAviso] = useState(''), [ativo, setAtivo] = useState(''), [salvando, setSalvando] = useState(false)
+  const [p, setP] = useState<Pedido | null>(null), [erro, setErro] = useState(''), [aviso, setAviso] = useState(''), [calcular, setCalcular] = useState(false), [ativo, setAtivo] = useState(''), [salvando, setSalvando] = useState(false)
   const [v, setV] = useState<SelecaoEsquadriaOrcamento | null>(null), [versao, setVersao] = useState(0), [mudou, setMudou] = useState(false), [quantidade, setQuantidade] = useState('1')
   const [linhas, setLinhas] = useState<LinhaTecnica[]>([]), [sug, setSug] = useState<SugestaoTipologia[] | null>(null), [trocando, setTrocando] = useState(false)
 
@@ -95,13 +95,14 @@ export default function OrcamentoSobMedida() {
     registrarConfiguracaoTecnicaAtlas({ tipo: 'configuracao_usada_no_orcamento', entidade_tipo: 'orcamento_item', entidade_id: item.id, evidencia: 'observado', configuracao: { linha_id: v.linhaId, linha_nome: v.linhaNome, tipologia_id: v.tipologiaId, tipologia_nome: v.configuracaoNome, largura_mm: final ? item.largura_mm : l, altura_mm: final ? item.altura_mm : a, quantidade: q, folhas: v.folhas || null, variaveis: v.variaveis } as any }).catch(() => {})
     const falta = lista.filter(sobMedida).find(i => !pronto(i))
     if (falta) { abrir(falta); setAviso('Salvo. Agora a próxima esquadria.'); window.scrollTo({ top: 0, behavior: 'smooth' }) } else setAviso('Salvo. Todas as esquadrias já têm tipologia.')
+    setCalcular(true)
   }
 
   const campo = 'mt-1 min-h-11 w-full min-w-0 rounded-xl border border-slate-300 bg-white px-3 text-base'
   if (!p) return <main className="grid min-h-[60vh] place-items-center p-6 text-sm text-slate-600">{erro ? <p role="alert">{erro}</p> : <Loader2 className="animate-spin" aria-label="Carregando" />}</main>
   return <main className="mx-auto max-w-3xl px-4 pb-32 pt-4 text-slate-900">
     <div className="mb-4 flex items-center gap-2"><Link href="/kanban" aria-label="Voltar ao Kanban" className="grid h-11 w-11 shrink-0 place-items-center rounded-xl hover:bg-slate-100"><ArrowLeft size={19} /></Link><div className="min-w-0"><h1 className="text-lg font-bold">Orçamento sob medida</h1><p className="truncate text-sm text-slate-600">{[p.numero && `Nº ${p.numero}`, p.cliente_nome, p.cidade].filter(Boolean).join(' · ')}</p></div></div>
-    {erro && <p role="alert" className="mb-3 rounded-xl bg-red-50 p-3 text-sm text-red-800">{erro}</p>}{aviso && <p role="status" className="mb-3 rounded-xl bg-emerald-50 p-3 text-sm text-emerald-900">{aviso}</p>}
+    {erro && <p role="alert" className="mb-3 rounded-xl bg-red-50 p-3 text-sm text-red-800">{erro}</p>}{calcular && <div role="alert" className="mb-3 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-red-700 p-3 text-sm text-white"><b>O orçamento mudou. Falta calcular novamente.</b><Link href={`/orcamento/${id}/precificacao-final`} className="inline-flex min-h-11 items-center rounded-xl !bg-white px-5 font-bold !text-red-800">Ir calcular</Link></div>}{aviso && <p role="status" className="mb-3 rounded-xl bg-emerald-50 p-3 text-sm text-emerald-900">{aviso}</p>}
     {vendido || importado ? <p className="rounded-xl bg-amber-50 p-4 text-sm text-amber-900">{vendido ? motivoDaTrava(p) : 'Este orçamento veio do W.Vetro. Confira as esquadrias dele dentro do card do Kanban.'}</p>
       : !itens.length ? <p className="rounded-xl bg-amber-50 p-4 text-sm text-amber-900">Este pedido ainda não tem esquadria sob medida. No card do Kanban, adicione uma tipologia.</p>
       : <div className="space-y-4">

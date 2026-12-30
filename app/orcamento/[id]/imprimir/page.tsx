@@ -6,6 +6,7 @@ import { useParams, useSearchParams } from 'next/navigation'
 import { ArrowLeft, Loader2, Printer, TriangleAlert } from 'lucide-react'
 import FluxoPrecificacaoEtapas from '@/components/orcamento/FluxoPrecificacaoEtapas'
 import SoDocumentoNaImpressao from '@/components/orcamento/SoDocumentoNaImpressao'
+import CalcularNovamente from '@/components/orcamento/CalcularNovamente'
 import PropostaFolha from '@/components/orcamento/PropostaFolha'
 import { carregarPrecificacaoOrcamento, type PrecificacaoOrcamento } from '@/lib/orcamentoPrecificacao'
 import { calcularDesconto, descontoPrecisaLiberar, numeroDaVersao, orcamentoTravado } from '@/lib/orcamentoProposta'
@@ -13,7 +14,7 @@ import { carregarContextoProposta, travarProposta, type ContextoProposta } from 
 
 export default function ImprimirOrcamentoPage() {
   const orcamentoId = String(useParams()?.id || ''), pedidos = useSearchParams()?.get('itens') || ''
-  const [dados, setDados] = useState<PrecificacaoOrcamento | null>(null), [contexto, setContexto] = useState<ContextoProposta | null>(null), [carregando, setCarregando] = useState(true), [imprimindo, setImprimindo] = useState(false)
+  const [dados, setDados] = useState<PrecificacaoOrcamento | null>(null), [contexto, setContexto] = useState<ContextoProposta | null>(null), [carregando, setCarregando] = useState(true), [imprimindo, setImprimindo] = useState(false), [velho, setVelho] = useState<string[]>([])
 
   useEffect(() => {
     if (!orcamentoId) return
@@ -51,9 +52,10 @@ export default function ImprimirOrcamentoPage() {
   return <main className="min-h-screen bg-slate-100 p-3 sm:p-6 print:bg-white print:p-0">
     <SoDocumentoNaImpressao />
     <div className="nao-imprimir mx-auto mb-4 max-w-5xl"><FluxoPrecificacaoEtapas orcamentoId={orcamentoId} atual="proposta" pendencias={[]} /></div>
+    <div className="nao-imprimir mx-auto mb-4 max-w-5xl"><CalcularNovamente dados={dados} aoConferir={setVelho} aoCalcular={async () => { const d = await carregarPrecificacaoOrcamento(orcamentoId); setDados(d); return d }} /></div>
     <div className="nao-imprimir mx-auto mb-4 flex max-w-5xl flex-wrap items-center justify-between gap-3 rounded-2xl border bg-white p-3 shadow-sm">
       <Link href={final} className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-slate-700"><ArrowLeft size={16} /> Mudar condições, desconto e textos</Link>
-      <button disabled={imprimindo} onClick={() => void imprimir()} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-slate-900 px-4 text-sm font-bold text-white"><Printer size={16} /> {orcamentoTravado(o) ? 'Imprimir / Salvar PDF' : 'Fechar versão e gerar PDF'}</button>
+      <button disabled={imprimindo || velho.length > 0} title={velho.length ? 'Calcule novamente antes de fechar' : undefined} onClick={() => void imprimir()} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-slate-900 px-4 text-sm font-bold text-white disabled:opacity-40"><Printer size={16} /> {orcamentoTravado(o) ? 'Imprimir / Salvar PDF' : 'Fechar versão e gerar PDF'}</button>
     </div>
     {!orcamentoTravado(o) && <p className="nao-imprimir mx-auto mb-4 max-w-5xl rounded-xl bg-blue-50 p-3 text-sm text-blue-900">Esta é uma prévia. Ao gerar o PDF, a versão {numeroDaVersao(o)} fica guardada do jeito que o cliente recebeu. Mudança depois disso vira uma nova versão.</p>}
     {contexto.vendedor.semNumero && <p className="nao-imprimir mx-auto mb-4 max-w-5xl rounded-xl bg-amber-50 p-3 text-sm text-amber-900">{contexto.vendedor.nome || 'O vendedor'} não tem WhatsApp no cadastro. Está saindo o número da empresa.</p>}
