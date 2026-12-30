@@ -1,7 +1,7 @@
 // Proposta, desconto, prazo pela cor, versões e a conta de perda, sobra e sucata.
 const assert = require('node:assert/strict'), fs = require('node:fs'), path = require('node:path'), ts = require('typescript'), Module = require('node:module'), resolver = Module._resolveFilename
 Module._resolveFilename = function (id, ...r) { return resolver.call(this, id.startsWith('@/') ? path.join(__dirname, '..', id.slice(2)) : id, ...r) }
-require.extensions['.ts'] = (m, f) => m._compile(ts.transpileModule(fs.readFileSync(f, 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 } }).outputText, f)
+require.extensions['.ts'] = (m, f) => m._compile(ts.transpileModule(fs.readFileSync(f, 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020, esModuleInterop: true } }).outputText, f)
 const P = require('../lib/orcamentoProposta.ts'), S = require('../lib/orcamentoSobra.ts'), A = require('../lib/aproveitamentoPerfis.ts')
 const pad = P.PADRAO_PROPOSTA, item = (cor, x = {}) => ({ id: 'a', tipo_outro_texto: 'porta de correr 4 folhas ', linha_nome: 'SUPREMA', ambiente: 'SALA', largura_mm: 3500, altura_mm: 2200, quantidade: 1, contramarco: 'sem', variaveis: { wvetro_cor_aluminio: cor, vidro: 'INCOLOR 06MM - TEMPERADO', reforco_aba: 'sim', montante_mao_amigo: 'comum_reforco_externo', puxador: 'nao' }, ...x })
 // Prazo
@@ -69,5 +69,15 @@ const bs = calc(corte('preto', 2700, 4)).map((b, i) => ({ ...b, id: String(i) })
   await db.query(`update orcamentos set proposta=proposta||'{"liberacao":{"pct":20}}' where id=$1`, [v]); assert.equal((await um('select proposta p from orcamentos where id=$1', [v])).p.liberacao, undefined)
   await como(M); await db.query(`update orcamentos set proposta=proposta||'{"liberacao":{"pct":20}}' where id=$1`, [v]); await como(F); await db.query(`update orcamentos set proposta='{"liberacao":{"pct":50}}' where id=$1`, [v]); assert.equal((await um('select proposta p from orcamentos where id=$1', [v])).p.liberacao.pct, 20)
   await assert.rejects(db.query(`select salvar_sobra_minima_perfil_v1('${PR}',400)`), /permissão/); await como(M); assert.equal((await um(`select salvar_sobra_minima_perfil_v1('${PR}',400) ok`)).ok, true); assert.equal((await um('select sobra_minima_validada_por n from produtos')).n, 'Mestre')
+  // De novo sobre a cópia fiel do banco, com as chaves e os gatilhos de verdade
+  const real = await require('../lib/testador/bancoPostgres.ts').criarBancoPostgres([]), adm = real.cliente(null), id = real.novoId, EM = id(), US = id(), CL = id(), COL = id(), OR = id()
+  const por = async (t, x) => { const r = await adm.from(t).insert(x); assert.equal(r.error, null, t + ': ' + JSON.stringify(r.error)) }
+  await real.sql(`insert into auth.users(id) values('${US}')`).catch(() => {})
+  await por('empresas', { id: EM, nome: 'TESTE', slug: 'teste' }); await por('usuarios', { id: US, nome: 'VENDEDOR', email: 'v@teste.invalid', role: 'master', empresa_id: EM }); await por('clientes', { id: CL, nome: 'CLIENTE', empresa_id: EM }); await por('kanban_colunas', { id: COL, nome: 'Novo', ordem: 1, empresa_id: EM })
+  await por('orcamentos', { id: OR, empresa_id: EM, cliente_id: CL, cliente_nome: 'CLIENTE', coluna_id: COL, tipo_esquadria: 'outro', largura_mm: 1000, altura_mm: 1000, quantidade: 1, modo_entrada: 'formulario', origem: 'outros', status: 'rascunho', revisao_grupo_id: OR, revisao_versao: 1, revisao_atual: true, valor_estimado: 1500, itens: [{ id: 'a', quantidade: 2 }, { id: 'b', quantidade: 1 }], proposta: { travada_em: '2026-12-30' } })
+  for (const [r, v] of [['a', 1000], ['b', 500]]) { await por('orcamento_item_precificacao', { orcamento_id: OR, empresa_id: EM, item_ref: r, preco_venda: v, custo_total: v / 2 }); await por('orcamento_precificacao_componentes', { orcamento_id: OR, empresa_id: EM, item_ref: r, categoria: 'acessorio', descricao: 'Roldana', quantidade: 4, custo_unitario: 10, custo_total: 40, preco_venda: 80, origem_custo: 'manual' }) }
+  const eu = real.cliente(US), n1 = await eu.rpc('criar_versao_orcamento_v1', { p_orcamento_id: OR, p_motivo: 'cor' }); assert.equal(n1.error, null, JSON.stringify(n1.error))
+  const n2 = await eu.rpc('criar_versao_orcamento_v1', { p_orcamento_id: n1.data, p_motivo: 'Venda parcial', p_itens: [{ ref: 'a', quantidade: 1 }], p_sem_servicos: [] }); assert.equal(n2.error, null, JSON.stringify(n2.error))
+  const fim = (await adm.from('orcamentos').select('*').eq('id', n2.data).maybeSingle()).data; assert.deepEqual([Number(fim.valor_estimado), fim.revisao_versao, fim.itens.length, fim.empresa_id, fim.coluna_id], [500, 3, 1, EM, COL])
   console.log('PASS: proposta, desconto, versões, venda parcial e sobra das barras'); process.exit(0)
 })().catch(e => { console.error(e); process.exit(1) })
