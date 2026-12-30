@@ -32,7 +32,7 @@ export default function DadosProposta({ orcamento, politicas, componentes, conte
     setSalvando(true); setErro(''); setAviso('')
     const mudouTexto = itens.filter((i: any) => textos[i.ref] && (textos[i.ref].descricao !== i.descricao || textos[i.ref].observacao !== i.observacao))
     const r = await salvarProposta(orcamento.id, {
-      emitida_em: f.emitida, validade_dias: numero(f.validade), forma_pagamento: f.pagamento.trim(), observacoes: f.observacoes.trim(), mostrar_valores: valores, desconto, descontos_itens: porItem, servicos,
+      ...(f.emitida !== c0.emitidaEm ? { emitida_em: f.emitida } : {}), validade_dias: numero(f.validade), forma_pagamento: f.pagamento.trim(), observacoes: f.observacoes.trim(), mostrar_valores: valores, desconto, descontos_itens: porItem, servicos,
       // Prazo igual ao automático continua acompanhando a cor; escrito à mão, fica como está.
       prazo: f.prazo.trim() === autoPrazo ? undefined : f.prazo.trim(),
       ...(liberar ? { liberacao: { pct: Math.round(d.pct * 100) / 100, em: new Date().toISOString() } } : {}),
@@ -53,8 +53,8 @@ export default function DadosProposta({ orcamento, politicas, componentes, conte
     {vendido && <p className="mt-3 rounded-xl bg-amber-50 p-3 text-sm text-amber-900">{motivoDaTrava(orcamento)}</p>}
     <fieldset disabled={vendido || salvando} className="mt-4 grid gap-4 md:grid-cols-2">
       <div className="grid grid-cols-2 gap-3"><label className="text-sm font-semibold">Data da proposta<input type="date" className={campo} value={f.emitida} onChange={e => setF({ ...f, emitida: e.target.value })} /></label><div><label className="text-sm font-semibold">Validade (dias)<input inputMode="numeric" className={campo} value={f.validade} onChange={e => setF({ ...f, validade: e.target.value })} /></label>{escolha('validade')}</div></div>
-      <div><label className="text-sm font-semibold">Forma de pagamento<input className={campo} value={f.pagamento} onChange={e => setF({ ...f, pagamento: e.target.value })} /></label>{escolha('pagamento')}</div>
-      <div><label className="text-sm font-semibold">Prazo de entrega<input className={campo} value={f.prazo} onChange={e => setF({ ...f, prazo: e.target.value })} /></label>{f.prazo.trim() !== autoPrazo && <p className="mt-1 text-xs text-amber-800">Pela cor seria: {autoPrazo}. <button type="button" className="font-bold underline" onClick={() => setF({ ...f, prazo: autoPrazo })}>Usar esse</button></p>}{escolha('prazo')}</div>
+      <div><label className="text-sm font-semibold">Forma de pagamento<input data-preserve-case="true" className={campo} value={f.pagamento} onChange={e => setF({ ...f, pagamento: e.target.value })} /></label>{escolha('pagamento')}</div>
+      <div><label className="text-sm font-semibold">Prazo de entrega<input data-preserve-case="true" className={campo} value={f.prazo} onChange={e => setF({ ...f, prazo: e.target.value })} /></label>{f.prazo.trim() !== autoPrazo && <p className="mt-1 text-xs text-amber-800">Pela cor seria: {autoPrazo}. <button type="button" className="font-bold underline" onClick={() => setF({ ...f, prazo: autoPrazo })}>Usar esse</button></p>}{escolha('prazo')}</div>
       <div><label className="text-sm font-semibold">Observações para o cliente<textarea rows={2} className={campo} value={f.observacoes} onChange={e => setF({ ...f, observacoes: e.target.value })} /></label>{escolha('observacoes')}</div>
     </fieldset>
 

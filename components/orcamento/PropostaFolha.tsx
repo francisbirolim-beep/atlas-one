@@ -4,6 +4,8 @@ import { calcularDesconto, condicoesDaProposta, dadosDoItem, numeroDaVersao, ref
 
 const money = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
 const data = (v: string) => v ? v.split('-').reverse().join('/') : '—'
+/** Cadastro todo em maiúsculas fica legível na proposta; o que já tem minúsculas não muda. */
+const caixa = (v: unknown) => { const s = String(v || '').trim(); return s && s === s.toUpperCase() ? s.toLowerCase().replace(/(^|[\s.\-/(])([^\s.\-/(])/g, (_: string, a: string, b: string) => a + b.toUpperCase()).replace(/\b(D[aeo]s?|E|Em)\b/g, x => x.toLowerCase()).replace(/\/([A-Z][a-z])$/, x => x.toUpperCase()) : s }
 const um = (v: any) => Array.isArray(v) ? v[0] : v
 const linhas = (v: (string | null | undefined | false)[]) => v.map(x => String(x || '').trim()).filter(Boolean)
 
@@ -21,18 +23,18 @@ export default function PropostaFolha({ orcamento, politicas, componentes, conte
   const enderecoObra = linhas([[orcamento.obra_endereco, orcamento.obra_numero].filter(Boolean).join(', '), orcamento.obra_bairro, [orcamento.obra_cidade || obra?.cidade || orcamento.cidade, orcamento.obra_uf].filter(Boolean).join('/')])
   const cond = ([['Forma de pagamento', c.formaPagamento], ['Prazo de entrega', c.prazo], ['Validade do orçamento', c.validadeDias ? `${c.validadeDias} dias, até ${data(c.validaAte)}` : ''], ['Observações', c.observacoes]] as [string, string][]).filter(x => x[1].trim())
 
-  return <article className="folha-orcamento mx-auto max-w-[210mm] rounded-2xl border bg-white p-5 text-[13px] leading-snug text-slate-800 shadow-sm sm:p-10">
+  return <article className="folha-orcamento documento-impresso mx-auto max-w-[210mm] rounded-2xl border bg-white p-5 text-[13px] leading-snug text-slate-800 shadow-sm sm:p-10">
     <header className="flex flex-wrap items-center gap-4 border-b-2 border-emerald-600 pb-4">
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img src={empresa?.logoUrl || '/icons/icon-mark.png'} alt="" className="h-20 w-24 object-contain" />
-      <div className="min-w-0 flex-1"><h1 className="text-lg font-bold text-slate-950">{empresa?.nome || 'Esquadrifácio Soluções em Alumínio'}</h1>
-        {linhas([empresa?.cnpj && `CNPJ ${empresa.cnpj}`, [empresa?.endereco, empresa?.cidadeUf, empresa?.cep && `CEP ${empresa.cep}`].filter(Boolean).join(', '), [telefoneBR(empresa?.tel), empresa?.email].filter(Boolean).join(' · ')]).map(x => <p key={x} className="text-xs">{x}</p>)}</div>
-      <div className="text-right text-xs"><p className="uppercase">Orçamento</p><p className="text-2xl font-bold text-slate-950">{numero}</p><p>Emitido em {data(c.emitidaEm)}</p>{c.validadeDias > 0 && <p>Validade: {c.validadeDias} dias</p>}{vendedor.nome && <p>Vendedor: {vendedor.nome}</p>}{vendedor.telefone && <p>{vendedor.telefone}</p>}</div>
+      <div className="min-w-0 flex-1"><h1 className="text-lg font-bold text-slate-950">{caixa(empresa?.nome) || 'Esquadrifácio Soluções em Alumínio'}</h1>
+        {linhas([empresa?.cnpj && `CNPJ ${empresa.cnpj}`, [caixa(empresa?.endereco), caixa(empresa?.cidadeUf), empresa?.cep && `CEP ${empresa.cep}`].filter(Boolean).join(', '), [telefoneBR(empresa?.tel), empresa?.email].filter(Boolean).join(' · ')]).map(x => <p key={x} className="text-xs">{x}</p>)}</div>
+      <div className="text-right text-xs"><p className="uppercase">Orçamento</p><p className="text-2xl font-bold text-slate-950">{numero}</p><p>Emitido em {data(c.emitidaEm)}</p>{c.validadeDias > 0 && <p>Validade: {c.validadeDias} dias</p>}{vendedor.nome && <p>Vendedor: {caixa(vendedor.nome)}</p>}{vendedor.telefone && <p>{vendedor.telefone}</p>}</div>
     </header>
 
     <section className="mt-4 grid grid-cols-2 gap-3">
-      <div className="rounded-lg border p-3"><h2 className="text-[11px] font-bold uppercase text-emerald-800">Cliente</h2><p className="mt-1 text-sm font-bold text-slate-950">{cliente?.nome || orcamento.cliente_nome || 'Cliente'}</p>{telefoneBR(orcamento.cliente_whatsapp) && <p>{telefoneBR(orcamento.cliente_whatsapp)}</p>}</div>
-      <div className="rounded-lg border p-3"><h2 className="text-[11px] font-bold uppercase text-emerald-800">Obra</h2><p className="mt-1 text-sm font-bold text-slate-950">{obra?.nome || orcamento.obra_nome || enderecoObra[0] || '—'}</p>{enderecoObra.map(x => <p key={x}>{x}</p>)}</div>
+      <div className="rounded-lg border p-3"><h2 className="text-[11px] font-bold uppercase text-emerald-800">Cliente</h2><p className="mt-1 text-sm font-bold text-slate-950">{caixa(cliente?.nome || orcamento.cliente_nome) || 'Cliente'}</p>{telefoneBR(orcamento.cliente_whatsapp) && <p>{telefoneBR(orcamento.cliente_whatsapp)}</p>}</div>
+      <div className="rounded-lg border p-3"><h2 className="text-[11px] font-bold uppercase text-emerald-800">Obra</h2><p className="mt-1 text-sm font-bold text-slate-950">{caixa(obra?.nome || orcamento.obra_nome) || enderecoObra[0] || '—'}</p>{enderecoObra.map(x => <p key={x}>{x}</p>)}</div>
     </section>
 
     <h2 className="mb-2 mt-5 text-sm font-bold text-slate-950">Itens do orçamento</h2>
@@ -56,7 +58,7 @@ export default function PropostaFolha({ orcamento, politicas, componentes, conte
 
     <section className="quebra-evitar mt-5">
       {cond.length > 0 && <><h2 className="mb-1 text-sm font-bold text-slate-950">Condições</h2><dl className="text-xs">{cond.map(([k, v]) => <div key={k} className="grid grid-cols-[170px_1fr] gap-2 border-b px-2 py-1.5"><dt className="font-bold">{k}</dt><dd className="whitespace-pre-line">{v}</dd></div>)}</dl></>}
-      <div className="mt-12 grid grid-cols-2 gap-8 text-center text-xs"><div className="border-t border-slate-700 pt-1"><p>{empresa?.nomeFantasia || 'Esquadrifácio'}</p><p>{vendedor.nome}</p></div><div className="border-t border-slate-700 pt-1"><p>Aceite do cliente</p><p>Data: ____/____/______</p></div></div>
+      <div className="mt-12 grid grid-cols-2 gap-8 text-center text-xs"><div className="border-t border-slate-700 pt-1"><p>{caixa(empresa?.nomeFantasia) || 'Esquadrifácio'}</p><p>{caixa(vendedor.nome)}</p></div><div className="border-t border-slate-700 pt-1"><p>Aceite do cliente</p><p>Data: ____/____/______</p></div></div>
     </section>
   </article>
 }

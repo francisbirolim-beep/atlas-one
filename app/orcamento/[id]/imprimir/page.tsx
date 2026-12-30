@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { useParams, useSearchParams } from 'next/navigation'
 import { ArrowLeft, Loader2, Printer, TriangleAlert } from 'lucide-react'
 import FluxoPrecificacaoEtapas from '@/components/orcamento/FluxoPrecificacaoEtapas'
+import SoDocumentoNaImpressao from '@/components/orcamento/SoDocumentoNaImpressao'
 import PropostaFolha from '@/components/orcamento/PropostaFolha'
 import { carregarPrecificacaoOrcamento, type PrecificacaoOrcamento } from '@/lib/orcamentoPrecificacao'
 import { calcularDesconto, descontoPrecisaLiberar, numeroDaVersao, orcamentoTravado } from '@/lib/orcamentoProposta'
@@ -48,15 +49,7 @@ export default function ImprimirOrcamentoPage() {
   }
   const refs = pedidos ? new Set(pedidos.split(',')) : null
   return <main className="min-h-screen bg-slate-100 p-3 sm:p-6 print:bg-white print:p-0">
-    <style jsx global>{`
-      @page { size: A4 portrait; margin: 11mm 13mm; }
-      @media print {
-        body { background: #fff !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-        .nao-imprimir { display: none !important; }
-        .folha-orcamento { box-shadow: none !important; border: 0 !important; max-width: none !important; padding: 0 !important; border-radius: 0 !important; }
-        .quebra-evitar { break-inside: avoid; }
-      }
-    `}</style>
+    <SoDocumentoNaImpressao />
     <div className="nao-imprimir mx-auto mb-4 max-w-5xl"><FluxoPrecificacaoEtapas orcamentoId={orcamentoId} atual="proposta" pendencias={[]} /></div>
     <div className="nao-imprimir mx-auto mb-4 flex max-w-5xl flex-wrap items-center justify-between gap-3 rounded-2xl border bg-white p-3 shadow-sm">
       <Link href={final} className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-slate-700"><ArrowLeft size={16} /> Mudar condições, desconto e textos</Link>

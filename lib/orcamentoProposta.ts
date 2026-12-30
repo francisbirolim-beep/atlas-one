@@ -38,8 +38,8 @@ export function prazoPelaCor(orcamento: any, padrao: PadraoProposta) {
 
 export type Condicoes = { emitidaEm: string; validadeDias: number; validaAte: string; formaPagamento: string; prazo: string; observacoes: string }
 const dia = (v: unknown) => { const s = t(v); if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s; const d = new Date(s); return Number.isNaN(d.getTime()) ? '' : new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(d) }
-export function condicoesDaProposta(orcamento: any, padrao: PadraoProposta): Condicoes {
-  const p: Proposta = orcamento?.proposta || {}, emitidaEm = dia(p.emitida_em) || dia(orcamento?.revisao_criada_em) || dia(orcamento?.created_at)
+export function condicoesDaProposta(orcamento: any, padrao: PadraoProposta, hoje: Date = new Date()): Condicoes {
+  const p: Proposta = orcamento?.proposta || {}, emitidaEm = dia(p.emitida_em) || (orcamento?.status === 'rascunho' ? dia(hoje.toISOString()) : '') || dia(orcamento?.revisao_criada_em) || dia(orcamento?.created_at)
   const validadeDias = Math.max(0, Math.round(n(p.validade_dias ?? padrao.validade_dias)))
   const ate = emitidaEm ? new Date(`${emitidaEm}T12:00:00Z`) : null; ate?.setUTCDate(ate.getUTCDate() + validadeDias)
   return {
