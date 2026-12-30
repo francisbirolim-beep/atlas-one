@@ -80,7 +80,7 @@ console.log('OK: vigia de leis e empresa completa')
 ;(async () => {
   const path = require('node:path'), Module = require('node:module'), antigo = Module._resolveFilename
   Module._resolveFilename = function (r, ...x) { return antigo.call(this, r.startsWith('@/') ? path.join(__dirname, '..', r.slice(2)) : r, ...x) }
-  const cfg = { 'vigia_avisos:e': JSON.stringify({ ativo: true, usuarioId: 'u', desde: '2027-01-01T00:00:00Z', hora: 18, dia: 5 }), 'voz_relatorios:e': '{}' }, envios = []; let filaCai = false
+  const cfg = { 'vigia_avisos:e': JSON.stringify({ ativo: true, usuarioId: 'u', desde: '2027-01-01T00:00:00Z', hora: 18, dia: 5 }), 'voz_relatorios:e': '{}' }, envios = [], alertas = []; let filaCai = false
   const fixo = { usuarios: { nome: 'Ana', role: 'master' }, whatsapp_pessoas: { telefone: '5517999990000' }, whatsapp_envio_config: { tributario_canal_id: 'c' }, whatsapp_canais_envio: { id: 'c', numero_conectado: '5517999990000', gateway_status: 'connected', ativo: true }, vigia_rodadas: { fontes: [{ nome: 'eSocial', ok: false }] } }
   const from = t => { const f = {}; let ins, up; const q = {}; for (const k of ['select', 'is', 'in', 'neq', 'gte', 'order', 'limit', 'maybeSingle']) q[k] = () => q
     q.eq = (k, v) => (f[k] = v, q); q.insert = v => (ins = v, q); q.update = v => (up = v, q)
@@ -88,14 +88,20 @@ console.log('OK: vigia de leis e empresa completa')
       if (t === 'configuracoes_gerais') { if (ins) { if (cfg[ins.chave] !== undefined) return { error: { code: '23505' } }; cfg[ins.chave] = ins.valor; return { data: [{}], error: null } }
         if (up) { if (cfg[f.chave] !== f.valor) return { data: [], error: null }; cfg[f.chave] = up.valor; return { data: [{}], error: null } } return { data: cfg[f.chave] === undefined ? null : { valor: cfg[f.chave] }, error: null } }
       if (t === 'whatsapp_envios') { if (filaCai) return { error: Error('x') }; envios.push(ins); return { error: null } }
-      return { data: t === 'vigia_alertas' ? [] : fixo[t] || null, error: null } }).then(ok, no); return q }
+      return { data: t === 'vigia_alertas' ? (up ? alertas.splice(0).map(a => ({ id: a.id })) : [...alertas]) : fixo[t] || null, error: null } }).then(ok, no); return q }
   const alvo = path.join(__dirname, '../lib/supabaseAdmin.ts'); require.cache[alvo] = { id: alvo, filename: alvo, loaded: true, exports: { supabaseAdmin: { from } } }
   const S = require('../lib/vigia/avisosServidor.ts'), sexta = new Date('2027-01-08T21:20:00Z')
   filaCai = true; await assert.rejects(S.enviarAvisos('e', sexta)); filaCai = false
   assert.deepEqual(await Promise.all([S.enviarAvisos('e', sexta), S.enviarAvisos('e', sexta)]).then(x => x.sort()), [0, 1], 'duas rotinas juntas mandam uma vez'); assert.equal(await S.enviarAvisos('e', new Date('2027-01-09T21:20:00Z')), 0)
   assert.equal(envios.length, 1); assert.equal(envios[0].canal_envio_id, 'c'); assert.match(envios[0].texto, /não saiu novidade[\s\S]*eSocial/)
   assert.equal(await S.enviarAvisos('e', new Date('2027-01-15T21:20:00Z')), 1, 'na semana seguinte sai de novo')
-  console.log('OK: resumo da semana')
+  // Um dia inteiro (terça): notícia às 7h20, nada nas rotinas seguintes, lembrete às 16h20 e só um.
+  cfg['vigia_avisos:e'] = JSON.stringify({ ativo: true, usuarioId: 'u', desde: '2027-01-01T00:00:00Z', hora: 7, dia: 5 }); envios.length = 0
+  const noticia = id => ({ id, nivel: 'info', created_at: '2027-01-19T09:00:00Z', titulo: 'Lei nova do FGTS', url: 'https://x/' + id, fonte: 'Agência Brasil', areas: ['rh'] }); alertas.push(noticia('n1'), noticia('n2'))
+  const dia = []; for (const h of ['10', '13', '16', '19', '21', '23']) { if (h === '13') alertas.push(noticia('n3')); dia.push(await S.enviarAvisos('e', new Date(`2027-01-19T${h}:20:00Z`))) }
+  assert.deepEqual(dia, [1, 0, 0, 1, 0, 0]); assert.match(envios[0].texto, /· notícias/); assert.match(envios[1].texto, /lembrete[\s\S]*nas 2 novidades/)
+  assert.equal(await S.enviarAvisos('e', new Date('2027-01-20T10:20:00Z')), 1, 'o que apareceu depois sai na manhã seguinte')
+  console.log('OK: resumo da semana e dia de notícias')
 })().catch(e => { console.error(e); process.exitCode = 1 })
 
 // Notícias da imprensa: só acontecimento de imposto ou trabalho, sempre "só para saber", recente e sem repetir a mesma notícia.
@@ -109,4 +115,17 @@ console.log('OK: vigia de leis e empresa completa')
   const dup = { ...r[0], fonte: 'Agência Brasil', url: 'https://agenciabrasil.ebc.com.br/a', titulo: 'Entra em vigor lei que fixa FGTS de 2% a 6% para contrato de primeiro emprego' }
   assert.equal(F.semRepetidas([r[0], dup, r[1]]).length, 2)
   console.log('OK: notícias da imprensa no vigia')
+}
+
+// Notícias uma vez por dia e lembrete à tarde.
+{
+  const A = require('../lib/vigia/avisos.ts'), PF = require('../lib/vigia/perfil.ts')
+  const c = A.lerConfigAvisos({ ativo: true, usuarioId: 'u', desde: '2027-01-05T00:00:00Z', hora: 7 }), l = [{ id: 'a', nivel: 'info', created_at: '2027-01-05T09:00:00Z', titulo: 'T', url: 'https://x', fonte: 'F', areas: ['rh'] }, { id: 'u', nivel: 'urgente', created_at: '2027-01-05T09:00:00Z', titulo: 'T', url: 'https://x', fonte: 'F', areas: ['rh'] }]
+  const manha = new Date('2027-01-05T10:20:00Z'), tarde = new Date('2027-01-05T19:20:00Z')
+  assert.equal(A.escolherAvisos(c, l, PF.PERFIL_PADRAO, manha).noticias.length, 1)
+  const depois = A.escolherAvisos(c, l, PF.PERFIL_PADRAO, tarde, true); assert.deepEqual([depois.noticias.length, depois.resumo.length, depois.urgentes.length], [0, 0, 1], 'urgente continua saindo na hora')
+  const d = A.novoDia(3, manha); assert.deepEqual(A.lerDia(JSON.stringify(d), tarde), d); assert.equal(A.lerDia(JSON.stringify(d), new Date('2027-01-06T10:20:00Z')), null); assert.equal(A.lerDia('{', tarde), null)
+  assert.ok(A.horaDoLembrete(d, tarde)); assert.ok(!A.horaDoLembrete(d, new Date('2027-01-05T16:20:00Z'))); assert.ok(!A.horaDoLembrete({ ...d, lembrou: true }, tarde)); assert.ok(!A.horaDoLembrete(A.novoDia(0, manha), tarde)); assert.ok(!A.horaDoLembrete(A.novoDia(2, new Date('2027-01-05T19:20:00Z')), tarde))
+  assert.match(A.textoLembrete('FRANCIS X', 3, tarde), /^\*NOTÍCIAS\*[\s\S]*Ô Francis, boa tarde![\s\S]*nas 3 novidades/)
+  console.log('OK: notícias de manhã e lembrete à tarde')
 }

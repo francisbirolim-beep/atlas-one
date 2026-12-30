@@ -15,14 +15,23 @@ export function lerConfigAvisos(valor: unknown): ConfigAvisos {
 }
 const horaLocal = (d: Date, tz = 'America/Sao_Paulo') => Number(new Intl.DateTimeFormat('en-US', { timeZone: tz, hour: '2-digit', hourCycle: 'h23' }).format(d))
 /** Urgente sai na hora. Importante espera o resumo do dia. O que não afeta a empresa vai junto uma vez por dia, só para ficar por dentro, num recado separado e curto. */
-export function escolherAvisos(c: ConfigAvisos, alertas: AlertaAviso[], perfil: Perfil, agora = new Date()) {
+export function escolherAvisos(c: ConfigAvisos, alertas: AlertaAviso[], perfil: Perfil, agora = new Date(), jaFoiHoje = false) {
   if (!c.ativo || !c.desde) return { urgentes: [], resumo: [], noticias: [] }
   // Só o que apareceu depois de ligar: ligar não despeja o que já estava na tela.
   const novos = alertas.filter(a => Date.parse(a.created_at) >= Date.parse(c.desde!))
-  const pega = novos.filter(a => a.nivel !== 'info' && analisar(a, perfil).efeito !== 'nao_afeta'), hora = horaLocal(agora) >= c.hora
+  const pega = novos.filter(a => a.nivel !== 'info' && analisar(a, perfil).efeito !== 'nao_afeta'), hora = !jaFoiHoje && horaLocal(agora) >= c.hora
   // Notícia para ficar por dentro: só a dos últimos dois dias, para não chegar coisa velha.
   return { urgentes: pega.filter(a => a.nivel === 'urgente'), resumo: hora ? pega.filter(a => a.nivel === 'atencao') : [], noticias: hora ? novos.filter(a => !pega.includes(a) && agora.getTime() - Date.parse(a.created_at) <= 2 * 86400000) : [] }
 }
+/** O que já saiu hoje: o resumo e as notícias vão uma vez por dia, na primeira rotina depois da hora escolhida. À tarde vai um lembrete, só se de manhã saiu alguma coisa. */
+export type DiaAvisos = { dia: string; em: string; quantas: number; lembrou: boolean }
+export const chaveDia = (empresa: string) => `vigia_dia:${empresa}`
+export function lerDia(valor: unknown, agora = new Date()): DiaAvisos | null {
+  let v: any = null; try { v = typeof valor === 'string' ? JSON.parse(valor) : valor } catch { /* ilegível vale como nada enviado */ }
+  return v?.dia === diaLocal(agora) && !Number.isNaN(Date.parse(v?.em)) ? { dia: v.dia, em: v.em, quantas: Number(v.quantas) || 0, lembrou: v.lembrou === true } : null
+}
+export const novoDia = (quantas: number, agora = new Date()): DiaAvisos => ({ dia: diaLocal(agora), em: agora.toISOString(), quantas, lembrou: false })
+export const horaDoLembrete = (d: DiaAvisos | null, agora = new Date()) => !!d && d.quantas > 0 && !d.lembrou && horaLocal(agora) >= 16 && agora.getTime() - Date.parse(d.em) >= 2.5 * 3600000
 const diaLocal = (d: Date) => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(d)
 const menosDias = (d: string, n: number) => new Date(Date.parse(d + 'T12:00:00Z') - n * 86400000).toISOString().slice(0, 10)
 /** Data do resumo da semana que já pode sair. Se a rotina falhou no dia, ainda vale nos dois dias seguintes. */
@@ -71,6 +80,7 @@ export function textoOQueMudou(l: AvisoPronto[]): string {
 export function textoNoticias(nome: string, l: AvisoPronto[], agora = new Date()): string {
   return [`*${topico(l[0])}* · notícias`, `${oi(nome, agora)} Só para você ficar por dentro do que saiu de ${assunto(l)}. Pode ler com calma, não tem nada urgente.`, ...l.slice(0, MAX).map(a => `• ${limpo(a.titulo)}\n  ${a.analise.efeito === 'nao_afeta' ? `Não afeta vocês: ${a.analise.porque}` : a.analise.porque[0].toUpperCase() + a.analise.porque.slice(1)}\n  ${a.fonte}: ${a.url}`), ...(l.length > MAX ? [`E mais ${l.length - MAX}, que entram no resumo da semana.`] : [])].join('\n\n').slice(0, 3800)
 }
+export const textoLembrete = (nome: string, quantas: number, agora = new Date()) => `*NOTÍCIAS* · lembrete\n\n${primeiro(nome) ? `Ô ${primeiro(nome)}` : 'Oi'}, ${saudacao(agora)}! Já deu uma olhada ${quantas === 1 ? 'na novidade que te mandei hoje? É rapidinho.' : `nas ${quantas} novidades que te mandei hoje? É rapidinho.`}`
 /** Escrito em primeira pessoa porque é o dono quem encaminha ao escritório. */
 export function textoEscritorio(l: AvisoPronto[], perfil: Perfil): string {
   const um = l.length === 1

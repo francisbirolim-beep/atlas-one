@@ -39,7 +39,7 @@ function AvisosWhatsApp() {
   useEffect(() => { api('/api/vigia/avisos').then(setD).catch(e => setMsg(e.message)) }, [])
   async function salvar(v: Partial<Avisos>) { if (!d) return; const n = { ...d, ...v }; setOcupado(true); setMsg(''); try { await api('/api/vigia/avisos', 'POST', { ativo: n.ativo, hora: n.hora, dia: n.dia }); setD({ ...n, outro: n.ativo ? false : n.outro }); setMsg('Salvo.') } catch (e) { setMsg(e instanceof Error ? e.message : 'Falha ao salvar.') } finally { setOcupado(false) } }
   return <section className={cartao + ' space-y-2 text-sm'}><h2 className="text-base font-bold">Avisos no meu WhatsApp</h2>
-    <p>Urgente chega na hora. Uma vez por dia vem o importante e, em separado, o que saiu só para você ficar por dentro. Uma vez por semana chega o resumo de tudo.</p>
+    <p>Urgente chega na hora. Uma vez por dia vem o importante e, em separado, o que saiu só para você ficar por dentro. À tarde vem um lembrete para dar uma olhada. Uma vez por semana chega o resumo de tudo.</p>
     <p>Cada aviso vem com o que mudou e um texto pronto para você encaminhar ao escritório.</p>
     {d && !d.confirmado && <p className="text-amber-800">Falta confirmar o seu número. <Link className="font-semibold text-blue-700 underline" href="/chat/whatsapp">Confirmar meu número</Link></p>}
     {d && !d.numero && <p className="text-amber-800">Falta conectar o número que manda os avisos, ou ele está desconectado. Nada sai pelo número da empresa. <Link className="font-semibold text-blue-700 underline" href="/chat/whatsapp">Ver números</Link></p>}
