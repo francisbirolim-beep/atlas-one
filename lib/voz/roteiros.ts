@@ -50,3 +50,21 @@ export function roteiroLeis(nome: string, alertas: AlertaFala[], urgente: boolea
   f.push('Te mandei por escrito também, com o link e o PDF. Antes de mexer em qualquer coisa, dá um toque no contador ou no advogado, beleza? Um abraço!')
   return f.join(' ')
 }
+
+/** As notícias do dia, ou o resumo da semana, explicadas num áudio só. Fala o que está na própria publicação, sem inventar, e cabe inteiro no limite da voz. */
+export function roteiroNoticias(nome: string, alertas: AlertaFala[], semana = false, agora = new Date(), max = 1900): string {
+  const n = alertas.length, limpa = (t: string) => t.replace(/https?:\/\/\S+/g, '').replace(/^\d{2}\/\d{2}\/\d{4}\s+/, '').replace(/[*•]/g, '').replace(/\s+/g, ' ').trim().replace(/[.;:]+$/, '')
+  const quantas = n === 1 ? 'uma notícia' : `${porExtenso(n, true)} notícias`
+  const abre = `${primeiro(nome) ? `Ô ${primeiro(nome)}` : 'Oi'}, ${saudacao(agora)}! ${semana ? `Passando o resumo da semana: ${n === 1 ? 'saiu' : 'saíram'} ${quantas}.` : `Separei ${quantas} para você ficar por dentro. Nada urgente.`}`
+  const fecho = 'O link de cada uma está na mensagem escrita. Antes de mudar qualquer coisa, confirma com o contador, beleza? Um abraço!'
+  const fala = (a: AlertaFala, i: number, pontos: number) => {
+    const p = (a.topicos || []).slice(0, pontos).map(limpa).filter(Boolean)
+    return [`${n === 1 ? 'É' : i === 0 ? 'A primeira é' : i === n - 1 ? 'E a última é' : 'Outra é'} ${a.areas.includes('rh') ? (a.areas.includes('tributario') ? 'de funcionários e de impostos' : 'de funcionários') : 'de impostos'}: ${limpa(a.titulo)}.`,
+      p.length ? `O que diz: ${p.join('. ')}.` : '', a.analise ? `${a.analise.efeito === 'nao_afeta' ? 'Para vocês não muda nada, porque' : a.analise.efeito === 'afeta' ? 'Pode afetar vocês, porque' : 'Para vocês:'} ${limpa(a.analise.porque)}.` : ''].filter(Boolean).join(' ')
+  }
+  // Se não couber, explica menos de cada uma antes de deixar alguma de fora. Nunca corta frase no meio.
+  for (const pontos of [2, 1]) { const t = [abre, ...alertas.map((a, i) => fala(a, i, pontos)), fecho].join(' '); if (t.length <= max) return t }
+  const f: string[] = []
+  for (let i = 0; i < n; i++) { const x = fala(alertas[i], i, 1); if ([abre, ...f, x, fecho].join(' ').length > max - 60) break; f.push(x) }
+  return [abre, ...f, ...(f.length < n ? ['As outras estão na mensagem escrita.'] : []), fecho].join(' ')
+}

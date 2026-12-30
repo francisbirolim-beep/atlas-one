@@ -1,5 +1,5 @@
 // Regras da proposta: condições, prazo pela cor, desconto e o texto de cada item. Só funções puras.
-import { chaveCor, corComum, corDoPerfil } from './orcamentoCor'
+import { chaveCor, corComum, corDoPerfil, nomeDaCor } from './orcamentoCor'
 
 export type Desconto = { tipo: 'pct' | 'valor'; valor: number }
 export type ServicoNaProposta = 'preco' | 'quantidade' | 'ocultar'
@@ -84,7 +84,7 @@ export function vidroDoItem(item: any) {
 }
 export function dadosDoItem(item: any, i: number, orcamento: any) {
   const l = n(item?.largura_mm), a = n(item?.altura_mm), mm = (x: number) => Math.round(x).toLocaleString('pt-BR'), cm = t(item?.contramarco || item?.variaveis?.contramarco)
-  const campos: [string, string][] = [['Linha', frase(t(item?.linha_nome || item?.linhaNome))], ['Ambiente', frase(t(item?.ambiente))], ['Medida', l > 0 && a > 0 ? `${mm(l)} x ${mm(a)} mm` : ''], ['Cor', frase(corDoItem(item, orcamento))], ['Contramarco', cm ? (sim(cm) ? 'Sim' : 'Não') : ''], ['Vidro', vidroDoItem(item)]]
+  const campos: [string, string][] = [['Linha', frase(t(item?.linha_nome || item?.linhaNome))], ['Ambiente', frase(t(item?.ambiente))], ['Medida', l > 0 && a > 0 ? `${mm(l)} x ${mm(a)} mm` : ''], ['Cor', frase(nomeDaCor(corDoItem(item, orcamento)))], ['Contramarco', cm ? (sim(cm) ? 'Sim' : 'Não') : ''], ['Vidro', vidroDoItem(item)]]
   const nome = nomeDoItem(item, i), pedido = t(item?.descricao)
   return {
     ref: refDoItem(item, i), nome, quantidade: Math.max(1, n(item?.quantidade) || 1),

@@ -15,7 +15,7 @@ import FluxoPrecificacaoEtapas from '@/components/orcamento/FluxoPrecificacaoEta
 import AjusteMaterial, { type PedidoAjuste, type RespostaAjuste } from '@/components/orcamento/AjusteMaterial'
 import QuiloPorCor, { type LinhaCor } from '@/components/orcamento/QuiloPorCor'
 import PrecosConferencia from '@/components/orcamento/PrecosConferencia'
-import { materiaisDesatualizados } from '@/lib/orcamentoPacoteAtual'
+import CalcularNovamente from '@/components/orcamento/CalcularNovamente'
 import { supabase } from '@/lib/supabase'
 import { chaveDoAjuste } from '@/lib/orcamentoAjustes'
 import { opcoesDeVidro, rotuloVidro, type VidrosOrcamento } from '@/lib/orcamentoVidro'
@@ -115,14 +115,14 @@ export default function PrecificacaoOrcamentoPage(){
     let d=await carregarPrecificacaoOrcamento(orcamentoId)
     if(d&&!d.pacote&&gerarSeVazio){const g=await gerarBasePrecificacao(orcamentoId,{perdaCorteMm:0,minimoSobraReaproveitavelMm:300});if(!g.ok)setErro(g.error);d=await carregarPrecificacaoOrcamento(orcamentoId)}
     // Preço novo na tabela entra sozinho no orçamento em montagem; no enviado, só avisa.
-    if(d&&gerarSeVazio){const s=await sincronizarPrecosDaTabela(d);if(s.atualizados){setMensagem(`${s.atualizados} preço(s) atualizado(s) pela tabela.`);d=await carregarPrecificacaoOrcamento(orcamentoId)}else if(s.diferentes)setMensagem(`${s.diferentes} preço(s) mudaram na tabela depois deste orçamento. Use Recalcular composição para trazer.`)}
+    if(d&&gerarSeVazio){const s=await sincronizarPrecosDaTabela(d);if(s.atualizados){setMensagem(`${s.atualizados} preço(s) atualizado(s) pela tabela.`);d=await carregarPrecificacaoOrcamento(orcamentoId)}else if(s.diferentes)setMensagem(`${s.diferentes} preço(s) mudaram na tabela depois deste orçamento. Toque em Calcular para trazer.`)}
     setDados(d)
     if(d)setMudancas(await listarMudancasMaterial(orcamentoId,[...new Set((Array.isArray(d.orcamento.itens)?d.orcamento.itens:[]).map((i:any)=>i?.tipologia_id).filter(Boolean))] as string[]).catch(()=>({ajustes:[],padroes:[]})))
     if(d){setMargemGeral(String(d.orcamento.margem_padrao_pct??40));setSobraGeral(Boolean(d.orcamento.cobrar_sobra_padrao));setPerdaCorte(String(d.pacote?.perda_corte_mm??0));setSobraMinima(String(d.pacote?.minimo_sobra_reaproveitavel_mm??300))}
     setCarregando(false)
+    return d
   }
   async function agirSobra(f:()=>Promise<{ok:boolean;error?:string}>,texto:string){setOcupado(true);setErro('');setMensagem('');const r=await f().catch(()=>({ok:false,error:'Não foi possível concluir.'}));setOcupado(false);if(!r.ok){setErro((r as any).error||'Não foi possível concluir.');window.scrollTo({top:0,behavior:'smooth'});return}await carregar();setMensagem(texto)}
-  async function recalcular(){setOcupado(true);setErro('');setMensagem('');const r=await gerarBasePrecificacao(orcamentoId,{perdaCorteMm:Number(perdaCorte.replace(',','.'))||0,minimoSobraReaproveitavelMm:Number(sobraMinima.replace(',','.'))||0});setOcupado(false);if(!r.ok){setErro(r.error);return}setMensagem('Otimização e precificação recalculadas.');await carregar()}
   async function salvarGeral(){setOcupado(true);const r=await salvarPoliticaGeral(orcamentoId,Number(margemGeral.replace(',','.'))||0,sobraGeral);setOcupado(false);if(!r.ok){setErro(r.error);return}setMensagem('Política geral atualizada.');await carregar()}
 
   const itens=Array.isArray(dados?.orcamento?.itens)?dados!.orcamento.itens:[]
@@ -207,10 +207,10 @@ export default function PrecificacaoOrcamentoPage(){
   if(!dados)return <div className="grid min-h-screen place-items-center bg-slate-50 text-slate-500">Orçamento não encontrado.</div>
 
   return <main className="min-h-screen bg-slate-50 p-4 md:p-7"><div className="mx-auto max-w-7xl space-y-5">
-    <header className="flex flex-wrap items-start justify-between gap-4"><div><Link href={`/orcamento/${orcamentoId}/composicao`} className="mb-2 inline-flex items-center gap-2 text-sm text-slate-500"><ArrowLeft size={16}/> Voltar à composição</Link><div className="flex items-center gap-3"><Calculator className="text-emerald-600"/><div><h1 className="text-2xl font-bold text-slate-900">Conferência de Custos</h1><p className="text-sm text-slate-500">Orçamento #{dados.orcamento.numero||'—'} · {dados.orcamento.clientes?.nome||dados.orcamento.cliente_nome||'Cliente'} · valide todos os custos reais antes de margem e sobra.</p></div></div></div><div className="flex flex-wrap gap-2"><Link href={`/orcamento/${orcamentoId}/materiais`} className="inline-flex items-center gap-2 rounded-xl border bg-white px-3 py-2 text-sm font-semibold"><FileText size={15}/> Lista de materiais</Link><Link href="/engenharia/historico-tipologias" className="rounded-xl border bg-white px-3 py-2 text-sm font-semibold">Histórico técnico</Link><button disabled={ocupado} onClick={()=>void recalcular()} className="inline-flex items-center gap-2 rounded-xl bg-slate-900 px-4 py-2 text-sm font-bold text-white disabled:opacity-50">{ocupado?<Loader2 size={15} className="animate-spin"/>:<RefreshCw size={15}/>} Recalcular composição</button></div></header>
+    <header className="flex flex-wrap items-start justify-between gap-4"><div><Link href={`/orcamento/${orcamentoId}/composicao`} className="mb-2 inline-flex items-center gap-2 text-sm text-slate-500"><ArrowLeft size={16}/> Voltar à composição</Link><div className="flex items-center gap-3"><Calculator className="text-emerald-600"/><div><h1 className="text-2xl font-bold text-slate-900">Conferência de Custos</h1><p className="text-sm text-slate-500">Orçamento #{dados.orcamento.numero||'—'} · {dados.orcamento.clientes?.nome||dados.orcamento.cliente_nome||'Cliente'} · valide todos os custos reais antes de margem e sobra.</p></div></div></div><div className="flex flex-wrap gap-2"><Link href={`/orcamento/${orcamentoId}/materiais`} className="inline-flex items-center gap-2 rounded-xl border bg-white px-3 py-2 text-sm font-semibold"><FileText size={15}/> Lista de materiais</Link><Link href="/engenharia/historico-tipologias" className="rounded-xl border bg-white px-3 py-2 text-sm font-semibold">Histórico técnico</Link></div></header>
     {erro&&<div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{erro}</div>}{mensagem&&<div className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-700">{mensagem}</div>}
     <VersoesOrcamento orcamento={dados.orcamento} verCusto={podeValidar}/>
-    {!vendido&&dados.orcamento.status==='rascunho'&&dados.orcamento.wvetro_fluxo?.origem!=='wvetro_api'&&materiaisDesatualizados(itens,(dados.pacote as any)?.snapshot_itens)&&<div className="flex flex-wrap items-center gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900"><span className="min-w-0 flex-1 basis-52">As esquadrias mudaram depois do último cálculo. Os materiais abaixo ainda são os de antes.</span><button onClick={()=>void recalcular()} disabled={ocupado} className="min-h-11 rounded-xl bg-amber-900 px-4 font-semibold text-white disabled:opacity-50">{ocupado?'Calculando…':'Calcular de novo'}</button></div>}
+    <CalcularNovamente dados={dados} aoCalcular={()=>carregar()}/>
     <FluxoPrecificacaoEtapas orcamentoId={orcamentoId} atual="custos" pendencias={dados.pendencias}/>
 
 
