@@ -5,7 +5,7 @@ import { NOME_REGIME, analisar, type Analise, type Perfil } from './perfil'
 export type ConfigAvisos = { ativo: boolean; usuarioId: string | null; desde: string | null; hora: number; dia: number }
 export type AlertaAviso = { id: string; titulo: string; url: string; fonte: string; nivel: 'info' | 'atencao' | 'urgente'; areas: Area[]; regimes?: Regime[] | null; resumo?: string | null; publicado_em?: string | null; created_at: string }
 /** O alerta já com o efeito na empresa e os pontos da publicação. */
-export type AvisoPronto = AlertaAviso & { analise: Analise; topicos: string[] }
+export type AvisoPronto = AlertaAviso & { analise: Analise; topicos: string[]; base?: string[] }
 export const AVISOS_PADRAO: ConfigAvisos = { ativo: false, usuarioId: null, desde: null, hora: 18, dia: 5 }
 export const chaveAvisos = (empresa: string) => `vigia_avisos:${empresa}`
 export function lerConfigAvisos(valor: unknown): ConfigAvisos {
@@ -40,7 +40,7 @@ export function semanaDoResumo(c: ConfigAvisos, agora = new Date()): string | nu
 const primeiro = (n: string) => { const p = (n || '').trim().split(/\s+/)[0] || ''; return p ? p[0].toUpperCase() + p.slice(1).toLowerCase() : '' }
 const limpo = (t: string) => t.replace(/^\d{2}\/\d{2}\/\d{4}\s+/, '').replace(/\*/g, '').trim()
 const br = (d?: string | null) => d ? d.slice(0, 10).split('-').reverse().join('/') : ''
-const oi = (nome: string, agora: Date) => `Oi${primeiro(nome) ? `, ${primeiro(nome)}` : ''}, ${saudacao(agora)}, tudo bem?`
+const oi = (nome: string, agora: Date) => `${primeiro(nome) ? `Ô ${primeiro(nome)}` : 'Oi'}, ${saudacao(agora)}! Tudo certo aí?`
 const assunto = (l: AlertaAviso[]) => { const r = l.some(a => a.areas.includes('rh')), t = l.some(a => a.areas.includes('tributario')); return r && t ? 'impostos e funcionários' : r ? 'funcionários' : 'impostos' }
 /** O assunto no alto de cada mensagem, para achar pela busca do WhatsApp. Cada mensagem leva um assunto só. */
 export const topico = (a: Pick<AlertaAviso, 'areas'>) => a.areas.includes('rh') ? (a.areas.includes('tributario') ? 'TRIBUTÁRIO E RH' : 'RH') : 'TRIBUTÁRIO'
@@ -50,20 +50,26 @@ export function porTopico<T extends Pick<AlertaAviso, 'areas'>>(l: T[]): [string
 }
 const efeito = (a: AvisoPronto) => `${a.analise.efeito === 'afeta' ? 'Pode afetar vocês' : 'Vale conferir'}: ${a.analise.porque}`
 const MAX = 6
+const comDe = (b: string) => /^(art|Ato|Decreto)/.test(b) ? `no ${b}` : `na ${b}`
+export const ondeEsta = (base?: string[]) => base?.length ? `Isso está ${base.map(comDe).join(' e ')}.` : ''
+const pontos = (a: AvisoPronto) => (a.topicos.length ? a.topicos : a.resumo ? [a.resumo] : []).map(t => `• ${t}`).join('\n')
+const FECHO = 'Antes de mexer em qualquer coisa, dá um toque no contador ou no advogado, beleza?'
+/** Uma mudança só vira um recado completo, bom de encaminhar. Várias viram uma lista, e o detalhe vai em seguida. */
 export function textoAviso(nome: string, l: AvisoPronto[], urgente: boolean, agora = new Date()): string {
-  const um = l.length === 1
-  const abre = `${oi(nome, agora)} Passando para te avisar que ${um ? 'mudou uma coisa' : `saíram ${l.length} mudanças`} na lei, na parte de ${assunto(l)}, que ${um ? 'pode' : 'podem'} afetar a sua empresa.${urgente ? (um ? ' Essa tem prazo ou já começa a valer.' : ' Elas têm prazo ou já começam a valer.') : ''}`
-  const itens = l.slice(0, MAX).map((a, i) => `*${um ? '' : `${i + 1}. `}${limpo(a.titulo)}*\n${efeito(a)}\n${a.url}`)
+  const topo = `*${topico(l[0])}*${urgente ? ' · com prazo' : ''}`, a = l[0]
+  if (l.length === 1) return [topo, oi(nome, agora),
+    `${a.fonte === 'Portal do Simples Nacional' || a.fonte === 'eSocial' ? `Saiu no ${a.fonte}` : 'Saiu uma mudança'} e achei melhor já te avisar, porque ${a.analise.efeito === 'afeta' ? 'pode pegar vocês' : 'vale uma conferida'}${urgente ? ' e tem prazo ou já começa a valer' : ''}.`,
+    `*${limpo(a.titulo)}*\n${a.analise.porque[0].toUpperCase() + a.analise.porque.slice(1)}`, pontos(a) && `O que mudou:\n${pontos(a)}`, ondeEsta(a.base), `${FECHO}\n\n${a.fonte}${a.publicado_em ? `, ${br(a.publicado_em)}` : ''}\n${a.url}`].filter(Boolean).join('\n\n').slice(0, 3800)
+  const itens = l.slice(0, MAX).map((x, i) => `*${i + 1}. ${limpo(x.titulo)}*\n${efeito(x)}\n${x.url}`)
   if (l.length > MAX) itens.push(`Tem mais ${l.length - MAX} no PDF.`)
-  return [`*${topico(l[0])}*${urgente ? ' · com prazo' : ''}`, abre, ...itens, 'Te mando em seguida o que mudou. Dá uma confirmada com o contador ou o advogado antes de mudar qualquer coisa.'].join('\n\n')
+  return [topo, `${oi(nome, agora)} Saíram ${l.length} mudanças de ${assunto(l)} e achei melhor já te avisar, porque podem pegar vocês${urgente ? ' e têm prazo ou já começam a valer' : ''}.`, ...itens, `Já te mando o que mudou em cada uma. ${FECHO}`].join('\n\n').slice(0, 3800)
 }
 export function textoOQueMudou(l: AvisoPronto[]): string {
-  const um = l.length === 1
-  return [`*${topico(l[0])}* · o que mudou`, ...l.slice(0, MAX).map((a, i) => [um ? '' : `*${i + 1}. ${limpo(a.titulo)}*`, ...(a.topicos.length ? a.topicos : [a.resumo || limpo(a.titulo)]).map(t => `• ${t}`), `Fonte: ${a.fonte}${a.publicado_em ? `, ${br(a.publicado_em)}` : ''}`].filter(Boolean).join('\n'))].join('\n\n').slice(0, 3800)
+  return [`*${topico(l[0])}* · o que mudou`, ...l.slice(0, MAX).map((a, i) => [`*${i + 1}. ${limpo(a.titulo)}*`, pontos(a), ondeEsta(a.base), `Fonte: ${a.fonte}${a.publicado_em ? `, ${br(a.publicado_em)}` : ''}`].filter(Boolean).join('\n'))].join('\n\n').slice(0, 3800)
 }
 /** O que não afeta a empresa, ou é só para saber: curto, sem pressa e sem PDF. */
 export function textoNoticias(nome: string, l: AvisoPronto[], agora = new Date()): string {
-  return [`*${topico(l[0])}* · notícias`, `${oi(nome, agora)} Só para você ficar por dentro do que saiu de ${assunto(l)}. Não tem nada urgente aqui.`, ...l.slice(0, MAX).map(a => `• ${limpo(a.titulo)}\n  ${a.analise.efeito === 'nao_afeta' ? `Não afeta vocês: ${a.analise.porque}` : a.analise.porque[0].toUpperCase() + a.analise.porque.slice(1)}\n  ${a.url}`), ...(l.length > MAX ? [`E mais ${l.length - MAX}, que entram no resumo da semana.`] : [])].join('\n\n').slice(0, 3800)
+  return [`*${topico(l[0])}* · notícias`, `${oi(nome, agora)} Só para você ficar por dentro do que saiu de ${assunto(l)}. Pode ler com calma, não tem nada urgente.`, ...l.slice(0, MAX).map(a => `• ${limpo(a.titulo)}\n  ${a.analise.efeito === 'nao_afeta' ? `Não afeta vocês: ${a.analise.porque}` : a.analise.porque[0].toUpperCase() + a.analise.porque.slice(1)}\n  ${a.url}`), ...(l.length > MAX ? [`E mais ${l.length - MAX}, que entram no resumo da semana.`] : [])].join('\n\n').slice(0, 3800)
 }
 /** Escrito em primeira pessoa porque é o dono quem encaminha ao escritório. */
 export function textoEscritorio(l: AvisoPronto[], perfil: Perfil): string {
