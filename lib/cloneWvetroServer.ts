@@ -48,12 +48,13 @@ export async function carregarAmostras(empresaId: string, codigo: string): Promi
 
 // Aprende (ou reaprende) uma tipologia. Tipologia já validada não é alterada.
 // Preço validado pelo Master é preservado; só o preço sugerido é atualizado.
-export async function aprenderTipologia(empresaId: string, codigo: string) {
+// prontas: amostras já carregadas por quem chama (evita buscar duas vezes na revisão diária).
+export async function aprenderTipologia(empresaId: string, codigo: string, prontas?: Awaited<ReturnType<typeof carregarAmostras>>) {
   const { data: atual, error: e0 } = await supabaseAdmin.from('clone_wvetro_tipologias')
     .select('id,status').eq('empresa_id', empresaId).eq('wvetro_codigo', codigo).maybeSingle()
   if (e0) throw e0
   if (atual?.status === 'validada') return { id: atual.id as string, ignorada: 'validada' as const }
-  const amostras = await carregarAmostras(empresaId, codigo)
+  const amostras = prontas ?? await carregarAmostras(empresaId, codigo)
   if (amostras.length < MIN_AMOSTRAS) return { id: atual?.id as string | undefined, ignorada: 'poucas_amostras' as const }
   const r = aprender(amostras)
   const { data: tip, error: e1 } = await supabaseAdmin.from('clone_wvetro_tipologias').upsert({
@@ -112,7 +113,7 @@ export type ResultadoComparacao = {
 
 // Calcula um item já orçado no W.Vetro pelo clone e compara peça por peça.
 export function compararAmostra(componentes: ComponenteRegra[], a: Amostra): ResultadoComparacao {
-  const opcoes = opcoesDoItem(componentes, a.composicao, a.quantidade)
+  const opcoes = opcoesDoItem(componentes, a.composicao, a.quantidade, a.largura, a.altura)
   const linhas = comparar(calcularItem(componentes, a.largura, a.altura, opcoes), linhasWvetro(a.composicao, a.quantidade))
   const resumo = { igual: 0, diferente: 0, so_wvetro: 0, so_atlas: 0 }
   for (const l of linhas) resumo[l.situacao]++
@@ -161,11 +162,11 @@ export async function revisaoDiaria(empresaId: string, origem: 'diaria' | 'manua
   const soma = { itens: 0, perfeitos: 0, iguais: 0, total: 0 }
   for (const d of disponiveis) {
     if (Date.now() - inicio > limiteMs) break
-    const res = await aprenderTipologia(empresaId, d.codigo)
+    const amostras = await carregarAmostras(empresaId, d.codigo)
+    const res = await aprenderTipologia(empresaId, d.codigo, amostras)
     if (!res.id) continue
     const t = await carregarTipologia(empresaId, res.id)
     if (!t) continue
-    const amostras = await carregarAmostras(empresaId, d.codigo)
     const teste = testarTodas(t.componentes, amostras)
     const total = teste.total.igual + teste.total.diferente + teste.total.so_wvetro + teste.total.so_atlas
     detalhes.push({ codigo: d.codigo, itens: teste.itensTotal, perfeitos: teste.itensPerfeitos, iguais: teste.total.igual, total })
