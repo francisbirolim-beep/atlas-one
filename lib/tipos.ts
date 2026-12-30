@@ -224,6 +224,9 @@ export interface OrcamentoRapido {
       ia_validacao_status?: 'aguardando' | 'validado' | 'corrigido' | null
       ia_resultado_original?: Record<string, any> | null
       ia_fontes?: Record<string, any> | null
+      assumido_por_id?: string | null
+      assumido_por_nome?: string | null
+      assumido_em?: string | null
       ia_validado_por_id?: string | null
       ia_validado_por_nome?: string | null
       ia_validado_em?: string | null
