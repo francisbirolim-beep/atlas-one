@@ -485,3 +485,24 @@ const siliconeAm: Amostra[] = fitaMedidas.map((L, i) => ({
 }))
 assert.notEqual(aprender(siliconeAm).componentes.find(c => c.codigo === 'XSIL')!.regra.quantidade.tipo, 'degraus')
 console.log('OK clone W.Vetro: fixação em degraus com quantidade fracionada (fita em metro)')
+
+// Chumbador fictício de porta de giro: 2 a cada 500 mm da altura + 2 (H 1000 → 6; 2000 → 10; 2100 → 12; 2600 → 14).
+// A reta arredondada (5 × H + 1) acerta todos menos o de 2000 mm; os degraus fecham em todos e passam a valer
+// mesmo com ganho de 1 item só (antes exigiam 2). No empate entre degraus, fica o de um eixo só, sem folga nem
+// fixo negativo (antes saía "2 a cada 450 mm da largura e da altura, folga 200, − 2", que erra porta mais larga).
+const chumbMedidas: [number, number][] = [[800, 2100], [900, 2100], [700, 2100], [860, 2200], [800, 2200], [900, 2170], [900, 1000], [675, 2000], [803, 2600], [1000, 2200], [770, 2159], [730, 2150]]
+const chumbAm: Amostra[] = chumbMedidas.map(([L, H], i) => ({
+  itemId: 'ch-' + i, orcamentoId: 'o-ch-' + i, largura: L, altura: H, quantidade: 1,
+  composicao: {
+    perfis: [{ Codigo: 'CMX', Nome: 'CONTRAMARCO', Posicao: 'H', Corte: '90/90', Medida: String((H - 5) / 1000), Qtde: '2', CustoVlr: '10' }],
+    acessorios: [{ Codigo: 'XCHU', Nome: 'CHUMBADOR', Qtde: String(2 * Math.ceil(H / 500) + 2), CustoVlr: '1' }],
+  },
+}))
+const ch = aprender(chumbAm).componentes.find(c => c.codigo === 'XCHU')!
+assert.equal(ch.regra.quantidade.tipo, 'degraus')
+assert.equal(ch.acertos, chumbMedidas.length)
+assert.equal(ch.regra.quantidade.tipo === 'degraus' && ch.regra.quantidade.base, 'H')
+assert.equal(calcularItem([ch], 1400, 2100, new Set())[0].quantidade, 12)
+assert.equal(calcularItem([ch], 900, 2700, new Set())[0].quantidade, 2 * 6 + 2)
+assert.equal(calcularItem([ch], 900, 1400, new Set())[0].quantidade, 2 * 3 + 2)
+console.log('OK clone W.Vetro: degraus que fecham em todos os itens vencem a reta arredondada')

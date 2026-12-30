@@ -379,7 +379,7 @@ function simplicidade(r: RegraQuantidade) {
 const PASSOS_MM = [200, 250, 300, 350, 400, 450, 500, 550, 600, 700, 800, 900, 1000]
 const FOLGAS_MM = [0, 50, 100, 150, 200, 250, 300]
 const MIN_DEGRAUS = 6
-function candidatosDegraus(v: { L: number; H: number; q: number }[], preferirSimples = false): RegraQuantidade[] {
+function candidatosDegraus(v: { L: number; H: number; q: number }[]): RegraQuantidade[] {
   if (v.length < MIN_DEGRAUS) return []
   const inteiros = v.map(p => Math.round(p.q))
   const menor = Math.min(...inteiros)
@@ -399,9 +399,10 @@ function candidatosDegraus(v: { L: number; H: number; q: number }[], preferirSim
       out.push({ r, ok: pecasH === pecas ? ok : ok - 0.5 })
     }
   }
-  // preferirSimples: no empate, fica a regra sem fixo e sem folga (menos ajustes livres).
-  const ajustes = (r: RegraQuantidade) => r.tipo === 'degraus' ? (r.fixo ? 1 : 0) + (r.folga ? 1 : 0) : 0
-  out.sort((a, b) => b.ok - a.ok || (preferirSimples ? ajustes(a.r) - ajustes(b.r) : 0))
+  // No empate, fica a regra com menos ajustes livres: sem fixo, sem folga, um eixo só e sem fixo negativo
+  // (2 a cada 400 mm da altura, em vez de 2 a cada 450 mm da largura e da altura com folga de 200 − 2).
+  const ajustes = (r: RegraQuantidade) => r.tipo === 'degraus' ? (r.fixo ? 1 : 0) + (r.folga ? 1 : 0) + (r.base === 'S' ? 1 : 0) + (r.fixo < 0 ? 1 : 0) : 0
+  out.sort((a, b) => b.ok - a.ok || ajustes(a.r) - ajustes(b.r))
   return out.slice(0, 3).map(x => x.r)
 }
 
@@ -413,7 +414,7 @@ function candidatosDegrausFracionados(v: { L: number; H: number; q: number }[]):
   if (v.length < MIN_DEGRAUS) return []
   const u = UNIDADES_FRACAO.find(un => v.every(p => p.q > 0 && Math.abs(p.q / un - Math.round(p.q / un)) < 1e-6 && Math.round(p.q / un) <= 60))
   if (!u) return []
-  return candidatosDegraus(v.map(p => ({ ...p, q: Math.round(p.q / u) })), true).map(r => r.tipo !== 'degraus' ? r : {
+  return candidatosDegraus(v.map(p => ({ ...p, q: Math.round(p.q / u) }))).map(r => r.tipo !== 'degraus' ? r : {
     ...r, pecas: arred(r.pecas * u), ...(r.pecasH !== undefined ? { pecasH: arred(r.pecasH * u) } : {}), fixo: arred(r.fixo * u),
   })
 }
@@ -521,7 +522,10 @@ function aprenderQuantidadeSimples(pontos: { L: number; H: number; q: number }[]
     const ok = conta(c)
     // regra mais simples vence no empate (fixo > linear > linear2 e degraus)
     const exigencia = c.tipo === 'linear2' || c.tipo === 'degraus' ? Math.max(1, v.length * 0.02) : 0
-    if (ok > melhor.ok + exigencia || (ok === melhor.ok && melhor.regra.tipo === c.tipo && simplicidade(c) > simplicidade(melhor.regra))) melhor = { regra: c, ok }
+    // Degraus que fecham em todos os itens vencem mesmo com ganho de 1 só: a reta arredondada que erra um
+    // item (ex.: chumbador 5,04 × H + 1,16) é ajuste de curva; os degraus são a regra de fábrica (2 a cada 500 mm).
+    const completo = c.tipo === 'degraus' && ok === v.length && v.length >= MIN_DEGRAUS
+    if (ok > melhor.ok + exigencia || (completo && ok > melhor.ok) || (ok === melhor.ok && melhor.regra.tipo === c.tipo && simplicidade(c) > simplicidade(melhor.regra))) melhor = { regra: c, ok }
   }
   // Grade tem mais ajustes livres: só entra quando as regras simples falham bastante e o ganho é grande.
   if (inteiros && melhor.ok < v.length * 0.75) {

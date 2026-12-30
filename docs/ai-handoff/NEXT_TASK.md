@@ -175,6 +175,13 @@ Pendente:
 4. Conferir a decisão do Plenário do STF sobre o início da CBS em 01/03/2027 e a orientação para o Simples; atualizar lib/vigia/base.ts.
 5. Próximo: fontes do DOU e da SEFAZ-SP; revisão de NCM (466 inválidos).
 
+## 2026-12-30 — Clone W.Vetro: degraus completos
+
+1. Publicar na ordem #1269, #1279, #1282, #1289, #1292, #1298, #1307, #1315, #1325, #1331, #1342 e o PR desta data; depois rodar "Revisar agora" em Engenharia › Clone W.Vetro. A revisão diária de produção continua em 94,70% porque nenhum desses PRs foi publicado.
+2. Francis conferir: RIP-REVP-01 (revestimento ripado) no orçamento 360 sai sem tubo TG001 e com parafuso PAR1037 e bucha BUC755 = (nº de ripas + 1) × 5 na altura de 2970 e × 4 na de 2170 (205, 60 e 88). Nos outros orçamentos a fixação vai no tubo: nº de tubos = 1 a cada 1000 mm da altura + 1, e parafusos = tubos × (1 a cada 1000 mm da largura + 1). A fixação direta na ripa é uma opção do W.Vetro? Só 3 itens, não dá para aprender com segurança.
+3. GOLCB-FX-03, GOLCB-FX-08, GOLCB-MAX-03 e GOLCB-MAX-04: fixos com colunas e linhas (grade nos dois sentidos, às vezes com linhas de alturas diferentes). O clone só divide em um sentido. Faltam itens (4 ou 5 por tipologia) para aprender a divisão em colunas.
+4. Continuam abertas as perguntas de 29/12 e anteriores abaixo.
+
 ## 2026-12-29 — Clone W.Vetro: degraus com quantidade fracionada
 
 1. Publicar na ordem #1269, #1279, #1282, #1289, #1292, #1298, #1307, #1315, #1325, #1331 e o PR desta data; depois rodar "Revisar agora" em Engenharia › Clone W.Vetro. A revisão diária de produção continua em 94,70% porque nenhum desses PRs foi publicado.
