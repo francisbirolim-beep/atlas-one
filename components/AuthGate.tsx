@@ -24,6 +24,7 @@ export default function AuthGate({ children }: { children: React.ReactNode }) {
   const router = useRouter()
   const rotaPublica = pathname === '/login'
     || pathname === '/redefinir-senha'
+    || pathname === '/ver-3d'
     || pathname.startsWith('/medicao-final/acesso/')
     || pathname.startsWith('/assistencia/acesso/')
   const appAtlasChat = pathname === '/atlas-chat/app' || pathname.startsWith('/atlas-chat/app/')

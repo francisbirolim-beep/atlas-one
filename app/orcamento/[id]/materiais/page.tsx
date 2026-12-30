@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
+import DesenhoPerfil, { useDesenhosPerfis } from '@/components/DesenhoPerfil'
 import { useParams, useSearchParams } from 'next/navigation'
 import { ArrowLeft, Boxes, FileText, Loader2, Printer, TriangleAlert } from 'lucide-react'
 import {
@@ -46,6 +47,7 @@ function nomeGrupo(grupo: GrupoMaterialOrcamento) {
 }
 
 function TabelaMateriais({ linhas, consolidada }: { linhas: LinhaMaterialOrcamento[]; consolidada: boolean }) {
+  const desenho = useDesenhosPerfis(linhas.filter(l => l.grupo === 'perfis').map(l => l.produto_id))
   if (linhas.length === 0) return <p className="rounded-xl border border-dashed p-6 text-center text-sm text-slate-400">Nenhum material neste filtro.</p>
 
   return <div className="overflow-x-auto rounded-xl border print:overflow-visible print:rounded-none print:border-slate-400">
@@ -66,7 +68,7 @@ function TabelaMateriais({ linhas, consolidada }: { linhas: LinhaMaterialOrcamen
       <tbody>
         {linhas.map(linha => <tr key={linha.chave} className="align-top print:break-inside-avoid">
           <td className="border-b px-3 py-2">{nomeGrupo(linha.grupo)}</td>
-          <td className="border-b px-3 py-2 font-mono text-xs print:text-[9.5pt]">{linha.codigo || '—'}</td>
+          <td className="border-b px-3 py-2 font-mono text-xs print:text-[9.5pt]">{linha.grupo === 'perfis' && <DesenhoPerfil url={desenho(linha.produto_id)} nome={[linha.codigo, linha.descricao].filter(Boolean).join(' · ')} />}{linha.codigo || '—'}</td>
           <td className="border-b px-3 py-2">
             <div className="font-medium">{linha.descricao}</div>
             {linha.justificativa && <div className="mt-1 text-xs text-slate-500 print:text-[9pt]">{linha.justificativa}</div>}

@@ -1,3 +1,7 @@
+'use client'
+import { useEffect, useState } from 'react'
+import QRCode from 'qrcode'
+import { linkDa3D } from '@/lib/porta3d'
 import TipologiaMiniatura from './TipologiaMiniatura'
 import type { ContextoProposta } from '@/lib/orcamentoPropostaDados'
 import { calcularDesconto, condicoesDaProposta, dadosDoItem, numeroDaVersao, refDoItem, servicosDaProposta, telefoneBR, type Proposta } from '@/lib/orcamentoProposta'
@@ -9,8 +13,16 @@ const caixa = (v: unknown) => { const s = String(v || '').trim(); return s && s 
 const um = (v: any) => Array.isArray(v) ? v[0] : v
 const linhas = (v: (string | null | undefined | false)[]) => v.map(x => String(x || '').trim()).filter(Boolean)
 
+function Ver3D({ link }: { link: string }) {
+  const [img, setImg] = useState('')
+  useEffect(() => { let vivo = true; QRCode.toDataURL(link, { margin: 1, width: 320, errorCorrectionLevel: 'L' }).then(x => { if (vivo) setImg(x) }).catch(() => {}); return () => { vivo = false } }, [link])
+  // eslint-disable-next-line @next/next/no-img-element
+  return img ? <a href={link} target="_blank" rel="noreferrer" className="block text-center text-[10px] leading-tight text-slate-700"><img src={img} alt="QR Code para ver em 3D" className="mx-auto h-[21mm] w-[21mm]" />Veja em 3D</a> : <span className="block h-[25mm] w-[21mm]" />
+}
+
 /** A folha que o cliente recebe. Nunca mostra custo, margem, quilo ou sobra. */
 export default function PropostaFolha({ orcamento, politicas, componentes, contexto, refs }: { orcamento: any; politicas: any[]; componentes: any[]; contexto: ContextoProposta; refs?: Set<string> | null }) {
+  const [origem, setOrigem] = useState(''); useEffect(() => { setOrigem(window.location.origin) }, [])
   const p: Proposta = orcamento.proposta || {}, { empresa, padrao, vendedor } = contexto, c = condicoesDaProposta(orcamento, padrao)
   const venda = new Map<string, number>(politicas.map(x => [String(x.item_ref), Number(x.preco_venda || 0)]))
   const todos: any[] = Array.isArray(orcamento.itens) ? orcamento.itens : [], itens = todos.map((item, i) => ({ item, i, d: dadosDoItem(item, i, orcamento) })).filter(x => !refs || refs.has(x.d.ref))
@@ -38,8 +50,8 @@ export default function PropostaFolha({ orcamento, politicas, componentes, conte
     </section>
 
     <h2 className="mb-2 mt-5 text-sm font-bold text-slate-950">Itens do orçamento</h2>
-    <div className="space-y-2">{itens.map(({ item, i, d }) => { const total = venda.get(refDoItem(item, i)) || Number(item?.preco_total || 0)
-      return <section key={d.ref} className="quebra-evitar grid grid-cols-[104px_minmax(0,1fr)] items-center gap-3 rounded-lg border p-2.5 sm:grid-cols-[132px_minmax(0,1fr)_104px] print:grid-cols-[132px_minmax(0,1fr)_104px]">
+    <div className="space-y-2">{itens.map(({ item, i, d }) => { const total = venda.get(refDoItem(item, i)) || Number(item?.preco_total || 0), link = p.mostrar_3d !== false && origem ? linkDa3D(item, i, orcamento, origem) : null
+      return <section key={d.ref} className="quebra-evitar grid grid-cols-[104px_minmax(0,1fr)] items-center gap-3 rounded-lg border p-2.5 sm:grid-cols-[128px_minmax(0,1fr)_96px_82px] print:grid-cols-[128px_minmax(0,1fr)_96px_82px]">
         <div><span className="rounded bg-emerald-50 px-2 py-0.5 text-[11px] font-bold text-emerald-800">Item {i + 1}</span><div className="mt-1 h-24 overflow-hidden rounded [&_div]:!bg-none">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           {/correr/i.test(d.nome) || !item?.foto_url ? <TipologiaMiniatura nome={`${d.nome} ${item?.configuracao_nome || ''}`} detalhes={{ folhas: item?.folhas || '', largura: String(item?.largura_mm || ''), altura: String(item?.altura_mm || ''), variaveis: item?.variaveis || {} }} /> : <img src={item.foto_url} alt="" className="h-full w-full object-contain" />}</div></div>
@@ -47,6 +59,7 @@ export default function PropostaFolha({ orcamento, politicas, componentes, conte
           <dl className="mt-1 grid gap-x-3 text-xs sm:grid-cols-2 print:grid-cols-2">{d.campos.map(([k, v]) => <div key={k}><dt className="inline font-bold">{k}: </dt><dd className="inline">{v}</dd></div>)}</dl>
           {d.observacao && <p className="mt-1 whitespace-pre-line border-l-[3px] border-emerald-600 pl-2 text-xs"><b>Observação:</b> {d.observacao}</p>}</div>
         <div className="col-start-2 text-left text-xs sm:col-start-3 sm:text-right print:col-start-3 print:text-right"><p>Quantidade</p><p className="text-sm font-bold text-slate-950">{String(d.quantidade).padStart(2, '0')}</p>{valores && total > 0 && <><p className="mt-1.5 text-sm font-bold text-slate-950">{money(total)}</p>{d.quantidade > 1 && <p>{money(total / d.quantidade)} cada</p>}</>}</div>
+        {link && <div className="col-start-2 sm:col-start-4 print:col-start-4"><Ver3D link={link} /></div>}
       </section> })}</div>
 
     {visiveis.length > 0 && <section className="quebra-evitar mt-4"><h2 className="mb-1 text-sm font-bold text-slate-950">Serviços e itens avulsos</h2><table className="w-full text-xs"><thead><tr className="bg-slate-100 text-left"><th className="p-2">Descrição</th><th className="p-2">Quantidade</th><th className="p-2 text-right">Valor</th></tr></thead><tbody>{visiveis.map(s => <tr key={s.chave} className="border-b"><td className="p-2">{s.descricao}</td><td className="p-2">{s.quantidade.toLocaleString('pt-BR')}</td><td className="p-2 text-right">{s.modo === 'preco' && valores ? money(s.valor) : 'Incluso no total'}</td></tr>)}</tbody></table></section>}
