@@ -34,7 +34,7 @@ assert.equal(R.reaisFalado(12643050), 'cento e vinte e seis mil, quatrocentos e 
 const im = (real, meta) => ({ rotulo: '', real, meta }), dm = { vendas: im(5000000, 10000000), visitas: im(1, 10), orcamentos: im(0, null), conversao: 31.6, aValidarCentavos: 0 }
 const fm = R.roteiroMetas('FRANCIS BIROLIM', dm); assert.match(fm, /^Oi, Francis,/); assert.match(fm, /cinquenta por cento da meta\. Faltam cinquenta mil reais/); assert.match(fm, /uma visita e nenhum orçamento/); assert.match(fm, /A meta da semana é de dez visitas\./); assert.ok(!/\d|undefined|null/.test(fm), fm)
 assert.match(R.roteiroMetas('', { ...dm, vendas: im(0, null), visitas: im(0, null), conversao: null }), /ainda não tem venda validada\. Nesta semana, ainda não tem visita/)
-const fl = R.roteiroLeis('Ana', Array.from({ length: 5 }, (_, i) => ({ titulo: `Título ${i}. https://x.y/z`, areas: ['rh'] })), true); assert.match(fl, /cinco mudanças/); assert.match(fl, /As outras duas estão no PDF/); assert.ok(!fl.includes('http')); if (process.env.VER) console.log(fm + '\n\n' + fl)
+const fl = R.roteiroLeis('Ana', Array.from({ length: 5 }, (_, i) => ({ titulo: `Título ${i}. https://x.y/z`, areas: ['rh'] })), true); assert.match(fl, /cinco mudanças/); assert.match(fl, /As outras duas estão no PDF/); assert.ok(!fl.includes('http')); assert.ok(!/atlas/i.test(fl)); assert.match(R.roteiroLeis('Ana', [{ titulo: 'T', areas: ['rh'], topicos: ['Muda a jornada.'], analise: { efeito: 'afeta', porque: 'vale para todos.' } }], false, new Date('2027-01-05T22:00:00Z')), /^Oi, Ana, boa noite, tudo bem\?.*O que mudou: Muda a jornada\. Pode afetar vocês, porque vale para todos\./); if (process.env.VER) console.log(fm + '\n\n' + fl)
 assert.deepEqual([B.lerConfigVoz('{').ativo, B.lerConfigVoz({ ativo: true, modelo: 'outro/caro', voz: 'x' }).modelo], [false, B.VOZ_PADRAO.modelo])
 
 global.fetch = async (u, o) => { chamadas.push([u, o]); return resposta() }
@@ -55,18 +55,24 @@ const rodar = async (v = {}, l = 1, g = []) => { linha = { id: 'x', empresa_id: 
   resposta = () => new Response('x', { status: 500 }); await rodar(); assert.equal(linha.status, 'erro'); assert.ok(linha.custo_usd > 0) // falha não repete a cobrança
 
   // Aviso de lei: o texto sai sempre; PDF e áudio só para quem ligou, e uma falha deles não derruba o texto.
-  const leis = async (voz, quebra) => {
+  let semCanal = false
+  const leis = async (voz, quebra, esperado = 1) => {
     const gravados = [], alerta = { id: 'a', titulo: 'Prazo do eSocial', url: 'https://x', fonte: 'eSocial', nivel: 'urgente', areas: ['rh'], publicado_em: '2026-12-26', resumo: 'r', created_at: '2026-12-26T18:00:00Z' }
-    const dados = { usuarios: { id: 'u', nome: 'Francis', role: 'master' }, whatsapp_pessoas: { telefone: '5517999999999' }, atendimento_whatsapp_canais: { id: 'p' }, whatsapp_envio_config: { tributario_canal_id: 'c' }, whatsapp_canais_envio: { id: 'c', numero_conectado: '5517999999999', gateway_status: 'connected', ativo: true } }
+    const dados = { usuarios: { id: 'u', nome: 'Francis', role: 'master' }, whatsapp_pessoas: { telefone: '5517999999999' }, atendimento_whatsapp_canais: { id: 'p' }, whatsapp_envio_config: { tributario_canal_id: 'c' }, whatsapp_canais_envio: { id: 'c', numero_conectado: '5517999999999', gateway_status: semCanal ? 'disconnected' : 'connected', ativo: true } }
     const S = require(alvo).supabaseAdmin, guarda = { ...S }
     S.storage = { from: () => ({ upload: async () => ({ error: quebra ? Error('x') : null }) }) }
     S.from = t => { let um, up, chave; const q = new Proxy({}, { get: (_, k) => k === 'then' ? (ok, no) => Promise.resolve({ error: null, data: t === 'configuracoes_gerais' ? { valor: JSON.stringify(chave.startsWith('voz') ? voz : { ativo: true, usuarioId: 'u', desde: '2026-12-26T00:00:00Z', hora: 18 }) } : t === 'vigia_alertas' ? (up ? [{ id: 'a' }] : [alerta]) : um ? dados[t] : null }).then(ok, no) : (...a) => { if (k === 'maybeSingle') um = 1; if (k === 'update') up = 1; if (k === 'insert') gravados.push([t, a[0]]); if (k === 'eq' && a[0] === 'chave') chave = a[1]; return q } }); return q }
-    try { assert.equal(await require('../lib/vigia/avisosServidor.ts').enviarAvisos('e', new Date('2026-12-26T19:00:00Z')), 1) } finally { Object.assign(S, guarda) }
+    try { assert.equal(await require('../lib/vigia/avisosServidor.ts').enviarAvisos('e', new Date('2026-12-26T19:00:00Z')), esperado) } finally { Object.assign(S, guarda) }
     return gravados
   }
+  // Nenhuma página é aberta no teste: sem a publicação, vale o resumo guardado.
+  resposta = () => new Response('', { status: 404 })
   const vz = { ativo: true, limiteUsd: 1, usuarioId: 'u', leis: true, metas: false }
-  let g = await leis(vz); assert.deepEqual(g.map(x => [x[0], x[1].tipo || 'text']), [['whatsapp_envios', 'text'], ['whatsapp_envios', 'document'], ['audios_voz', 'text']])
-  assert.equal(g[0][1].canal_principal_id, 'p'); assert.equal(g[1][1].canal_envio_id, 'c'); assert.equal(g[2][1].canal_envio_id, 'c'); assert.match(g[2][1].roteiro, /Prazo do eSocial/)
-  assert.equal((await leis({ ...vz, leis: false })).length, 1); assert.equal((await leis(vz, true)).length, 1)
+  // Sexta-feira? Não: 26/12/2026 é sábado às 16h, dentro da janela do resumo da semana, mas ele foi ligado depois da sexta.
+  let g = await leis(vz); assert.deepEqual(g.map(x => [x[0], x[1].tipo || 'text']), [['whatsapp_envios', 'text'], ['whatsapp_envios', 'text'], ['whatsapp_envios', 'text'], ['whatsapp_envios', 'document'], ['audios_voz', 'text']])
+  for (const x of g) { assert.equal(x[1].canal_envio_id, 'c', 'sempre pelo número de envio'); assert.equal(x[1].canal_principal_id, undefined, 'nunca pelo número da empresa') }
+  assert.match(g[4][1].roteiro, /Prazo do eSocial/); assert.match(g[0][1].texto, /Pode afetar vocês/); assert.match(g[0][1].texto, /^\*RH\* · com prazo/); assert.match(g[1][1].texto, /^\*RH\* · o que mudou/); assert.match(g[3][1].payload.fileName, /- RH\.pdf$/); assert.equal(g[4][1].legenda, '*RH* · áudio')
+  assert.equal((await leis({ ...vz, leis: false })).length, 3); assert.equal((await leis(vz, true)).length, 3)
+  semCanal = true; assert.deepEqual(await leis(vz, false, 0), [], 'número desconectado: nada sai'); semCanal = false
   console.log('test-voz-relatorios: ok')
 })().catch(e => { console.log(e); process.exit(1) })

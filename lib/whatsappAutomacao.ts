@@ -137,7 +137,7 @@ export function normalizarHorario(entrada: unknown): HorarioSemanal | null {
 
 // Recesso: período fechado com mensagem própria. As datas valem o dia inteiro, no fuso da empresa.
 export type Recesso = { inicio: string; fim: string; mensagem: string }
-export const MENSAGEM_RECESSO_PADRAO = 'Olá! Obrigado pela sua mensagem.\n\nEstamos em recesso e voltamos {{retorno}}.\n\nSe precisar de alguma coisa, pode deixar escrito aqui, que a gente responde.'
+export const MENSAGEM_RECESSO_PADRAO = 'Olá, tudo bem?\n\nEstamos em recesso e retornaremos {{retorno}}.\n\nRecebemos a sua mensagem e vamos responder assim que possível.'
 const diaLocal = (data: Date, timeZone: string) => new Intl.DateTimeFormat('en-CA', { timeZone }).format(data)
 const maisDias = (d: string, n: number) => new Date(Date.parse(d + 'T12:00:00Z') + n * 86400000).toISOString().slice(0, 10)
 export const recessoAtivo = (r: Recesso | null, data: Date, timeZone = 'America/Sao_Paulo') => !!r && diaLocal(data, timeZone) >= r.inicio && diaLocal(data, timeZone) <= r.fim
@@ -194,3 +194,26 @@ export function soCortesia(textos: (string | null | undefined)[]) {
     return longas.every(w => CORTESIA.has(w) || /^(k{2,}|(rs)+|(ha)+h?)$/.test(w))
   })
 }
+
+// Mensagem escrita por sistema: cobrança, propaganda, menu, assistente virtual, código. Responder a ela só põe dois robôs conversando.
+const ROBO = [
+  /mensagem (e )?automatica|resposta automatica|atendimento automatico|(assistente|atendente) virtual|autoatendimento|chatbot/,
+  /nao (precisa|e necessario|e preciso|ha necessidade de) responder|nao respond(a|er) (a )?est(a|e)|(por favor|,)? ?desconsidere (esta|essa|a) mensagem|favor desconsiderar/,
+  /\bdigite\b.{0,40}(\d|opcao|numero|menu|cpf|cnpj)|escolha uma (das )?opc|selecione uma (das )?opc|responda com o numero/,
+  /codigo (de )?(verificacao|seguranca|acesso|confirmacao)|token de acesso/,
+  /(agradece(mos)?|obrigad[oa]) (o |pelo |por )?(seu )?contato.{0,200}(horario de atendimento|em breve|logo um|como podemos|para agilizar|informe)/,
+  /\bagradece o? ?seu contato|seu contato foi recebido|bem[- ]vind[oa](\(a\))? (a|ao|aos) .{0,60}(atendimento|departamento|central|canal)|bem[- ]vind[oa]\(a\)/,
+  /para agilizar (o|seu|o seu) atendimento|nosso horario de atendimento|atendimento (encerrado|concluido|finalizado)|protocolo( de atendimento)?:? ?\d{5}/,
+  /pesquisa de satisfacao|avalie (o|nosso) atendimento|(sua|a sua) linha \+?\d{10,}|seu numero \+?\d{10,}|identificamos (que|uma)/,
+]
+export function mensagemDeRobo(texto: string | null | undefined) {
+  const bruto = String(texto || '').trim(); if (!bruto) return false
+  // Assinatura de sistema de atendimento: "*fulano.setor:*". Nome comum de atendente ("*Ana Souza:*") é gente.
+  if (/^\*[\w-]+\.[\w.-]+:\*/.test(bruto)) return true
+  // Menu com duas ou mais opções numeradas em emoji.
+  if (bruto.split('\n').filter(l => /^\s*\*?\d\uFE0F?\u20E3/.test(l)).length >= 2) return true
+  const t = bruto.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[*_~]/g, '').replace(/\s+/g, ' ')
+  return ROBO.some(r => r.test(t))
+}
+/** Só vale se tudo o que chegou for de sistema. Uma mensagem de gente, foto ou áudio no meio já conta como cliente. */
+export const soRobo = (textos: (string | null | undefined)[]) => textos.length > 0 && textos.every(mensagemDeRobo)

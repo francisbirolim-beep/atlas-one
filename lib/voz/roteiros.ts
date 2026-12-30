@@ -33,12 +33,19 @@ export function roteiroMetas(nome: string, d: DadosFalaMetas): string {
   return f.join(' ')
 }
 
-export type AlertaFala = { titulo: string; areas: string[]; publicado_em?: string | null }
-export function roteiroLeis(nome: string, alertas: AlertaFala[], urgente: boolean): string {
-  const n = alertas.length, limpa = (t: string) => t.replace(/https?:\/\/\S+/g, '').replace(/\s+/g, ' ').trim().replace(/[.;:]+$/, '').slice(0, 220)
-  const f = [`${oi(nome)} Aqui é o Atlas.`, urgente ? (n === 1 ? 'Saiu uma mudança de lei que tem prazo, ou que já começa a valer.' : `Saíram ${porExtenso(n, true)} mudanças de lei que têm prazo, ou que já começam a valer.`) : (n === 1 ? 'Hoje saiu uma novidade importante nas leis.' : `Hoje saíram ${porExtenso(n, true)} novidades importantes nas leis.`)]
-  alertas.slice(0, 3).forEach((a, i) => f.push(`${n === 1 ? 'É esta' : ['A primeira', 'A segunda', 'A terceira'][i]}, ${a.areas.includes('rh') ? (a.areas.length > 1 ? 'de funcionários e de impostos' : 'de funcionários') : 'de impostos'}: ${limpa(a.titulo)}.`))
+export type AlertaFala = { titulo: string; areas: string[]; publicado_em?: string | null; topicos?: string[]; analise?: { efeito: string; porque: string } }
+export const saudacao = (agora = new Date()) => { const h = Number(new Intl.DateTimeFormat('en-US', { timeZone: 'America/Sao_Paulo', hour: '2-digit', hourCycle: 'h23' }).format(agora)); return h < 12 ? 'bom dia' : h < 18 ? 'boa tarde' : 'boa noite' }
+/** Recado falado, direto: o que mudou, o que pode afetar e quem confirma. Serve para ouvir e para encaminhar. */
+export function roteiroLeis(nome: string, alertas: AlertaFala[], urgente: boolean, agora = new Date()): string {
+  const n = alertas.length, limpa = (t: string, max = 220) => { const x = t.replace(/https?:\/\/\S+/g, '').replace(/^\d{2}\/\d{2}\/\d{4}\s+/, '').replace(/\s+/g, ' ').trim().replace(/[.;:]+$/, ''); return x.length > max ? x.slice(0, max).replace(/\s+\S*$/, '') : x }
+  const f = [`Oi${primeiro(nome) ? `, ${primeiro(nome)}` : ''}, ${saudacao(agora)}, tudo bem?`, n === 1 ? 'Passando para te avisar que mudou uma coisa na lei que pode afetar a sua empresa.' : `Passando para te avisar que saíram ${porExtenso(n, true)} mudanças na lei que podem afetar a sua empresa.`]
+  if (urgente) f.push(n === 1 ? 'Essa tem prazo, ou já começa a valer.' : 'Elas têm prazo, ou já começam a valer.')
+  alertas.slice(0, 3).forEach((a, i) => {
+    f.push(`${n === 1 ? 'É' : ['A primeira é', 'A segunda é', 'A terceira é'][i]} ${a.areas.includes('rh') ? (a.areas.length > 1 ? 'de funcionários e de impostos' : 'de funcionários') : 'de impostos'}: ${limpa(a.titulo)}.`)
+    const pontos = (a.topicos || []).slice(0, n === 1 ? 3 : 1); if (pontos.length) f.push(`O que mudou: ${pontos.map(t => limpa(t, 260)).join('. ')}.`)
+    if (a.analise) f.push(`${a.analise.efeito === 'afeta' ? 'Pode afetar vocês, porque' : 'Vale conferir, porque'} ${limpa(a.analise.porque)}.`)
+  })
   if (n > 3) f.push(`As outras ${porExtenso(n - 3, true)} estão no PDF.`)
-  f.push(`O PDF ${n > 3 ? 'também traz' : 'traz'} os links oficiais. Antes de mudar qualquer coisa, confirme com o contador ou com o advogado, tá bom? Até mais!`)
+  f.push('Te mandei por escrito o que mudou, com o link e o PDF. Dá uma confirmada com o contador ou com o advogado antes de mudar qualquer coisa, tá bom?')
   return f.join(' ')
 }

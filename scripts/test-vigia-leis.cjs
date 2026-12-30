@@ -36,14 +36,37 @@ assert.equal(T.anoRegra('2027-02'), 2026); assert.equal(T.anoRegra('2027-03'), 2
 console.log('OK: vigia de leis e empresa completa')
 // Avisos no WhatsApp: urgente na hora, importante no resumo do dia, simples só na tela.
 {
-  const A = require('../lib/vigia/avisos.ts'), al = (id, nivel, created_at) => ({ id, nivel, created_at, titulo: 'T' + id, url: 'https://x/' + id, fonte: 'F', areas: ['tributario', 'rh'] })
+  const A = require('../lib/vigia/avisos.ts'), PF = require('../lib/vigia/perfil.ts'), pf = PF.PERFIL_PADRAO, al = (id, nivel, created_at) => ({ id, nivel, created_at, titulo: 'T' + id, url: 'https://x/' + id, fonte: 'F', areas: ['tributario', 'rh'] })
   const c = A.lerConfigAvisos(JSON.stringify({ ativo: true, usuarioId: 'u', desde: '2027-01-05T12:00:00Z', hora: 18 }))
   const l = [al('velho', 'urgente', '2027-01-05T11:00:00Z'), al('u', 'urgente', '2027-01-05T13:00:00Z'), al('i', 'atencao', '2027-01-05T13:00:00Z'), al('s', 'info', '2027-01-05T13:00:00Z')], ids = x => x.map(a => a.id)
-  let r = A.escolherAvisos(c, l, new Date('2027-01-05T16:20:00Z')); assert.deepEqual([ids(r.urgentes), ids(r.resumo)], [['u'], []])
-  r = A.escolherAvisos(c, l, new Date('2027-01-05T21:20:00Z')); assert.deepEqual(ids(r.resumo), ['i'])
-  assert.deepEqual(A.escolherAvisos({ ...c, ativo: false }, l, new Date()), { urgentes: [], resumo: [] })
+  let r = A.escolherAvisos(c, l, pf, new Date('2027-01-05T16:20:00Z')); assert.deepEqual([ids(r.urgentes), ids(r.resumo)], [['u'], []])
+  r = A.escolherAvisos(c, l, pf, new Date('2027-01-05T21:20:00Z')); assert.deepEqual(ids(r.resumo), ['i'])
+  assert.deepEqual(A.escolherAvisos({ ...c, ativo: false }, l, pf, new Date()), { urgentes: [], resumo: [], noticias: [] })
   for (const ruim of [null, '', '{', '{"ativo":true}', '{"ativo":true,"usuarioId":"u","desde":"x"}']) assert.equal(A.lerConfigAvisos(ruim).ativo, false)
-  assert.match(A.textoUrgente([l[1]]), /urgente[\s\S]*Tu\nImpostos e RH[\s\S]*contador/); assert.match(A.textoResumo(Array.from({ length: 10 }, (_, i) => al(i, 'atencao', ''))), /E mais 2 no Atlas/)
+  // Títulos reais: o que não é da empresa não vira aviso, e o motivo aparece.
+  const an = (titulo, extra = {}, p = {}) => { const k = F.classificar(titulo, 'tributario') || { areas: ['tributario'], regimes: ['simples', 'hibrido', 'presumido', 'real'] }; return PF.analisar({ titulo, ...k, ...extra }, { ...pf, uf: 'SP', ...p }) }
+  for (const [t, e, p] of [
+    ['Receita Federal orienta empresas exportadoras sobre habilitação para suspensão do IBS e da CBS', 'nao_afeta'], ['Receita Federal orienta empresas exportadoras sobre habilitação para suspensão do IBS e da CBS', 'conferir', { exporta: true }],
+    ['Orientação para os MEI desenquadrados por excesso de receita bruta em 2026', 'nao_afeta'], ['Receita Federal divulga documentação da nova API do PGDAS-D.', 'nao_afeta'],
+    ['MTE e DIEESE premiam pesquisas sobre o salário mínimo e lançam edição especial de revista científica', 'nao_afeta'], ['Codefat ratifica duas parcelas adicionais do seguro-desemprego em Tupanciretã (RS)', 'nao_afeta'],
+    ['Lucro presumido: novo prazo da ECF', 'nao_afeta'], ['Lucro presumido: novo prazo', 'afeta', { regime: 'presumido' }],
+    ['Receita Federal e Comitê Gestor ampliam prazo para pagar CBS e IBS de janeiro a outubro de 2027', 'conferir'], ['Receita Federal e Comitê Gestor ampliam prazo para pagar CBS e IBS de janeiro a outubro de 2027', 'afeta', { regime: 'real' }],
+    ['Prazo para cancelamento das opções pelo Simples Nacional termina em 20 de dezembro', 'afeta'], ['Nova regra de IPI para esquadrias de alumínio', 'afeta', { ramo: 'Esquadrias de alumínio' }],
+    ['Fim da escala 6x1: empregadores devem informar as mudanças nas jornadas de trabalho no eSocial até 15 de janeiro', 'afeta'], ['Fim da escala 6x1: empregadores devem informar as mudanças nas jornadas de trabalho no eSocial até 15 de janeiro', 'nao_afeta', { funcionarios: false }],
+  ]) assert.equal(an(t, {}, p).efeito, e, t + JSON.stringify(an(t, {}, p)))
+  assert.deepEqual(PF.lerPerfil('{', 'real').regime, 'real'); assert.deepEqual(PF.lerPerfil({ uf: 'xx', regime: 'z' }), pf)
+  const exp = { ...al('e', 'urgente', '2027-01-05T13:00:00Z'), titulo: 'Empresas exportadoras: prazo da CBS' }; assert.deepEqual(A.escolherAvisos(c, [exp], pf, new Date('2027-01-05T22:00:00Z')).urgentes, [])
+  r = A.escolherAvisos(c, [exp, ...l], pf, new Date('2027-01-05T22:00:00Z')); assert.deepEqual(ids(r.noticias), ['e', 's'], 'o que não afeta e o que é só para saber'); assert.deepEqual(A.escolherAvisos(c, [exp], pf, new Date('2027-01-09T22:00:00Z')).noticias, [], 'notícia velha não chega')
+  const html = '<nav><p>A partir de 1º de janeiro este menu não pode aparecer na lista de pontos.</p></nav><main><p>A Receita Federal publicou hoje uma nota sobre o assunto para todos. A partir de 15 de janeiro de 2027, a empresa deve informar a nova jornada no eSocial. O texto agradece a participação de todos os envolvidos no trabalho.</p><ul><li>A multa pode chegar a R$ 3.000 por empregado não informado.</li></ul></main>'
+  const tp = F.extrairTopicos(html); assert.equal(tp.length, 3); assert.match(tp[1], /^A partir de 15 de janeiro/); assert.match(tp[2], /multa/); assert.ok(!tp.join().includes('menu'))
+  const manha = new Date('2027-01-05T13:00:00Z'), pr = { ...al('x', 'urgente', ''), titulo: 'Simples Nacional: prazo termina', analise: { efeito: 'afeta', porque: 'é do regime da empresa, Simples Nacional.' }, topicos: tp }, tudo = [A.textoAviso('FRANCIS X', [pr], true, manha), A.textoOQueMudou([pr]), A.textoEscritorio([pr], pf), A.textoSemana('FRANCIS X', [pr, { ...exp, analise: PF.analisar(exp, pf), topicos: [] }], pf, [], manha)]
+  assert.match(tudo[0], /^\*TRIBUTÁRIO E RH\* · com prazo\n\nOi, Francis, bom dia, tudo bem\? Passando[\s\S]*tem prazo[\s\S]*Pode afetar vocês: é do regime/); assert.match(tudo[1], /• A partir de 15/); assert.match(tudo[2], /Simples Nacional\.[\s\S]*Isso afeta a gente\?/); assert.match(tudo[3], /tem uma que pode afetar vocês[\s\S]*Não é para vocês\*[\s\S]*exporta/)
+  assert.deepEqual(A.porTopico([{ areas: ['rh'] }, { areas: ['tributario'] }, { areas: ['rh'] }]).map(([t, x]) => [t, x.length]), [['RH', 2], ['TRIBUTÁRIO', 1]]); assert.match(tudo[1], /^\*TRIBUTÁRIO E RH\* · o que mudou/); assert.ok(!/TRIBUTÁRIO/.test(tudo[2]), 'o texto do escritório vai limpo'); assert.match(tudo[3], /^\*RESUMO DA SEMANA\*[\s\S]*• \*TRIBUTÁRIO E RH\*: /)
+  assert.match(A.textoSemana('', [], pf, ['eSocial'], manha), /não saiu novidade[\s\S]*eSocial/); for (const x of tudo) assert.ok(!/atlas/i.test(x), x); if (process.env.VER) console.log(tudo.join('\n-----\n'))
+  assert.match(A.textoNoticias('FRANCIS', [{ ...exp, analise: PF.analisar(exp, pf), topicos: [] }], manha), /ficar por dentro[\s\S]*Não afeta vocês: é para empresa que exporta/)
+  // Resumo da semana: sexta às 18h; se a rotina falhar, ainda sai no sábado ou no domingo; nunca de semana anterior a ligar.
+  const s6 = h => A.semanaDoResumo(c, new Date(h)); assert.equal(c.dia, 5); assert.equal(s6('2027-01-08T20:00:00Z'), null); assert.equal(s6('2027-01-08T21:30:00Z'), '2027-01-08'); assert.equal(s6('2027-01-09T13:00:00Z'), '2027-01-08'); assert.equal(s6('2027-01-11T13:00:00Z'), null)
+  assert.equal(A.semanaDoResumo({ ...c, desde: '2027-01-09T12:00:00Z' }, new Date('2027-01-09T21:30:00Z')), null)
   const ag = new Date('2027-01-20T15:00:00Z')
   assert.deepEqual(A.periodoPergunta('O que mudou este mês?', ag), { nome: 'neste mês', desde: '2027-01-01', area: null })
   assert.deepEqual(A.periodoPergunta('O que mudou esta semana no RH?', ag), { nome: 'nos últimos 7 dias', desde: '2027-01-13', area: 'rh' })
@@ -52,3 +75,24 @@ console.log('OK: vigia de leis e empresa completa')
   assert.equal(h[0].titulo, 'Comitê Gestor emite comunicado sobre adiamento da Reforma Tributária')
   console.log('OK: avisos de leis no WhatsApp')
 }
+// Resumo da semana no servidor: uma vez só por semana, sempre pelo número de envio, e volta atrás se a fila falhar.
+;(async () => {
+  const path = require('node:path'), Module = require('node:module'), antigo = Module._resolveFilename
+  Module._resolveFilename = function (r, ...x) { return antigo.call(this, r.startsWith('@/') ? path.join(__dirname, '..', r.slice(2)) : r, ...x) }
+  const cfg = { 'vigia_avisos:e': JSON.stringify({ ativo: true, usuarioId: 'u', desde: '2027-01-01T00:00:00Z', hora: 18, dia: 5 }), 'voz_relatorios:e': '{}' }, envios = []; let filaCai = false
+  const fixo = { usuarios: { nome: 'Ana', role: 'master' }, whatsapp_pessoas: { telefone: '5517999990000' }, whatsapp_envio_config: { tributario_canal_id: 'c' }, whatsapp_canais_envio: { id: 'c', numero_conectado: '5517999990000', gateway_status: 'connected', ativo: true }, vigia_rodadas: { fontes: [{ nome: 'eSocial', ok: false }] } }
+  const from = t => { const f = {}; let ins, up; const q = {}; for (const k of ['select', 'is', 'in', 'neq', 'gte', 'order', 'limit', 'maybeSingle']) q[k] = () => q
+    q.eq = (k, v) => (f[k] = v, q); q.insert = v => (ins = v, q); q.update = v => (up = v, q)
+    q.then = (ok, no) => Promise.resolve().then(() => {
+      if (t === 'configuracoes_gerais') { if (ins) { if (cfg[ins.chave] !== undefined) return { error: { code: '23505' } }; cfg[ins.chave] = ins.valor; return { data: [{}], error: null } }
+        if (up) { if (cfg[f.chave] !== f.valor) return { data: [], error: null }; cfg[f.chave] = up.valor; return { data: [{}], error: null } } return { data: cfg[f.chave] === undefined ? null : { valor: cfg[f.chave] }, error: null } }
+      if (t === 'whatsapp_envios') { if (filaCai) return { error: Error('x') }; envios.push(ins); return { error: null } }
+      return { data: t === 'vigia_alertas' ? [] : fixo[t] || null, error: null } }).then(ok, no); return q }
+  const alvo = path.join(__dirname, '../lib/supabaseAdmin.ts'); require.cache[alvo] = { id: alvo, filename: alvo, loaded: true, exports: { supabaseAdmin: { from } } }
+  const S = require('../lib/vigia/avisosServidor.ts'), sexta = new Date('2027-01-08T21:20:00Z')
+  filaCai = true; await assert.rejects(S.enviarAvisos('e', sexta)); filaCai = false
+  assert.deepEqual(await Promise.all([S.enviarAvisos('e', sexta), S.enviarAvisos('e', sexta)]).then(x => x.sort()), [0, 1], 'duas rotinas juntas mandam uma vez'); assert.equal(await S.enviarAvisos('e', new Date('2027-01-09T21:20:00Z')), 0)
+  assert.equal(envios.length, 1); assert.equal(envios[0].canal_envio_id, 'c'); assert.match(envios[0].texto, /não saiu novidade[\s\S]*eSocial/)
+  assert.equal(await S.enviarAvisos('e', new Date('2027-01-15T21:20:00Z')), 1, 'na semana seguinte sai de novo')
+  console.log('OK: resumo da semana')
+})().catch(e => { console.error(e); process.exitCode = 1 })

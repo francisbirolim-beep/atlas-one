@@ -1,3 +1,10 @@
+## 2026-12-29 — Vigia especialista e robô no WhatsApp
+
+1. Com o ok do Francis: publicar, preencher Sobre a empresa e trocar o texto do recesso já salvo (a tela só muda o padrão). Sem migration; rollback é o deployment anterior.
+2. Conferir o primeiro aviso real: os pontos de "O que mudou" dependem do formato de cada site; se a página não abrir, sai o resumo guardado.
+3. Conversas separadas (Tributário, RH, Comercial) precisam de um número próprio. Por enquanto sai pelo particular do Master.
+4. Mensagem do Atlas em dobro no histórico: a importação chega antes da confirmação do envio (139 casos em 15 dias).
+
 ## 2026-12-29 — W.Vetro para vincular
 
 1. Com o ok do Francis: aplicar 20261229130000, publicar e escolher os responsáveis pelo aviso (tela W.Vetro para vincular › Quem recebe o aviso).

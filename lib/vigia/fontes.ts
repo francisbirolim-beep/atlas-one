@@ -13,7 +13,7 @@ export const FONTES_VIGIA: FonteVigia[] = [
 ]
 
 const semAcento = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
-const limpar = (s: string) => s.replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#x27;|&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>')
+export const limpar = (s: string) => s.replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#x27;|&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>')
   .replace(/&([a-z])(acute|grave|circ|tilde|cedil|uml);/gi, (_, l, a) => (l + ({ acute: '\u0301', grave: '\u0300', circ: '\u0302', tilde: '\u0303', cedil: '\u0327', uml: '\u0308' } as Record<string, string>)[a.toLowerCase()]).normalize('NFC')).replace(/&(ordm|ordf|ndash|mdash|rsquo|lsquo|ldquo|rdquo);/g, (_, n) => ({ ordm: 'º', ordf: 'ª', ndash: '–', mdash: '—', rsquo: '’', lsquo: '‘', ldquo: '“', rdquo: '”' } as Record<string, string>)[n])
   .replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n))).replace(/\s+/g, ' ').trim()
 
@@ -75,4 +75,18 @@ export function extrairResumo(html: string): string | null {
   const main = /<(?:main|article)\b[^>]*>([\s\S]*?)<\/(?:main|article)>/i.exec(html)?.[1] || ''
   for (const p of main.matchAll(/<p\b[^>]*>([\s\S]*?)<\/p>/gi)) { const t = limpar(p[1]); if (t.length > 80) return t.slice(0, 700) }
   return null
+}
+
+// Os pontos da notícia, com as palavras da própria publicação: datas, prazos, valores e obrigações primeiro.
+const PESA = /\b(a partir de|ate \d|prazo|dever\w+|obrigat\w+|precis\w+|passa\w* a|deixa\w* de|entra em vigor|prorrog\w+|adia\w+|multas?|aliquotas?|nao (e|sera|havera|muda)|continua\w*|lei|resolucao|portaria|instrucao normativa|emenda|decreto)\b/
+export function extrairTopicos(html: string, max = 4): string[] {
+  const corpo = html.replace(/<(script|style|noscript|nav|header|footer|aside)\b[^>]*>[\s\S]*?<\/\1>/gi, ' ').replace(/<!--[\s\S]*?-->/g, ' ')
+  const main = /<(?:main|article)\b[^>]*>([\s\S]*?)<\/(?:main|article)>/i.exec(corpo)?.[1] || corpo, frases: string[] = []
+  for (const m of main.matchAll(/<(p|li)\b[^>]*>([\s\S]*?)<\/\1>/gi)) for (const f of limpar(m[2]).split(/(?<=[.!?;])\s+(?=[A-ZÀ-Ý"“])/)) {
+    const t = f.trim().replace(/[;:]$/, '.')
+    if (t.length >= 50 && t.length <= 320 && !/compartilh|cookies|publicado em|atualizado em|fale conosco|clique aqui|saiba mais|direitos reservados/i.test(t) && !frases.includes(t)) frases.push(t)
+  }
+  const nota = (t: string) => { const s = semAcento(t); return (PESA.test(s) ? 2 : 0) + (/\d{1,2}\/\d{1,2}|\d{1,2}º? de [a-z]+|r\$|\d%/.test(s) ? 2 : 0) }
+  const boas = frases.map((t, i) => ({ t, i, n: nota(t) + (i === 0 ? 1 : 0) })).filter(x => x.n > 0).sort((a, b) => b.n - a.n || a.i - b.i).slice(0, max)
+  return boas.sort((a, b) => a.i - b.i).map(x => x.t)
 }
