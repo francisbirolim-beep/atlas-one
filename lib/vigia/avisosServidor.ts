@@ -89,8 +89,11 @@ export async function enviarAvisos(empresa: string, agora = new Date()) {
     // O recado já está na fila. O que vem depois é complemento: se falhar, o recado não se repete.
     try { if (prontos.length > 1) await manda(textoOQueMudou(prontos)); await manda(textoEscritorio(prontos, perfil)); await pdfEAudio(empresa, prontos, tipo === 'urgente', agora) } catch (x) { console.error('vigia: complemento não enviado', x) }
   }
-  const guardar = (valor: string) => db.from('configuracoes_gerais').upsert({ chave: chaveDia(empresa), empresa_id: empresa, valor, updated_at: agora.toISOString() }, { onConflict: 'chave' })
-  if (daHora) { const g = await guardar(JSON.stringify(novoDia(doDia, agora))); if (g.error) throw g.error }
+  // Grava o dia mesmo sem notícia: o que aparecer depois fica para a manhã seguinte.
+  if (daHora) {
+    const valor = JSON.stringify(novoDia(doDia, agora)), g = guardado.data ? await db.from('configuracoes_gerais').update({ valor, updated_at: agora.toISOString() }).eq('empresa_id', empresa).eq('chave', chaveDia(empresa)).eq('valor', guardado.data.valor) : await db.from('configuracoes_gerais').insert({ chave: chaveDia(empresa), empresa_id: empresa, valor })
+    if (g.error && g.error.code !== '23505') throw g.error
+  }
   else if (hoje && horaDoLembrete(hoje, agora)) {
     // Só uma rotina manda o lembrete: quem não conseguir trocar o valor, não manda.
     const v = await db.from('configuracoes_gerais').update({ valor: JSON.stringify({ ...hoje, lembrou: true }), updated_at: agora.toISOString() }).eq('empresa_id', empresa).eq('chave', chaveDia(empresa)).eq('valor', guardado.data!.valor).select('chave')
