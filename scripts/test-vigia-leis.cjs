@@ -80,15 +80,16 @@ console.log('OK: vigia de leis e empresa completa')
 ;(async () => {
   const path = require('node:path'), Module = require('node:module'), antigo = Module._resolveFilename
   Module._resolveFilename = function (r, ...x) { return antigo.call(this, r.startsWith('@/') ? path.join(__dirname, '..', r.slice(2)) : r, ...x) }
-  const cfg = { 'vigia_avisos:e': JSON.stringify({ ativo: true, usuarioId: 'u', desde: '2027-01-01T00:00:00Z', hora: 18, dia: 5 }), 'voz_relatorios:e': '{}' }, envios = [], alertas = []; let filaCai = false
+  const cfg = { 'vigia_avisos:e': JSON.stringify({ ativo: true, usuarioId: 'u', desde: '2027-01-01T00:00:00Z', hora: 18, dia: 5 }), 'voz_relatorios:e': '{}' }, envios = [], audios = [], alertas = []; let filaCai = false
   const fixo = { usuarios: { nome: 'Ana', role: 'master' }, whatsapp_pessoas: { telefone: '5517999990000' }, whatsapp_envio_config: { tributario_canal_id: 'c' }, whatsapp_canais_envio: { id: 'c', numero_conectado: '5517999990000', gateway_status: 'connected', ativo: true }, vigia_rodadas: { fontes: [{ nome: 'eSocial', ok: false }] } }
   const from = t => { const f = {}; let ins, up; const q = {}; for (const k of ['select', 'is', 'in', 'neq', 'gte', 'order', 'limit', 'maybeSingle']) q[k] = () => q
-    q.eq = (k, v) => (f[k] = v, q); q.insert = v => (ins = v, q); q.update = v => (up = v, q)
+    q.eq = (k, v) => (f[k] = v, q); q.in = (k, v) => (k === 'id' && (f.ids = v), q); q.insert = v => (ins = v, q); q.update = v => (up = v, q)
     q.then = (ok, no) => Promise.resolve().then(() => {
       if (t === 'configuracoes_gerais') { if (ins) { if (cfg[ins.chave] !== undefined) return { error: { code: '23505' } }; cfg[ins.chave] = ins.valor; return { data: [{}], error: null } }
         if (up) { if (cfg[f.chave] !== f.valor) return { data: [], error: null }; cfg[f.chave] = up.valor; return { data: [{}], error: null } } return { data: cfg[f.chave] === undefined ? null : { valor: cfg[f.chave] }, error: null } }
       if (t === 'whatsapp_envios') { if (filaCai) return { error: Error('x') }; envios.push(ins); return { error: null } }
-      return { data: t === 'vigia_alertas' ? (up ? alertas.splice(0).map(a => ({ id: a.id })) : [...alertas]) : fixo[t] || null, error: null } }).then(ok, no); return q }
+      if (t === 'audios_voz') { audios.push(ins); return { error: null } }
+      return { data: t === 'vigia_alertas' ? (up ? alertas.filter(a => f.ids.includes(a.id)).map(a => (alertas.splice(alertas.indexOf(a), 1), { id: a.id })) : [...alertas]) : fixo[t] || null, error: null } }).then(ok, no); return q }
   const alvo = path.join(__dirname, '../lib/supabaseAdmin.ts'); require.cache[alvo] = { id: alvo, filename: alvo, loaded: true, exports: { supabaseAdmin: { from } } }
   const S = require('../lib/vigia/avisosServidor.ts'), sexta = new Date('2027-01-08T21:20:00Z')
   filaCai = true; await assert.rejects(S.enviarAvisos('e', sexta)); filaCai = false
@@ -100,7 +101,9 @@ console.log('OK: vigia de leis e empresa completa')
   const noticia = id => ({ id, nivel: 'info', created_at: '2027-01-19T09:00:00Z', titulo: 'Lei nova do FGTS', url: 'https://x/' + id, fonte: 'Agência Brasil', areas: ['rh'] }); alertas.push(noticia('n1'), noticia('n2'))
   const dia = []; for (const h of ['10', '13', '16', '19', '21', '23']) { if (h === '13') alertas.push(noticia('n3')); dia.push(await S.enviarAvisos('e', new Date(`2027-01-19T${h}:20:00Z`))) }
   assert.deepEqual(dia, [1, 0, 0, 1, 0, 0]); assert.match(envios[0].texto, /· notícias/); assert.match(envios[1].texto, /lembrete[\s\S]*nas 2 novidades/)
-  assert.equal(await S.enviarAvisos('e', new Date('2027-01-20T10:20:00Z')), 1, 'o que apareceu depois sai na manhã seguinte')
+  assert.equal(await S.enviarAvisos('e', new Date('2027-01-20T10:20:00Z')), 1, 'o que apareceu depois sai na manhã seguinte'); assert.equal(audios.length, 0, 'voz desligada não gera áudio')
+  cfg['voz_relatorios:e'] = JSON.stringify({ ativo: true, leis: true, usuarioId: 'u', limiteUsd: 1 }); alertas.push({ ...noticia('n4'), created_at: '2027-01-21T09:00:00Z' }, { ...noticia('n5'), created_at: '2027-01-21T09:00:00Z', areas: ['tributario'] }); envios.length = 0
+  assert.equal(await S.enviarAvisos('e', new Date('2027-01-21T10:20:00Z')), 2); assert.equal(envios.length, 2, 'um recado por assunto'); assert.equal(audios.length, 1, 'um áudio só'); assert.match(audios[0].roteiro, /^Ô Ana, bom dia! Separei duas notícias/)
   console.log('OK: resumo da semana e dia de notícias')
 })().catch(e => { console.error(e); process.exitCode = 1 })
 

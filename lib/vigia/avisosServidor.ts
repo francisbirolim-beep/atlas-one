@@ -1,7 +1,7 @@
 import { supabaseAdmin as db } from '@/lib/supabaseAdmin'
 import { canalDoAviso, enfileirarEnvio } from '@/lib/whatsappAvisos'
 import { destinoVoz, pedirAudio } from '@/lib/voz/relatorios'
-import { roteiroLeis } from '@/lib/voz/roteiros'
+import { roteiroLeis, roteiroNoticias } from '@/lib/voz/roteiros'
 import { gerarPdfAvisos } from './pdf'
 import { extrairBaseLegal, extrairTopicos } from './fontes'
 import { lerHtml } from './ler'
@@ -63,6 +63,11 @@ async function pdfEAudio(empresa: string, avisos: AvisoPronto[], urgente: boolea
   await enfileirarEnvio(empresa, d.canal, { telefone: d.telefone, usuarioId: d.usuarioId, texto: '', arquivo: { caminho, nome: `Mudancas na lei - ${topico(avisos[0]) === 'RH' ? 'RH' : topico(avisos[0]) === 'TRIBUTÁRIO' ? 'Tributario' : 'Tributario e RH'}.pdf` } })
   await pedirAudio(empresa, d, roteiroLeis(d.nome, avisos, urgente, agora), `*${topico(avisos[0])}* · áudio`)
 }
+/** O que vai por escrito vai também em áudio. É complemento: se a voz falhar, o recado escrito não se repete. */
+async function audioNoticias(empresa: string, l: AvisoPronto[], semana: boolean, agora: Date) {
+  if (!l.length) return
+  try { const d = await destinoVoz(empresa, 'leis'); if (d) await pedirAudio(empresa, d, roteiroNoticias(d.nome, l, semana, agora), semana ? '*RESUMO DA SEMANA* · áudio' : '*NOTÍCIAS* · áudio') } catch (x) { console.error('vigia: áudio não pedido', x) }
+}
 const CAMPOS = 'id,titulo,url,fonte,nivel,areas,regimes,publicado_em,created_at,resumo'
 type Destino = { nome: string; telefone: string }
 export async function enviarAvisos(empresa: string, agora = new Date()) {
@@ -76,19 +81,22 @@ export async function enviarAvisos(empresa: string, agora = new Date()) {
   const { urgentes, resumo, noticias } = escolherAvisos(c, (data || []) as AlertaAviso[], perfil, agora, !!hoje); let n = 0, doDia = 0
   // Um assunto por mensagem: o que é de RH não vai junto com o que é de imposto.
   const envios = ([['urgente', urgentes], ['resumo', resumo], ['noticia', noticias]] as const).flatMap(([tipo, l]) => porTopico(l).map(([, lista]) => ({ tipo, lista })))
+  const faladas: AvisoPronto[] = []
   for (const { tipo, lista } of envios) {
     // Marca antes de mandar: duas rotinas ao mesmo tempo não repetem o aviso.
     const m = await db.from('vigia_alertas').update({ whatsapp_em: agora.toISOString() }).eq('empresa_id', empresa).in('id', lista.map(a => a.id)).is('whatsapp_em', null).select('id')
     if (m.error) throw m.error
     const meus = lista.filter(a => m.data!.some(x => x.id === a.id)); if (!meus.length) continue
-    const soNoticia = tipo === 'noticia', prontos = await preparar(meus, perfil, !soNoticia), manda = (texto: string) => enfileirarEnvio(empresa, canal, { telefone: d.telefone, usuarioId: c.usuarioId, texto })
+    const soNoticia = tipo === 'noticia', prontos = await preparar(meus, perfil, true), manda = (texto: string) => enfileirarEnvio(empresa, canal, { telefone: d.telefone, usuarioId: c.usuarioId, texto })
     try { await manda(soNoticia ? textoNoticias(d.nome, prontos, agora) : textoAviso(d.nome, prontos, tipo === 'urgente', agora)) }
     catch (e) { await db.from('vigia_alertas').update({ whatsapp_em: null }).eq('empresa_id', empresa).in('id', meus.map(a => a.id)); throw e }
     n++; if (tipo !== 'urgente') doDia += meus.length
-    if (soNoticia) continue
+    if (soNoticia) { faladas.push(...prontos); continue }
     // O recado já está na fila. O que vem depois é complemento: se falhar, o recado não se repete.
     try { if (prontos.length > 1) await manda(textoOQueMudou(prontos)); await manda(textoEscritorio(prontos, perfil)); await pdfEAudio(empresa, prontos, tipo === 'urgente', agora) } catch (x) { console.error('vigia: complemento não enviado', x) }
   }
+  // Um áudio só com as notícias de todos os assuntos, para não encher o WhatsApp nem gastar à toa.
+  await audioNoticias(empresa, faladas, false, agora)
   // Grava o dia mesmo sem notícia: o que aparecer depois fica para a manhã seguinte.
   if (daHora) {
     const valor = JSON.stringify(novoDia(doDia, agora)), g = guardado.data ? await db.from('configuracoes_gerais').update({ valor, updated_at: agora.toISOString() }).eq('empresa_id', empresa).eq('chave', chaveDia(empresa)).eq('valor', guardado.data.valor) : await db.from('configuracoes_gerais').insert({ chave: chaveDia(empresa), empresa_id: empresa, valor })
@@ -120,5 +128,6 @@ async function enviarSemana(empresa: string, c: ConfigAvisos, d: Destino, canal:
   const prontos = ((a.data || []) as AlertaAviso[]).map(x => ({ ...x, analise: analisar(x, perfil), topicos: x.resumo ? [x.resumo] : [] }))
   try { await enfileirarEnvio(empresa, canal, { telefone: d.telefone, usuarioId: c.usuarioId, texto: textoSemana(d.nome, prontos, perfil, falhas, agora) }) }
   catch (e) { await db.from('configuracoes_gerais').update({ valor: antes.data?.valor || '' }).eq('empresa_id', empresa).eq('chave', chave).eq('valor', semana); throw e }
+  await audioNoticias(empresa, prontos, true, agora)
   return 1
 }

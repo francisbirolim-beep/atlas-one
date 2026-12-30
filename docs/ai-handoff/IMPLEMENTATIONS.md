@@ -774,3 +774,8 @@ Branch feat/wvetro-validacao-por-item-20261016. Cada esquadria importada no Kanb
 - Receita v4: mão-de-amigo largo com reforço externo = interno SU243 + externo SU290; travessas/baguete horizontal (LF-263,8)/4 (com CM200 (LF-287,8)/4); vidro FLOOR((LF-287,8)/4) (CM200 -311,8); GUA171 (SU121-235,6)×2/1000. Confere com o W.Vetro em 4 amostras (2000x2200 e 2500x2500, sem e com contramarco); as 6 amostras da v3 não mudam (`scripts/test-pc4-suprema-largo-wvetro.cjs`). Mão-de-amigo comum continua SU040 para todas as variantes comuns; largo sem reforço / interno ainda não calcula (avisa).
 - NYL190 (botões do arremate): Francis confirmou (21/12, 22:39) que com contramarco o arremate é obrigatório e os botões entram junto; mantido como está (o teste largo + contramarco do W.Vetro tinha saído sem arremate).
 - Contramarco da PC4 Suprema: só CM060 e CM200 (e "sem contramarco"); CM174 sai desta tipologia por regra 'permitir' (continua no catálogo). CM060 segue "ainda não validado com o W.Vetro" até ter teste.
+
+
+## 30/12/2026 — Notícias do WhatsApp também em áudio
+- Regra do Francis: o que vai por escrito vai também em áudio, explicando a notícia. `roteiroNoticias` (lib/voz/roteiros.ts) lê os pontos da própria publicação; um áudio por dia com todos os assuntos, e um no resumo da semana. O lembrete da tarde continua só escrito.
+- Respeita o limite mensal de gasto da voz (WhatsApp > relatórios). Se passar, o escrito sai e o áudio não.
