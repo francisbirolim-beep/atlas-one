@@ -98,7 +98,7 @@ export default function JuridicoFiscal() {
 
   return <main className="mx-auto max-w-4xl space-y-4 p-3 text-slate-900 md:p-6">
     <header className={cartao + ' space-y-2'}><h1 className="text-xl font-bold">Jurídico e Fiscal</h1>
-      <p className="text-sm">O Atlas olha as fontes oficiais várias vezes por dia e separa o que é urgente, importante ou só para saber. Leve ao contador ou ao advogado antes de mudar qualquer coisa.</p>
+      <p className="text-sm">O Atlas olha as fontes oficiais e as notícias de imposto e trabalho várias vezes por dia e separa o que é urgente, importante ou só para saber. Leve ao contador ou ao advogado antes de mudar qualquer coisa.</p>
       <div className="flex flex-wrap gap-2"><button disabled={ocupado} onClick={() => void pdf()} className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-slate-900 px-4 text-white disabled:opacity-50"><Download size={16} />PDF para o contador</button>
         <button disabled={ocupado} onClick={() => void buscar()} className="inline-flex min-h-11 items-center gap-2 rounded-lg border px-4 disabled:opacity-50"><RefreshCw size={16} />{ocupado ? 'Aguarde...' : 'Consultar agora'}</button>
         <Link href="/tributario" className="inline-flex min-h-11 items-center rounded-lg border px-4">Simular regimes</Link></div>
@@ -113,7 +113,7 @@ export default function JuridicoFiscal() {
       {lista.map(a => <article key={a.id} className={cartao + ' space-y-2 text-sm' + (a.nivel === 'urgente' && a.situacao === 'novo' && a.analise.efeito !== 'nao_afeta' ? ' !border-red-300 !bg-red-50' : '')}><p className={'font-semibold ' + NIVEL[a.nivel][1]}>{NIVEL[a.nivel][0]}</p><h2 className="text-base font-bold">{a.titulo}</h2>
         <p className="text-xs text-slate-600">{a.fonte} · {data(a.publicado_em)} · {a.areas.map(x => x === 'rh' ? 'RH' : 'Impostos').join(' e ')} · {a.regimes.length === 4 ? 'todos os regimes' : a.regimes.map(r => NOMES_REGIME[r]).join(', ')}</p>
         <p><span className={'mr-2 inline-block rounded-md px-2 py-0.5 font-semibold ' + EFEITO[a.analise.efeito][1]}>{EFEITO[a.analise.efeito][0]}</span>{a.analise.porque[0].toUpperCase() + a.analise.porque.slice(1)}</p>
-        {a.resumo && <p>{a.resumo}</p>}<a className="inline-block text-blue-700 underline" href={a.url} target="_blank" rel="noreferrer">Abrir publicação oficial</a>
+        {a.resumo && <p>{a.resumo}</p>}<a className="inline-block text-blue-700 underline" href={a.url} target="_blank" rel="noreferrer">Abrir publicação</a>
         <div className="grid gap-2 sm:grid-cols-2"><label>Andamento<select className={campo} disabled={ocupado} value={a.situacao} onChange={e => void andar(a, e.target.value as Situacao)}>{Object.entries(SITUACOES).map(([k, n]) => <option key={k} value={k}>{n}</option>)}</select></label>
           <label>O que o profissional disse<input className={campo} defaultValue={a.anotacao || ''} onBlur={e => { if (e.target.value !== (a.anotacao || '')) void andar(a, a.situacao, e.target.value) }} /></label></div></article>)}</>}
 

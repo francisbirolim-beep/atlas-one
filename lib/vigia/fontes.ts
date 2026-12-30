@@ -2,7 +2,7 @@
 export type Area = 'tributario' | 'rh'
 export type Regime = 'simples' | 'hibrido' | 'presumido' | 'real'
 export type Publicacao = { chave: string; fonte: string; titulo: string; url: string; publicado_em: string | null; areas: Area[]; regimes: Regime[]; nivel: 'info' | 'atencao' | 'urgente' }
-export type FonteVigia = { id: string; nome: string; url: string; link: RegExp; area: Area }
+export type FonteVigia = { id: string; nome: string; url: string; link: RegExp; area: Area; /** Lista de notícias da imprensa (RSS): entra só na mensagem de notícias do dia, nunca como urgente. */ rss?: boolean }
 
 export const FONTES_VIGIA: FonteVigia[] = [
   { id: 'receita', nome: 'Receita Federal', area: 'tributario', url: 'https://www.gov.br/receitafederal/pt-br/assuntos/noticias', link: /^https:\/\/www\.gov\.br\/receitafederal\/pt-br\/assuntos\/noticias\/.*[a-z0-9]+-[a-z0-9-]+$/i },
@@ -10,6 +10,9 @@ export const FONTES_VIGIA: FonteVigia[] = [
   { id: 'cgibs', nome: 'Comitê Gestor do IBS', area: 'tributario', url: 'https://www.cgibs.gov.br/', link: /^https:\/\/www\.cgibs\.gov\.br\/[a-z0-9-]+$/i },
   { id: 'esocial', nome: 'eSocial', area: 'rh', url: 'https://www.gov.br/esocial/pt-br/noticias', link: /^https:\/\/www\.gov\.br\/esocial\/pt-br\/noticias\/.*[a-z0-9]+-[a-z0-9-]+$/i },
   { id: 'trabalho', nome: 'Ministério do Trabalho', area: 'rh', url: 'https://www.gov.br/trabalho-e-emprego/pt-br/noticias-e-conteudo', link: /^https:\/\/www\.gov\.br\/trabalho-e-emprego\/pt-br\/noticias-e-conteudo\/\d{4}\/[^/]+\/[a-z0-9-]+$/i },
+  { id: 'agenciabrasil', nome: 'Agência Brasil', area: 'tributario', rss: true, url: 'https://agenciabrasil.ebc.com.br/rss/economia/feed.xml', link: /^https:\/\/agenciabrasil\.ebc\.com\.br\/[\w/-]+$/i },
+  { id: 'camara', nome: 'Câmara dos Deputados', area: 'tributario', rss: true, url: 'https://www.camara.leg.br/noticias/rss/dinamico/ECONOMIA', link: /^https:\/\/www\.camara\.leg\.br\/noticias\/[\w-]+/i },
+  { id: 'contabeis', nome: 'Portal Contábeis', area: 'tributario', rss: true, url: 'https://www.contabeis.com.br/rss/noticias/', link: /^https:\/\/www\.contabeis\.com\.br\/noticias\/\d+\/[\w-]+$/i },
 ]
 
 const semAcento = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
@@ -36,6 +39,44 @@ export function classificar(titulo: string, area: Area): Pick<Publicacao, 'areas
   if (!regimes.size) for (const r of ['simples', 'hibrido', 'presumido', 'real'] as Regime[]) regimes.add(r)
   const forte = /simples nacional|\bcbs\b|\bibs\b|reforma tributaria|escala 6x1|jornada|salario minimo|regime regular/.test(t)
   return { areas: areas.length ? areas : [area], regimes: [...regimes], nivel: URGENTE.test(t) ? (forte ? 'urgente' : 'atencao') : forte ? 'atencao' : 'info' }
+}
+
+// Imprensa: só o que é acontecimento (lei, decisão, prazo, mudança). Matéria de "como fazer", carreira e curiosidade fica de fora.
+const IMPRENSA_TRIB = /\b(impostos?|tribut\w+|taxacao|micro e pequen\w+|pequenas empresas|microempresas?|construcao civil|aluminio)\b/
+const IMPRENSA_RH = /\b(trabalhador\w*|trabalhista\w*|empregad\w+|funcionari\w+|primeiro emprego|contratacao|contratacoes|licenca-(maternidade|paternidade)|insalubridade|periculosidade)\b/
+const NOVIDADE = /\b(lei|leis|medida provisoria|mp|pec|decreto|portaria|projeto|aprova\w*|sancion\w+|veta\w*|vetos?|stf|stj|tst|supremo|justica|decid\w+|decisao|muda\w*|mudancas?|nov[oa]s?|passa\w* a|entra\w* em vigor|reajust\w+|aument\w+|reduz\w*|reducao|adia\w*|prorrog\w+|prazo|termina|regulament\w+|anuncia\w*|publica\w*|preserva|acaba|fim d[aeo])\b/
+const RUIDO_IMPRENSA = /\b(aposent\w+|carreiras?|profissoes|vagas|greve|malha fina|lote|anuidade|curso|confira os mais|retrospectiva|ibovespa|bolsa|dolar|loteria|futebol|precatorios|cultura|audiovisual)\b/
+export function classificarImprensa(titulo: string): Pick<Publicacao, 'areas' | 'regimes' | 'nivel'> | null {
+  const t = semAcento(titulo)
+  if (/\?\s*$/.test(titulo) || !NOVIDADE.test(t) || RUIDO.test(t) || RUIDO_IMPRENSA.test(t)) return null
+  const base = classificar(titulo, 'tributario'), areas = new Set<Area>(base?.areas || [])
+  if (IMPRENSA_TRIB.test(t)) areas.add('tributario')
+  if (IMPRENSA_RH.test(t)) areas.add('rh')
+  if (!areas.size) return null
+  return { areas: [...areas], regimes: base?.regimes || ['simples', 'hibrido', 'presumido', 'real'], nivel: 'info' }
+}
+export function extrairFeed(xml: string, fonte: FonteVigia, agora = new Date()): Publicacao[] {
+  const campo = (item: string, nome: string) => limpar((new RegExp(`<${nome}\\b[^>]*>([\\s\\S]*?)</${nome}>`, 'i').exec(item)?.[1] || '').replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1'))
+  const out = new Map<string, Publicacao>()
+  for (const [item] of xml.matchAll(/<item\b[\s\S]*?<\/item>/gi)) {
+    const titulo = campo(item, 'title'), data = Date.parse(campo(item, 'pubDate'))
+    let url: string; try { const u = new URL(campo(item, 'link')); u.hash = ''; u.search = ''; url = u.toString().replace(/\/$/, '') } catch { continue }
+    // Só notícia dos últimos dois dias: fonte nova não despeja coisa velha.
+    if (!fonte.link.test(url) || titulo.length < 25 || Number.isNaN(data) || agora.getTime() - data > 2 * 86400000) continue
+    const c = classificarImprensa(titulo)
+    if (c) out.set(url, { chave: url.slice(0, 500), fonte: fonte.nome, titulo: titulo.slice(0, 400), url, publicado_em: new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(new Date(data)), ...c })
+  }
+  return [...out.values()]
+}
+/** A mesma notícia em dois sites conta uma vez. Fica a primeira da lista, e as fontes oficiais vêm primeiro. */
+export function semRepetidas(l: Publicacao[]): Publicacao[] {
+  const palavras = (t: string) => new Set(semAcento(t).split(/[^a-z0-9]+/).filter(p => p.length > 3)), imprensa = new Set(FONTES_VIGIA.filter(f => f.rss).map(f => f.nome)), fica: { p: Publicacao; w: Set<string> }[] = []
+  for (const p of l) {
+    const w = palavras(p.titulo)
+    if (imprensa.has(p.fonte) && fica.some(x => { const n = [...w].filter(y => x.w.has(y)).length; return n >= 4 && n / Math.min(w.size, x.w.size) >= 0.6 })) continue
+    fica.push({ p, w })
+  }
+  return fica.map(x => x.p)
 }
 
 function dataPerto(html: string): string | null {
