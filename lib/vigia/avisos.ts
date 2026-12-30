@@ -69,7 +69,7 @@ export function textoOQueMudou(l: AvisoPronto[]): string {
 }
 /** O que não afeta a empresa, ou é só para saber: curto, sem pressa e sem PDF. */
 export function textoNoticias(nome: string, l: AvisoPronto[], agora = new Date()): string {
-  return [`*${topico(l[0])}* · notícias`, `${oi(nome, agora)} Só para você ficar por dentro do que saiu de ${assunto(l)}. Pode ler com calma, não tem nada urgente.`, ...l.slice(0, MAX).map(a => `• ${limpo(a.titulo)}\n  ${a.analise.efeito === 'nao_afeta' ? `Não afeta vocês: ${a.analise.porque}` : a.analise.porque[0].toUpperCase() + a.analise.porque.slice(1)}\n  ${a.url}`), ...(l.length > MAX ? [`E mais ${l.length - MAX}, que entram no resumo da semana.`] : [])].join('\n\n').slice(0, 3800)
+  return [`*${topico(l[0])}* · notícias`, `${oi(nome, agora)} Só para você ficar por dentro do que saiu de ${assunto(l)}. Pode ler com calma, não tem nada urgente.`, ...l.slice(0, MAX).map(a => `• ${limpo(a.titulo)}\n  ${a.analise.efeito === 'nao_afeta' ? `Não afeta vocês: ${a.analise.porque}` : a.analise.porque[0].toUpperCase() + a.analise.porque.slice(1)}\n  ${a.fonte}: ${a.url}`), ...(l.length > MAX ? [`E mais ${l.length - MAX}, que entram no resumo da semana.`] : [])].join('\n\n').slice(0, 3800)
 }
 /** Escrito em primeira pessoa porque é o dono quem encaminha ao escritório. */
 export function textoEscritorio(l: AvisoPronto[], perfil: Perfil): string {
@@ -80,7 +80,7 @@ export function textoSemana(nome: string, l: AvisoPronto[], perfil: Perfil, falh
   const regime = NOME_REGIME[perfil.regime]
   const de = (e: Analise['efeito']) => l.filter(a => a.analise.efeito === e), sim = de('afeta'), ver = de('conferir'), nao = de('nao_afeta')
   const bloco = (t: string, x: AvisoPronto[], link: boolean) => x.length ? [`*${t}*\n${x.slice(0, MAX).map(a => `• *${topico(a)}*: ${limpo(a.titulo)}\n  ${a.analise.porque[0].toUpperCase() + a.analise.porque.slice(1)}${link ? `\n  ${a.url}` : ''}`).join('\n')}${x.length > MAX ? `\nE mais ${x.length - MAX}.` : ''}`] : []
-  const abre = !l.length ? `${oi(nome, agora)} Esta semana não saiu novidade de impostos nem de funcionários nas fontes oficiais que a gente acompanha.`
+  const abre = !l.length ? `${oi(nome, agora)} Esta semana não saiu novidade de impostos nem de funcionários nas fontes que a gente acompanha.`
     : `${oi(nome, agora)} Segue o resumo da semana. ${l.length === 1 ? 'Saiu uma novidade' : `Saíram ${l.length} novidades`} de ${assunto(l)}. ${sim.length ? `Para quem está no ${regime}, ${sim.length === 1 ? 'tem uma que pode afetar' : `tem ${sim.length} que podem afetar`} vocês.` : ver.length ? `Nenhuma é direto do ${regime}, mas ${ver.length === 1 ? 'tem uma que vale' : `tem ${ver.length} que vale`} conferir.` : `Para o ${regime}, não apareceu nada para correr atrás.`}`
   return ['*RESUMO DA SEMANA*', abre, ...bloco('Pode afetar vocês', sim, true), ...bloco('Vale conferir com o contador', ver, true), ...bloco('Não é para vocês', nao, false), ...(falhas.length ? [`Não deu para abrir ${falhas.join(', ')} nos últimos dias, então pode ter saído algo lá.`] : [])].join('\n\n').slice(0, 3800)
 }

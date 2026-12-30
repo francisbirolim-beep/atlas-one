@@ -97,3 +97,16 @@ console.log('OK: vigia de leis e empresa completa')
   assert.equal(await S.enviarAvisos('e', new Date('2027-01-15T21:20:00Z')), 1, 'na semana seguinte sai de novo')
   console.log('OK: resumo da semana')
 })().catch(e => { console.error(e); process.exitCode = 1 })
+
+// Notícias da imprensa: só acontecimento de imposto ou trabalho, sempre "só para saber", recente e sem repetir a mesma notícia.
+{
+  const f = F.FONTES_VIGIA.find(x => x.id === 'contabeis'), agora = new Date('2026-12-30T15:00:00Z')
+  const it = (n, t, d = 'Wed, 30 Dec 2026 11:00:02 -0300') => `<item><title><![CDATA[${t}]]></title><link>https://www.contabeis.com.br/noticias/${n}/${'x-' + n}/</link><description><![CDATA[<p>oi</p>]]></description><pubDate>${d}</pubDate></item>`
+  const xml = `<rss><channel><title>Portal</title>${it(1, 'Lei nº 15.601 entra em vigor e fixa FGTS de 2% a 6% no contrato de primeiro emprego')}${it(2, 'ASO de retorno ao trabalho é obrigatório?')}${it(3, 'Profissões em alta em 2027: veja áreas com salários de até R$ 93,5 mil')}${it(4, 'Governo publica decreto com nova tabela de imposto', 'Mon, 21 Dec 2026 11:00:02 -0300')}${it(5, 'Nota fiscal: veja o que muda para empresas em 2027')}</channel></rss>`
+  const r = F.extrairFeed(xml, f, agora)
+  assert.deepEqual(r.map(x => x.url.split('/')[4]), ['1', '5']); assert.ok(r.every(x => x.nivel === 'info' && x.publicado_em === '2026-12-30')); assert.deepEqual(r[0].areas, ['rh'])
+  assert.deepEqual(F.extrairFeed(xml.replaceAll('www.contabeis.com.br', 'outro.com'), f, agora), [])
+  const dup = { ...r[0], fonte: 'Agência Brasil', url: 'https://agenciabrasil.ebc.com.br/a', titulo: 'Entra em vigor lei que fixa FGTS de 2% a 6% para contrato de primeiro emprego' }
+  assert.equal(F.semRepetidas([r[0], dup, r[1]]).length, 2)
+  console.log('OK: notícias da imprensa no vigia')
+}

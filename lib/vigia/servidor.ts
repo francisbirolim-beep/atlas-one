@@ -2,16 +2,16 @@ import { supabaseAdmin } from '@/lib/supabaseAdmin'
 import { enviarAvisos, perfilEmpresa } from './avisosServidor'
 import { lerHtml } from './ler'
 import { analisar } from './perfil'
-import { FONTES_VIGIA, extrairPublicacoes, extrairResumo, type FonteVigia, type Publicacao } from './fontes'
+import { FONTES_VIGIA, extrairFeed, extrairPublicacoes, extrairResumo, semRepetidas, type FonteVigia, type Publicacao } from './fontes'
 
 export type SaudeFonte = { id: string; nome: string; url: string; ok: boolean; encontradas: number; erro?: string }
 const hojeBR = () => new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date())
 
 async function lerFonte(f: FonteVigia): Promise<{ saude: SaudeFonte; itens: Publicacao[] }> {
   try {
-    const html = await lerHtml(f.url), itens = extrairPublicacoes(html, f)
+    const html = await lerHtml(f.url, f.rss), itens = f.rss ? extrairFeed(html, f) : extrairPublicacoes(html, f)
     // Página que abre mas não traz nenhum link de notícia mudou de formato: precisa aparecer como falha.
-    const temLista = [...html.matchAll(/href\s*=\s*["']([^"']+)["']/gi)].some(m => { try { return f.link.test(new URL(m[1], f.url).toString()) } catch { return false } })
+    const temLista = f.rss ? /<item\b/i.test(html) : [...html.matchAll(/href\s*=\s*["']([^"']+)["']/gi)].some(m => { try { return f.link.test(new URL(m[1], f.url).toString()) } catch { return false } })
     return { itens, saude: { id: f.id, nome: f.nome, url: f.url, ok: temLista, encontradas: itens.length, ...(temLista ? {} : { erro: 'A página abriu, mas a lista de notícias não foi reconhecida.' }) } }
   } catch (e) { return { itens: [], saude: { id: f.id, nome: f.nome, url: f.url, ok: false, encontradas: 0, erro: e instanceof Error ? e.message.slice(0, 150) : 'Falha' } } }
 }
@@ -20,7 +20,7 @@ async function lerFonte(f: FonteVigia): Promise<{ saude: SaudeFonte; itens: Publ
 export async function rodarVigia(somenteEmpresa?: string) {
   const leituras = await Promise.all(FONTES_VIGIA.map(lerFonte))
   const saude = leituras.map(l => l.saude), corte = new Date(Date.now() - 45 * 86400000).toISOString().slice(0, 10)
-  const itens = leituras.flatMap(l => l.itens).filter(i => !i.publicado_em || i.publicado_em >= corte)
+  const itens = semRepetidas(leituras.flatMap(l => l.itens).filter(i => !i.publicado_em || i.publicado_em >= corte))
   const rodada = await supabaseAdmin.from('vigia_rodadas').upsert({ data: hojeBR(), fontes: saude, updated_at: new Date().toISOString() }, { onConflict: 'data' })
   if (rodada.error) throw rodada.error
   let q = supabaseAdmin.from('usuarios').select('id,empresa_id').eq('role', 'master').not('empresa_id', 'is', null)
