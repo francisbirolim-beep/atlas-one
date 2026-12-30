@@ -1,10 +1,9 @@
-## 2026-12-29 — Leva de pendências
+## 2026-12-30 — Publicado o PR 1350
 
-1. Com o ok do Francis: aplicar 20261229160000, 20261229170000 e 20261229180000 (antes do site: a conferência de custos lê a tabela nova), publicar a função whatsapp-gateway (conferir antes se a publicada é igual à main) e depois o site.
-   A função publicada (v42) é igual à main, menos quatro chaves de piloto do Atlas Chat, fixas em false no ar. Manter em false ao publicar.
-2. Rollback: deployment anterior, versão anterior da função whatsapp-gateway, e drop trigger zz_lembrete_whatsapp. Colunas novas podem ficar.
+1. No ar: migrations 20261229160000, 170000 e 180000, função whatsapp-gateway v43 e o site. A função importa o código do ramo publicado/whatsapp-gateway por commit fixo (os arquivos passam do limite de envio); não apagar esse ramo. Para voltar à v42, o commit é 0ac1eb9.
+2. Conferir com o Francis o orçamento 737 e o primeiro card do grupo de orçamento.
 3. Próximo do orçamento: levar os ajustes de material para o pacote da obra (compra e produção), hoje só no custo e na proposta.
-4. Falta: trocar qual orçamento do W.Vetro é o principal do card; aviso no celular se o banco cair (precisa de um vigia fora do banco).
+4. Falta: trocar qual orçamento do W.Vetro é o principal do card; aviso no celular se o banco cair.
 
 ## 2026-12-29 — Vigia especialista e robô no WhatsApp
 1. Com o ok do Francis: publicar, preencher Sobre a empresa e trocar o texto do recesso já salvo (a tela só muda o padrão). Sem migration; rollback é o deployment anterior.
