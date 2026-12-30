@@ -90,3 +90,13 @@ export function extrairTopicos(html: string, max = 4): string[] {
   const boas = frases.map((t, i) => ({ t, i, n: nota(t) + (i === 0 ? 1 : 0) })).filter(x => x.n > 0).sort((a, b) => b.n - a.n || a.i - b.i).slice(0, max)
   return boas.sort((a, b) => a.i - b.i).map(x => x.t)
 }
+
+/** As leis citadas na publicação, para o recado dizer onde está escrito. Só o que aparece no texto; nada é deduzido. */
+export function extrairBaseLegal(html: string, max = 2): string[] {
+  const t = limpar(html.replace(/<(script|style|nav|header|footer|aside)\b[^>]*>[\s\S]*?<\/\1>/gi, ' ')), vistos = new Map<string, string>()
+  for (const m of t.matchAll(/(?:(art(?:igo|\.)\s*\d+[ºo°]?)(?:,[^,.;()]{1,40}){0,3}\s+d[ao]\s+)?\b(Lei Complementar|Emenda Constitucional|Medida Provisória|Instrução Normativa(?: RFB)?|Resolução CGSN|Ato Conjunto RFB\/CGIBS|Decreto|Lei)\s*(?:n\.?\s*[ºo°]\.?\s*)?(\d[\d.]*)\s*(?:\/\s*(\d{4})|,?\s+de\s+(?:\d{1,2}[ºo°]?\s+de\s+[a-zç]+\s+de\s+)?(\d{4}))/gi)) {
+    const nome = `${m[2]} ${m[3].replace(/\.$/, '')}/${m[4] || m[5]}`, antes = vistos.get(nome), art = m[1]?.replace(/^art(igo|\.)\s*/i, 'art. ')
+    if (!antes || !antes.startsWith('art') && art) vistos.set(nome, art ? `${art} da ${nome}`.replace(/ da (Ato|Decreto)/, ' do $1') : nome)
+  }
+  return [...vistos.values()].slice(0, max)
+}

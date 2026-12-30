@@ -3,7 +3,7 @@ import { canalDoAviso, enfileirarEnvio } from '@/lib/whatsappAvisos'
 import { destinoVoz, pedirAudio } from '@/lib/voz/relatorios'
 import { roteiroLeis } from '@/lib/voz/roteiros'
 import { gerarPdfAvisos } from './pdf'
-import { extrairTopicos } from './fontes'
+import { extrairBaseLegal, extrairTopicos } from './fontes'
 import { lerHtml } from './ler'
 import { analisar, chavePerfil, lerPerfil, type Perfil } from './perfil'
 import { chaveAvisos, escolherAvisos, lerConfigAvisos, porTopico, semanaDoResumo, textoAviso, textoEscritorio, textoNoticias, textoOQueMudou, textoSemana, topico, type AlertaAviso, type AvisoPronto, type ConfigAvisos } from './avisos'
@@ -50,8 +50,8 @@ async function preparar(l: AlertaAviso[], perfil: Perfil, abrir: boolean): Promi
   return Promise.all(l.map(async (a, i) => {
     const analise = analisar(a, perfil)
     // Os pontos vêm da própria publicação. Se a página não abrir, fica o resumo já guardado.
-    const topicos = abrir && i < 8 ? await lerHtml(a.url).then(h => extrairTopicos(h)).catch(() => []) : []
-    return { ...a, analise, topicos: topicos.length ? topicos : a.resumo ? [a.resumo] : [] }
+    const html = abrir && i < 8 ? await lerHtml(a.url).catch(() => '') : '', topicos = extrairTopicos(html)
+    return { ...a, analise, base: extrairBaseLegal(html), topicos: topicos.length ? topicos : a.resumo ? [a.resumo] : [] }
   }))
 }
 async function pdfEAudio(empresa: string, avisos: AvisoPronto[], urgente: boolean, agora: Date) {
@@ -84,7 +84,7 @@ export async function enviarAvisos(empresa: string, agora = new Date()) {
     catch (e) { await db.from('vigia_alertas').update({ whatsapp_em: null }).eq('empresa_id', empresa).in('id', meus.map(a => a.id)); throw e }
     n++; if (soNoticia) continue
     // O recado já está na fila. O que vem depois é complemento: se falhar, o recado não se repete.
-    try { await manda(textoOQueMudou(prontos)); await manda(textoEscritorio(prontos, perfil)); await pdfEAudio(empresa, prontos, tipo === 'urgente', agora) } catch (x) { console.error('vigia: complemento não enviado', x) }
+    try { if (prontos.length > 1) await manda(textoOQueMudou(prontos)); await manda(textoEscritorio(prontos, perfil)); await pdfEAudio(empresa, prontos, tipo === 'urgente', agora) } catch (x) { console.error('vigia: complemento não enviado', x) }
   }
   return n + await enviarSemana(empresa, c, d, canal, perfil, agora)
 }
